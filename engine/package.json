@@ -1,0 +1,19 @@
+{
+  "name": "youwork-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency job-sourcing engine. Fetches public ATS feeds, applies hard gates, scores fit, emits ranked specific positions with direct apply URLs.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "scout": "node scout.mjs",
+    "scout:dry": "node scout.mjs --dry-run",
+    "health": "node scout.mjs --health-only",
+    "attest": "node attest.mjs --all",
+    "test": "node test/run.mjs && node attest.mjs --all",
+    "ablate": "node ablate.mjs",
+    "mutate": "node mutate.mjs"
+  }
+}

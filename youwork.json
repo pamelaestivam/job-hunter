@@ -1,0 +1,27 @@
+{
+  "layout_version": 1,
+  "why": "The shared feed's layout: this repository reads every employer and publishes the postings feed. It is nobody's search; read by engine/lib/paths.mjs.",
+  "profile": "feed",
+  "github": {
+    "owner": "pamelaestivam",
+    "private_repo": "pamelaestivam/job-hunter",
+    "runner_repo": "pamelaestivam/job-hunter"
+  },
+  "user_agent_contact": "https://github.com/pamelaestivam/job-hunter",
+  "private_terms": [],
+  "dirs": {
+    "client": "feed",
+    "applications": "applications",
+    "hark": "hark",
+    "kit": "engine/kit"
+  },
+  "people": [
+    {
+      "id": "maintainers",
+      "name": "The maintainers",
+      "role": "maintainer",
+      "default_payer": true,
+      "ledger_approver": true
+    }
+  ]
+}

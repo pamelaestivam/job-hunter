@@ -1,0 +1,36 @@
+{
+  "layout_version": 1,
+  "why": "Where this client's files live and what its repositories are called, read by engine/lib/paths.mjs and nowhere else.",
+  "profile": "{{PROFILE}}",
+  "github": {
+    "owner": "{{OWNER}}",
+    "private_repo": "{{PRIVATE_REPO}}",
+    "runner_repo": "{{RUNNER_REPO}}"
+  },
+  "user_agent_contact": "{{CONTACT_URL}}",
+  "private_terms": [],
+  "$private_terms_comment": "Strings that must never leave this private repository (a home postcode, a personal email handle, a site the client does not want named). The answer bank's contact and work history are added automatically.",
+  "modules": {
+    "resume": {{RESUME_MODULE}}
+  },
+  "$modules_comment": "Optional parts of the toolkit. resume: true when the client wants the toolkit to build tailored resumes; the shared resume guidance is a default the client may change in CLAUDE.md.",
+  "toolkit": {
+    "version": "{{TOOLKIT_VERSION}}",
+    "migrations": {{MIGRATIONS}}
+  },
+  "dirs": {
+    "client": "clients/{{PROFILE}}",
+    "applications": "applications",
+    "hark": "hark",
+    "kit": "engine/kit"
+  },
+  "people": [
+    {
+      "id": "{{PROFILE}}",
+      "name": "{{CANDIDATE_NAME}}",
+      "role": "candidate",
+      "default_payer": true,
+      "ledger_approver": true
+    }
+  ]
+}

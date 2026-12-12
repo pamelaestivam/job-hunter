@@ -1,0 +1,55 @@
+name: feed
+
+# The shared postings feed (engine/lib/feed.mjs). This repository reads every employer in engine/registry/companies.json once,
+# keeps what is inside the Bay Area box (engine/profile/feed.box.json) and in a common business job family
+# (engine/profile/feed.json), and publishes it as the release asset postings.json.gz on the release "feed-latest". Each
+# client's own Claude session downloads that file and scores it against the client's private profile in the client's own
+# private repository. No secret is used: nothing here opens any other repository.
+#
+# Run on demand only. A schedule is added only when an owner says yes.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shared-feed
+  cancel-in-progress: false
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Restore the last run's ledger (which postings were already seen, what each sitemap reader has read)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p data
+          if gh release download feed-latest --pattern state.tar.gz --dir "$RUNNER_TEMP" 2>/dev/null; then
+            tar -xzf "$RUNNER_TEMP/state.tar.gz" -C data
+            echo "restored: $(ls data | tr '\n' ' ')"
+          else
+            echo "no earlier state: this is the first run"
+          fi
+
+      - name: Read every employer and write the feed
+        run: node engine/scout.mjs --emit-feed
+
+      - name: Publish the feed and the ledger to the release feed-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s data/feed/postings.json.gz
+          tar -czf "$RUNNER_TEMP/state.tar.gz" -C data $(cd data && ls -d seen.json read-log.json health.json jobs.json 2>/dev/null)
+          gh release view feed-latest >/dev/null 2>&1 || gh release create feed-latest --title "Shared postings feed" --notes "The latest shared postings feed. postings.json.gz is replaced on every run of the feed workflow; engine/lib/feed.mjs defines its format."
+          gh release upload feed-latest data/feed/postings.json.gz "$RUNNER_TEMP/state.tar.gz" --clobber
+          node -e 'const h=require("./data/health.json");console.log(JSON.stringify(h.feed))' | tee -a "$GITHUB_STEP_SUMMARY"

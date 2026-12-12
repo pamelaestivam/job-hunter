@@ -1,0 +1,9 @@
+# {{CANDIDATE_NAME}}: job search workspace
+
+Created from toolkit {{TOOLKIT_VERSION}} on {{TODAY}}. This repository is private and holds this client's data only.
+
+Setup:
+
+1. `node engine/release/smoke.mjs` checks that the layout, profile, box and rules load.
+2. `node engine/test/run.mjs` is not shipped yet; the smoke check is the gate until it is.
+3. To update the toolkit, unpack a newer release over engine/ and run `node engine/release/migrate.mjs`.

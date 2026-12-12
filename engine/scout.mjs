@@ -1,0 +1,2819 @@
+#!/usr/bin/env node
+/**
+ * scout.mjs, the job search itself.
+ *
+ *   node scout.mjs                 full run: fetch, gate, score, write data/ + digest
+ *   node scout.mjs --health-only   just probe every feed and report which boards answer
+ *   node scout.mjs --dry-run       run everything, write nothing
+ *   node scout.mjs --profile=X     score for a different candidate profile
+ *   node scout.mjs --only=adobe,ebay
+ *
+ * Cost model, in order of cheapness:
+ *   1. one list request per employer            (cheap, unavoidable)
+ *   2. title prefilter                          (free, kills ~85% of a chip company's feed)
+ *   3. commute-box gate                         (free, kills most of what's left)
+ *   4. description enrichment for survivors     (expensive, so it goes last)
+ *   5. scoring                                  (free)
+ *
+ * We never download a job description for a role in Austin.
+ */
+
+import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
+import { netStats } from './lib/net-client.mjs';
+import { listJobs, enrichJob } from './lib/feeds.mjs';
+import { closeRenderer } from './lib/render-board.mjs';
+import { settleRemoteCountry } from './lib/remote-body.mjs';
+import { classifyLocation, VERDICT, companyHasInBoxSite, placeMayBeInBox, mandatoryOfficeOutOfBox, BOX_MODE, scopingIsLocationEvidence } from './lib/geo.mjs';
+import { scoreJob, titleTokensMatch } from './lib/score.mjs';
+import { laneOf, buildLaneReport, laneWatchFn, trackWatchFn } from './lib/lane.mjs';
+import { languageAdmits } from './lib/language-seat.mjs';
+import { renderDigest, renderBrief } from './lib/digest.mjs';
+import { marketSummary } from './lib/comp.mjs';
+import { newFunnel, silentZeros } from './lib/funnel.mjs';
+import { parseRecall } from './lib/jd.mjs';
+import { rollUpUnreached, rollUpRedundancy } from './lib/term-accounting.mjs';
+import { provenance } from './lib/provenance.mjs';
+import {
+  DATA_DIR, jobKey, loadSeen, saveSeen, loadJobs, saveJobs, saveHealth, loadHealth,
+  saveBoxInventory, loadBoxInventory,
+  recordSightings, pruneSeen, loadDecisions, assignPickIds, commitAll, sweepTempFiles,
+  loadReadLog, saveReadLog, updateReadLog, vocabularyFingerprint,
+  pruneDigests, loadPipeline,
+} from './lib/store.mjs';
+import { annotate as annotateCampaign, partition as partitionCampaign } from './lib/campaign.mjs';
+import { countRedundant } from './lib/openings.mjs';
+import { replacementFor, sameRequisitionReplacement } from './lib/supersede.mjs';
+import { isQuietIncremental } from './lib/run-state.mjs';
+import { stripEmDashes } from './lib/house-style.mjs';
+import { loadRegistry, isMergedRow } from './lib/registry.mjs';
+import { STALE_CARRIED_DAYS, PUBLISHED_BASIS } from './lib/census-agreement.mjs';
+import { createEnrichBreaker } from './lib/enrich-breaker.mjs';
+import { createStageRecorder } from './lib/stage.mjs';
+import { titleFilterStage, locationGateStage, enrichStage, regateStage, heldCorpusStage, livenessDropStage, scoreStage, bandStage, pulseMergeStage, payloadRowsStage } from './lib/sweep-stages.mjs';
+import { carryHeldBodies, classifyOutages } from './lib/outage.mjs';
+import { loadData } from './lib/loaders.mjs';
+import { buildFeed, encodeFeed, FEED_FILE } from './lib/feed.mjs';
+import { writeFileAtomic } from './lib/atomic-write.mjs';
+import { readJsonFileExact } from './lib/loaders.mjs';
+import { PROFILE_ID as DEFAULT_PROFILE_ID, profilePath } from './lib/paths.mjs';
+export { STALE_CARRIED_DAYS, PUBLISHED_BASIS };
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const argv = process.argv.slice(2);
+const flag = n => argv.includes(`--${n}`);
+const opt = (n, d) => (argv.find(a => a.startsWith(`--${n}=`)) || `=${d}`).split('=').slice(1).join('=');
+
+const DRY = flag('dry-run');
+const HEALTH_ONLY = flag('health-only');
+/**
+ * RECRAWL: read these employers' boards from scratch once, ignoring every incremental filter.
+ *
+ * The rung-3 read log and the `lastmod` window are both caches, and a cache that has recorded
+ * something wrong has no way to notice. Two real cases need this and there was no way to ask
+ * for it:
+ *
+ *   · A defect made us stop holding an employer's board. `data/read-log.json` still says every
+ *     one of its pages has been read, so nothing is ever re-fetched and the corpus can never
+ *     recover on its own. That is the state the eleven jsonld employers were left in by the
+ *     2026-08-20 batch closure.
+ *   · A descriptor, extractor or profile change means the pages we already read would be read
+ *     DIFFERENTLY now. The vocabulary fingerprint covers the profile case automatically; it
+ *     cannot cover a code change.
+ *
+ * Scoped by employer on purpose. Rung 3 costs one request per requisition, so recrawling the
+ * whole registry at once would be several hours of fetching; recrawling Meta is one run's
+ * budget and the truncation logic picks up the rest next run, which is what it is for.
+ *
+ *   node scout.mjs --recrawl=meta,google
+ */
+const RECRAWL = new Set(opt('recrawl', '').split(',').map(x => x.trim()).filter(Boolean));
+/**
+ * PULSE MODE, the speed tier.
+ *
+ * The coach, 2026-08-15: *"Receiving the position as soon as it's posted may make the
+ * difference of whether we are accepted or not, rather than dealing with those positions
+ * that keep open for months. Quick interview and quick hiring may be our differentiator."*
+ *
+ * Twice a day is not fast enough for that. But running the FULL sweep hourly is not the
+ * answer either: the sweep owns expiry and rescoring, and a partial hourly sweep that
+ * expires requisitions on a flaky fetch would corrupt the corpus twelve times a day.
+ *
+ * So the run splits in two, and the split is defined by one safety property:
+ *
+ *   pulse, frequent, additive ONLY. It can mint a new requisition and can never close,
+ *            re-score or remove one. A pulse that fetches half the registry is therefore
+ *            harmless: the worst case is that it finds nothing, which is also the normal case.
+ *   sweep: once daily (Saturday too), unchanged. Owns expiry, rescoring, and the full digest.
+ *
+ * That property is the whole reason it is safe to run this often, and it is enforced here
+ * rather than trusted: pulse passes an empty `okCompanies` to recordSightings, which is the
+ * one input that authorises expiry.
+ */
+const PULSE = flag('pulse');
+const FIXTURES = flag('fixtures');
+if (FIXTURES && !process.env.YOUWORK_FIXTURES) {
+  process.env.YOUWORK_FIXTURES = join(HERE, 'test', 'fixtures', 'feeds.json');
+}
+const PROFILE_ID = opt('profile', DEFAULT_PROFILE_ID);
+const ONLY = opt('only', '').split(',').filter(Boolean);
+const CONCURRENCY = Number(opt('concurrency', '6'));
+
+const now = new Date();
+const nowISO = now.toISOString();
+
+/**
+ * THE RESCUE BAND: her two starved lanes, below the review bar, in a band of their own.
+ *
+ * The box census was counted in aggregate for two days ("5,262 in-box roles held back by our
+ * own vocabulary") and read PER TRACK for the first time on 2026-08-20. What that read says is
+ * that the vocabulary is mostly right: of the 7,794 rows it holds back, most are also hard
+ * title drops (engineer, scientist, intern) and the residue is genuinely not her lane.
+ *
+ * The real number is a different one, and it was hiding behind the big one. 688 in-box
+ * requisitions were SCORED and fell below the review bar, and 24 of them are eval-analyst
+ * against 12 published: her highest evidence-backed track, the one the registry starves about
+ * 3:1, has twice as many roles under the bar as over it. A low score in a starved lane is far
+ * more often a thin posting body or a stale date than a bad fit, which is why CLAUDE.md
+ * protocol item 2 tells a human to rescue exactly these by hand.
+ *
+ * Deliberately NOT a lower review bar. Dropping `review` rescues all 688 across every track and
+ * floods the digest, which is the failure the handoff predicted for this fix. The band is
+ * bounded three ways instead: a floor under the score, an explicit list of tracks, and a cap on
+ * what is shown, all declared in the profile so the coach can move them without reading code.
+ *
+ * Returns the rows AND the report, because the cap is a gate and a gate needs a counter on both
+ * sides of it: a band that silently shows 12 of 40 is a shortlist wearing a census's clothes.
+ */
+export function selectRescueBand(scored, profile, { declined = new Set(), onDeclined = () => {} } = {}) {
+  const r = profile?.thresholds?.rescue;
+  if (!r || !Array.isArray(r.tracks) || !r.tracks.length) return { shown: [], eligibleKeys: new Set(), report: null };
+  const floor = Number.isFinite(r.floor) ? r.floor : 0;
+  const cap = Number.isFinite(r.cap) ? r.cap : 12;
+  const review = profile.thresholds.review;
+  /**
+   * Eligible for rescue, which is stricter than eligible for the corpus, and has to be.
+   *
+   * The band's whole message is "trust this despite the low score", so anything it shows that
+   * she cannot actually take costs more than not showing it: it spends one of twelve slots AND
+   * it teaches her the band is noise. Two exclusions beyond the corpus's own, both keyed on
+   * signals the scorer already computes rather than on new judgement:
+   *
+   * - an OUT-OF-BAND level (Director, Head-of, VP). CLAUDE.md section 5 calls these out of band
+   *   outright; the scorer treats them as a heavy down-weight, which is a real question for
+   *   The coach and not one to settle here. Either way they do not belong in this band. Measured:
+   *   the first live run put "Senior Director - GenAI Data Strategy" at NVIDIA in it.
+   * - a CLOSED application window. The same run showed that role with a deadline five days past.
+   */
+  // With `require_lane_evidence` on, a job is in a lane only when the POSTING says so (lib/lane.mjs),
+  // not because the lane happened to win after flat employer and track bonuses. Off, it is the old rule:
+  // the winning track is a lane.
+  const requireEvidence = r.require_lane_evidence === true;
+  const inLane = j => !j.fit.fatal
+    && j.geo?.verdict === VERDICT.IN_BOX
+    && laneOf(j, r.tracks, { requireEvidence, profile }) !== null
+    && !j.fit.deadline_passed
+    && !(j.fit.tracks ?? []).some(t => t.breakdown?.level?.out_of_band);
+  const eligible = scored.filter(j => inLane(j) && j.fit.score < review && j.fit.score >= floor);
+  const shown = eligible
+    .filter(j => {
+      if (!declined.has(j.key)) return true;
+      onDeclined(j);
+      return false;
+    })
+    .sort((a, b) => b.fit.score - a.fit.score)
+    .slice(0, cap)
+    .map(j => ({ ...j, rescued: true }));
+  return {
+    shown,
+    eligibleKeys: new Set(eligible.map(j => j.key)),
+    report: {
+      require_lane_evidence: requireEvidence,
+      shown: shown.length,
+      eligible: eligible.length,
+      floor, cap, tracks: r.tracks,
+      // What the FLOOR is costing, on its own line. It is the one bound with no natural
+      // justification, so it is the one most likely to be wrong.
+      below_floor: scored.filter(j => inLane(j) && j.fit.score < floor).length,
+    },
+  };
+}
+
+/**
+ * THE STRETCH BAND: roles at the top employers that scored under the review bar, shown with their score and a letter of their own.
+ *
+ * Owner ruling 2026-10-28 (the coach, relaying the candidate): the daily list should include some of the interesting employers whose roles fall just
+ * under the bar, labelled as the lower fit they are, rather than hide the employer altogether. The review bar stays where it is (41 on the
+ * 0 to 100 scale); this band sits below it, so nothing in the apply, referral or location-unclear bands moves because of it.
+ *
+ * Eligible = every gate the corpus already applies, then three of its own, all declared in profile.thresholds.stretch:
+ *   - the role SCORED, so a track vocabulary matched its title (a role no track reads is not a lower-fit role, it is another job),
+ *   - the score is under the review bar and at or above `floor`,
+ *   - the employer's registry tier is at most `max_tier` (the quality field the registry already carries; 1 and 2 are the top employers).
+ * The same exclusions as the rescue band: out-of-band level (Director, Head-of, VP), a closed application window, a declined role. A role
+ * the rescue band already shows is not shown twice. Capped, with the report saying how many qualified beyond the cap.
+ */
+export function selectStretchBand(scored, profile, byId, { declined = new Set(), taken = new Set(), onDeclined = () => {} } = {}) {
+  const r = profile?.thresholds?.stretch;
+  if (!r || !Number.isFinite(r.max_tier)) return { shown: [], report: null };
+  const floor = Number.isFinite(r.floor) ? r.floor : 0;
+  const cap = Number.isFinite(r.cap) ? r.cap : 40;
+  const review = profile.thresholds.review;
+  const ok = j => !j.fit.fatal
+    && j.geo?.verdict === VERDICT.IN_BOX
+    && !j.fit.deadline_passed
+    && !(j.fit.tracks ?? []).some(t => t.breakdown?.level?.out_of_band)
+    && (byId?.[j.company_id]?.tier ?? 9) <= r.max_tier
+    && !taken.has(j.key);
+  const eligible = scored.filter(j => ok(j) && j.fit.score < review && j.fit.score >= floor);
+  const shown = eligible
+    .filter(j => { if (!declined.has(j.key)) return true; onDeclined(j); return false; })
+    .sort((a, b) => b.fit.score - a.fit.score)
+    .slice(0, cap)
+    .map(j => ({ ...j, rescued: true, stretch: true }));
+  return {
+    shown,
+    report: {
+      shown: shown.length, eligible: eligible.length, floor, cap, max_tier: r.max_tier,
+      below_floor: scored.filter(j => ok(j) && j.fit.score < floor).length,
+      employers: [...new Set(shown.map(j => j.company_id))].length,
+    },
+  };
+}
+
+/**
+ * Employers whose in-box count collapsed run over run, which is the one thing that can see a
+ * change making a read WORSE while the read still looks healthy.
+ *
+ * Extracted 2026-08-20 so its EXCLUSIONS can be asserted, which is where all the judgement is.
+ * Three of them, each for a different reason:
+ *
+ * - `skipped`: the run budget never reached this employer, so there is no reading to compare.
+ * - `incremental`: an incremental read deliberately fetches only what CHANGED, so its run-local
+ *   in-box count measures how much the employer edited its board last night, not our coverage.
+ *   Comparing it against last run's is apples to oranges and fires forever. This exclusion was
+ *   added after the rung-3 read log made five healthy employers look collapsed in one run.
+ * - `failed`: the employer's read FAILED this run (a timeout, a rate limit, an HTTP error), so
+ *   there is no reading to compare and the outage is already reported as an error on its own
+ *   health row. Measured 2026-08-23: microsoft answered "rate limited (gave up after 3 attempts)"
+ *   and this guard reported it as a coverage drop whose note said `ok: true, count: 0 means the
+ *   board accepted the request`, which was the opposite of what happened. A guard that
+ *   misdescribes an outage as a regression sends the next session to the wrong file.
+ * - `before === 0`: nothing to fall from.
+ *
+ * The exclusions matter more than the threshold. This guard is only worth having if it is
+ * believed, and a guard that cries wolf five times a run is one nobody reads.
+ */
+export function coverageDrops({ census, previousCensus, scoped = new Set(), skipped = new Set(), incremental = new Set(), failed = new Set() }) {
+  const out = [];
+  const censusIds = new Set([...Object.keys(census), ...Object.keys(previousCensus)]);
+  for (const id of censusIds) {
+    const row = census[id] ?? { in_box: 0 };
+    const before = previousCensus[id]?.in_box;
+    if (!Number.isFinite(before) || before === 0) continue;
+    // An employer the run budget never reached has no reading this run at all, so comparing it
+    // with last run's would report an ABSENCE as a drop. It is already recorded as skipped.
+    if (skipped.has(id)) continue;
+    // A read that FAILED is an outage, not a regression, and it already says so on its own row.
+    if (failed.has(id)) continue;
+    if (incremental.has(id)) continue;
+    if (row.in_box >= before * 0.75) continue;
+    out.push({
+      company: id, in_box_before: before, in_box_after: row.in_box,
+      location_scoped: scoped.has(id),
+      note: scoped.has(id)
+        ? 'read LOCATION-SCOPED and its in-box count fell by more than a quarter. The likely '
+          + 'cause is an incomplete facet value set: the values are discovered from a term-scoped '
+          + 'response, so they cover only the in-box cities those terms surfaced. Re-run '
+          + '`discover --facets` for this tenant, or clear location_facets to read the global '
+          + 'board at full depth until the value set is complete.'
+        : row.in_box === 0
+          ? 'went to ZERO in-box roles, having had ' + before + ' last run. An employer that '
+            + 'answers with nothing has no census row at all, so this is reported from the '
+            + 'PREVIOUS run\'s count. Read its per_company entry: `ok: true, count: 0` means the '
+            + 'board accepted the request and returned an empty result, which is usually a query '
+            + 'we changed rather than a board that emptied.'
+        : 'in-box count fell by more than a quarter and this employer was NOT location-scoped, so '
+          + 'the facet machinery cannot be the cause. Read this run\'s truncated_reason and '
+          + 'board_reported for it against the last registry change to its row: a narrowed query, '
+          + 'a lowered cap, or a board that genuinely shrank are the three candidates.',
+    });
+  }
+  return out;
+}
+
+/* ────────────────────────────────────────────────────────── title prefilter */
+
+/**
+ * A cheap keep/drop on the title alone, before we spend anything else.
+ * Keep if the title touches any track vocabulary; drop hard on the noise that
+ * dominates a semiconductor or infrastructure company's board.
+ */
+// Payroll is dropped as a CRAFT (payroll specialist, analyst, ...), not as a word: 'Staff Product Manager, Done For You Payroll Workflows' is a product seat
+// and was slug-dropped on the bare word (found by the other-track slug audit, 2026-10-26).
+const HARD_TITLE_DROP = [
+  // 'engineering' as well as 'engineer': whole-word matching means "engineer" does NOT
+  // match "Manager, Data and AI Engineering", which reached her apply band at 66 on the
+  // first live run after token-bag title matching widened the prefilter.
+  'engineer', 'engineering', 'developer', 'development engineer', 'architect',
+  'scientist', 'sre', 'devops', 'technician',
+  'physician', 'nurse', 'attorney', 'counsel', 'accountant', 'controller', 'auditor',
+  'recruiter', 'sourcer', 'payroll specialist', 'payroll analyst', 'payroll administrator', 'payroll manager', 'payroll coordinator', 'payroll accountant', 'payroll clerk', 'facilities', 'security officer', 'driver',
+  'warehouse', 'assembler', 'machinist', 'operator', 'custodian', 'chef', 'cook',
+  'intern', 'internship', 'phd', 'postdoc', 'professor', 'lecturer', 'faculty',
+  'account executive', 'sales representative', 'sdr', 'bdr', 'territory manager',
+  // Added 2026-10-24 with the vocabulary widening (engine/vocab-audit.mjs), because a wider
+  // vocabulary admits more titles and these are the words that should never come in with it.
+  // Quota-carrying sales (CLAUDE.md section 5; `quota-sales` already fatal-penalises these in
+  // the scorer, so this only saves the body fetch).
+  'sales executive', 'inside sales', 'sales specialist',
+  // Early-career cohort programs. `internships` is plural, which whole-word `intern` missed.
+  // Deliberately NOT here: `graduate` and `college grad`. Measured 2026-10-24 against the
+  // published corpus, they would have removed 14 roles she is shown today (Adobe "2027 MBA
+  // University Graduate - Product Manager", Applied Materials "Product Manager II, New College
+  // Grad"). Whether student-cohort seats are a status she does not hold is HER call, filed in
+  // the ledger as `student-cohort-seats`, and a first reaction is not a rule (CLAUDE.md 5b).
+  'internships', 'undergrad', 'co-op',
+  // Added 2026-10-25 (lanes round) with the trust-safety "policy" phrases below. Government relations and
+  // public-policy advocacy is a craft she does not practise (CLAUDE.md 5b: a structural reason, not a first
+  // reaction), and it is the one thing a bare "policy specialist" or "policy lead" phrase would otherwise
+  // admit: Google's board lists "Government Affairs and Public Policy Specialist" next to its content-policy
+  // seats. Measured against the committed inventory: 0 published rows carry these words.
+  'government affairs', 'government relations', 'public policy', 'regulatory policy',
+  // Added 2026-10-26 (the candidate or the coach: "regulatory affairs can be dropped"). Medical-device and pharma regulatory submissions
+  // work is a craft she does not practise. Measured the same day: 2 published rows (Procept, Abbott) and 15 inventory rows carry it.
+  'regulatory affairs',
+  // A craft she does not practise (CLAUDE.md 5b: a structural reason, not a first reaction).
+  // Phrases rather than the bare word, because "Content Designer" is a writing seat she can
+  // be read for. Motion designer is already encoded as `video-production-craft`.
+  'product designer', 'industrial designer', 'visual designer', 'ux designer', 'ui designer',
+  'brand designer', 'graphic designer', 'motion designer', 'game artist', 'technical artist',
+  // Engineering leadership under other names. "Member of Technical Staff - Grok Product" matched
+  // 'member of product staff' through the token bag, and a "Tech Lead Manager" is an engineering
+  // manager whatever the rest of the title says.
+  'member of technical staff', 'tech lead', 'technical lead', 'technical leader', 'tlm',
+];
+
+/**
+ * Director, Head-of and VP are drops (CLAUDE.md section 5, confirmed 2026-09-07), enforced as the
+ * `leadership-band` fatal disqualifier in the scorer. They are applied here too, from THAT
+ * disqualifier's own signal list so there is one vocabulary for "out-of-band title" and not a
+ * second list that could drift (delivery gate 3). It saves a body fetch per title and, more to
+ * the point, it stops a wider product-management vocabulary admitting 65 "Director, Product
+ * Management" reqs to be fetched, scored and fatally dropped one at a time.
+ */
+/**
+ * A drop phrase matches on a word boundary at its START. `hasWord` treats a multi-word phrase as a
+ * plain substring, which is safe for a vocabulary phrase but not for a DROP: 'tech lead' sits inside
+ * "Fintech Leadership" and 'tlm' style fragments inside longer words, and a wrong drop is invisible.
+ */
+function dropHits(titleLower, phrase) {
+  if (!/[^a-z0-9]/.test(phrase)) return hasWord(titleLower, phrase);
+  const esc = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[^a-z0-9])${esc}`).test(titleLower);
+}
+
+export function leadershipTitleWords(profile) {
+  const d = (profile.disqualifiers ?? []).find(x => x.id === 'leadership-band');
+  return d?.signals ?? [];
+}
+
+/**
+ * Whole-word presence. Substring matching here was silently deleting real roles:
+ * `intern` matched "Internal Communications Manager", whose own track lists
+ * "communications manager" as adjacent vocabulary, and `counsel` matched "Counselor".
+ * A title-prefilter false negative is invisible, the role never reaches any later stage
+ * that could report it, so this is the cheapest place in the pipeline to be strict.
+ */
+export function hasWord(haystack, needle) {
+  if (!needle) return false;
+  const n = needle.toLowerCase();
+  if (/[^a-z0-9]/.test(n)) return haystack.includes(n); // multi-word: substring is safe
+  return new RegExp(`(?:^|[^a-z0-9])${n}(?:[^a-z0-9]|$)`).test(haystack);
+}
+
+/**
+ * Titles that are TEST FIXTURES rather than jobs.
+ *
+ * Deliberately narrow, and exported so the suite tests the same pattern scout uses rather than
+ * a copy of it. A bare `\btest\b` flags "Test Engineer II" and "Software Test Automation
+ * Lead", which are real roles she could hold, so this matches fixture PHRASES and fixture
+ * STRUCTURE instead of the word.
+ */
+export const TEST_FIXTURE_TITLE = new RegExp([
+  'easy apply test', 'test job', 'job test', 'test req', 'test posting', 'test position',
+  'bug ?bash', 'sandbox', 'dummy', 'do ?not ?apply', 'placeholder', 'malformed',
+  'ignore this', 'sample job',
+].join('|') + '|^\\s*(?:copy(?: ?\\d+)? of\\b|zz|xx+\\b|asdf|\\d+\\s*$)', 'i');
+
+/**
+ * WHY a title passed or did not, in the terms someone can act on.
+ *
+ * The title prefilter is the largest gate in the system: a median 93% of everything fetched.
+ * A gate that size reporting one bit is the "counter on both sides of every gate" rule broken
+ * at its most expensive point, and it is why "5,262 roles held back by our own vocabulary"
+ * could be counted but never read. This names the track that wanted the title, the phrase that
+ * matched, and the drop word that overrode it.
+ *
+ * `titlePasses` is now defined AS this function's verdict rather than beside it, so the
+ * explanation can never drift from the decision. That mattered enough to be worth the
+ * refactor: an explanation that disagrees with the gate is worse than no explanation, because
+ * it is believed.
+ */
+export function explainTitle(title, profile) {
+  const t = (title || '').toLowerCase();
+  if (!t) return { passes: false, reason: 'empty-title', wanted_by: [], drops: [] };
+  const wantedBy = [];
+  for (const k of profile.tracks ?? []) {
+    for (const v of [...(k.title_exact ?? []), ...(k.title_strong ?? []), ...(k.title_adjacent ?? [])]) {
+      if (hasWord(t, v) || titleTokensMatch(t, v)) { wantedBy.push({ track: k.key ?? k.id, phrase: v }); break; }
+    }
+  }
+  const drops = [...HARD_TITLE_DROP, ...leadershipTitleWords(profile)].filter(d => dropHits(t, d));
+  if (!wantedBy.length) return { passes: false, reason: 'no-track-vocabulary', wanted_by: [], drops };
+  // "Marketing Engineer" is still an engineer; "Product Marketing Manager" is not.
+  if (drops.length) return { passes: false, reason: 'hard-title-drop', wanted_by: wantedBy, drops };
+  return { passes: true, reason: 'kept', wanted_by: wantedBy, drops: [] };
+}
+
+function titlePasses(title, profile) {
+  return explainTitle(title, profile).passes;
+}
+
+/* ─────────────────────────────────────────────────────────────── the box census */
+
+/**
+ * The employers whose location-scoped read may upgrade an UNRESOLVED location to in-box (buildBoxCensus). Three conditions,
+ * one definition: the read was scoped, the facet was graded HELD, and the facet names her cities or sites rather than an
+ * enclosing region (lib/geo.mjs scopingIsLocationEvidence).
+ */
+export function scopedHeldSet(results) {
+  return new Set(
+    (results ?? [])
+      .filter(r => r.location_scoped && r.facet_check?.verdict === 'held' && scopingIsLocationEvidence(r.facet_granularity))
+      .map(r => r.company),
+  );
+}
+
+/**
+ * The commute box, applied to EVERYTHING fetched, before any relevance filter runs.
+ *
+ * The coach's brief is access to all job positions from all Tier 1 and Tier 2 employers within
+ * the box. The scoring pipeline cannot answer that and never could, because the title
+ * prefilter is the largest gate in the system, a median 93% of everything fetched, 16,660
+ * postings down to about 1,800 on the 2026-08-19 run, and it ran BEFORE the commute box. The
+ * box only ever saw the roles her track vocabulary had already approved, so "how many roles
+ * does Adobe have open inside her box" had no answer anywhere in this repo. A relevance-first
+ * crawler cannot report what it did not ask for.
+ *
+ * Geo is local string work, so the census costs no requests: the same rows, gated in the other
+ * order. What it buys is the denominator every later phase is measured against.
+ *
+ * The verdict is cached onto each job, so the gate at stage 3 reads it rather than classifying
+ * the same string twice and risking two answers.
+ *
+ * @returns {{census: object, inventory: object[]}} per-employer counts, and every in-box or
+ *   unresolved requisition in a flat list for `data/box-inventory.json`.
+ */
+export function buildBoxCensus(all, { classify = classifyLocation, key = jobKey, scopedHeld = new Set() } = {}) {
+  const census = {};
+  const inventory = [];
+  const inferredOut = [];
+  for (const j of all) {
+    let geo = classify(j.location_raw);
+    /**
+     * ON A LOCATION-SCOPED READ, THE SCOPING IS THE LOCATION EVIDENCE.
+     *
+     * A Workday board scoped to her cities answers with rows whose own location string is often
+     * "2 Locations" or "3 Locations", which the classifier can only call unresolved, because on
+     * its own that string names nowhere. But we did not fetch it from nowhere: we asked that
+     * employer's board for San Jose, Santa Clara and Milpitas, and Workday's location facet
+     * matches a multi-site requisition when ANY of its sites match. So the employer has already
+     * told us this req is available in one of her cities, in the only way that query can answer.
+     *
+     * Measured 2026-08-19: 601 rows across twelve scoped employers, against 1,141 resolved
+     * directly. Adobe alone had 225 unresolved out of 400, so more than half of Adobe's scoped
+     * board was reaching her list labelled "location unclear" when the employer's own filter had
+     * already placed it.
+     *
+     * Two conditions, both required, and they are what stop this being a guess. The read must
+     * have been location-scoped, and `locationFilterHeld` must have graded the facet as HELD,
+     * which it does by sampling for out-of-box rows: every employer here reported an out-of-box
+     * ratio of zero. An ignored facet falls back to the global board and is not in this set, so
+     * an unscoped or unverified read never gets the upgrade.
+     *
+     * Counted separately as `in_box_by_scoping` and given its own reason, so it can never pass
+     * for a direct city match. The evidence is different and the row says which one it is.
+     */
+    if (geo.verdict === VERDICT.AMBIGUOUS && scopedHeld.has(j.company_id)) {
+      geo = {
+        ...geo,
+        verdict: VERDICT.IN_BOX,
+        by_scoping: true,
+        reason: `the employer's own location filter returned this for her cities, and its own `
+          + `location string ("${geo.evaluated}") names nowhere finer`,
+      };
+    }
+    j.geo = geo;
+    const row = (census[j.company_id] ??= {
+      fetched: 0, in_box: 0, ambiguous: 0, out_of_box: 0, title_hidden: 0, published: 0,
+      in_box_by_scoping: 0,
+    });
+    row.fetched++;
+    if (geo.verdict === VERDICT.IN_BOX) {
+      row.in_box++;
+      if (geo.by_scoping) row.in_box_by_scoping++;
+    } else if (geo.verdict === VERDICT.AMBIGUOUS) row.ambiguous++;
+    else {
+      row.out_of_box++;
+      /**
+       * A counter on both sides of the NEWEST gate in the system.
+       *
+       * geo rule 5 rules a place out when it names no in-box city and carries no United States
+       * marker. It is the only out-of-box verdict that is INFERRED rather than recognised, it
+       * moved 1,665 rows out of the review bucket the day it landed, and it had no counter at
+       * all, which is precisely the condition this repo treats as a coverage bug wearing a
+       * success message. A location field holding "HQ" or an unlisted campus codename would be
+       * dropped by it and nothing would say so.
+       *
+       * Sampled as well as counted, because a number cannot tell a bucket full of Bucharest
+       * from a bucket full of building names.
+       */
+      if (geo.inferred) {
+        row.out_of_box_inferred = (row.out_of_box_inferred ?? 0) + 1;
+        inferredOut.push(geo.evaluated);
+      }
+      continue;
+    }
+    inventory.push({
+      key: key(j), company_id: j.company_id, company: j.company, title: j.title,
+      location: (j.location_raw ?? []).join(' | '), verdict: geo.verdict,
+      apply_url: j.apply_url, posted_at: j.posted_at ?? null,
+      posted_at_precision: j.posted_at_precision ?? (j.posted_at ? 'exact' : null),
+      source: j.source ?? null,
+      // The address we READ, when it differs from the one we send her to. A carried row is
+      // compared with its employer's sitemap by this one (WP-0.2a), and the two address spaces
+      // must not be mixed.
+      ...(j.source_url && j.source_url !== j.apply_url ? { source_url: j.source_url } : {}),
+    });
+  }
+  /**
+   * A STRIDE sample across the distinct strings, not the alphabetical head. The same lesson the
+   * title prefilter learned: `.sort().slice(0,40)` over four thousand values returns forty rows
+   * that all begin with A, and you cannot tell a healthy gate from one eating her roles by
+   * reading one end of the alphabet.
+   */
+  const distinct = [...new Set(inferredOut)].sort();
+  const stride = Math.max(1, Math.ceil(distinct.length / 30));
+  return {
+    census,
+    inventory,
+    inferred_out: {
+      total: inferredOut.length,
+      distinct: distinct.length,
+      sample: distinct.filter((_, i) => i % stride === 0).slice(0, 30),
+    },
+  };
+}
+
+/**
+ * The completeness gap, per employer: roles that ARE inside her commute box and were cut on
+ * title before any later stage could report them.
+ *
+ * This is the one number in the census that is OURS rather than the market's. Every row it
+ * counts is a real requisition she could physically take, held out of the curated view by our
+ * own vocabulary. A large count is not automatically a bug, she does not want the in-box
+ * accountant reqs, but a large one at an employer in a starved track is exactly the signal
+ * the old ordering could not produce, and all of them are in box-inventory.json regardless.
+ */
+export function markTitleHidden(census, droppedTitles) {
+  for (const j of droppedTitles) {
+    if (j.geo?.verdict !== VERDICT.OUT_OF_BOX && census[j.company_id]) {
+      census[j.company_id].title_hidden++;
+    }
+  }
+  return census;
+}
+
+/**
+ * How much BODY TEXT each employer's roles actually carry, measured on the scored set.
+ *
+ * `enrich_failed_by_company` answers "did a detail fetch fail". This answers the question that
+ * sits underneath it and that nothing was asking: "do these roles have a description at all".
+ * The two come apart in the case that has cost this programme the most, because an adapter
+ * declaring `completeDescriptions: true` never attempts a fetch, so it can never record a
+ * failure, and every one of its roles is scored on an empty body while health.json reports a
+ * clean run.
+ *
+ * That is not hypothetical, it is the eightfold defect exactly: four employers scored on empty
+ * descriptions for the entire campaign behind a flag asserting the list call already carried
+ * them. It was found by someone reading a payload, not by any number here. jsonld carries the
+ * same flag today for the same stated reason, and LinkedIn's new career-site reader publishes
+ * roles with literally zero characters of body.
+ *
+ * Body text is worth up to 25 of the scorer's 136 raw points, so a bodyless role is not merely
+ * described less well: it is systematically scored below one that is identical and readable,
+ * and it sinks under the review bar without anything saying why. The coach, 2026-08-26: "make
+ * sure that you have descriptions, not just title, across the board."
+ *
+ * `thin` rather than `empty` on purpose. A 40-character body is not a description, and treating
+ * only zero as a failure would let a boilerplate stub pass as a real posting.
+ */
+export function bodyCoverageByCompany(scored, { thinFloor = 200 } = {}) {
+  const out = {};
+  for (const j of scored) {
+    const c = (out[j.company_id] ??= { roles: 0, thin: 0, chars: [], via: {} });
+    c.roles++;
+    // Which rung supplied each body. An employer read by the prose heuristic rather than by
+    // declared markup is working and is worth knowing about, because the day that heuristic
+    // starts picking up a cookie banner is the day someone needs to know it was in use.
+    if (j.body_via) c.via[j.body_via] = (c.via[j.body_via] ?? 0) + 1;
+    const n = (j.description ?? '').length;
+    c.chars.push(n);
+    if (n < thinFloor) c.thin++;
+  }
+  for (const c of Object.values(out)) {
+    const sorted = c.chars.sort((a, b) => a - b);
+    c.median_chars = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+    // The one number a reader acts on. An employer whose roles are MOSTLY bodyless has a broken
+    // route or a false completeDescriptions flag; one with a few thin rows has a few thin
+    // postings, which is ordinary and is not worth waking anyone for.
+    c.mostly_thin = c.roles >= 3 && c.thin / c.roles >= 0.8;
+    if (!Object.keys(c.via).length) delete c.via;
+    delete c.chars;
+  }
+  return out;
+}
+
+/** Accumulate the wall-clock of one enrichment call against its employer (scout stage 4). */
+export function noteEnrichTiming(acc, companyId, ms) {
+  const c = (acc[companyId] ??= { calls: 0, ms: 0, max_ms: 0 });
+  c.calls++; c.ms += ms; if (ms > c.max_ms) c.max_ms = ms;
+  return acc;
+}
+
+/** The employers that spent the most enrichment time, largest first, for the budget-spent record in health.json. */
+export function slowestEnrichers(acc, n = 8) {
+  return Object.entries(acc).map(([company, c]) => ({ company, ...c, mean_ms: Math.round(c.ms / c.calls) }))
+    .sort((a, b) => b.ms - a.ms).slice(0, n);
+}
+
+/**
+ * Per-company enrich_failed, invisible until 2026-08-25. `j.enrich_failed` was set on the job
+ * object by enrichJob but nothing counted it anywhere, so "did the detail fetch fail" was
+ * unanswerable from data/health.json for any employer, which is exactly the class of silent
+ * drop CLAUDE.md section 6b requires a counter for. A company whose EVERY surviving role failed
+ * enrichment is a broken detail route; a company where it succeeds is a genuinely thin posting
+ * body. Those want opposite fixes, and this is the number that told them apart: it is what
+ * decided that PayPal and Microsoft, still 0 published after the first eightfold detail-route
+ * fix while Netflix and eightfold's own board recovered, were a wrong URL guess (a second,
+ * researched fix), not a real thin body.
+ */
+export function enrichFailuresByCompany(gated, { carriedKeys = null } = {}) {
+  const out = {};
+  for (const j of gated) {
+    if (!j.enrich_failed) continue;
+    // A PULSE re-reads and re-enriches every in-box role it fetches, then keeps the previously
+    // published row for any key already in the corpus and DISCARDS the fresh one (6a, "carried
+    // unchanged"). A failed re-fetch of such a row is a failure of a read nobody uses: the
+    // published body is the one the last sweep fetched. Counting it flagged adobe's R170043 on
+    // 2026-10-15 (one HTTP 403 in a pulse) beside a 7,926 character published description, so
+    // gate 4 reported an alarm firing on a healthy employer. The caller counts what it skipped.
+    if (carriedKeys && carriedKeys.has(jobKey(j))) continue;
+    const c = (out[j.company_id] ??= { failed: 0, sample_error: null, keys: [] });
+    c.failed++;
+    if (!c.sample_error && j.enrich_error) c.sample_error = j.enrich_error;
+    // WHICH roles failed, so gate 4 can compare the alarm against the published corpus on the
+    // same rows. Without it a genuine failure on a role dropped later (a title disqualifier, a
+    // dead link) read as an alarm firing on a healthy employer: nvidia, scout run 388,
+    // 2026-10-07, one HTTP 403 on a role that never reached jobs.json.
+    if (c.keys.length < 50) c.keys.push(jobKey(j));
+  }
+  return out;
+}
+
+
+/**
+ * The census, carried forward for every employer whose board we did not read IN FULL.
+ *
+ * This is the flaw the census-methodology review found, and it is the one that would have
+ * mattered most, because the number gets WORSE as coverage gets BETTER, exactly backwards, and
+ * a fresh session reading it would conclude an employer had gone dark.
+ *
+ * `buildBoxCensus` counts this run's fetched rows. For Workday, httpjson, eightfold and
+ * greenhouse that is right: they re-read the whole board every run, so a requisition's absence
+ * IS its closure. For rung 3 it is wrong. That adapter is incremental by necessity, one request
+ * per requisition, so `selectJobUrls` skips every URL whose posting we already hold. Once an
+ * employer is backfilled and quiet, it fetches almost nothing, and its census count falls toward
+ * zero while its board is completely unchanged.
+ *
+ * Google is the case waiting to happen: it reads complete today at 50 in-box roles, and on the
+ * next quiet run it would have fetched nothing and reported nothing.
+ *
+ * The rule is the same epistemics `okCompanies` already uses for expiry, which is the point: a
+ * count may only be replaced by an employer that actually answered for its whole board.
+ *
+ *   read in full (ok, not truncated, not skipped, not incremental) → this run replaces
+ *   anything else                                                  → union, previous kept
+ *
+ * Carried rows are marked `carried_from` so nobody mistakes an accumulated census for a live
+ * one, and the age is visible per row rather than averaged away.
+ */
+/**
+ * Did this employer's board answer WHOLE this run, so that absence from it is evidence?
+ *
+ * ONE definition, because two of them drifted and the drift cost 106 live requisitions.
+ *
+ * `mergeCensus` has always had the strict rule (ok, complete, not skipped, and NOT
+ * incremental). `okCompanies`, which authorises the far more destructive act of marking a
+ * requisition permanently closed, had the same rule minus the incremental clause, because
+ * expiry predates the rung-3 read log by four hours and nobody went back. The comment above
+ * mergeCensus even says the rule is "the same epistemics okCompanies already uses", which was
+ * true when it was written and stopped being true the moment rung 3 started returning deltas.
+ *
+ * The measured cost, from a work ledger row on the Meta and Google leads: at
+ * 2026-08-20T01:42:11.141Z Meta read incrementally, found nothing changed overnight, returned
+ * `ok:true, count:0, incremental:true`, and 89 of its live requisitions were closed in one
+ * batch alongside 17 more from rivian, servicenow, lamresearch, microsoft and synopsys.
+ * The coach opened three of the Meta ones by hand six days later and they were all still posted.
+ *
+ * `closed` is sticky and it is silent: the role simply stops being offered to her.
+ */
+export function readInFullResult(r) {
+  return !!(r && r.ok && !r.truncated && !r.skipped && !r.incremental);
+}
+
+/**
+ * WP-0.1 and WP-0.2a, in one place (gate 3). STALE_CARRIED_DAYS and PUBLISHED_BASIS live in
+ * lib/census-agreement.mjs beside the check that reads them.
+ *
+ * `published` is the number of CORPUS rows (jobs.json) the employer has, held rows included. It
+ * used to be this run's fresh reads only (`!j.held_from`), which is why a rung-3 employer with
+ * 171 corpus rows reported 3: every other row was held, and held rows are excluded from the
+ * per-run counter by design (they are accounted under `held` in the funnel). The census is
+ * about the corpus she reads, so it counts what she can read. The per-run figure survives as
+ * `published_this_run`.
+ *
+ * WHY RUNG-3 CORPUS ROWS NEVER REACHED THE INVENTORY. The inventory is built from `all`, this
+ * run's fetch. A rung-3 requisition is fetched once: the pulse (hourly) reads new sitemap URLs,
+ * writes them to the corpus and to seen.json, and from then on the sweep's selectJobUrls skips
+ * them as `skipped_known`. They are never in `all` again, so no sweep's buildBoxCensus saw them
+ * and no carried inventory row existed to keep. Measured 2026-10-16: 260 of 840 corpus rows had
+ * no inventory row (google 141, meta 35, intuit 19, ...). The corpus rows are therefore joined
+ * to the inventory HERE, at the write boundary, so "the inventory contains the corpus" holds by
+ * construction instead of by every upstream stage remembering. Each such row says
+ * `from_corpus: true` and the count is reported per employer, so a stage that stops feeding the
+ * inventory shows up as a number rather than as a quiet gap.
+ *
+ * `title_hidden` is on the same basis: in-box or unresolved rows that are NOT in the corpus and
+ * whose title fails the track vocabulary (`titleHidden`, the same predicate the title prefilter
+ * uses), counted over the merged rows, so a carried employer keeps its hidden roles instead of
+ * reporting only what it re-read this run.
+ *
+ * WP-0.2a: a carried row older than STALE_CARRIED_DAYS (by `generatedAt`, the artifact's own
+ * clock) with no evidence from its employer's own board is flagged `stale` and KEPT. Freshness
+ * for a sitemap employer is its board, so a carried row whose address is on a complete board
+ * this run is `board_confirmed` however old its `carried_from`.
+ *
+ * @param {object[]|null} corpus      the corpus rows this run publishes (payload.jobs); null keeps
+ *   the pre-0.1 behaviour, which only the older tests use
+ * @param {(row)=>boolean|null} titleHidden  true when a row's title fails the vocabulary
+ * @param {(key)=>string|null|undefined} confirmedAt  last time anything confirmed the row
+ */
+export function mergeCensus({
+  previous, census, rows, results, generatedAt, partial = null,
+  corpus = null, titleHidden = null, confirmedAt = null,
+}) {
+  const byId = new Map((results ?? []).map(r => [r.company, r]));
+  const readInFull = (id) => readInFullResult(byId.get(id));
+
+  const merged = new Map();
+  // Previous rows first, so this run's copy of the same key wins on overwrite.
+  for (const row of previous?.jobs ?? []) {
+    if (readInFull(row.company_id)) continue;          // its board answered whole: absence is real
+    if (!byId.has(row.company_id)) continue;           // employer left the registry
+    // `stale` and `board_confirmed` are recomputed below from this run's evidence, never carried.
+    const { stale, board_confirmed, published, ...rest } = row;
+    merged.set(row.key, { ...rest, carried_from: row.carried_from ?? previous.generated_at ?? null });
+  }
+  for (const row of rows) merged.set(row.key, row);
+
+  // Corpus rows the sweep did not itself fetch (held rows, and pulse-found rung-3 requisitions).
+  const corpusKeys = corpus ? new Set(corpus.map(j => j.key)) : null;
+  const fromCorpus = {};
+  for (const j of corpus ?? []) {
+    if (merged.has(j.key)) continue;
+    const verdict = j.geo?.verdict;
+    if (verdict !== 'in_box' && verdict !== 'ambiguous') continue;
+    const confirmed = confirmedAt ? confirmedAt(j.key) : null;
+    merged.set(j.key, {
+      key: j.key, company_id: j.company_id, company: j.company, title: j.title,
+      location: Array.isArray(j.location) ? j.location.join(' | ') : (j.location ?? ''),
+      verdict, apply_url: j.apply_url, posted_at: j.posted_at ?? null,
+      posted_at_precision: j.posted_at_precision ?? (j.posted_at ? 'exact' : null),
+      source: j.source ?? null,
+      ...(j.source_url && j.source_url !== j.apply_url ? { source_url: j.source_url } : {}),
+      from_corpus: true,
+      // A row we did not read this run is a carried row, and says since when. `confirmed` is the
+      // last time anything saw the posting; the hold marker is only the fallback.
+      ...(j.held_from ? { carried_from: confirmed ?? j.held_from } : {}),
+    });
+    fromCorpus[j.company_id] = (fromCorpus[j.company_id] ?? 0) + 1;
+  }
+
+  // The per-employer counts have to be recomputed from the merged rows, or they describe a
+  // different set from the one they sit beside.
+  const employers = {};
+  for (const [id, row] of Object.entries(census)) employers[id] = { ...row };
+  const blank = () => ({
+    fetched: 0, in_box: 0, ambiguous: 0, out_of_box: 0, title_hidden: 0, published: 0,
+  });
+
+  // WP-0.2a: the age of a carried row, from the artifact's own clock, and the board's evidence.
+  const nowMs = Date.parse(generatedAt);
+  const boards = new Map();
+  for (const r of results ?? []) {
+    if (r?.board_complete && Array.isArray(r.board_urls)) boards.set(r.company, new Set(r.board_urls));
+  }
+  for (const row of merged.values()) {
+    const e = (employers[row.company_id] ??= blank());
+    e.in_box_cumulative = (e.in_box_cumulative ?? 0) + (row.verdict === 'in_box' ? 1 : 0);
+    e.ambiguous_cumulative = (e.ambiguous_cumulative ?? 0) + (row.verdict === 'ambiguous' ? 1 : 0);
+    if (row.carried_from) {
+      const board = boards.get(row.company_id);
+      const addr = row.source_url ?? row.apply_url;
+      if (board && addr && board.has(addr)) row.board_confirmed = true;
+      const age = (nowMs - Date.parse(row.carried_from)) / 864e5;
+      if (!row.board_confirmed && Number.isFinite(age) && age > STALE_CARRIED_DAYS) {
+        row.stale = true;
+        e.stale_carried = (e.stale_carried ?? 0) + 1;
+      }
+    }
+  }
+  // For an employer read in full the two agree by construction; for the rest the cumulative
+  // figure is the honest one, so it becomes the reported one and the run-local count stays
+  // beside it under its own name.
+  for (const e of Object.values(employers)) {
+    e.in_box_this_run = e.in_box;
+    e.in_box = e.in_box_cumulative ?? e.in_box;
+    e.ambiguous_this_run = e.ambiguous;
+    e.ambiguous = e.ambiguous_cumulative ?? e.ambiguous;
+  }
+
+  if (corpusKeys) {
+    for (const e of Object.values(employers)) {
+      e.title_hidden_this_run = e.title_hidden;
+      e.published = 0;
+      if (titleHidden) e.title_hidden = 0;
+    }
+    for (const row of merged.values()) {
+      const e = employers[row.company_id];
+      // Flagged on the ROW as well as counted, so the check can say WHICH key is missing instead
+      // of only that a total is off. Recomputed every write; a carried flag is never trusted.
+      delete row.published;
+      if (corpusKeys.has(row.key)) { e.published++; row.published = true; }
+      else if (titleHidden && titleHidden(row)) e.title_hidden++;
+    }
+    // A corpus row can sit outside the inventory only when it is neither in box nor unresolved,
+    // which the corpus never holds. Counted rather than assumed, so the day it happens it shows.
+    for (const j of corpus) {
+      if (merged.has(j.key)) continue;
+      (employers[j.company_id] ??= blank()).published++;
+    }
+    for (const [id, n] of Object.entries(fromCorpus)) employers[id].from_corpus = n;
+  }
+
+  const carried = [...merged.values()].filter(r => r.carried_from).length;
+  const stale = [...merged.values()].filter(r => r.stale).length;
+  return {
+    generated_at: generatedAt,
+    // What `published` means in THIS file. A reader (and the gate) that finds no basis marker is
+    // looking at an inventory written before WP-0.1 and must not judge it by the new rule.
+    ...(corpusKeys ? { published_basis: PUBLISHED_BASIS } : {}),
+    partial,
+    carried_rows: carried,
+    stale_carried_rows: stale,
+    carried_note: carried
+      ? `${carried} row(s) carried from an earlier run, because their employer was not read in `
+        + 'full this run (incremental, truncated, skipped or failed). Absence from one run is not '
+        + `evidence of closure for those employers.${stale ? ` ${stale} of them are older than `
+        + `${STALE_CARRIED_DAYS} days with no board evidence, flagged stale and kept.` : ''}`
+      : null,
+    employers,
+    jobs: [...merged.values()],
+  };
+}
+
+/**
+ * The two inputs that authorise expiry, and the whole of the judgement behind them.
+ *
+ * `recordSightings` marks a requisition CLOSED when its employer is in `okCompanies` and its key
+ * is absent from `liveKeys`. That flag is sticky and it is silent: the role simply stops being
+ * offered. So everything about which employers may expire, and against what, is decided here.
+ *
+ * ## What went wrong
+ *
+ * The rule was `r.ok && !r.truncated && !r.skipped`. An INCREMENTAL read satisfies all three and
+ * returns a delta, not a board. On 2026-08-20T01:42:11.141Z Meta read incrementally, found
+ * nothing had changed overnight, returned `ok:true, count:0, incremental:true`, and 106 live
+ * requisitions were closed in one batch (meta 89, rivian 6, servicenow 4, lamresearch 3,
+ * microsoft 2, synopsys 2). The coach opened three of the Meta ones by hand on 2026-08-26 and
+ * every one was still posted.
+ *
+ * ## The two rungs of authority
+ *
+ *   1. **Read in full** (`readInFullResult`): the fetch IS the board, so absence is closure.
+ *      One shared definition with mergeCensus, which had the incremental clause all along.
+ *   2. **States its own board**: an incremental adapter that enumerated a complete sitemap knows
+ *      every URL the employer publishes even on a run where it fetched almost none of them. It
+ *      reports `board_urls` and `board_complete`, and that is enough to expire precisely.
+ *
+ * Rung 2 is what stops rung 1 being a leak. Rung 3 is incremental on every run once it has
+ * converged, so without it those employers could never close a requisition again and the ledger
+ * would fill with roles that were taken down months ago.
+ *
+ * A ledger entry that cannot be resolved to a board address is kept LIVE, never closed: the same
+ * asymmetry the slug prefilter uses, where unknown is never read as "no".
+ *
+ * @param {object[]} results this run's per-employer fetch results
+ * @param {object}   seen    the sightings ledger
+ */
+export function expiryInputs({ results = [], seen = {} } = {}) {
+  const okCompanies = new Set(results.filter(readInFullResult).map(r => r.company));
+  // Every key the feeds returned this run, BEFORE the title prefilter and the geo gate.
+  // Expiry is judged against this, so "closed" means the employer took the req down, not that
+  // it stopped matching her tracks or moved out of the commute box.
+  const liveKeys = new Set(
+    results.filter(readInFullResult).flatMap(r => (r.jobs ?? []).map(j => jobKey(j)))
+  );
+
+  let boardExpired = 0;
+  for (const r of results) {
+    if (readInFullResult(r)) continue;
+    if (!r.ok || !r.board_complete || !Array.isArray(r.board_urls)) continue;
+    const board = new Set(r.board_urls);
+    okCompanies.add(r.company);
+    for (const j of r.jobs ?? []) liveKeys.add(jobKey(j));
+    for (const [k, v] of Object.entries(seen)) {
+      if (v.company_id !== r.company) continue;
+      if (v.closed) continue;
+      const boardUrl = v.source_url ?? v.apply_url;
+      if (!boardUrl || board.has(boardUrl)) liveKeys.add(k);
+      else boardExpired++;
+    }
+  }
+  return { okCompanies, liveKeys, boardExpired };
+}
+
+/**
+ * The corpus this run did not read, carried forward so that a delta is not published as a board.
+ *
+ * ## The defect
+ *
+ * `jobs.json` is rebuilt from THIS RUN'S fetch. For workday, greenhouse, ashby, eightfold and
+ * httpjson that is correct: each re-reads its employer's whole board every run, so absence from
+ * the fetch is closure. For rung 3 it is wrong, and it became wrong silently on 2026-08-20 when
+ * the read log landed. That adapter costs one request per requisition, so it is incremental by
+ * necessity: `selectJobUrls` returns only the URLs whose `lastmod` moved or that we have never
+ * fetched. Its result is a DELTA. Publishing a delta as a corpus means an employer's board
+ * shrinks to whatever it edited last night.
+ *
+ * Measured on the 2026-08-25 sweep, and this is the whole of the `jsonld-zero-published-systemic`
+ * row: eleven employers on that adapter (intuit, servicenow, amd, synopsys, netapp, lamresearch,
+ * kaiser, coursera, rivian, meta, google) hold 1,638 in-box requisitions between them in
+ * `box-inventory.json`, which is cumulative and therefore honest, and published FIVE. Not because
+ * anything scored badly, and not because enrichment failed: because a run that read ten pages
+ * published ten pages and dropped the other 1,628 on the floor.
+ *
+ * The same defect hits any employer whose read merely FAILED. One HTTP 500 from Adobe emptied its
+ * whole section of the digest until the next run. store.mjs has protected `seen.json` from that
+ * since early on; the corpus was never given the same protection.
+ *
+ * ## The rule
+ *
+ * Exactly the rule `mergeCensus` already applies to the census, and `readInFullResult` is now the
+ * single definition both of them share:
+ *
+ *   read in full (ok, not truncated, not skipped, not incremental) → this run's set is the board
+ *   anything else                                                  → last run's rows are held
+ *
+ * ## Why this is not just carrying stale rows forever
+ *
+ * Three things retire a held row, and between them they are strictly more precise than deleting
+ * the whole board every run:
+ *
+ *   1. The employer is eventually read in full, and the row is simply not re-held.
+ *   2. The row is closed in `seen.json` by the ordinary expiry path.
+ *   3. **The employer states its own board and the row is not on it.** An adapter that enumerates
+ *      a sitemap knows every URL the employer currently publishes even on a run where it fetches
+ *      almost none of them, so it reports `board_urls`. A held row whose page is gone from that
+ *      list is dropped here and then closed by expiry. `board_complete` guards it: an enumeration
+ *      that could have missed a child sitemap authorises nothing.
+ *
+ * Held rows are re-scored by the normal path, so freshness decays honestly and a profile change
+ * reaches them. They carry `held_from` so nothing downstream mistakes an accumulated corpus for
+ * a freshly read one, exactly as `carried_from` does in the census.
+ *
+ * @param {object[]} previousJobs  last run's `jobs.json` rows
+ * @param {object[]} results       this run's per-employer fetch results
+ * @param {Set<string>} fetchedKeys job keys this run actually produced
+ * @param {object} seen            the sightings ledger, for the closed check
+ */
+/**
+ * Rows a liveness check has PROVEN are no longer open, removed before anything is built from them.
+ *
+ * The coach clicked a Rivian link off her list on 2026-08-27 and got a 404. That requisition was in
+ * the corpus, on her list, and dead, and the reason is that nothing had fetched it since the day
+ * it was first read: its URL was still in Rivian's sitemap, so `skipped_known` excluded it from
+ * every later run, and `heldCorpus` retires a row only when it leaves the board, when its
+ * employer is read in full, or at 45 days. It satisfied none of those at 26 days old.
+ *
+ * `verify-live.mjs` fetches requisitions on a runner and records what they answered. This is
+ * where that evidence acts on the corpus, and it is deliberately at the gate rather than at
+ * publication: jobs.json is what the digest, the census, the shortlist and the audit report are
+ * all built from, so a dead row removed here is removed from every one of them at once.
+ *
+ * `unknown` is not dead and is never dropped. A bot wall or a timeout says nothing about whether
+ * the job is open, and treating it as a no would quietly empty her corpus the first time an
+ * employer added Cloudflare.
+ */
+/**
+ * The committed liveness evidence, or an empty set on the first run.
+ *
+ * Absent evidence must never look like evidence of death, so the empty shape is `{checks:{}}` and
+ * dropDeadRows short-circuits on it. Read from DATA_DIR rather than a hard-coded path so a
+ * fixture run against YOUWORK_DATA_DIR reads its own copy, like every other data file here.
+ */
+export async function loadLiveness(dir = DATA_DIR) {
+  try {
+    const l = await loadData('liveness', { dir: dir });
+    return { generated_at: l.generated_at ?? null, checks: l.checks ?? {} };
+  } catch {
+    return { generated_at: null, checks: {} };
+  }
+}
+
+export function dropDeadRows(rows, liveness, { keyOf = null } = {}) {
+  const checks = liveness?.checks ?? {};
+  if (!Object.keys(checks).length) return { kept: rows, dropped: [], by_company: {} };
+  const kept = [];
+  const dropped = [];
+  const by_company = {};
+  for (const row of rows) {
+    const key = keyOf ? keyOf(row) : row.key;
+    const e = key ? checks[key] : null;
+    if (e && (e.state === 'gone' || e.state === 'closed')) {
+      dropped.push({ key, company_id: row.company_id, title: row.title, state: e.state, reason: e.reason, checked_at: e.checked_at });
+      by_company[row.company_id] = (by_company[row.company_id] ?? 0) + 1;
+      continue;
+    }
+    kept.push(row);
+  }
+  return { kept, dropped, by_company };
+}
+
+export function heldCorpus({
+  previousJobs = [], results = [], fetchedKeys = new Set(), seen = {}, heldFrom = null,
+  nowISO = null, maxHeldDays = 45, freshJobs = [],
+} = {}) {
+  /**
+   * A bound, so holding cannot become hoarding.
+   *
+   * The three retirement paths above are the right ones and they all depend on the employer
+   * eventually answering. An employer that is truncated or failing on EVERY run answers none of
+   * them, and without a ceiling its rows would sit in her corpus for ever, ageing quietly. She
+   * would then be offered a requisition that closed months ago, with a freshness score that says
+   * so and nothing that says why it is still here.
+   *
+   * 45 days is deliberately longer than a normal requisition's life and much shorter than
+   * pruneSeen's 180, because the cost of the two mistakes is not symmetric: dropping a live role
+   * costs her an application, and showing a stale one costs her a click. The count is reported so
+   * a chronically unread employer shows up as an ageing-out number rather than as silence.
+   */
+  const now = nowISO ? Date.parse(nowISO) : NaN;
+  const ageCutoff = Number.isFinite(now) ? now - maxHeldDays * 864e5 : null;
+  const byId = new Map((results ?? []).map(r => [r.company, r]));
+  const boards = new Map();
+  for (const r of results ?? []) {
+    if (r?.board_complete && Array.isArray(r.board_urls)) boards.set(r.company, new Set(r.board_urls));
+  }
+
+  const jobs = [];
+  const stats = {
+    held: 0, off_board: 0, already_closed: 0, no_employer: 0, read_in_full: 0, aged_out: 0, duplicate_keys: 0,
+    superseded: 0,
+    by_company: {},
+  };
+  const offBoardSample = [];
+  // One row per requisition. A duplicate already sitting in the previous corpus (servicenow:JB0075367
+  // was published twice, identically, for weeks) is held forward by this loop for ever unless it is
+  // collapsed here, because nothing downstream compares one held row to another.
+  const heldKeys = new Set();
+
+  for (const row of previousJobs) {
+    if (!row?.key || !row.company_id) continue;
+    if (fetchedKeys.has(row.key)) continue;                 // this run has a fresher copy
+    if (heldKeys.has(row.key)) { stats.duplicate_keys++; continue; }
+    heldKeys.add(row.key);
+    const r = byId.get(row.company_id);
+    if (!r) { stats.no_employer++; continue; }               // employer left the registry
+    if (readInFullResult(r)) { stats.read_in_full++; continue; } // its absence is real
+    if (seen[row.key]?.closed) { stats.already_closed++; continue; }
+
+    // Its last CONFIRMED sighting, not the last time we held it forward. `last_seen` advances on
+    // a held row (it is the most current record we have), so ageing against it would never
+    // expire anything: the row would keep renewing its own lease. `last_held` is set by
+    // recordSightings for exactly this, and its absence means the row was genuinely observed.
+    const entry = seen[row.key];
+    const confirmedAt = entry?.last_confirmed ?? entry?.last_seen ?? entry?.first_seen;
+    if (ageCutoff && confirmedAt && Date.parse(confirmedAt) < ageCutoff) {
+      stats.aged_out++;
+      continue;
+    }
+
+    /**
+     * A requisition the employer RE-ISSUED is not carried forward under its old id.
+     *
+     * Meta re-posted "Product Marketing Manager, Generative AI" a month later under a new id and
+     * retired the old page; this loop kept shipping the old id because Meta is read incrementally
+     * (never `board_complete`, so the board test below cannot run) and the age-out above counts
+     * from the last confirmed read. See lib/supersede.mjs for the narrow rule and the incident.
+     * Counted and sampled, because a row that vanishes silently is a coverage bug.
+     */
+    const twin = replacementFor(row, [...previousJobs, ...freshJobs], {
+      confirmedAt: k => seen[k]?.last_confirmed ?? seen[k]?.last_seen ?? seen[k]?.first_seen,
+    });
+    if (twin) {
+      stats.superseded++;
+      (stats.superseded_sample ??= []).length < 5 && stats.superseded_sample.push(`${row.company_id}: ${row.title} (${row.key} replaced by ${twin.key}, ${twin.gap_days} days later)`);
+      continue;
+    }
+
+    /**
+     * The same requisition held under a second key: iCIMS serves one requisition at any title slug, so a retitle minted a
+     * second address and both rows were carried forward (Sares Regis 6649, 2026-12-11). The row read more recently stays.
+     * See lib/supersede.mjs `sameRequisitionReplacement`. Counted and sampled with the re-issues above.
+     */
+    const sibling = sameRequisitionReplacement(row, [...previousJobs, ...freshJobs], {
+      confirmedAt: k => seen[k]?.last_confirmed ?? seen[k]?.last_seen ?? seen[k]?.first_seen,
+      freshKeys: fetchedKeys,
+    });
+    if (sibling) {
+      stats.superseded++;
+      (stats.superseded_sample ??= []).length < 5 && stats.superseded_sample.push(`${row.company_id}: ${row.title} (${row.key} is the same requisition as ${sibling.key}, read more recently)`);
+      continue;
+    }
+
+    const board = boards.get(row.company_id);
+    if (board) {
+      // The address we READ, which is the one the sitemap lists. `apply_url` is the employer's
+      // own canonical link and is free to differ, so falling back to it without a stored
+      // source_url would be comparing two different address spaces. An entry we cannot resolve
+      // to a board address is HELD, never dropped: we cannot tell, so we do not close it.
+      const boardUrl = row.source_url ?? row.apply_url;
+      if (boardUrl && !board.has(boardUrl)) {
+        stats.off_board++;
+        if (offBoardSample.length < 5) offBoardSample.push(`${row.company_id}: ${row.title}`);
+        continue;
+      }
+    }
+
+    // Back into the shape the pipeline hands to scoring. `ats_id` is recoverable exactly,
+    // because jobKey is `${company_id}:${ats_id}` and company_id cannot contain a colon.
+    // `fit`, `pick_id` and `rescued` are deliberately dropped: every one of them is re-derived
+    // downstream, and carrying a stale score through a rescoring stage is how a corpus starts
+    // disagreeing with itself.
+    // `pulse_added_at` is a statement about ONE pulse and is not carried into a sweep's corpus.
+    const { fit, pick_id, rescued, location, pulse_added_at, ...rest } = row;
+    jobs.push({
+      ...rest,
+      ats_id: row.key.slice(row.company_id.length + 1),
+      location_raw: location,
+      held_from: heldFrom ?? null,
+    });
+    stats.held++;
+    stats.by_company[row.company_id] = (stats.by_company[row.company_id] ?? 0) + 1;
+  }
+
+  if (offBoardSample.length) stats.off_board_sample = offBoardSample;
+  return { jobs, stats };
+}
+
+/* ────────────────────────────────────────────────── workday search vocabulary */
+
+/**
+ * The queries a search-based board is asked for.
+ *
+ * Workday is 28 of the 65 registry employers and it is SEARCHED, not paged, so this
+ * list, and nothing else, decides which of her tracks those employers can ever surface.
+ * Two bugs lived here and both were invisible by construction: a track that is never
+ * queried simply produces no roles, which is indistinguishable from an employer that
+ * has none.
+ *
+ * 1. **Only the first `title_exact` of each track was used.** Six tracks, six queries.
+ *    `eval-analyst`, her highest evidence-backed track, reached 28 employers through
+ *    the single phrase "search quality", so "data annotation", "quality rater",
+ *    "content quality" and "llm evaluation" were never asked for anywhere.
+ *
+ * 2. **`.slice(-2)` on a stopword-led phrase.** "trust and safety" became the literal
+ *    query **"and safety"**. The entire trust-safety track had no usable Workday query
+ *    at all, across every Workday employer, on every run. The live 2026-08-07 run
+ *    returned 3 trust-safety roles out of 136.
+ *
+ * A track may now state its own `search_terms`, the candidate's own words beat anything
+ * derived, and the derivation is only the fallback. The trailing generic terms stay:
+ * they are the net that catches a title the vocabulary has not learned yet.
+ */
+const STOPWORD_LED = /^(?:and|or|the|of|in|for|to|a|an|at|on|with|&)\b/;
+
+/**
+ * Keys that must NOT be copied into health.json's per_company rows.
+ *
+ * Deliberately a DENYLIST. health.json is committed on every run, so the bulky payloads
+ * have to stay out, but everything else is a diagnostic and the cost of losing one
+ * silently has now been paid three times. Anything added here should be big or redundant,
+ * never merely uninteresting: "uninteresting" is the judgement that ate the last three.
+ */
+export const PER_COMPANY_OMIT = new Set([
+  'jobs',        // the corpus itself, megabytes
+  'read_urls',   // superseded by read_pages, which is its length
+  // Every requisition URL the employer's sitemap lists. Meta's is 883 of them, 61KB in one
+  // row, and it took health.json from 110KB to 1.58MB on the first live run that produced it.
+  // It is a per-run input to expiry, not a diagnostic: `urls_known` is its length and
+  // `board_complete` is the only fact about it anyone reads later.
+  'board_urls',
+]);
+
+/**
+ * The four broad nets, and they now run FIRST. Changed 2026-08-24.
+ *
+ * They used to be appended last, which meant that on any employer whose sweep ran out of
+ * budget they were precisely the queries that never executed. Measured on the 2026-08-24 run,
+ * from `health.json`:
+ *
+ *   tiktok  3601 truncated, "budget exhausted before `content`", 5 terms still full at the cap
+ *   apple   1669 truncated, "budget exhausted before `field marketing`", term 25 of 42
+ *   oracle  1896 truncated, exhausted before `global marketing`
+ *
+ * TikTok holds 22 of her 32 trust-safety roles and the highest-scoring in-box role in the whole
+ * corpus (a Policy Manager at 80), and `content` is the broadest trust-safety net we have. It
+ * never ran there. Ahead of it sat `product management`, from her LOWEST-priority track, added
+ * six days earlier with a profile comment admitting its terms were untested against a live
+ * board, reporting 2069 results on its own.
+ *
+ * Ordering broad-to-narrow is the right default independent of that defect: a broad query
+ * returns a superset, so when the budget is cut short the run keeps the most coverage per
+ * request. The narrow per-track terms then add precision with whatever budget remains.
+ *
+ * This changes only the ORDER in which we ask. The SET of terms is identical, and a test pins
+ * that so this can never quietly become a coverage cut.
+ */
+const GENERIC_NETS = ['marketing', 'content', 'quality', 'localization'];
+
+/**
+ * The tracks in the order their terms are ASKED: her stated priority, highest first.
+ *
+ * Changed 2026-10-16 (WP-1-depth). The generic nets already ran first, but the per-track terms
+ * followed `profile.tracks` in ARRAY order, and the array is in the order the tracks were
+ * written, not the order she ranks them. `product-management` (priority 1, co-lead since the
+ * 2026-09-07 coach ruling) is the LAST element, so on every employer whose wall-clock budget
+ * runs out it was the first lane cut. Measured 2026-10-15 from `data/health.json`:
+ *
+ *   apple   "10 of 41 term(s) never queried": the tail ends `product manager, associate product
+ *           manager, product management`
+ *   tiktok  "12 of 41": the same three
+ *   oracle  "24 of 41": `trust and safety`, `content policy`, `taxonomy` and the PM terms
+ *
+ * Sorted by `priority` ascending, with a missing or non-numeric priority last and the array
+ * position as the tiebreak, so a profile that never ranks its tracks behaves exactly as before.
+ * This changes only the ORDER in which we ask; the SET of terms is identical and a test pins it.
+ */
+export function tracksByPriority(tracks) {
+  const rank = t => (Number.isFinite(t?.priority) ? t.priority : Infinity);
+  return (tracks ?? [])
+    .map((track, index) => ({ track, index }))
+    .sort((a, b) => (rank(a.track) - rank(b.track)) || (a.index - b.index) || 0)
+    .map(x => x.track);
+}
+
+/**
+ * The terms, in the order they are asked, and which track(s) each belongs to.
+ *
+ * `termTracks` exists so the budget counter can say "the three terms never queried were
+ * product-management's" instead of "three terms". A term two tracks share is attributed to both,
+ * and a generic net or a registry row's own list belongs to no track.
+ */
+export function searchTermPlan(profile) {
+  const norm = s => String(s).trim().toLowerCase();
+  const raw = [...GENERIC_NETS];
+  const owners = {};
+  const own = (term, trackId) => {
+    const k = norm(term);
+    if (!k) return;
+    const list = (owners[k] ??= []);
+    if (!list.includes(trackId)) list.push(trackId);
+  };
+  for (const track of tracksByPriority(profile.tracks)) {
+    if (Array.isArray(track.search_terms) && track.search_terms.length) {
+      for (const s of track.search_terms) { raw.push(s); own(s, track.id); }
+      continue;
+    }
+    // Fallback: the first few exact titles, shortened to their two trailing words so the
+    // query is broad enough to match real postings, unless shortening would strand a
+    // stopword at the front, in which case the whole phrase is the honest query.
+    for (const phrase of (track.title_exact ?? []).slice(0, 3)) {
+      const short = phrase.split(' ').slice(-2).join(' ');
+      const term = STOPWORD_LED.test(short) ? phrase : short;
+      raw.push(term);
+      own(term, track.id);
+    }
+  }
+  const terms = [...new Set(raw.map(norm).filter(Boolean))];
+  // A generic net is a net even when a track also lists it: it runs in the first four slots
+  // either way, and attributing it to a lane would make a cut net read as a lane loss.
+  const termTracks = {};
+  for (const term of terms) {
+    if (!GENERIC_NETS.includes(term) && owners[term]) termTracks[term] = owners[term];
+  }
+  return { terms, termTracks };
+}
+
+/**
+ * The incremental window for the rung-3 (sitemap) readers: the timestamp of the last run, or null for "read
+ * everything you do not already hold".
+ *
+ * Null on a pulse (a pulse must notice anything the last sweep did not have) and, since 2026-10-25, on the run
+ * that DETECTS a vocabulary change. The read log is discarded on that run so every page is re-read once; the
+ * window must be lifted with it, or a sitemap URL that the old vocabulary dropped on its slug (so it has no
+ * read-log entry) and whose lastmod predates the last run is classified "unchanged" and skipped, and the
+ * widened track still cannot see it. The change is consumed by that run, so the miss is permanent unless the
+ * window is lifted in the same run.
+ */
+/**
+ * A pulse never opens a browser. The pulse workflow does not install Chromium, so a browser row would fail on every pulse and write that failure into
+ * health.json, where the scout's own self-test reads it as a stuck employer nobody investigates and refuses the next daily scout (found on the first
+ * master scout after the rendered reader landed, 2026-10-29). The daily sweep reads these employers; a pulse is additive and skips them, saying so.
+ */
+export function pulseSkipReason(company, pulse) {
+  if (!pulse || company?.ats !== 'rendered' || company.descriptor?.plain) return null;
+  return 'a pulse does not open a browser; the daily sweep reads this employer, and none of its postings were expired';
+}
+
+export function incrementalSince({ pulse = false, vocabChanged = false, previousGeneratedAt = null } = {}) {
+  if (pulse || vocabChanged) return null;
+  return previousGeneratedAt ?? null;
+}
+
+export function searchTermsFor(profile) {
+  return searchTermPlan(profile).terms;
+}
+
+/* ───────────────────────────────────────────────────────────── concurrency */
+
+/** More than this share of the roles skipped by the enrichment budget refuses the write (corpusWriteVerdict, rule C). */
+export const ENRICH_SKIP_REFUSE_SHARE = 0.5;
+/** In-flight detail fetches allowed per employer. */
+export const ENRICH_PER_COMPANY = Number(process.env.ENRICH_PER_COMPANY || 3);
+
+/* ──────────────────────────────────────────────────── enrichment scheduling */
+
+/**
+ * Order the roles that need a detail fetch so no employer's roles run back to back: one from each employer in turn.
+ *
+ * Roles arrive grouped by employer, and the enrichment pool takes them in that order, so one employer with a rate-limited detail route
+ * (Microsoft's Eightfold route answered HTTP 429 and backed off, 2026-10-28) held every worker at once while the five-minute budget ran
+ * out for everybody else: 1,552 of 2,480 roles shipped without a description and the corpus fell from 1,401 to 1,252. Round-robin
+ * keeps the order within each employer.
+ */
+export function interleaveByCompany(jobs) {
+  const queues = new Map();
+  for (const j of jobs) { if (!queues.has(j.company_id)) queues.set(j.company_id, []); queues.get(j.company_id).push(j); }
+  const out = [];
+  for (let more = true; more;) {
+    more = false;
+    for (const q of queues.values()) if (q.length) { out.push(q.shift()); more = more || q.length > 0; }
+  }
+  return out;
+}
+
+/** At most `cap` calls in flight per employer: a detail route answering 429 sees a few requests at a time, not the whole pool. */
+export function makeCompanyLimiter(cap) {
+  const inflight = new Map();
+  const waiters = new Map();
+  return async function run(companyId, fn) {
+    while ((inflight.get(companyId) ?? 0) >= cap) await new Promise(r => { (waiters.get(companyId) ?? waiters.set(companyId, []).get(companyId)).push(r); });
+    inflight.set(companyId, (inflight.get(companyId) ?? 0) + 1);
+    try { return await fn(); } finally {
+      inflight.set(companyId, inflight.get(companyId) - 1);
+      waiters.get(companyId)?.shift()?.();
+    }
+  };
+}
+
+/* ──────────────────────────────────────────────────── the corpus-write floor */
+
+/**
+ * May this run overwrite the committed corpus?
+ *
+ * CLAUDE.md has warned in prose since the repo was built: *"Never run a full `node
+ * engine/scout.mjs` here. With no network it reaches no feed and writes an empty
+ * `jobs.json` over the committed one."* Nothing in the code enforced it, and
+ * `.claude/settings.json` pre-approves `Bash(node engine/scout.mjs:*)` without a prompt, so
+ * the documented landmine was wired to a hair trigger. A warning that depends on somebody
+ * having read a file is not a guard.
+ *
+ * Two rules, and the thresholds are measured rather than chosen:
+ *
+ *  A. **No employer answered.** Unambiguous. A registry of 63 employers does not go silent
+ *     together because the market changed; it goes silent because this process has no
+ *     network. There is no legitimate sweep with zero feeds.
+ *
+ *  B. **The number of answering employers collapsed** against the previous run. Measured
+ *     across the 17 committed runs from 2026-08-17 to 2026-08-18, `companies_ok` ranged 46
+ *     to 51 and never moved by more than one between adjacent runs. Half the previous
+ *     figure is therefore about 25 points below anything ever observed, which is the point:
+ *     it fires on a broken environment and never on a bad day at the boards.
+ *
+ * Deliberately NOT keyed to scored counts. Those move legitimately and hugely with the
+ * profile: adding the product-management track took the apply band from 9 to 37 in one run.
+ * A floor on scoring would block the change it is supposed to be neutral about. Feeds
+ * answering is the fetch-side signal, and it is independent of every scoring decision.
+ *
+ * @returns {{write: boolean, reason: string|null}}
+ */
+export function corpusWriteVerdict({ companiesOk, previousOk = null, enrichSkipped = 0, enrichOf = 0, partial = false, pulse = false, fixtures = false, fixturesOverRealData = false, force = false, committedDataDir = false, onRunner = true, allowSessionWrite = false }) {
+  // A scoped run has already passed its own deliberate gate (--force-partial), and a pulse
+  // reads a subset of the registry by design and exits early when it finds nothing. Neither
+  // is the failure this guards.
+  // Checked FIRST, and not overridable by --force-collapse, because it is about WHERE the run
+  // would write rather than how much it found.
+  //
+  // `--fixtures` reads five canned boards and CLAUDE.md recommends it as one of the two safe
+  // offline forms. It was not safe: it targets the real `data/` unless YOUWORK_DATA_DIR says
+  // otherwise, so it published its 6 fixture roles over the 524-role corpus, closed 70 live
+  // requisitions in the ledger, rewrote all three digests, and verify-data called the result
+  // consistent, because it WAS internally consistent. Reproduced 2026-08-19. Recommending a
+  // command as safe while it can do that is worse than not recommending it.
+  if (fixtures && fixturesOverRealData) {
+    return {
+      write: false,
+      reason: 'a --fixtures run reads canned boards, and this one would publish them over the '
+        + 'real data/ directory. Point it somewhere else with YOUWORK_DATA_DIR=<dir>, or use '
+        + '--dry-run. This is not overridable: there is no case for committing fixture output '
+        + 'as the corpus.',
+    };
+  }
+
+  // A sweep writes the committed corpus on a RUNNER, never from a session (<client folder>/70-link-resolver-plan.md section 5). Until the
+  // environment's network policy is opened to the job-posting hosts this guard is invisible, because a session reaches no feed and the
+  // floor below refuses an empty sweep. The day those hosts are allowed, a session's own sweep would answer, pass every floor, and write
+  // data/ in parallel with the scheduled runners, whose results it would then race (CLAUDE.md section 6). Checked before the partial,
+  // pulse and force exits so none of them is a way around it; `--allow-session-write` is the one explicit, deliberate override.
+  if (committedDataDir && !onRunner && !allowSessionWrite) {
+    return {
+      write: false,
+      reason: 'a sweep writes the committed data/ directory only on a GitHub Actions runner; this process is not one, so a write here would race the scheduled '
+        + 'runners. Use --dry-run to look, point YOUWORK_DATA_DIR at a scratch copy, dispatch scout.yml, or pass --allow-session-write if you mean it.',
+    };
+  }
+
+  if (partial || pulse) return { write: true, reason: null };
+  if (force) return { write: true, reason: null };
+  // A --fixtures run reads a handful of canned boards, so comparing its `companies_ok`
+  // against a real sweep's is apples to oranges: measured, 5 against 51, and the collapse
+  // rule refused a run that was behaving exactly as designed. Rule A below still applies to
+  // it, because a fixtures run that answers for NO employer is broken whatever its source.
+  if (fixtures && companiesOk) return { write: true, reason: null };
+
+  if (!companiesOk) {
+    return {
+      write: false,
+      reason: 'no employer feed answered at all. That is a broken environment, not an empty '
+        + 'market: with no network every feed fails and this run would overwrite the committed '
+        + 'corpus with nothing. If you meant to run offline, use --dry-run or --fixtures.',
+    };
+  }
+  if (Number.isInteger(previousOk) && previousOk > 0 && companiesOk < Math.ceil(previousOk / 2)) {
+    return {
+      write: false,
+      reason: `only ${companiesOk} employer feed(s) answered, against ${previousOk} on the previous `
+        + 'run. Across every committed run the figure has moved by at most one, so a drop of this '
+        + 'size is an outage on our side rather than a change in the market. Pass '
+        + '--force-collapse to write anyway.',
+    };
+  }
+  // C. The enrichment budget ran out for most of the roles. Measured 2026-10-28: 1,552 of 2,480 (63%) shipped with no fetched description,
+  // scored low, and fell under the review bar, so the corpus lost 149 roles it had published that morning, and the committed result then failed
+  // the scout's own delivery gate (every published position carries a description) and blocked the next scout. A thinner corpus is not a
+  // fresher one: keep the last whole one and say why.
+  if (enrichOf > 0 && enrichSkipped / enrichOf > ENRICH_SKIP_REFUSE_SHARE) {
+    return {
+      write: false,
+      reason: `${enrichSkipped} of ${enrichOf} role(s) (${Math.round(100 * enrichSkipped / enrichOf)}%) got no description fetch because the enrichment budget ran out `
+        + `(the limit is ${Math.round(100 * ENRICH_SKIP_REFUSE_SHARE)}%). Publishing them would score them low and drop roles that were published on the last run. `
+        + 'Read health.enrich_budget_spent.slowest for the employer that spent it, or pass --force-collapse to write anyway.',
+    };
+  }
+  return { write: true, reason: null };
+}
+
+/**
+ * Make `target` hold exactly the rows of `next`, in place. A stage may hand back the very array it was given (a pulse passes the rows
+ * straight through the held-corpus stage), and `target.length = 0` on an aliased array would empty both: found by the identity proof on
+ * the first pulse run (0 new requisitions where the base found 5). Copy first, then replace.
+ */
+function replaceInPlace(target, next) {
+  if (next === target) return;
+  const copy = [...next];
+  target.length = 0;
+  target.push(...copy);
+}
+
+async function pool(items, n, worker) {
+  const out = new Array(items.length);
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) {
+      const idx = i++;
+      out[idx] = await worker(items[idx], idx);
+    }
+  }));
+  return out;
+}
+
+/* ─────────────────────────────────────────────────────────────────── main */
+
+/**
+ * THE SWEEP AS NAMED STAGES (plan 94 action 7, <client folder>/94-framework-robustness-plan.md).
+ *
+ * Stages marked EXTRACTED live in lib/sweep-stages.mjs and run through lib/stage.mjs, which records rows in, rows added, rows out and
+ * rows dropped by reason in health.stages and fails loudly when `in + added = out + dropped` does not hold. Sections marked INLINE are
+ * still in main() below, deliberately: each is either a read of shared mutable state across many later steps, a ledger write with a
+ * documented order, or I/O whose extraction would need more than a byte-identity proof can cover this round. Each INLINE row names why.
+ *
+ *  # | section (comment in main)        | status    | in -> out                         | shared state it touches              | where rows leave
+ * ---+----------------------------------+-----------+-----------------------------------+--------------------------------------+------------------------------------
+ *  1 | fetch (listJobs, second pass)    | INLINE    | employers -> raw postings         | health top block, budgetSpent        | none (a failed read is a result, not a drop); I/O and time budgets
+ *  1b| funnel, key collisions, census   | INLINE    | postings -> funnel, census        | funnel, census, health.census        | none; builds the ledgers the stages bump
+ *  2 | title prefilter                  | EXTRACTED | postings -> title survivors       | funnel, census.title_hidden          | title_not_in_any_track
+ *  3 | commute-box gate                 | EXTRACTED | survivors -> gated                | row.geo, funnel                      | out_of_box (ambiguous is kept)
+ *  4 | enrichment                       | EXTRACTED | gated -> gated (mutated)          | rows, breaker, network               | none (a failed detail fetch keeps the old body)
+ *  4b| re-gate                          | EXTRACTED | gated -> gated                    | row.geo, funnel, three headline counters | body_requires_out_of_box_office, remote_body_foreign_or_onsite, location_resolved_out_of_box
+ *  4c| held corpus                      | EXTRACTED | gated -> gated + carried (added)  | funnel.held                          | none (carried rows are `added`)
+ *  5a| liveness drop                    | EXTRACTED | gated -> not proven dead          | none                                 | proven_dead
+ *  5 | sightings and expiry             | INLINE    | gated -> seen ledger              | seen.json (closed is sticky), order matters: before score | none; the only irreversible write, kept in view
+ *  5b| score                            | EXTRACTED | gated -> scored                   | funnel                               | none
+ *  5c| bands (alive, rescue, stretch)   | EXTRACTED | scored -> alive + rescued         | decisions                            | fatal, declined, below_review
+ *  5d| funnel commit and diagnostics    | INLINE    | health.funnel, silent zeros, coverage drops, parse recall | census, previous health  | none; read-only reports over the stages above
+ *  6a| pulse merge                      | EXTRACTED | bands -> merged bands             | pulse_added_at                       | already_in_corpus, rescue_never_rescored_by_a_pulse (carried rows are `added`)
+ *  6c| campaign and pick ids            | INLINE    | merged bands (annotated in place) | pipeline.json read, seen.json pick numbers (minted once) | none
+ *  7 | deep links, read log             | INLINE    | registry -> manual links          | read-log.json                        | none
+ *  8 | payload rows                     | EXTRACTED | merged bands -> jobs.json rows    | none                                 | none (a pulse swaps in the carried row)
+ *  8b| payload, digest, degradation     | INLINE    | rows -> payload, digest, brief    | health.degraded                      | none
+ *  8d| write floor and the atomic write | INLINE    | files -> data/                    | commitAll (all or nothing)           | refuses the whole run, never part of it
+ *
+ * Every health.json key keeps its name, value and position; `stages` is added last. The wrapper runs before any file is written.
+ */
+
+async function main() {
+  const profile = await readJsonFileExact(profilePath(PROFILE_ID));
+  const registry = await loadRegistry();
+
+  let companies = registry.companies;
+  if (ONLY.length) companies = companies.filter(c => ONLY.includes(c.id));
+  // "Selected zero rows" is a failing exit (plan 61 WP-0.6b). `--only=<typo> --force-partial` selected
+  // nothing, published an EMPTY corpus over the real one (840 roles to 0, measured 2026-10-16) and
+  // exited 0. A scoped run that matches no registry row did no work and must say so loudly.
+  if (ONLY.length && !companies.length) {
+    console.error(`--only=${ONLY.join(',')} matched no registry row. Nothing was fetched and nothing was written.`);
+    return 2;
+  }
+
+  /**
+   * A row that has been MERGED into another employer is not fetched.
+   *
+   * HPE acquired Juniper, and `careers.juniper.net` now serves HPE's Workday board. Fetching
+   * both rows would read one board twice and put every requisition in front of her a second
+   * time, under a second employer name, with a second pick code. Deleting the `juniper` row
+   * instead would lose the fact that we deliberately watch that employer, and the next
+   * registry-expansion pass would re-add it as a missing in-box company.
+   *
+   * So the row stays, records where its postings now come from, and is skipped here. Coverage
+   * reports it as `merged` rather than as dark, which is the honest description: the roles ARE
+   * being read, under the acquiring company's name.
+   */
+  const merged = companies.filter(isMergedRow);
+  if (merged.length) {
+    companies = companies.filter(c => !isMergedRow(c));
+    for (const m of merged) {
+      console.error(`▸ ${m.id} is merged into ${m.merged_into}; its postings arrive under that row`);
+    }
+  }
+
+  const feedCompanies = companies.filter(c => c.ats !== 'manual_search');
+  const manualCompanies = companies.filter(c => c.ats === 'manual_search');
+
+  console.error(`▸ ${feedCompanies.length} feed employers, ${manualCompanies.length} deep-link employers`);
+
+  /* 1 ─ fetch */
+  // Workday is searched, not paged. The terms come from the profile's own track
+  // vocabulary so this stays candidate-agnostic, a different profile searches for
+  // different things without touching the adapter.
+  // A track with no title_exact threw here and killed the entire run before a single
+  // feed was read, a profile edit could take the whole search down.
+  const { terms: searchTerms_unique, termTracks: searchTermTracks } = searchTermPlan(profile);
+  console.error(`▸ ${searchTerms_unique.length} search terms for the search-based boards`);
+
+  /* The incremental inputs the jsonld adapter needs.
+   *
+   * Rung 3 costs one request per REQUISITION rather than per page of results, so it is only
+   * affordable incrementally: `since` lets the sitemap's own lastmod tell us what changed, and
+   * `knownUrls` stops us re-fetching a page whose posting we already hold. Loaded before the
+   * fetch rather than with the rest of the ledger in step 5, because the fetch is what needs it.
+   *
+   * A pulse deliberately passes NO `since`: it must notice anything the last sweep did not
+   * already have, and its own additive-only merge is what keeps that cheap. */
+  // Debris from a run that died between a write and its rename. `git add -A data/` in both
+  // writing workflows would otherwise commit a `.tmp` file that looks like a backup, is not
+  // one, and is the same size as the corpus. verify-data.mjs fails on one; this removes it.
+  const swept = await sweepTempFiles();
+  if (swept.length) console.error(`▸ swept ${swept.length} temp file(s) left by a previous run: ${swept.join(', ')}`);
+
+  const seenForFetch = await loadSeen();
+  const previousRun = await loadJobs();
+  // Read before the fetch, because the fetch ORDER depends on who ran out of time last time.
+  const previousHealthForOrder = await loadHealth();
+  // The census is CUMULATIVE for employers we did not read in full. See mergeCensus.
+  const previousInventory = await loadBoxInventory();
+  /**
+   * Everything rung 3 already knows it has read: the gated requisitions from the ledger, AND
+   * the pages it fetched and correctly discarded, from the read log.
+   *
+   * The second half is the whole point, and its absence was the largest single waste in the
+   * pipeline. `seen.json` only ever receives `gated` rows, so a page whose title failed the
+   * prefilter left no trace and was re-fetched on every run for ever. Measured on the
+   * 2026-08-20 corpus: AMD fetched 1,140 requisition pages against 19 ledger entries, Meta 432
+   * against 80, Rivian 390 against 8. At one request per requisition that is most of a rung-3
+   * run spent re-reading yesterday's rejects, and it is the real reason Meta never finishes
+   * inside its 480-second budget. See store.mjs updateReadLog.
+   */
+  const readLog = await loadReadLog();
+  const vocabFingerprint = vocabularyFingerprint(profile);
+  const knownUrls = new Set([
+    ...Object.values(seenForFetch).flatMap(v => [v.source_url, v.apply_url]).filter(Boolean),
+    // A vocabulary change invalidates every decision the log encodes, so the log is not
+    // consulted on the run that discovers one. updateReadLog clears it at the end of the run;
+    // this is the same condition applied at the start, so the re-read happens THIS run rather
+    // than one run late.
+    ...(readLog.profile_fingerprint === vocabFingerprint ? Object.keys(readLog.urls ?? {}) : []),
+  ]);
+  const vocabChanged = Boolean(readLog.profile_fingerprint) && readLog.profile_fingerprint !== vocabFingerprint;
+  if (vocabChanged) {
+    console.error('▸ her track vocabulary changed since the last run, so the rung-3 read log is '
+      + 'discarded and every requisition page is re-read once. Otherwise a widened track could '
+      + 'never see the pages the old vocabulary rejected.');
+  }
+  // Which employers we already hold at least one posting for. See the cold-start note where
+  // this is used: it is what separates "nothing changed" from "we have never looked".
+  const historyByCompany = new Set((previousRun.jobs ?? []).map(j => j.company_id).filter(Boolean));
+
+  /**
+   * Requisitions the CUMULATIVE census already confirms are inside her commute box.
+   *
+   * Handed to rung 3 so a recrawl reads them before it reads anything else. See the sort in
+   * sitemap.mjs for why: Meta publishes 882 requisitions against a 480-second budget, so a
+   * recrawl reads a slice chosen by `lastmod`, and two of them spent that whole budget on
+   * whatever Meta had edited overnight while a February posting the coach had opened by hand sat
+   * in the census, in box, unread.
+   *
+   * Built from box-inventory rather than from jobs.json deliberately: the corpus holds what we
+   * PUBLISHED, and the rows worth recovering are precisely the ones that are in her box and are
+   * not in the corpus.
+   */
+  const priorityUrls = new Set(
+    (previousInventory?.jobs ?? [])
+      .filter(r => r.verdict === 'in_box')
+      .map(r => r.source_url ?? r.apply_url)
+      .filter(Boolean)
+  );
+  if (priorityUrls.size) {
+    console.error(`▸ ${priorityUrls.size} census-confirmed in-box URL(s) will be read before anything else on a rung-3 sweep`);
+  }
+
+  const fetchOpts = {
+    // The run's clock, so an adapter that has to compute a date from a relative phrase
+    // ("Posted 5 Days Ago") uses the same instant as sighting, scoring, naming and
+    // persistence. Every other stage already shares nowISO; the feed adapters did not.
+    nowMs: Date.parse(nowISO),
+    searchTerms: searchTerms_unique,
+    // term -> [track ids], so the budget counter can say WHICH lane an unreached term belonged to
+    termTracks: searchTermTracks,
+    knownUrls,
+    priorityUrls,
+    // Scout's OWN title prefilter, handed to the adapters that have no list call to run it on.
+    // Rung 3 gets a URL and nothing else, so without this the only way to learn a title is to
+    // download the page. Passing the same predicate rather than a second word list means the
+    // slug filter can only ever drop what stage 2 would have dropped a moment later.
+    titlePasses: t => titlePasses(t, profile),
+    // Names the slugs that prefilter drops which still read like an eval-analyst or trust-safety seat.
+    laneWatch: laneWatchFn(profile),
+    trackWatch: trackWatchFn(profile),
+    /**
+     * The commute box as a slug predicate, for the same reason and with the same discipline.
+     *
+     * Returns true to KEEP. It keeps anything the classifier does not POSITIVELY rule out:
+     * `out_of_box` from a recognised place name is the only verdict that drops a URL, so
+     * `ambiguous` and an unrecognised place are both fetched. The gate that matters still runs
+     * later on the real location from the real page; this only declines to spend a request on
+     * Atlanta.
+     *
+     * `inferred` is what keeps that promise intact. classifyLocation now rules a string out when
+     * it names no in-box city AND carries no United States marker, which is right when the
+     * string is the employer's own location field and wrong when it is a URL path segment: a
+     * slug says `/job/narnia/`, and a campus codename we have not learnt is not evidence of a
+     * foreign posting. An inferred verdict is therefore read here as "unknown", never as "no".
+     */
+    placeInBox: placeMayBeInBox,
+    // A vocabulary change lifts the incremental window as well as the read log. The log is discarded on a change
+    // (above) so that "every requisition page is re-read once"; but the window marks any URL whose lastmod is
+    // older than the last run as UNCHANGED, which for a URL the old vocabulary rejected before it was ever
+    // fetched means "never read, and never will be". Measured 2026-10-25: eight Google policy seats admitted by
+    // the lanes round sat in that state after the sweep that detected the change. See incrementalSince.
+    since: incrementalSince({ pulse: PULSE, vocabChanged, previousGeneratedAt: previousRun.generated_at }),
+  };
+  const fetchStarted = Date.now();
+
+  /**
+   * A GLOBAL run budget, and a fetch order that cannot starve the same employers twice.
+   *
+   * There was no global deadline: only per-employer budgets, 180s for Workday and 150s for
+   * rung 3. With 63 employers at a concurrency of 6 the worst case is 63/6 x 180s, about 31
+   * minutes, against a workflow `timeout-minutes: 25`. A run that crosses that line is
+   * CANCELLED, and the commit step never runs, so nothing is written: seen.json does not
+   * advance, jobs.json stays yesterday's, and the digest looks perfectly healthy while being a
+   * day old. That is the worst failure shape this repo has, and it was one slow employer away.
+   *
+   * It also made every cap increase a gamble, which is the practical problem: the honest fix
+   * for a truncated board is to read more of it, and reading more of it is exactly what pushes
+   * a run over the edge.
+   *
+   * So the budget is explicit and it is under the workflow's own timeout. When it is spent, the
+   * employers not yet reached are recorded as SKIPPED with a named reason rather than fetched,
+   * and the run writes everything it has. A skipped employer never has its postings expired,
+   * which is the property that makes stopping early safe.
+   *
+   * The ORDER is what makes it converge rather than merely survive. Employers that were skipped
+   * or truncated on the previous run go first, so the tail the budget cut last time is the head
+   * this time; within that, tier order. Nothing can be starved run after run, and seen.json
+   * amortises the rest.
+   */
+  const RUN_BUDGET_MS = Number(opt('run-budget-ms', String(17 * 60 * 1000)));
+  const wasStarvedLastRun = new Set([
+    ...(previousHealthForOrder.companies_skipped ?? []).map(x => x.company),
+    ...(previousHealthForOrder.truncated ?? []),
+    ...(previousHealthForOrder.failures ?? []).map(x => x.company),
+  ]);
+  const fetchOrder = [...feedCompanies].sort((a, b) => {
+    const starved = (wasStarvedLastRun.has(b.id) ? 1 : 0) - (wasStarvedLastRun.has(a.id) ? 1 : 0);
+    if (starved) return starved;
+    return (a.tier ?? 9) - (b.tier ?? 9);
+  });
+  const starvedFirst = fetchOrder.filter(c => wasStarvedLastRun.has(c.id)).map(c => c.id);
+  if (starvedFirst.length) {
+    console.error(`▸ ${starvedFirst.length} employer(s) starved last run go first: `
+      + `${starvedFirst.slice(0, 8).join(', ')}${starvedFirst.length > 8 ? ' …' : ''}`);
+  }
+  let budgetSpent = false;
+  let secondPass = null;
+
+  const readEmployer = async c => {
+    if (Date.now() - fetchStarted > RUN_BUDGET_MS) {
+      if (!budgetSpent) {
+        budgetSpent = true;
+        console.error(`▸ RUN BUDGET of ${Math.round(RUN_BUDGET_MS / 60000)} minutes spent. `
+          + 'Remaining employers are skipped, not failed, and nothing of theirs is expired. '
+          + 'They go first next run.');
+      }
+      return {
+        ok: true, company: c.id, jobs: [],
+        skipped: `run budget of ${Math.round(RUN_BUDGET_MS / 60000)}min spent before this employer `
+          + 'was reached, it is first in line next run, and none of its postings were expired',
+      };
+    }
+    if (!companyHasInBoxSite(c)) {
+      return { ok: true, company: c.id, jobs: [], skipped: 'no in-box site declared' };
+    }
+    const pulseSkip = pulseSkipReason(c, PULSE);
+    if (pulseSkip) return { ok: true, company: c.id, jobs: [], skipped: pulseSkip };
+    /**
+     * Whether we hold ANY posting for this employer already.
+     *
+     * Per employer, not global. `knownUrls` is a single set across the whole corpus, so it
+     * cannot answer "have we ever read Cisco". An adapter that filters incrementally needs
+     * that answer or a new employer's entire board reads as unchanged on its first run and
+     * it publishes zero permanently.
+     */
+    // A recrawled employer is read as if we had never seen it: no `lastmod` window (that is
+    // what hasHistory:false means to selectJobUrls) and no read-log memory of its pages.
+    const recrawl = RECRAWL.has(c.id);
+    const r = await listJobs(c, {
+      ...fetchOpts,
+      hasHistory: recrawl ? false : historyByCompany.has(c.id),
+      ...(recrawl ? { knownUrls: new Set() } : {}),
+    });
+    const mark = r.ok ? (r.truncated ? '~' : '✓') : '✗';
+    // Say WHICH kind of partial read this was. "TRUNCATED" alone sent the last session
+    // hunting for a failed page at thirteen employers when twelve of them had simply
+    // hit the offset cap, which is a different fix.
+    const why = r.truncated ? ` (TRUNCATED, ${r.truncated_reason ?? 'cause not recorded'})` : '';
+    console.error(`  ${mark} ${c.id.padEnd(22)} ${r.ok ? `${r.jobs.length} postings${why}` : r.error} ${r.ms ? `(${r.ms}ms)` : ''}`);
+    if (!r.ok && r.failure_probe) console.error(`      not JSON: ${r.failure_probe.content_type ?? 'no content-type'}, ${r.failure_probe.body_chars} chars, begins "${r.failure_probe.body_head}"`);
+    return r;
+  };
+  let results = await pool(fetchOrder, CONCURRENCY, readEmployer);
+  /**
+   * SECOND PASS for an outage at one host (plan 93 phase 8). The 2026-11-14 pulse lost 87 Workday employers to one HTTP 521 at Workday's
+   * edge: each had already retried three times in a few seconds, and nothing was seen for them until the next run. When several employers
+   * fail with the same 5xx, the host is down, not the employers: wait, then ask each of them ONCE more. One extra attempt per employer, a
+   * long wait, a small pool and a hard cap, so a host that stays down is asked a bounded number of times and never hammered. The pass is
+   * counted in `health.second_pass` (tried, recovered, still_failing) so a recovery is a number and not a feeling.
+   */
+  {
+    const edge = r => !r.ok && !r.skipped && r.transient && /HTTP 5\d\d/.test(String(r.error));
+    const failed = results.filter(edge);
+    const minWide = Number(opt('second-pass-min', '5'));
+    const elapsed = Date.now() - fetchStarted;
+    if (failed.length >= minWide && elapsed < RUN_BUDGET_MS * 0.6) {
+      const waitMs = Number(opt('second-pass-wait-ms', '90000'));
+      console.error(`▸ second pass: ${failed.length} employer(s) failed with a 5xx; waiting ${Math.round(waitMs / 1000)}s, then one more attempt each`);
+      await new Promise(r => setTimeout(r, waitMs));
+      const byId = new Map(feedCompanies.map(c => [c.id, c]));
+      const redo = await pool(failed.slice(0, 150).map(r => byId.get(r.company)).filter(Boolean), Math.min(3, CONCURRENCY), readEmployer);
+      const redoBy = new Map(redo.map(r => [r.company, r]));
+      results = results.map(r => (redoBy.has(r.company) ? redoBy.get(r.company) : r));
+      secondPass = { tried: redo.length, recovered: redo.filter(r => r.ok).length, still_failing: redo.filter(r => !r.ok).length, wait_ms: waitMs };
+      console.error(`▸ second pass: ${secondPass.recovered} of ${secondPass.tried} recovered`);
+    }
+  }
+  // A rendered row may have started the one shared Chromium; close it so the process can exit (lib/render-board.mjs).
+  await closeRenderer().catch(() => {});
+
+  // Three states, not two. A skipped employer is not a healthy one, and an employer that
+  // answered with zero postings is the signature of a board token that resolves but is
+  // wrong, previously indistinguishable from a company that genuinely has no openings.
+  const health = {
+    generated_at: nowISO,
+    ...(BOX_MODE !== 'normal' ? { box: BOX_MODE } : {}),
+    /**
+     * WHICH CODE AND WHICH CONFIG PRODUCED THIS RUN. Recorded because reading it wrong cost real
+     * time on 2026-08-19.
+     *
+     * A runner resolves `ref: github.ref_name` to the branch tip when the job STARTS, then rebases
+     * its own data commit onto whatever the tip has become before pushing. So the commit a scout
+     * run LANDS ON can be several commits ahead of the one it actually read, and the tree beside
+     * health.json is not the tree that produced it. Twice in one session I read a run's numbers
+     * against a registry it had never seen and drew the wrong conclusion about whether a facet had
+     * been applied: nvidia reported unscoped while the registry sitting next to the file had its
+     * facet configured, and the honest answer was that the run predated the change.
+     *
+     * `git rev-parse HEAD` in the checkout answers it exactly. Best-effort: a missing SHA is
+     * recorded as null rather than failing a run over provenance.
+     */
+    ...(await (async () => {
+      try {
+        const { execFile } = await import('node:child_process');
+        const sha = await new Promise((res) => {
+          execFile('git', ['rev-parse', 'HEAD'], { cwd: join(HERE, '..') },
+            (err, out) => res(err ? null : String(out).trim()));
+        });
+        return { produced_by_commit: sha };
+      } catch { return { produced_by_commit: null }; }
+    })()),
+    companies_total: feedCompanies.length,
+    companies_ok: results.filter(r => r.ok && !r.skipped).length,
+    /**
+     * Employers we gave up on, counted BESIDE the ratio rather than folded into it.
+     *
+     * `companies_total` is feedCompanies, so converting a dark employer to `manual_search`
+     * removes it from the denominator and the headline ratio RISES. Measured 2026-08-21 across
+     * one branch that closed six employers as terminal: 52/62 (83.9%) became 53/57 (93.0%), and
+     * a real part of that nine points is employers leaving rather than answering.
+     *
+     * Giving up on an employer must never improve a coverage number. scout.mjs:1595 uses the
+     * ratio for its `degraded` warning and the session-start hook prints it, so without this a
+     * future session reads 93% and concludes coverage improved. A counter on both sides of the
+     * gate, per the house rule.
+     */
+    companies_terminal: registry.companies.filter(c => c.terminal).length,
+    ...(secondPass ? { second_pass: secondPass } : {}),
+    // ONE outage at a host is one line here, not N employer failures (plan 94 action 1). Judged after the second pass, so it names
+    // only what is STILL failing. Held rows are the protection: a failed employer expires nothing (okCompanies) and keeps its rows.
+    ...(() => { const o = classifyOutages(results); return o.detected ? { outage: o } : {}; })(),
+    // The remote box reads only whole-board employers; who it could not read is named so a table can say so.
+    ...(BOX_MODE === 'remote' ? { remote_unread: registry.remote_unread ?? [], remote_counts: registry.remote_counts ?? null } : {}),
+    companies_skipped: results.filter(r => r.skipped).map(r => ({ company: r.company, reason: r.skipped })),
+    companies_empty: results.filter(r => r.ok && !r.skipped && !(r.jobs ?? []).length).map(r => r.company),
+    failures: results.filter(r => !r.ok).map(r => ({
+      company: r.company,
+      error: r.error,
+      transient: !!r.transient,
+      ...(r.failure_probe ? { failure_probe: r.failure_probe } : {}),
+      confidence: feedCompanies.find(c => c.id === r.company)?.confidence,
+    })),
+    truncated: results.filter(r => r.truncated).map(r => r.company),
+    // The DIAGNOSIS, not just the list. Committed every run, so the next session works
+    // from what happened instead of re-deriving it from thirteen company names.
+    truncated_detail: results.filter(r => r.truncated).map(r => ({
+      company: r.company, count: r.jobs?.length ?? 0, reason: r.truncated_reason ?? null,
+    })),
+    per_company: results.map(r => ({
+      /**
+       * SPREAD, then override. This was a fixed field list and it has now eaten THREE
+       * diagnostics, each one discovered only after somebody tried to read it:
+       * `read_urls` (in feeds.mjs listJobs), `location_facet_available`, and on 2026-08-24
+       * `location_facet_drift`, which feeds.mjs has been computing and which reached
+       * health.json for zero of 63 employers.
+       *
+       * The last one was the most expensive, because two ledger rows CLOSED employers
+       * (hpe, broadcom) citing "location_facet_drift absent" as evidence the scope was
+       * complete. That absence was guaranteed by this allowlist whether the scope was
+       * complete or not, so the check could only ever have passed. A guard that cannot
+       * fail is not a guard.
+       *
+       * The ledger row `feeds-allowlist` prescribed exactly this fix and named the
+       * precedent: probe.mjs already spreads and overrides for descriptors, for this
+       * stated reason. A denylist is the right shape here because the things that must
+       * NOT be copied are few, known, and bulky, while the diagnostics are many and keep
+       * being added. A new diagnostic now reaches health.json by default; the failure
+       * mode flips from silent loss to visible growth.
+       */
+      ...Object.fromEntries(Object.entries(r).filter(([k]) => !PER_COMPANY_OMIT.has(k))),
+      company: r.company, ok: r.ok, count: r.jobs?.length ?? 0,
+      // The length of the omitted board_urls, so the row still says how much of the employer's
+      // board this run saw even though the list itself is too big to commit.
+      board_urls_count: Array.isArray(r.board_urls) ? r.board_urls.length : null,
+      // `ms` has always been measured by listJobs and thrown away here. Nothing recorded
+      // how long a feed took, so there was no way to tell an employer that is merely slow
+      // from one that is timing out, and no way to see the cost of a change to the search.
+      // Raising Workday's search terms 9 -> 36 and its depth cap 100 -> 200 makes that the
+      // question to be able to answer after the next run rather than guess at.
+      ms: r.ms ?? null,
+      truncated: !!r.truncated, truncated_reason: r.truncated_reason ?? null,
+      skipped: r.skipped ?? null, error: r.error ?? null,
+      location_scoped: r.location_scoped ?? null,
+      facet_check: r.facet_check ?? null,
+      facet_granularity: r.facet_granularity ?? null,
+      /**
+       * The facet this tenant offers, when it has none configured, FORWARDED, not dropped.
+       *
+       * `feeds.mjs` reads Workday's own facet catalogue out of a response we already fetch and
+       * `listJobs` forwards it, but this map was a fixed field list that did not copy it, so the
+       * discovery died at the last inch: `location_facet_available` was present for zero of 63
+       * employers in health.json while nine Workday boards truncated for want of exactly it. The
+       * ledger's own next action ("read health.json after the next run") could never be satisfied.
+       * A discovery nobody can read is not a discovery.
+       */
+      location_facet_available: r.location_facet_available ?? null,
+      location_facet_none: r.location_facet_none ?? null,
+      // What the board said it holds, beside what we read from it.
+      board_reported: r.board_reported ?? null,
+      /**
+       * Rows the mapping read and that we refused to publish because their apply link did not
+       * resolve. Zero on every employer today, and the point is that it will not stay zero
+       * silently: an apply_url_template depends on a row field the descriptor's `map` never
+       * declares, so the day the employer renames that field every one of its rows becomes
+       * unpublishable at once. Dropping them is right (a fabricated ATS URL is
+       * indistinguishable from a real one until she clicks it) and dropping them quietly is
+       * not, which is what this counter is for.
+       */
+      unlinkable: r.unlinkable ?? null,
+      unlinkable_reason: r.unlinkable_reason ?? null,
+      /**
+       * Was this an INCREMENTAL read? census.mjs cannot tell a converged employer from a broken
+       * one without it, and it reported five healthy boards as `no route: the feed answered with
+       * nothing` on 2026-08-20 for exactly that reason.
+       *
+       * This is the SECOND allowlist to eat a field in one day (feeds.mjs listJobs was the
+       * first, and it ate read_urls). Both are filed as one ledger row, feeds-allowlist: the fix
+       * is to spread and override rather than enumerate, which is what probe.mjs already does
+       * for descriptors and for this exact stated reason.
+       */
+      incremental: r.incremental ?? null,
+      read_pages: (r.read_urls ?? []).length || null,
+      /**
+       * Search terms this employer's sweep never asked, as a COUNT, with the full accounting
+       * (`term_accounting`: planned, queried, unreached by track, per-term cost, the budget
+       * applied) riding in through the spread above. `null` means the employer's adapter does not
+       * sweep by search term, which is not the same statement as 0 and must not read as one.
+       */
+      unreached_terms: r.term_accounting ? r.term_accounting.unreached : null,
+    })),
+    // Employers whose location facet was sent and silently ignored. This is its own
+    // category because the fallback keeps the data correct while the CONFIG stays wrong, 
+    // the run looks healthy and will keep paying full price until someone re-discovers
+    // the facet parameter for that tenant.
+    facets_ignored: results
+      .filter(r => r.facet_check?.verdict === 'ignored')
+      .map(r => ({ company: r.company, ...r.facet_check })),
+    /**
+     * FAILED CALLBACKS, ROUTED TO AN INVESTIGATION. The coach's standing instruction,
+     * 2026-08-15: *"any call back failed is flagged, followed by an investigation and
+     * resolution for proper interface all times."*
+     *
+     * A failure that is only logged is a failure nobody acts on. Every employer whose fetch
+     * did not succeed is listed here with what we know and what should happen next, and the
+     * probe workflow reads this list so the follow-up is automatic rather than remembered.
+     *
+     * The `action` is the whole point: "HTTP 422" is a log line, "the Workday site path is
+     * wrong, run discover --repair" is an instruction.
+     */
+    needs_investigation: results.filter(r => !r.ok).map(r => {
+      const c = feedCompanies.find(x => x.id === r.company) ?? {};
+      const status = Number(r.status ?? 0);
+      let cause, action;
+      if (r.token_health) {
+        cause = `page token ${r.token_health.state}`;
+        action = r.token_health.mitigation ?? 'run probe.mjs for this employer';
+      } else if (r.robots?.verdict === 'disallowed') {
+        cause = 'robots.txt declines automated access';
+        action = 'none, this employer stays a manual link by design, not a defect';
+      } else if (c.ats === 'workday' && (status === 422 || status === 401)) {
+        cause = 'Workday site path is wrong (422) or the site is internal (401)';
+        action = 'Actions -> repair, which probes the site segment and opens a PR';
+      } else if (/board not found/.test(r.error ?? '')) {
+        cause = 'the board token does not resolve';
+        action = 'Actions -> repair, which re-fingerprints the ATS from the careers page';
+      } else if (c.ats === 'httpjson' || c.ats === 'jsonld') {
+        cause = 'a verified descriptor stopped working, the shape drifted or the route moved';
+        action = 'Actions -> probe, which re-verifies live descriptors and re-investigates';
+      } else if (r.transient) {
+        cause = 'transient (rate limit or 5xx)';
+        action = 'none yet, recheck next run before spending a probe on it';
+      } else {
+        cause = r.error ?? 'unclassified failure';
+        action = 'Actions -> probe for an investigation of this employer';
+      }
+      return { company: r.company, ats: c.ats ?? null, tier: c.tier ?? null, error: r.error ?? null, status: status || null, cause, action };
+    }),
+    // Wall clock for the whole fetch phase, so a slow run is a number rather than a feeling.
+    fetch_ms: Date.now() - fetchStarted,
+  };
+
+  if (HEALTH_ONLY) {
+    console.log(JSON.stringify(health, null, 2));
+    if (!DRY) await saveHealth(health);
+    return;
+  }
+
+  const all = results.flatMap(r => r.jobs ?? []);
+  health.jobs_fetched = all.length;
+
+  /* 1b ─ per-employer funnel accounting.
+   *
+   * Every employer we ATTEMPTED gets a row, including the ones that failed or were skipped,
+   * so a zero is always attributable. A dark employer with no row at all was previously
+   * indistinguishable in the funnel from one that answered and had nothing. */
+  const funnel = newFunnel();
+  const stages = createStageRecorder();
+  for (const c of feedCompanies) funnel.ensure(c.id);
+  for (const j of all) funnel.bump(j.company_id, 'fetched');
+
+  /* 1c ─ THE BOX CENSUS: the commute box, applied to everything fetched. See buildBoxCensus. */
+  //
+  // The employers whose read was location-scoped AND whose facet locationFilterHeld graded as
+  // held. Both halves are required before an unresolved location may be read as in-box on the
+  // strength of the scoping; see buildBoxCensus.
+  const scopedHeld = scopedHeldSet(results);
+  const { census, inventory: boxInventory, inferred_out: inferredOut } = buildBoxCensus(all, { scopedHeld });
+  health.inferred_out = inferredOut;
+
+  /**
+   * COLLIDING IDENTITIES: two requisitions minted with the same key.
+   *
+   * Found by asking a census question of the inventory rather than by reading code: is any unit
+   * counted twice? Six Intel requisitions arrived as `intel:Spotlight Job`, because the Workday
+   * adapter read `bulletFields[0]` as an id and that slot held a badge.
+   *
+   * The miscount is the least of it. `seen.json` is keyed by the same jobKey, so those six shared
+   * one ledger entry and their first_seen, closed detection and repost matching were all
+   * last-writer-wins; and because the curated view dedupes by key, five of the six never reached
+   * her at all. The extractor is fixed, and this is the standing guard, because an id that
+   * collides is invisible everywhere else by construction: every stage downstream sees one row
+   * and reports success.
+   */
+  const keyCounts = new Map();
+  for (const j of all) {
+    const k = jobKey(j);
+    keyCounts.set(k, (keyCounts.get(k) ?? 0) + 1);
+  }
+  const collisions = [...keyCounts.entries()].filter(([, n]) => n > 1);
+  health.key_collisions = collisions.map(([key, count]) => ({
+    key, count,
+    sample_titles: all.filter(j => jobKey(j) === key).slice(0, 4).map(j => j.title),
+    note: 'these distinct requisitions were minted with ONE key, so seen.json holds one entry for '
+      + 'all of them and the curated view shows one of them. The adapter for this employer is '
+      + 'reading an id from a field that is not unique.',
+  }));
+  for (const c of health.key_collisions) {
+    console.error(`▸ KEY COLLISION: ${c.count} requisitions share the key "${c.key}", `
+      + `${c.count - 1} of them are invisible downstream. Saw: ${c.sample_titles.slice(0, 2).join(' | ')}`);
+  }
+  health.census = census;
+
+  /* 2 ─ title prefilter (named stage, lib/sweep-stages.mjs titleFilterStage). It discards ~94% of everything fetched, so its
+     drop count is recorded by the stage wrapper in health.stages as well as in the title_filtered_* fields below. */
+  const titleStage = stages.run('title_filter', titleFilterStage, all, {
+    profile, explainTitle, languageAdmits, jobKey, funnel, census, markTitleHidden, testFixtureTitle: TEST_FIXTURE_TITLE,
+  });
+  const titled = titleStage.rows;
+  Object.assign(health, titleStage.health);
+
+  /* 3 ─ commute-box gate (named stage, lib/sweep-stages.mjs locationGateStage) */
+  const locStage = stages.run('location_gate', locationGateStage, titled, { funnel, classifyLocation, VERDICT });
+  const gated = locStage.rows;
+  const { inBox, outBox, ambig } = locStage.counts;
+  Object.assign(health, locStage.health);
+  console.error(`▸ ${all.length} postings → ${titled.length} title-relevant → ${inBox} in box, ${ambig} unclear, ${outBox} out`);
+
+  /* 4 ─ enrich only survivors */
+  /**
+   * Bounded, for the same reason the fetch is.
+   *
+   * Enrichment is one request per surviving role, and the surviving set grows with every
+   * coverage win this campaign lands. It had no budget at all, so the same cancellation that
+   * the run budget now prevents at the fetch could simply happen here instead, one stage later,
+   * with exactly the same consequence: the job is killed at 25 minutes and nothing is written.
+   *
+   * Stopping early here is cheap in a way stopping the fetch is not. A role that misses
+   * enrichment still ships; it just carries the list endpoint's own summary rather than the
+   * full description, so it scores on less. Losing a description is a worse score for one role.
+   * Losing the run is a stale digest for everybody.
+   */
+  const byId = Object.fromEntries(feedCompanies.map(c => [c.id, c]));
+  const enrichRun = await stages.runAsync('enrich', enrichStage, gated, {
+    byId, previousRun, PULSE, CONCURRENCY, ENRICH_PER_COMPANY,
+    ENRICH_BUDGET_MS: Number(opt('enrich-budget-ms', String(5 * 60 * 1000))),
+    ENRICH_RETRY_BUDGET_MS: Number(opt('enrich-retry-budget-ms', String(2 * 60 * 1000))),
+    enrichJob, jobKey, pool, interleaveByCompany, makeCompanyLimiter, noteEnrichTiming, slowestEnrichers,
+    bodyCoverageByCompany, enrichFailuresByCompany, createEnrichBreaker, carryHeldBodies,
+  });
+  Object.assign(health, enrichRun.health);
+
+  /* 4b ─ RE-GATE. Enrichment can resolve a location the list endpoint hid behind
+     "2 locations". Skipping this put a Fort Collins req and a London req at the top
+     of the shortlist, outranking every confirmed in-box role. An unresolved location
+     that turns out to be Colorado must leave, not sit near the top. */
+  const regateRun = stages.run('regate', regateStage, gated, {
+    funnel, BOX_MODE, VERDICT, classifyLocation, mandatoryOfficeOutOfBox, settleRemoteCountry,
+  });
+  Object.assign(health, regateRun.health);
+  health.ambiguous += regateRun.adjust.ambiguous;
+  health.in_box += regateRun.adjust.in_box;
+  health.out_of_box += regateRun.adjust.out_of_box;
+  replaceInPlace(gated, regateRun.rows);
+
+  /* 4c ─ hold the corpus this run did not read.
+   *
+   * A pulse is excluded because it already carries the whole previous corpus verbatim in its
+   * own additive merge at step 6a, and holding on top of that would double every row.
+   * See heldCorpus for why this exists at all. */
+  const heldRun = stages.run('held_corpus', heldCorpusStage, gated, {
+    PULSE, heldCorpus, previousRun, results, seenForFetch, nowISO, jobKey, funnel,
+  });
+  Object.assign(health, heldRun.health);
+  replaceInPlace(gated, heldRun.rows);
+
+  /* 4d ─ the shared feed (lib/feed.mjs). Only the public sweep asks for it (--emit-feed): every posting held now, in the raw
+     shape, plus whether each employer was read in full, so a client's own search can score it privately. Written beside the
+     corpus, never in place of it. */
+  if (flag('emit-feed') && !DRY) {
+    const doc = buildFeed({
+      rows: gated, results, readInFull: readInFullResult, generatedAt: nowISO, registry: registry.companies,
+      producedBy: process.env.GITHUB_SHA ?? null, region: profile.feed_region ?? profile.id ?? null,
+    });
+    await mkdir(join(DATA_DIR, 'feed'), { recursive: true });
+    await writeFileAtomic(join(DATA_DIR, 'feed', FEED_FILE), encodeFeed(doc));
+    health.feed = doc.counts;
+    console.error(`▸ feed: ${doc.counts.rows} postings, ${doc.counts.employers} employers ${JSON.stringify(doc.counts.by_state)}`);
+  }
+
+  /* 5 ─ score */
+  const seen = seenForFetch;
+  const previous = previousRun;
+  const previousKeys = new Set((previous.jobs ?? []).map(j => j.key));
+
+  // Sightings must be recorded BEFORE scoring: freshness reads first_seen, and on a
+  // cold start that value does not exist until recordSightings writes it. Scoring first
+  // made every job on run one look ageless.
+  // Only companies we actually read END TO END may expire their own requisitions.
+  //
+  // `r.ok` alone was wrong twice over. A TRUNCATED fetch is ok-but-partial, so every req
+  // past the point of failure looked absent and was marked closed. And a company skipped
+  // for having no in-box site returns ok with zero jobs, which expired its entire history
+  // the first time it was skipped. Closing a live req is unrecoverable from the digest's
+  // point of view: it simply stops being offered.
+  //
+  // And a THIRD thing it got wrong, which cost the most: an INCREMENTAL read is ok, complete
+  // and not skipped, and returns a delta. `r.ok && !r.truncated && !r.skipped` admitted it, so
+  // an employer that had simply not edited its board overnight expired everything it had. At
+  // 2026-08-20T01:42:11.141Z that closed 106 live requisitions in one batch, 89 of them Meta's,
+  // and the coach opened three of those by hand six days later. `readInFullResult` is now the one
+  // definition of "this board answered whole", shared with mergeCensus, which had it right.
+  /**
+   * Anything a fetch has PROVEN dead leaves the corpus here, before the ledger, the score, the
+   * digest, the census or the audit report is built from it. See dropDeadRows.
+   *
+   * This wiring was written on 2026-08-27, LOST in the master merge an hour later, and restored
+   * when the digest change tripped over the missing binding. `dropDeadRows` sat exported, tested
+   * and green, and called by nothing: a test proving a function works while production never
+   * runs it is the exact failure gate 5 is about, and a merge is how it got there. There is now
+   * a gate check that every exported guard in this file has a caller.
+   */
+  const liveness = await loadLiveness();
+  const liveRun = stages.run('liveness_drop', livenessDropStage, gated, { liveness, dropDeadRows, jobKey });
+  Object.assign(health, liveRun.health);
+  replaceInPlace(gated, liveRun.rows);
+
+  const { okCompanies, liveKeys, boardExpired } = expiryInputs({ results, seen });
+  if (boardExpired) {
+    console.error(`▸ ${boardExpired} ledger entr(ies) are gone from their employer's own sitemap `
+      + 'and will be closed against it, rather than against an incremental delta');
+  }
+  health.board_expiry_candidates = boardExpired;
+  // A pulse never expires anything. `okCompanies` is the sole input that authorises closing
+  // a requisition, so handing recordSightings an empty set is the enforcement, not a
+  // convention someone has to remember. See the PULSE comment at the top of this file.
+  const seenStats = recordSightings(seen, gated, nowISO, PULSE ? new Set() : okCompanies, liveKeys);
+
+  const scoreRun = stages.run('score', scoreStage, gated, { profile, byId, seen, nowISO, scoreJob, jobKey, funnel });
+  const scored = scoreRun.rows;
+  Object.assign(health, scoreRun.health);
+
+  // Her own verdicts. The digest promises "say `no` to any and the next batch gets
+  // sharper"; nothing read or wrote this ledger, so the promise was empty. A role she
+  // has explicitly declined does not come back, that is what the sentence means.
+  const decisions = await loadDecisions();
+  const bandRun = stages.run('band', bandStage, scored, {
+    decisions, profile, byId, VERDICT, selectRescueBand, selectStretchBand, buildLaneReport,
+  });
+  const { alive, rescued, inBoxJobs, ambiguousJobs } = bandRun;
+  Object.assign(health, bandRun.health);
+
+  /* 5b ─ commit the funnel, and fire the silent-zero tripwire.
+   *
+   * `previousFunnel` comes from the committed health.json, i.e. the last run. An employer
+   * that returns a large board and scores nothing TWICE RUNNING is the signature this
+   * exists to catch; once is ordinary. */
+  // A rescued role is one she can SEE and pick, so it counts as published. Anything else makes
+  // the census disagree with the digest about what reached her, which is the one thing these
+  // counters exist to prevent.
+  // Same reason as the scoring bumps above: `published` counts what THIS RUN'S read produced,
+  // so a held role is already accounted for under `held` and must not be double-counted here.
+  for (const j of [...alive, ...rescued]) if (!j.held_from) funnel.bump(j.company_id, 'published');
+  // WP-0.1: `published` counts CORPUS rows, held ones included, because the census describes the
+  // corpus she reads; `published_this_run` keeps the old meaning (fresh reads) under its own
+  // name. An employer holding rows but fetching none has no census row yet, so one is made.
+  for (const j of [...alive, ...rescued]) {
+    const e = (census[j.company_id] ??= {
+      fetched: 0, in_box: 0, ambiguous: 0, out_of_box: 0, title_hidden: 0, published: 0,
+      in_box_by_scoping: 0,
+    });
+    e.published++;
+    e.published_this_run ??= 0;
+    if (!j.held_from) e.published_this_run++;
+  }
+  health.funnel = funnel.toJSON();
+  // The roll-up of every employer whose term sweep was cut short, by track. `measured` says how
+  // many employers carried accounting at all, so a sweep that measured nothing cannot read as a
+  // sweep that lost nothing. engine/gate.mjs asserts it agrees with per_company; kpi.mjs reads it.
+  health.term_budget = rollUpUnreached(health.per_company);
+  // How many times each keyword sweep re-read the same requisition (served over distinct), for the
+  // employers where it is at least 2 across 3 or more terms. Informational and never a failure: a
+  // high ratio on a complete read costs only time. It is where a termless read, or a planner that
+  // orders terms by their new_rows, would pay back.
+  health.term_redundancy = rollUpRedundancy(health.per_company);
+  const previousHealth = await loadHealth();
+  health.silent_zeros = silentZeros(health.funnel, previousHealth.funnel ?? []);
+
+  /**
+   * DID SCOPING LOSE US ANYTHING? Run over run, per employer, and loud if so.
+   *
+   * `locationFilterHeld` already catches a facet the tenant IGNORED: it samples the result and
+   * falls back to the global board when most rows land out of box. It cannot catch the opposite
+   * failure, which is a facet that works and is too NARROW, and that failure is live right now.
+   *
+   * The facet values in health.json are discovered from a TERM-scoped response, so they are only
+   * the in-box cities that happened to appear in the results of the guessed search phrases.
+   * Adobe's proposal names San Jose and nothing else, while the census says Adobe has 183 in-box
+   * roles, so scoping Adobe to that one value could silently drop Santa Clara, Sunnyvale and
+   * Mountain View. A facet returning 143 clean in-box rows looks perfect and would be a coverage
+   * regression, which is the exact shape this programme keeps finding: a failure wearing a
+   * success message.
+   *
+   * The census makes the check free. A fall is not proof of a bug, boards do shrink, but a fall
+   * of a quarter at an employer we have just started scoping is the signature of an incomplete
+   * value set and it must never be silent. A counter on both sides of a gate, per the house rule.
+   */
+  const previousCensus = previousHealth.census ?? {};
+  /**
+   * WIDENED to every employer, not only the location-scoped ones.
+   *
+   * The guard was written for the facet promotion, so it only watched employers reading scoped.
+   * That is the wrong scope for what it actually does: it is the only thing in the pipeline that
+   * can see a change which makes a read WORSE while the read still looks healthy, and a change
+   * of that kind is not the exclusive property of facets. Dropping Apple's search vocabulary,
+   * lowering a page cap, narrowing a query: every one of those can halve an employer's board and
+   * report success, and each is a change this campaign is actively making.
+   */
+  const scopedNow = new Set(results.filter(r => r.location_scoped).map(r => r.company));
+  const skippedNow = new Set(results.filter(r => r.skipped).map(r => r.company));
+  const failedNow = new Set(results.filter(r => !r.ok).map(r => r.company));
+  /**
+   * An INCREMENTAL read is not comparable to anything, so it is excluded from this guard.
+   *
+   * The rung-3 read log landed on 2026-08-20 and this guard fired on its first converging run
+   * for five healthy employers: amd 243 in box to 0, google 32 to 0, meta 307 to 92, plus
+   * intuit and netapp. Every one of them had simply already been read.
+   *
+   * The comparison is the problem, not the threshold. `census[id].in_box` counts what THIS RUN
+   * fetched, and an incremental read deliberately fetches only what changed, so its run-local
+   * count measures how much the employer edited its board last night. Against last run's it can
+   * fall by any amount at any time and mean nothing. The cumulative figure was never affected:
+   * `mergeCensus` carries the rows of an employer not read in full, and the inventory still
+   * holds amd at 250 and meta at 426 after this run.
+   *
+   * That matters more than it sounds. This guard exists to be BELIEVED. It is the only thing
+   * that can see a change which makes a read worse while the read still looks healthy, and five
+   * false alarms a run is exactly how a guard stops being read, which would then cost the
+   * failure it was built to catch. Same exclusion as `skippedNow`, for the same reason: an
+   * employer we did not ask for a whole board cannot be compared against one we did.
+   *
+   * What still covers an incremental employer that genuinely breaks: the adapter reports
+   * `url_pattern matched none of N sitemap entries` with sample URLs as an explicit error, and
+   * census.mjs reports `no route` for a feed that fails. This guard was never what caught that.
+   */
+  const incrementalNow = new Set(results.filter(r => r.ok && r.incremental).map(r => r.company));
+  // The SAME predicate census.mjs and coverage.mjs use. See lib/run-state.mjs: three reports
+  // each derived this independently and each got it wrong on the same run.
+  const quietNow = new Set(results.filter(isQuietIncremental).map(r => r.company));
+  if (quietNow.size) {
+    console.error(`▸ ${quietNow.size} employer(s) read incrementally and found NOTHING new: `
+      + `${[...quietNow].slice(0, 8).join(', ')}. Their boards are already held; that is `
+      + 'convergence, not a drop.');
+  }
+  // Both numbers, because they answer different questions: which employers were read
+  // incrementally at all (and are therefore outside the guard above), and which of those found
+  // nothing new (and are therefore fully caught up).
+  health.incremental_reads = [...incrementalNow];
+  health.quiet_incremental = [...quietNow];
+  /**
+   * Iterate the union, not this run's census, or the WORST outcome is the one it cannot see.
+   *
+   * `buildBoxCensus` creates an employer's row when it sees a posting from that employer, so an
+   * employer that returns ZERO rows has no row at all. Iterating this run's census therefore
+   * caught every partial drop and missed every total collapse, which is the failure that matters
+   * most and the exact silent-zero shape this repo keeps hunting.
+   *
+   * Measured immediately, on the change this guard shipped to protect. Dropping Apple's search
+   * vocabulary took it from 464 in-box roles to 0, the endpoint needs a non-empty query, and
+   * `scoped_coverage_drop` reported an empty array. The guard was watching, and it was watching
+   * a set the casualty had already left.
+   */
+  health.scoped_coverage_drop = coverageDrops({
+    census, previousCensus, scoped: scopedNow, skipped: skippedNow, incremental: incrementalNow,
+    failed: failedNow,
+  });
+  for (const d of health.scoped_coverage_drop) {
+    console.error(`▸ COVERAGE DROP at ${d.company}: ${d.in_box_before} in box last run, ${d.in_box_after} now`
+      + `${d.location_scoped ? ' (location-scoped, suspect the facet value set)' : ''}. `
+      + 'See health.scoped_coverage_drop.');
+  }
+
+  for (const z of health.silent_zeros) {
+    console.error(`::warning title=Employer fetched but produced nothing::${z.message}`);
+  }
+
+  /* Parse recall, reported every run rather than only when someone runs the test suite.
+   *
+   * A role whose requirements we could not read is still scored and still ranked, on prose we
+   * could not structure. So the failure is invisible by construction: nothing errors, the list
+   * still looks full, and the cost lands on her as an afternoon spent on an application whose
+   * real bar nobody read. The 2026-08-15 regression sat in the committed corpus for a full day
+   * for exactly this reason. See PARSE_RECALL_FLOOR in lib/jd.mjs. */
+  health.parse_recall = parseRecall(alive);
+  if (health.parse_recall.below_floor) {
+    const pr = health.parse_recall;
+    console.error(`::warning title=Job descriptions are not parsing::`
+      + `only ${pr.parsed}/${pr.total} postings (${Math.round(pr.rate * 100)}%) yielded a `
+      + `readable requirements list, against a floor of ${Math.round(pr.floor * 100)}%. `
+      + `Worst: ${pr.worst_employers.map(w => `${w.company_id} ${w.parsed}/${w.total}`).join(', ') || 'spread evenly'}`);
+  }
+
+  /* 6 ─ pick ids
+   *
+   * A code is an IDENTITY, not a rank. It is minted once for a requisition and stored in
+   * the ledger, so it means the same job tomorrow as it does today.
+   *
+   * It used to be re-derived from score order on every run, and CI runs the scout several
+   * times a weekday. She reads a digest, replies "A4" an hour later, and by then A4 is a
+   * different job, kit.mjs resolves the code against whatever jobs.json currently says,
+   * so she gets a tailored resume for a role she never chose.
+   *
+   * The LETTER still reflects the current band (A apply-now, B referral-first, C location
+   * unclear), because that is the signal she reads at a glance. Only the number is fixed.
+   * A role can therefore move A7 → B7 as it ages, which is honest: same job, new advice.
+   * The cost is that A-codes are not contiguous, which is a fair price for codes that
+   * cannot silently point at the wrong job.
+   */
+  const T = profile.thresholds;
+
+  /* 6a ─ pulse merge.
+   *
+   * A pulse keeps every previously published role EXACTLY as the last sweep scored it and
+   * adds only what it has not seen before. Two reasons, and both are about trust rather than
+   * cost. Re-scoring hourly would make a role's score drift under her between one reading of
+   * the digest and the next, for no new information. And a pulse reads a subset of the
+   * registry, so a role absent from this fetch means nothing at all, treating absence as a
+   * signal is the exact mistake that expiry-on-partial-read already caused once.
+   */
+  const mergeRun = stages.run('pulse_merge', pulseMergeStage,
+    [...inBoxJobs, ...ambiguousJobs, ...rescued],
+    { PULSE, inBoxJobs, ambiguousJobs, rescued, previous, nowISO, VERDICT });
+  const { mergedIn, mergedAmb, mergedRescued, pulseAdded } = mergeRun;
+  Object.assign(health, mergeRun.health);
+
+
+  /* 6c ─ what has she ALREADY done about each of these?
+   *
+   * The corpus and the campaign ledger were two separate worlds until 2026-08-27, and the
+   * digest that morning listed six roles under "Apply now" whose kits were already built and
+   * one she had submitted the same day. lib/campaign.mjs is the single definition; this is
+   * the one place it is applied, so no renderer has to open pipeline.json for itself.
+   *
+   * The counters are gate 4: moving a role out of the band she reads first is correct, and
+   * doing it without a number beside it is a silent drop wearing a success message.
+   */
+  const pipeline = await loadPipeline();
+  const campaignCounts = annotateCampaign(
+    [...mergedIn, ...mergedAmb, ...mergedRescued], pipeline, nowISO,
+    { applyThreshold: T.apply, referralThreshold: T.apply_with_referral },
+  );
+  health.campaign = campaignCounts;
+  if (campaignCounts.matched) {
+    console.error(`▸ campaign: ${campaignCounts.matched} of ${campaignCounts.ledger_rows} tracked `
+      + `requisition(s) are still in the corpus (${campaignCounts.in_flight} in flight, `
+      + `${campaignCounts.submitted} submitted); ${campaignCounts.moved_out_of_apply} moved out of the apply band`);
+  }
+  if (campaignCounts.unmatched_keys.length) {
+    console.error(`▸ campaign: ${campaignCounts.unmatched_keys.length} tracked requisition(s) are NOT in this `
+      + `corpus, so a kit may be built for a req nobody can apply to: ${campaignCounts.unmatched_keys.join(', ')}`);
+  }
+
+  assignPickIds([...mergedIn, ...mergedAmb, ...mergedRescued], seen, T.apply, T.apply_with_referral);
+
+  /* 7 ─ deep links for feedless employers */
+  const manual = manualCompanies.map(m => ({
+    company: m.name,
+    sites: m.sites,
+    parental: m.parental_leave_note ?? null,
+    links: (m.tracks ?? []).map(trackId => {
+      const track = profile.tracks.find(t => t.id === trackId);
+      if (!track) return null;
+      const q = track.title_exact[0];
+      return {
+        track: trackId,
+        label: `${track.label}, "${q}"`,
+        url: (m.search_template ?? m.careers_url).replace('{q}', encodeURIComponent(q)),
+      };
+    }).filter(Boolean),
+  }));
+
+  /* 7b ─ the rung-3 read log.
+   *
+   * Written from the adapters' own report of what they fetched, so it can never claim a page
+   * was read that was not. PULSE writes it too: a pulse genuinely does read those pages, and
+   * not recording them would make the next sweep re-read them.
+   */
+  const readThisRun = results.flatMap(r => r.read_urls ?? []);
+  const readLogUpdate = updateReadLog(readLog, {
+    read: readThisRun, nowISO, fingerprint: vocabFingerprint,
+  });
+  health.read_log = readLogUpdate.stats;
+  if (readThisRun.length) {
+    console.error(`▸ read log: ${readLogUpdate.stats.added} page(s) read this run, `
+      + `${readLogUpdate.stats.held} held, ${readLogUpdate.stats.expired} aged out`);
+  }
+
+  /* 8 ─ persist */
+  // One split, computed once, shared by the counts below and the digest built from them.
+  const coldIn = partitionCampaign(mergedIn).actionable;
+
+  const payloadRun = stages.run('payload_rows', payloadRowsStage, [...mergedIn, ...mergedAmb, ...mergedRescued], { seen, liveness, PULSE, previous });
+  const payloadRows = payloadRun.rows;
+
+  const payload = {
+    generated_at: nowISO,
+    /**
+     * WHICH BOX produced this corpus, and only when it is not the default. An extended-box run
+     * (YOUWORK_BOX=extended, data/extended/) carries `box: 'extended'` so shortlist, the digest
+     * and any reader can say so out loud; the normal box writes no such field, which keeps the
+     * default corpus byte-identical to what it was before the extended box existed.
+     */
+    ...(BOX_MODE !== 'normal' ? { box: BOX_MODE } : {}),
+    profile: PROFILE_ID,
+    // WHICH ruleset produced these scores. See lib/provenance.mjs, a branch run scores the
+    // corpus with whatever profile is on that branch and commits it, and until this stamp
+    // existed nothing in the data said so.
+    provenance: provenance(PROFILE_ID),
+    thresholds: T,
+    counts: {
+      // `referral` counted every in-box role below the apply bar, including the ones
+      // under the referral bar too, so jobs.json said 108 while the digest rendered
+      // from the same run said 39. Same class of mismatch as the ambiguous-bucket one.
+      //
+      // The bands are counted over COLD roles only, for the same reason and against the same
+      // failure: the digest partitions out everything she is already working on before it
+      // bands anything, so counting them here would put jobs.json and latest.md back into
+      // disagreement about the one number she reads first. `in_flight` carries them instead,
+      // so nothing is dropped, it is moved and counted. verify-data asserts the two agree.
+      apply: coldIn.filter(j => j.fit.score >= T.apply).length,
+      referral: coldIn.filter(j => j.fit.score >= T.apply_with_referral && j.fit.score < T.apply).length,
+      below_referral_bar: coldIn.filter(j => j.fit.score < T.apply_with_referral).length,
+      in_flight: mergedIn.length - coldIn.length,
+      /**
+       * How many requisitions the digest folds into another card. See lib/openings.mjs.
+       *
+       * Counted here rather than left implicit, because the digest renders one card per
+       * POSTING while these counts are per REQUISITION, and two numbers that legitimately
+       * differ have to say so in the data or the next session reads the gap as a drop. The
+       * band counts above still account for every banded row: folding is a rendering fact,
+       * nothing leaves the corpus.
+       */
+      folded_openings: countRedundant(coldIn).redundant,
+      ambiguous: mergedAmb.length,
+      rescued: mergedRescued.length,
+    },
+    ...(PULSE ? { pulse_run: { added: pulseAdded.length, note: 'additive pulse, expiry and rescoring belong to the twice-daily sweep' } } : {}),
+    jobs: payloadRows,
+  };
+
+  const market = marketSummary(mergedIn.map(j => ({ comp_band: j.fit.comp_band })));
+  payload.market = market;
+
+  const digest = renderDigest({
+    jobs: mergedIn, ambiguous: mergedAmb, rescued: mergedRescued, manual, health, profile,
+    seenStats, generatedAt: nowISO, previousKeys, market,
+    provenance: payload.provenance,
+  });
+  const brief = renderBrief({ jobs: mergedIn, profile, generatedAt: nowISO, previousKeys });
+
+  /* 8b ─ is this run trustworthy enough to publish? */
+  //
+  // A --only=<company> run produced a full jobs.json, latest.md and a dated digest as if
+  // it were a complete sweep, recorded nothing about being partial, and CI commits
+  // whatever is on disk. One debugging run against a single employer could therefore
+  // replace her whole shortlist with three roles.
+  const PARTIAL = ONLY.length > 0;
+  if (PARTIAL) {
+    payload.partial_run = { only: ONLY, note: 'scoped run, not a complete sweep of the registry' };
+  }
+
+  // Degradation has to be loud. A run where most feeds failed still produces a
+  // well-formed digest, and a well-formed digest is indistinguishable from a good one.
+  const okRatio = health.companies_total ? health.companies_ok / health.companies_total : 0;
+  const degraded = [];
+  if (!health.jobs_fetched) degraded.push('no postings were fetched at all');
+  if (okRatio < 0.5) degraded.push(`only ${health.companies_ok}/${health.companies_total} employer feeds answered`);
+  if (!payload.counts.apply && !payload.counts.referral) degraded.push('nothing cleared the referral bar');
+  if (health.truncated.length) degraded.push(`${health.truncated.length} feeds were only partly readable`);
+  if (health.silent_zeros?.length) {
+    degraded.push(
+      `${health.silent_zeros.length} employer(s) returned a full board and scored nothing, twice running: `
+      + health.silent_zeros.map(z => z.company).join(', ')
+    );
+  }
+  // Anything that is not merely transient, and not a deliberate robots decline, is a defect
+  // waiting for someone. Say so on the run summary rather than in a JSON file nobody opens.
+  const actionable = (health.needs_investigation ?? [])
+    .filter(x => !/^none/.test(x.action));
+  if (actionable.length) {
+    degraded.push(
+      `${actionable.length} employer(s) failed and need a specific follow-up: `
+      + actionable.slice(0, 6).map(x => `${x.company} (${x.action})`).join('; ')
+    );
+  }
+  if (health.facets_ignored?.length) {
+    degraded.push(
+      `${health.facets_ignored.length} employer(s) have a location facet that the tenant ignores: `
+      + health.facets_ignored.map(f => f.company).join(', ')
+      + ', re-run `discover --facets` for those tenants'
+    );
+  }
+  if (payload.provenance?.experimental) {
+    degraded.push('scored off the default branch or with uncommitted scoring inputs, see provenance in jobs.json');
+  }
+  health.degraded = degraded;
+  // Plan 94 follow-up (ledger net-stats-not-in-health): what the one network client did this run, per host. Added just BEFORE `stages`, which
+  // must stay the last key (plan 94 action 7); every earlier key keeps its place. An offline or fixtures run reads {} because nothing
+  // went through the client.
+  health.net = netStats();
+  // One line per named stage: rows in, rows added, rows out, rows dropped by reason, ms. Added last so no existing key moves (plan 94 action 7).
+  health.stages = stages.list();
+
+  for (const d of degraded) {
+    // GitHub Actions annotation, surfaces on the run summary instead of dying in a log.
+    console.error(`::warning title=Degraded scout run::${d}`);
+  }
+
+  if (PARTIAL && !flag('force-partial')) {
+    console.error('');
+    console.error(`▸ --only=${ONLY.join(',')} is a scoped run, so it will NOT overwrite the full result set.`);
+    console.error('  Re-run without --only to publish, or pass --force-partial if you really mean it.');
+    console.error(`▸ ${payload.counts.apply} apply-now · ${payload.counts.referral} referral-first (not written)`);
+    return;
+  }
+
+  /* 8c ─ a pulse that found nothing must not rewrite anything.
+   *
+   * Writing an identical corpus twelve times a day would bury the sweep's real commits in
+   * noise, and a pulse whose fetch mostly failed writing a "fresh" generated_at would make
+   * the corpus look current when it is not. Both are the silent-degradation shape the house
+   * rules forbid, so a pulse with no additions exits without touching a file. */
+  if (PULSE && !pulseAdded.length) {
+    // It really does touch nothing now. It used to write health.json here, which contradicted
+    // the line it printed AND broke the verify-data step added to pulse.yml on 2026-08-19:
+    // health.json got a fresh generated_at while jobs.json kept the old one, so the checker
+    // correctly reported two runs merged and the job went red on every QUIET hour, which is
+    // the common case. A pulse that found nothing has nothing to say about coverage that the
+    // twice-daily sweep will not say again within hours.
+    console.error('▸ pulse: nothing new since the last run, no files touched');
+    return;
+  }
+
+  /* 8d ─ the write floor. Checked here, after everything is computed and reported, so a
+   * refused run still prints its health and its degradation list rather than dying silently
+   * with nothing to look at. */
+  const verdict = corpusWriteVerdict({
+    companiesOk: health.companies_ok,
+    previousOk: Number.isInteger(previousHealth?.companies_ok) ? previousHealth.companies_ok : null,
+    enrichSkipped: health.enrich_budget_spent?.skipped ?? 0,
+    enrichOf: health.enrich_budget_spent?.of ?? 0,
+    partial: PARTIAL,
+    pulse: PULSE,
+    fixtures: FIXTURES,
+    // The default data dir is the committed one. store.mjs resolves DATA_DIR from
+    // YOUWORK_DATA_DIR when it is set, so anything else is a directory the caller chose.
+    fixturesOverRealData: DATA_DIR === join(HERE, '..', 'data'),
+    force: flag('force-collapse'),
+    committedDataDir: DATA_DIR === join(HERE, '..', 'data'),
+    onRunner: process.env.GITHUB_ACTIONS === 'true',
+    // A client's search over the shared feed (YOUWORK_FEED) contacts no employer: it is the normal way a client session
+    // refreshes its own corpus, so it may write in a session like a runner may.
+    allowSessionWrite: flag('allow-session-write') || Boolean(process.env.YOUWORK_FEED),
+  });
+  if (!verdict.write && !DRY) {
+    console.error('');
+    console.error(`✗ REFUSING to write data/: ${verdict.reason}`);
+    console.error('  Nothing was touched. The committed corpus, digest and ledger are unchanged.');
+    console.error(`::error title=Scout refused to write::${verdict.reason}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  if (!DRY) {
+    // Pruning mutates the ledger, so it happens BEFORE the publish window rather than between
+    // two writes inside it. Dropping long-closed entries is bookkeeping; doing it after
+    // jobs.json had already landed meant a crash in between published a corpus beside a
+    // ledger that had been edited for a different reason entirely.
+    const prunedCount = pruneSeen(seen, nowISO);
+    if (prunedCount) console.error(`▸ pruned ${prunedCount} entries closed over 180 days ago`);
+
+    const day = nowISO.slice(0, 10);
+    const files = [
+      [join(DATA_DIR, 'jobs.json'), payload],
+      [join(DATA_DIR, 'seen.json'), seen],
+      [join(DATA_DIR, 'health.json'), health],
+      [join(DATA_DIR, 'digest', `${day}.md`), digest],
+      [join(DATA_DIR, 'digest', 'latest.md'), digest],
+      [join(DATA_DIR, 'digest', 'brief.md'), brief],
+    ];
+
+    /**
+     * The census joins the ATOMIC publish rather than being written beside it.
+     *
+     * It arrived in this session as its own `saveBoxInventory` call, which was correct when
+     * every file was written independently and is wrong now that master has made publication
+     * all-or-nothing: a census written outside the window can land beside a jobs.json from a
+     * different run, which is precisely the half-published state commitAll exists to prevent.
+     *
+     * And the SWEEP owns it. A pulse answers "what appeared in the last hour" and is additive
+     * by design, so its view of the box is a slice of a slice; writing it hourly would replace
+     * a full census with that slice. A scoped --only run does write, because a census of the
+     * employers it covered is still true about them, and it records which ones those were.
+     */
+    if (!PULSE) {
+      files.push([join(DATA_DIR, 'box-inventory.json'), mergeCensus({
+        previous: previousInventory,
+        census,
+        rows: boxInventory,
+        results,
+        generatedAt: nowISO,
+        partial: PARTIAL ? ONLY : null,
+        // WP-0.1: the inventory is written together with the corpus it describes, so the corpus
+        // is an input. See mergeCensus for why the inventory cannot be built from fetches alone.
+        corpus: payload.jobs,
+        titleHidden: (() => {
+          // Titles repeat heavily across 14,000 rows; the verdict is a pure function of the title.
+          const memo = new Map();
+          return row => {
+            if (!memo.has(row.title)) memo.set(row.title, !titlePasses(row.title, profile));
+            return memo.get(row.title);
+          };
+        })(),
+        confirmedAt: k => seen[k]?.last_confirmed ?? seen[k]?.first_seen ?? null,
+      })]);
+    }
+
+    if (PULSE) {
+      // The speed artefact: what appeared since the last look, and nothing else. Every URL
+      // and title here comes from the scored job object, never typed, per the 2026-08-15 rule
+      // after nine of ten hand-typed links in chat turned out to be wrong.
+      const lines = [
+        `# Just posted, ${nowISO.slice(0, 16).replace('T', ' ')} UTC`,
+        '',
+        `${pulseAdded.length} requisition(s) appeared since the last check.`,
+        '',
+        '| | Role | Company | Where | Score | Posted |',
+        '|---|---|---|---|---|---|',
+        ...pulseAdded
+          .sort((a, b) => b.fit.score - a.fit.score)
+          .map(j => `| \`${j.pick_id}\` | [${j.title}](${j.apply_url}) | ${j.company} | `
+            + `${(j.geo.matched ?? [])[0] ?? 'unclear'} | ${j.fit.score} | ${(j.posted_at ?? '').slice(0, 10) || 'not stated'} |`),
+        '',
+        '_Pulse runs are additive. Nothing here has been expired, re-scored or removed;',
+        'that is the twice-daily sweep\'s job._',
+      ];
+      // The house style applies at the WRITE boundary, not to each string, because the
+      // titles above arrive from an employer's own board and are printed verbatim. `new.md`
+      // was the fifth generator to be written without it, which is the exact failure
+      // lib/house-style.mjs documents: one implementation, or three of them do not decide.
+      files.push([join(DATA_DIR, 'digest', 'new.md'),
+        stripEmDashes(lines.join('\n') + '\n')]);
+    }
+
+    /**
+     * The read log joins the atomic publish, not a side write.
+     *
+     * It has to move in the same transaction as the corpus it justifies. A log written after a
+     * failed publish would claim pages were read for a run that never landed, and rung 3 would
+     * then skip them against a corpus that does not contain them: a silent hole, exactly the
+     * failure `commitAll` exists to prevent for the other six files.
+     */
+    files.push([join(DATA_DIR, 'read-log.json'), readLogUpdate.log]);
+
+    // One publish: every file fully written before any of them moves. See commitAll.
+    await commitAll(files);
+
+    // Bound the dated archive. After the publish, and only on a sweep: a pulse writes a dated
+    // digest too, and pruning is bookkeeping that belongs to the run that owns expiry.
+    if (!PULSE) {
+      const prunedDigests = await pruneDigests();
+      if (prunedDigests.length) console.error(`▸ pruned ${prunedDigests.length} digest(s) older than 90 days`);
+    }
+
+    if (!PULSE) {
+      // A sweep retires the pulse artefact. `new.md` says "appeared since the last check",
+      // and a completed sweep IS a check, so leaving yesterday's copy in place turns it into
+      // a standing advertisement for roles the sweep may have just expired. It also breaks
+      // the only promise the file makes to her: the codes in it resolve. Removing it is what
+      // makes verify-data's pick-code check meaningful rather than a source of false alarms
+      // on every sweep that follows a pulse. After the publish, so a failed publish does not
+      // take it with it.
+      await rm(join(DATA_DIR, 'digest', 'new.md'), { force: true });
+    }
+  }
+
+  console.error('');
+  console.error(`▸ ${payload.counts.apply} apply-now · ${payload.counts.referral} referral-first · ${payload.counts.ambiguous} to review`);
+  console.error(`▸ ${seenStats.brandNew} brand new, ${seenStats.closed} closed since last run`);
+  if (health.failures.length) {
+    console.error(`▸ ${health.failures.length} feeds failed: ${health.failures.map(f => f.company).join(', ')}`);
+  }
+  if (DRY) console.error('▸ dry run, nothing written');
+  else console.error(`▸ wrote ${DATA_DIR}/{jobs,seen,health}.json and digest/${nowISO.slice(0, 10)}.md`);
+}
+
+/**
+ * Only run the search when this file is the process entrypoint.
+ *
+ * This module exports `searchTermsFor` so the test suite can assert on the queries the
+ * search-based boards are actually sent, which is the only way the "and safety" bug
+ * could ever have been caught. Without this guard, importing it to read one function
+ * executes a full scout run: with no network every feed fails, and the run then writes
+ * an EMPTY jobs.json, seen.json and digest over the committed ones. seen.json is the one
+ * file a fresh fetch cannot rebuild, so that is permanent loss of her first-seen ledger
+ * and of every pick code minted from it.
+ */
+if (isEntrypoint(import.meta.url)) await runAsCommand(main);

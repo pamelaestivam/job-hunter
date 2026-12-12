@@ -1,0 +1,58 @@
+{
+  "id": "{{PROFILE}}",
+  "display_name": "{{CANDIDATE_NAME}}",
+  "home": "",
+  "updated": "{{TODAY}}",
+  "source_of_truth": "clients/{{PROFILE}}/",
+  "$comment": "A blank profile. Every list is empty on purpose: the tracks, gates and disqualifiers are this client's, written with them during intake. The one example track shows the shape and is meant to be replaced.",
+  "gates": {
+    "work_authorization": { "status": "", "settled": false, "note": "" },
+    "location": { "mode": "in_person_only", "hard": true, "note": "The commute box is engine/profile/{{PROFILE}}.box.json." },
+    "comp_floor_internal": 0,
+    "comp_floor_is_spoken": false,
+    "comp_note": ""
+  },
+  "level": {
+    "target_band": "",
+    "accept_titles": [],
+    "penalise_titles": [],
+    "leadership_titles": [],
+    "years_sweet_spot": [0, 10],
+    "years_hard_ceiling": 15
+  },
+  "tracks": [
+    {
+      "id": "example-track",
+      "label": "An example track: replace it during intake",
+      "priority": 1,
+      "resume": "example-track",
+      "ev_bonus": 0,
+      "search_terms": ["example role"],
+      "title_exact": ["example role"],
+      "title_strong": [],
+      "title_adjacent": [],
+      "body_signals": {}
+    }
+  ],
+  "lanes": {
+    "lead": ["example-track"],
+    "top20_no_floor": [],
+    "remote_lane": [],
+    "precision_order": ["example-track"]
+  },
+  "differentiators": [],
+  "delight_signals": [],
+  "disqualifiers": [],
+  "thresholds": {
+    "apply": 66,
+    "apply_with_referral": 53,
+    "review": 41,
+    "shortlist_size": 25
+  },
+  "track_watch": {},
+  "lane_watch": {},
+  "freshness": {
+    "note": "Applying soon after a posting appears raises the response rate.",
+    "bonus_days": { "0": 15, "1": 14, "2": 12, "3": 10, "7": 6, "14": 3, "30": 1 }
+  }
+}

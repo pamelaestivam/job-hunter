@@ -1,0 +1,301 @@
+{
+  "id": "feed",
+  "display_name": "The shared feed",
+  "feed_region": "bay-area",
+  "home": "",
+  "updated": "2026-12-12",
+  "source_of_truth": "engine/release/feed-workspace/",
+  "$comment": "The profile the shared public sweep reads with. It belongs to no person: its tracks are broad job families, so the title gate admits every common business function, and it carries no level band, no disqualifier and no gate that means anything. A client never uses it; each client scores the feed against its own private profile. Widen a family here to widen what every client can see.",
+  "gates": {
+    "work_authorization": {
+      "status": "",
+      "settled": false,
+      "note": ""
+    },
+    "location": {
+      "mode": "in_person_only",
+      "hard": true,
+      "note": "The box is engine/profile/feed.box.json: the Bay Area, so a client anywhere in it can narrow to their own commute."
+    },
+    "comp_floor_internal": 0,
+    "comp_floor_is_spoken": false,
+    "comp_note": ""
+  },
+  "level": {
+    "target_band": "",
+    "accept_titles": [],
+    "penalise_titles": [],
+    "leadership_titles": [],
+    "years_sweet_spot": [
+      0,
+      40
+    ],
+    "years_hard_ceiling": 60
+  },
+  "tracks": [
+    {
+      "id": "product",
+      "label": "Product management and product operations",
+      "priority": 1,
+      "resume": "product",
+      "ev_bonus": 0,
+      "search_terms": [
+        "product manager",
+        "product management",
+        "product owner",
+        "product lead"
+      ],
+      "title_exact": [],
+      "title_strong": [
+        "product manager",
+        "product management",
+        "product owner",
+        "product lead",
+        "product operations",
+        "technical program manager",
+        "program manager",
+        "project manager",
+        "strategist",
+        "program management",
+        "project management",
+        "product staff",
+        "gtm",
+        "go to market",
+        "go-to-market"
+      ],
+      "title_adjacent": [],
+      "body_signals": {}
+    },
+    {
+      "id": "marketing",
+      "label": "Marketing, brand, content and communications",
+      "priority": 1,
+      "resume": "marketing",
+      "ev_bonus": 0,
+      "search_terms": [
+        "marketing",
+        "product marketing",
+        "brand",
+        "content"
+      ],
+      "title_exact": [],
+      "title_strong": [
+        "marketing",
+        "product marketing",
+        "brand",
+        "content",
+        "communications",
+        "social media",
+        "community manager",
+        "growth",
+        "demand generation",
+        "copywriter",
+        "writer",
+        "editor",
+        "public relations",
+        "event",
+        "events",
+        "trade show",
+        "conference",
+        "campaign",
+        "campaigns",
+        "seo",
+        "creative",
+        "producer",
+        "planner"
+      ],
+      "title_adjacent": [],
+      "body_signals": {}
+    },
+    {
+      "id": "analytics",
+      "label": "Analysis, research, evaluation and data quality",
+      "priority": 1,
+      "resume": "analytics",
+      "ev_bonus": 0,
+      "search_terms": [
+        "analyst",
+        "analytics",
+        "business intelligence",
+        "insights"
+      ],
+      "title_exact": [],
+      "title_strong": [
+        "analyst",
+        "analytics",
+        "business intelligence",
+        "insights",
+        "user researcher",
+        "ux researcher",
+        "research manager",
+        "evaluation",
+        "data quality",
+        "annotation",
+        "rater",
+        "linguist",
+        "language specialist",
+        "data labeling",
+        "labeling",
+        "human data",
+        "data specialist",
+        "language expert",
+        "quality",
+        "qa",
+        "tester",
+        "economist",
+        "specialist"
+      ],
+      "title_adjacent": [],
+      "body_signals": {}
+    },
+    {
+      "id": "trust-policy",
+      "label": "Trust and safety, policy, risk and compliance",
+      "priority": 1,
+      "resume": "trust-policy",
+      "ev_bonus": 0,
+      "search_terms": [
+        "trust and safety",
+        "trust & safety",
+        "content policy",
+        "policy"
+      ],
+      "title_exact": [],
+      "title_strong": [
+        "trust and safety",
+        "trust & safety",
+        "content policy",
+        "policy",
+        "integrity",
+        "risk",
+        "compliance",
+        "privacy",
+        "fraud",
+        "safety"
+      ],
+      "title_adjacent": [],
+      "body_signals": {}
+    },
+    {
+      "id": "operations",
+      "label": "Operations, strategy and partnerships",
+      "priority": 1,
+      "resume": "operations",
+      "ev_bonus": 0,
+      "search_terms": [
+        "operations",
+        "strategy",
+        "business development",
+        "partnerships"
+      ],
+      "title_exact": [],
+      "title_strong": [
+        "operations",
+        "strategy",
+        "business development",
+        "partnerships",
+        "partner manager",
+        "chief of staff",
+        "business operations",
+        "supply chain",
+        "procurement",
+        "vendor manager",
+        "localization"
+      ],
+      "title_adjacent": [],
+      "body_signals": {}
+    },
+    {
+      "id": "customer",
+      "label": "Customer success, support, enablement and solutions",
+      "priority": 1,
+      "resume": "customer",
+      "ev_bonus": 0,
+      "search_terms": [
+        "customer success",
+        "customer experience",
+        "customer support",
+        "support specialist"
+      ],
+      "title_exact": [],
+      "title_strong": [
+        "customer success",
+        "customer experience",
+        "customer support",
+        "support specialist",
+        "account manager",
+        "enablement",
+        "solutions consultant",
+        "implementation",
+        "onboarding",
+        "technical writer",
+        "customer service",
+        "advisor"
+      ],
+      "title_adjacent": [],
+      "body_signals": {}
+    },
+    {
+      "id": "people-finance",
+      "label": "People, learning, finance and administration",
+      "priority": 1,
+      "resume": "people-finance",
+      "ev_bonus": 0,
+      "search_terms": [
+        "people partner",
+        "human resources",
+        "talent",
+        "learning"
+      ],
+      "title_exact": [],
+      "title_strong": [
+        "people partner",
+        "human resources",
+        "talent",
+        "learning",
+        "training",
+        "instructional designer",
+        "financial analyst",
+        "finance manager",
+        "fp&a",
+        "executive assistant",
+        "administrative",
+        "office manager",
+        "coordinator"
+      ],
+      "title_adjacent": [],
+      "body_signals": {}
+    }
+  ],
+  "lanes": {
+    "lead": [],
+    "top20_no_floor": [],
+    "remote_lane": [],
+    "precision_order": [
+      "product",
+      "marketing",
+      "analytics",
+      "trust-policy",
+      "operations",
+      "customer",
+      "people-finance"
+    ]
+  },
+  "differentiators": [],
+  "delight_signals": [],
+  "disqualifiers": [],
+  "thresholds": {
+    "apply": 66,
+    "apply_with_referral": 53,
+    "review": 41,
+    "shortlist_size": 25
+  },
+  "track_watch": {},
+  "lane_watch": {},
+  "freshness": {
+    "note": "Not used by the feed.",
+    "bonus_days": {
+      "0": 0
+    }
+  }
+}
