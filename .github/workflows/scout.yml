@@ -7,6 +7,10 @@ on:
     - cron: '10 17 * * 6'
   workflow_dispatch:
     inputs:
+      use_private_minutes:
+        description: 'Run on the PRIVATE repository allowance. Leave false: dispatch this workflow in the public runner repository instead (CLAUDE.md section 7)'
+        type: boolean
+        default: false
       ref:
         description: 'Branch of the data repository to run against (blank = its default branch)'
         required: false
@@ -45,6 +49,13 @@ jobs:
     if: ${{ github.event_name != 'schedule' || github.repository == 'pamelaestivam/job-hunter' }}
 
     steps:
+      - name: Refuse to spend private minutes by accident
+        if: ${{ github.event_name == 'workflow_dispatch' && github.repository != 'pamelaestivam/job-hunter' && inputs.use_private_minutes != true }}
+        shell: bash
+        run: |
+          echo "::error::This workflow was dispatched on the private repository, which spends its Actions allowance. Dispatch it in pamelaestivam/job-hunter (ref main) instead, or re-run here with use_private_minutes=true."
+          exit 1
+
       - name: Record when this run started
         shell: bash
         run: echo "RUN_STARTED_AT=$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_ENV"
@@ -107,7 +118,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "## Scout run — $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo "## Scout run, $(date -u '+%Y-%m-%d %H:%M UTC')"
             echo
             if [ -f data/jobs.json ]; then
               node -e '
@@ -120,7 +131,7 @@ jobs:
                 const started = Date.parse(process.env.RUN_STARTED_AT || "");
                 const produced = Date.parse(d.generated_at || "");
                 if (Number.isFinite(started) && Number.isFinite(produced) && produced < started) {
-                  console.log(`> ⚠️ **STALE — this run produced no output.** What follows is the last committed result, from ${String(d.generated_at).slice(0, 16).replace("T", " ")} UTC.`);
+                  console.log(`> ⚠️ **STALE, this run produced no output.** What follows is the last committed result, from ${String(d.generated_at).slice(0, 16).replace("T", " ")} UTC.`);
                   console.log();
                 }
                 console.log(`**${d.counts.apply} apply-now · ${d.counts.referral} referral-first · ${d.counts.ambiguous} to review**`);
@@ -143,7 +154,7 @@ jobs:
                   console.log();
                   console.log(`### ${h.failures.length} feeds failed`);
                   console.log();
-                  for (const f of h.failures) console.log(`- \`${f.company}\` (${f.confidence ?? "?"}) — ${f.error}`);
+                  for (const f of h.failures) console.log(`- \`${f.company}\` (${f.confidence ?? "?"}), ${f.error}`);
                 }
               '
             elif [ -f /tmp/health.json ]; then
@@ -157,14 +168,14 @@ jobs:
                 for (const c of ok) console.log(`| ${c.company} | ${c.count} |`);
                 if (h.failures.length) {
                   console.log();
-                  console.log(`### ${h.failures.length} feeds did not answer — these are employers we are currently blind to`);
+                  console.log(`### ${h.failures.length} feeds did not answer, these are employers we are currently blind to`);
                   console.log();
                   console.log("| Employer | Registry confidence | Error |");
                   console.log("|---|---|---|");
                   for (const f of h.failures) console.log(`| \`${f.company}\` | ${f.confidence ?? "?"} | ${f.error} |`);
                   console.log();
                   console.log("Next: run the **discover** workflow in `repair` mode. It prints corrected registry");
-                  console.log("entries to paste into `engine/registry/companies.json`. Nothing auto-commits —");
+                  console.log("entries to paste into `engine/registry/companies.json`. Nothing auto-commits , ");
                   console.log("a wrong token written silently into the registry is worse than a missing one.");
                 }
               '

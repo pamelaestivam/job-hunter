@@ -91,7 +91,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "## Pulse — $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo "## Pulse, $(date -u '+%Y-%m-%d %H:%M UTC')"
             echo
             if [ -f data/digest/new.md ]; then
               cat data/digest/new.md
