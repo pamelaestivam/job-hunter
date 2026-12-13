@@ -522,6 +522,11 @@
       "sha256": "329720bbfce62d1ee8f1280195ec4f239b575ce604dd2c782e088d86c77fe0ff"
     },
     {
+      "path": "engine/release/migrations/0002-client-judgement-keys.mjs",
+      "kind": "file",
+      "sha256": "623c4849e2810dd074684074f15d1781606969d6620eb56eb8b6adbd0da09059"
+    },
+    {
       "path": "engine/rules/universal.md",
       "kind": "rules",
       "sha256": "6986e38e4097d55cce8d5925607986406ba44de76f55eaca75cd74653ae33538"
