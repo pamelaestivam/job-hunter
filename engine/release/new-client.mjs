@@ -17,6 +17,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripEmDashesText } from '../lib/house-style.mjs';
 
 const STARTER = 'engine/release/starter';
 const PLACEHOLDER = /\{\{[A-Z_]+\}\}/g;
@@ -118,7 +119,7 @@ export function main(argv = process.argv.slice(2)) {
   console.log(`new client: copied ${r.counters.copied}, rendered ${r.counters.rendered}, skipped ${r.counters.skipped}`);
   for (const p of r.problems) console.log(`  REFUSED ${p}`);
   if (r.problems.length) return 1;
-  for (const f of r.files) { mkdirSync(dirname(join(out, f.path)), { recursive: true }); writeFileSync(join(out, f.path), f.content); }
+  for (const f of r.files) { mkdirSync(dirname(join(out, f.path)), { recursive: true }); writeFileSync(join(out, f.path), stripEmDashesText(f.content)); }
   console.log(`wrote ${r.files.length} files into ${out}. Next: cd there and run node engine/release/smoke.mjs`);
   return 0;
 }

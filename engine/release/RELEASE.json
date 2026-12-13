@@ -44,7 +44,7 @@
     {
       "path": "engine/export-runner-shells.mjs",
       "kind": "file",
-      "sha256": "920b9910c10a5bd1c8278174f496b749cc6e48d4285a6517fb6418be01495280"
+      "sha256": "82ac7ab2b49bfb1dfbdfa985a46be7a93a6ff071880e8c61fe846a16bd11c0ed"
     },
     {
       "path": "engine/feed-pull.mjs",
@@ -74,7 +74,7 @@
     {
       "path": "engine/lib/atomic-write.mjs",
       "kind": "file",
-      "sha256": "c246eb28b5278e1cac8b1595e88ec7747642830eeeedf63c073fdfb68a8f9490"
+      "sha256": "e994249234ef3ee798910151b8e01ecff079bebaf6e32717ac43f356292c2ab1"
     },
     {
       "path": "engine/lib/audit-sample.mjs",
@@ -189,7 +189,7 @@
     {
       "path": "engine/lib/house-style.mjs",
       "kind": "file",
-      "sha256": "ab14a82c8c8277cb2e98f6f51b08c76d8a74f1ade69fd7808418718be87e3361"
+      "sha256": "9f753589c378a914e672b221a7a941b42ad6d160a51504a2e01e85d317854308"
     },
     {
       "path": "engine/lib/html.mjs",
@@ -449,7 +449,7 @@
     {
       "path": "engine/package-toolkit.mjs",
       "kind": "file",
-      "sha256": "4e109d0e3c4fdf2047da8ba8d4c82a14ddbb22d7b06db05b0336e52da99800ea"
+      "sha256": "d57283122aced56064b7782589e86e730b3240a1ba89b0dd78d5f4fae3875e5d"
     },
     {
       "path": "engine/package.json",
@@ -459,12 +459,12 @@
     {
       "path": "engine/release/migrate.mjs",
       "kind": "file",
-      "sha256": "366284c231d4d747e9ef9548175763fbcaa1b7f831256edbaabd587e928788e5"
+      "sha256": "2a50aedb0ceb8554e114f3c46ed3ef3715ef5cc44bbc891ac177a03f27feef3f"
     },
     {
       "path": "engine/release/new-client.mjs",
       "kind": "file",
-      "sha256": "93953a23053e0290a2937f98e0fba477f499967c86421b463809fda7c9e9d0d1"
+      "sha256": "56b1e5dbaf1c0b9f1cf84c80f0cbc9662687ad6324498416764f58767854c18f"
     },
     {
       "path": "engine/release/smoke.mjs",
@@ -484,7 +484,7 @@
     {
       "path": "engine/resume.mjs",
       "kind": "file",
-      "sha256": "c8967faf8d69c3c63fd9bd2ee71c0a95b7266eaa4d4746d6e371ce6bbb06cc69"
+      "sha256": "8afbf36228c74eb5c0a6d57af2e85d1fbdcc23daea2f910f48416eadf63cc909"
     },
     {
       "path": "engine/rules-layers.mjs",
@@ -524,12 +524,12 @@
     {
       "path": "engine/release/migrations/0002-client-judgement-keys.mjs",
       "kind": "file",
-      "sha256": "623c4849e2810dd074684074f15d1781606969d6620eb56eb8b6adbd0da09059"
+      "sha256": "4edafe34f42753bedb1bcf0511145b8dbda8b04b606af54b33bb85e7e6b1765a"
     },
     {
       "path": "engine/rules/universal.md",
       "kind": "rules",
-      "sha256": "6986e38e4097d55cce8d5925607986406ba44de76f55eaca75cd74653ae33538"
+      "sha256": "d5787e01e00fd4aabc16f9146b45007453345e14f6f33efa4f169b19f7f5f706"
     },
     {
       "path": "engine/rules/shared.md",

@@ -8,6 +8,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { stripEmDashes } from '../../lib/house-style.mjs';
 
 export const id = '0002-client-judgement-keys';
 export const describe = 'the profile gains the judging keys with neutral values (rules off) and profile_version 2';
@@ -45,6 +46,6 @@ export function upFiles(root, layout) {
   const file = join(root, 'engine', 'profile', `${layout.profile}.json`);
   if (!existsSync(file)) return [];
   const { profile, added, warnings } = upProfile(JSON.parse(readFileSync(file, 'utf8')));
-  if (added.length) writeFileSync(file, JSON.stringify(profile, null, 2) + '\n');
+  if (added.length) writeFileSync(file, stripEmDashes(JSON.stringify(profile, null, 2) + '\n'));
   return [...added.map(k => `${file}: ${k}`), ...warnings.map(w => `${file}: ${w}`)];
 }

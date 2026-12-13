@@ -30,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { leakTerms, readBank, scanForLeaks } from './lib/leak-scan.mjs';
 import { DATA_DIR, loadDataOrSync } from './lib/loaders.mjs';
 import { LAYOUT, ROOT } from './lib/paths.mjs';
+import { stripEmDashesText } from './lib/house-style.mjs';
 
 const DASH = String.fromCharCode(0x2014);
 export const MANIFEST = 'engine/release/manifest.json';
@@ -196,7 +197,7 @@ export function main(argv = process.argv.slice(2), root = ROOT) {
   if (out) {
     const dir = resolve(out);
     if (existsSync(dir) && readdirSync(dir).length) { console.error(`${dir} is not empty; a release is written into an empty folder`); return 2; }
-    for (const f of r.files) { mkdirSync(dirname(join(dir, f.path)), { recursive: true }); writeFileSync(join(dir, f.path), f.content); }
+    for (const f of r.files) { mkdirSync(dirname(join(dir, f.path)), { recursive: true }); writeFileSync(join(dir, f.path), stripEmDashesText(f.content)); }
     console.log(`wrote ${r.files.length} files into ${dir}`);
   }
   return 0;

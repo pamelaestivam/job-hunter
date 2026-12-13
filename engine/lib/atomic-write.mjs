@@ -24,6 +24,10 @@
 import { writeFile, mkdir, rename, rm, open, readFile, link } from 'node:fs/promises';
 import { writeFileSync, mkdirSync, renameSync, rmSync, openSync, fsyncSync, closeSync, readFileSync, linkSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { stripEmDashesText as house } from './house-style.mjs';
+
+// No em dash is ever written to a file (owners' rule, 2026-12-13: no exception). Text passes through
+// the house-style replacement here, so every writer that comes through this module obeys it.
 
 export const tempPathFor = path => `${path}.tmp`;
 
@@ -36,7 +40,8 @@ function check(text, { verify, verifyJson }) {
 }
 
 /** Write `text` to `path` atomically. Resolves to the path. */
-export async function writeFileAtomic(path, text, options = {}) {
+export async function writeFileAtomic(path, rawText, options = {}) {
+  const text = house(rawText);
   const { verify = null, verifyJson = false, fsync = false, exclusive = false, encoding = 'utf8' } = norm(options);
   await mkdir(dirname(path), { recursive: true });
   const tmp = tempPathFor(path);
@@ -52,7 +57,8 @@ export async function writeFileAtomic(path, text, options = {}) {
   return path;
 }
 
-export function writeFileAtomicSync(path, text, options = {}) {
+export function writeFileAtomicSync(path, rawText, options = {}) {
+  const text = house(rawText);
   const { verify = null, verifyJson = false, fsync = false, exclusive = false, encoding = 'utf8' } = norm(options);
   mkdirSync(dirname(path), { recursive: true });
   const tmp = tempPathFor(path);
@@ -81,7 +87,8 @@ export const writeJsonAtomicSync = (path, value, opts = {}) =>
 export async function writeManyAtomic(entries, opts = {}) {
   const staged = [];
   try {
-    for (const [p, text] of entries) {
+    for (const [p, rawText] of entries) {
+      const text = house(rawText);
       await mkdir(dirname(p), { recursive: true });
       const tmp = tempPathFor(p);
       await writeFile(tmp, text, 'utf8');

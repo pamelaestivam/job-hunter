@@ -33,6 +33,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { leakTerms, readBank, scanForLeaks } from './lib/leak-scan.mjs';
 import { LAYOUT } from './lib/paths.mjs';
+import { stripEmDashesText } from './lib/house-style.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -168,7 +169,7 @@ function main(argv) {
   for (const f of r.files) {
     const dest = join(resolve(out), f.path);
     mkdirSync(dirname(dest), { recursive: true });
-    writeFileSync(dest, f.content);
+    writeFileSync(dest, stripEmDashesText(f.content));
     console.log(`wrote ${f.path} (${f.content.length} bytes)`);
   }
   return 0;

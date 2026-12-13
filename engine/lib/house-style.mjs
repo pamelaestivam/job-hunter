@@ -36,6 +36,9 @@
 /** U+2014 only. U+2013 (en dash) is legal in numeric ranges and must survive untouched. */
 export const stripEmDashes = text => String(text).replace(/\u2014/g, '-');
 
+/** For a file writer: text is cleaned, bytes (a Buffer) pass through untouched. */
+export const stripEmDashesText = value => (typeof value === 'string' ? stripEmDashes(value) : value);
+
 /**
  * The same rule for a structure on its way to JSON. Keys as well as values: a generated
  * object can carry an employer's phrasing in either position.

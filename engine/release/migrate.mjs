@@ -13,6 +13,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { stripEmDashes } from '../lib/house-style.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = process.env.YOUWORK_ROOT ? resolve(process.env.YOUWORK_ROOT) : resolve(HERE, '..', '..');
@@ -58,7 +59,7 @@ export async function main(argv = process.argv.slice(2), root = ROOT) {
     for (const line of m.upFiles(root, next)) console.log(`  ${m.id}: added ${line}`);
   }
   if (applied.length || JSON.stringify(layout.toolkit) !== JSON.stringify(next.toolkit)) {
-    writeFileSync(file, JSON.stringify(next, null, 2) + '\n');
+    writeFileSync(file, stripEmDashes(JSON.stringify(next, null, 2) + '\n'));
     console.log(`recorded in ${file}`);
   }
   return 0;

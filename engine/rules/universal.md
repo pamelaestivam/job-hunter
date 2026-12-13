@@ -46,7 +46,8 @@ or a robots.txt `Disallow` says something about the server and nothing about the
 No em dash (U+2014) in chat replies, repository documents, resumes, notes or commit messages. Use commas, colons, semicolons or
 parentheses. En dashes in numeric ranges (`$120k–$300k`) are fine. This rule is the same for every client, repository and
 artifact; `engine/lib/house-style.mjs` is its one implementation and reads no setting, and `youwork.json` refuses a key that
-tries to change it.
+tries to change it. No file is exempt: data a runner writes is converted to a hyphen by the file writers
+(`engine/lib/atomic-write.mjs`, `engine/ci/quiet-shell.mjs`), and a test that needs the character builds it at run time.
 
 ## 8. Private stays private
 

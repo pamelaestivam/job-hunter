@@ -42,6 +42,7 @@ import { assemble, AssemblyError } from './lib/resume-assemble.mjs';
 import { attestText, loadBank, numbersIn } from './attest.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { KIT_FILES, kitRelPath, CLIENT_DIR_REL } from './lib/paths.mjs';
+import { stripEmDashes } from './lib/house-style.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -162,9 +163,9 @@ export async function main(argv = process.argv.slice(2)) {
     ops: built.ops,
   };
 
-  await writeFile(join(appDir, 'resume.json'), JSON.stringify(payload, null, 2) + '\n');
-  await writeFile(join(appDir, 'resume.txt'), built.plainText);
-  await writeFile(join(appDir, 'resume.runs'), built.runsDump);
+  await writeFile(join(appDir, 'resume.json'), stripEmDashes(JSON.stringify(payload, null, 2) + '\n'));
+  await writeFile(join(appDir, 'resume.txt'), stripEmDashes(built.plainText));
+  await writeFile(join(appDir, 'resume.runs'), stripEmDashes(built.runsDump));
 
   const rel = appDir.replace(ROOT + '/', '');
   console.log(`✓ ${variant} resume assembled and attested · layout ${built.layout}${built.layout === 'v1' ? ' (OLD layout: only for rebuilding a resume already sent; a new application uses v2)' : ''}`);
