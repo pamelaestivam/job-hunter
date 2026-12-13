@@ -40,6 +40,14 @@ export const stripEmDashes = text => String(text).replace(/\u2014/g, '-');
 export const stripEmDashesText = value => (typeof value === 'string' ? stripEmDashes(value) : value);
 
 /**
+ * For STORED data (what engine/lib/atomic-write.mjs writes): the HTML entity forms print as an em dash too, so a stored page
+ * or description loses them the same way. Never used on source code: a decoder that names the entity must keep it
+ * (engine/lib/html.mjs, engine/lib/comp.mjs), so the packaging writers use stripEmDashesText.
+ */
+export const stripEmDashesStored = value =>
+  (typeof value === 'string' ? stripEmDashes(value).replace(/&(?:mdash|#8212|#x2014);/gi, '-') : value);
+
+/**
  * The same rule for a structure on its way to JSON. Keys as well as values: a generated
  * object can carry an employer's phrasing in either position.
  */

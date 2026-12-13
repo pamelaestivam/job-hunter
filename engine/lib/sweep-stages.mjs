@@ -712,7 +712,7 @@ export function pulseMergeStage(freshRows, { PULSE, inBoxJobs, ambiguousJobs, re
       // Marks a health.json whose enrich_failed_by_company already excludes carried keys (see
       // enrichFailuresByCompany). gate.mjs reads it: a pulse health WITHOUT it predates the fix.
       enrich_scope: 'new_keys_only',
-      note: 'pulse runs are additive only \u2014 they cannot close, re-score or remove a requisition',
+      note: 'pulse runs are additive only; they cannot close, re-score or remove a requisition',
     };
     log(`▸ PULSE: ${pulseAdded.length} new requisition(s), ${priorJobs.length} carried unchanged`);
   }

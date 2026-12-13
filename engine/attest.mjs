@@ -498,7 +498,7 @@ export async function main(argv = process.argv.slice(2)) {
       ...checkEmployers(text, ledger, opt('company')),
       ...checkForbidden(text, ledger),
     ];
-    if (!problems.length) { console.log('✓ attested \u2014 every factual claim traces to the evidence bank.'); return 0; }
+    if (!problems.length) { console.log('✓ attested: every factual claim traces to the evidence bank.'); return 0; }
     console.error(`\n✗ ${problems.length} unattested claim(s) in the drafted answer:\n`);
     for (const p of problems) console.error(`  [${p.kind}] "${p.token}"\n    ${p.why}\n`);
     return 1;

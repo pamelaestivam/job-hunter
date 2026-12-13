@@ -24,7 +24,7 @@
 import { writeFile, mkdir, rename, rm, open, readFile, link } from 'node:fs/promises';
 import { writeFileSync, mkdirSync, renameSync, rmSync, openSync, fsyncSync, closeSync, readFileSync, linkSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { stripEmDashesText as house } from './house-style.mjs';
+import { stripEmDashesStored as house } from './house-style.mjs';
 
 // No em dash is ever written to a file (owners' rule, 2026-12-13: no exception). Text passes through
 // the house-style replacement here, so every writer that comes through this module obeys it.

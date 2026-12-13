@@ -9,7 +9,7 @@
     {
       "path": "engine/attest.mjs",
       "kind": "file",
-      "sha256": "42789bcc58aa63d30908b89f27e3b3df76399222df5b26ec59cbd4d782985143"
+      "sha256": "53916aa7d3a1e6a102504586c3f9b47d7e58f7657da9f7d42697249c5ef5ba8b"
     },
     {
       "path": "engine/box.mjs",
@@ -74,7 +74,7 @@
     {
       "path": "engine/lib/atomic-write.mjs",
       "kind": "file",
-      "sha256": "e994249234ef3ee798910151b8e01ecff079bebaf6e32717ac43f356292c2ab1"
+      "sha256": "6413b6b7196070082dbaa4d25ce740144e722c56f1341be10ba6d80ee69e985c"
     },
     {
       "path": "engine/lib/audit-sample.mjs",
@@ -189,7 +189,7 @@
     {
       "path": "engine/lib/house-style.mjs",
       "kind": "file",
-      "sha256": "9f753589c378a914e672b221a7a941b42ad6d160a51504a2e01e85d317854308"
+      "sha256": "260f6e46a1d9531935f9e85e50a898b80099e17140749d58932d33c39c9b769d"
     },
     {
       "path": "engine/lib/html.mjs",
@@ -414,7 +414,7 @@
     {
       "path": "engine/lib/sweep-stages.mjs",
       "kind": "file",
-      "sha256": "ee15d90749c0c7ef1cd40220873de275e2db1019cfae7df37510047ad71f4132"
+      "sha256": "216431e98efb9801c4a8320f3584bd2cb186bde4d6d89a918b67fc017180ab8a"
     },
     {
       "path": "engine/lib/term-accounting.mjs",
