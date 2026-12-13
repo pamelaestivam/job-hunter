@@ -1,0 +1,176 @@
+/**
+ * feed.mjs: the shared postings feed, one definition of its format, its writer and its reader.
+ *
+ * Why it exists (the owners, 2026-12-12): one public sweep reads every employer once a day and publishes what it read; each
+ * client scores that feed against their own private profile in their own repository. No client key is stored anywhere and no
+ * runner opens a private repository. The sweep's reading is therefore shared, and everything personal (the commute box, the
+ * tracks, the score) happens on the client's side.
+ *
+ * WRITE (the public sweep, `scout.mjs --emit-feed`): after the commute gate, enrichment and the held corpus, every posting the
+ * sweep holds is written in the pipeline's raw shape (what an adapter returns), with everything derived from the sweep's own
+ * profile removed (score, band, box verdict, pick code), plus one record per employer saying whether it was read in full.
+ *
+ * READ (a client's search, YOUWORK_FEED=<file>): lib/feeds.mjs listJobs serves each employer's postings from the feed instead of
+ * the network, and enrichJob returns the posting unchanged (the feed already holds the description). The client's own title
+ * gate, commute box, scoring, ledger and digest then run exactly as for any sweep. An employer the shared sweep did not read in
+ * full is served as a truncated read, so the client's own search never expires a requisition on the strength of a partial read.
+ *
+ * Counters on both sides: the writer reports rows written and employers by state; the reader reports rows served per employer
+ * and employers absent from the feed, so a client search that read nothing says why.
+ */
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { existsSync, readFileSync } from 'node:fs';
+
+export const FEED_VERSION = 1;
+export const FEED_FILE = 'postings.json.gz';
+
+/**
+ * One employer as the feed (and the public employer list) publishes it: how to READ it, nothing about why it matters to anyone.
+ * KEEP is an allowlist, so a registry field added later stays private until someone decides it is operational; tier, tracks,
+ * notes and evidence never leave (a client's own judgment). Prose keys are removed at every depth of a descriptor.
+ */
+const KEEP = ['id', 'name', 'ats', 'host', 'tenant', 'site', 'sites', 'token', 'domain', 'careers_url', 'descriptor', 'search_template',
+  'location_facets', 'locations', 'radius_miles', 'max_offset', 'max_offset_scoped', 'max_pages', 'max_ms', 'page_pause_ms',
+  'merged_into', 'terminal'];
+const FACET_KEEP = ['param', 'values', 'granularity'];
+const DESCRIPTOR_DROP = /^(note|hypothesis|confidence|keyword_history|probe_sample|\$.*|.*_note|.*_comment|.*_why)$/;
+
+/** Prose keys are removed at every depth of a descriptor (a pagination block carries its own `$max_pages_comment`). */
+const strip = v => Array.isArray(v) ? v.map(strip)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => !DESCRIPTOR_DROP.test(k)).map(([k, x]) => [k, strip(x)]))
+  : v;
+
+export function publicRow(c) {
+  const out = {};
+  for (const k of KEEP) if (c[k] !== undefined) out[k] = c[k];
+  if (out.location_facets) out.location_facets = Object.fromEntries(FACET_KEEP.filter(k => c.location_facets[k] !== undefined).map(k => [k, c.location_facets[k]]));
+  if (out.descriptor) out.descriptor = strip(c.descriptor);
+  return out;
+}
+
+
+/** Fields derived from the sweep's own profile, box or ledger: never published, always recomputed by the reader. */
+const DERIVED = new Set(['geo', 'fit', 'key', 'pick_id', 'rescued', 'liveness', 'first_seen', 'held_from', 'band', 'campaign',
+  'location', 'pulse_added_at', 'score', 'track']);
+
+/** One posting as the feed publishes it: the raw pipeline shape, no adapter-private state, nothing derived. */
+export function feedRow(j) {
+  const out = {};
+  for (const [k, v] of Object.entries(j)) {
+    if (k.startsWith('_') || DERIVED.has(k)) continue;
+    out[k] = v;
+  }
+  if (out.location_raw === undefined && j.location !== undefined) out.location_raw = j.location;
+  if (out.ats_id === undefined && typeof j.key === 'string' && j.company_id) out.ats_id = j.key.slice(j.company_id.length + 1);
+  return out;
+}
+
+/**
+ * Whether the shared sweep read an employer in full. `readInFull` is scout's own predicate (readInFullResult), passed in so the
+ * feed does not carry a second definition of it.
+ */
+export function employerState(r, readInFull) {
+  if (!r) return { state: 'absent' };
+  if (!r.ok) return { state: 'failed', reason: String(r.error ?? 'did not answer').slice(0, 200) };
+  if (r.skipped) return { state: 'skipped', reason: String(r.skipped).slice(0, 200) };
+  return readInFull(r) ? { state: 'full' } : { state: 'partial', reason: String(r.truncated_reason ?? 'not read in full').slice(0, 200) };
+}
+
+/** Build the feed document. Pure. */
+export function buildFeed({ rows, results, readInFull, generatedAt, producedBy = null, region = null, registry = [] }) {
+  const employers = {};
+  for (const r of results ?? []) if (r?.company) employers[r.company] = employerState(r, readInFull);
+  // The employer list travels with the feed, so a client's search knows every employer the shared sweep read without a copy of
+  // anyone's registry (mergeRegistry below keeps the client's own tier and notes for an employer it already lists).
+  const listed = (registry ?? []).filter(c => c?.id && employers[c.id]).map(publicRow);
+  const out = rows.map(feedRow).filter(r => r.company_id && r.ats_id !== undefined);
+  // How many postings carry no read description (under 200 characters): a client scores those on the title and the list text
+  // only, so the gap is published as a number rather than left for each client to discover.
+  const counts = { rows: out.length, employers: Object.keys(employers).length, by_state: {},
+    no_description: out.filter(r => String(r.description ?? '').length < 200).length };
+  for (const e of Object.values(employers)) counts.by_state[e.state] = (counts.by_state[e.state] ?? 0) + 1;
+  return { feed_version: FEED_VERSION, generated_at: generatedAt, produced_by_commit: producedBy, region, counts, employers, registry: listed, rows: out };
+}
+
+export const encodeFeed = doc => gzipSync(Buffer.from(JSON.stringify(doc)));
+
+export function readFeed(path) {
+  if (!existsSync(path)) throw new Error(`the feed file ${path} does not exist; download it first (node engine/feed-pull.mjs)`);
+  return parseFeed(readFileSync(path), path);
+}
+
+/** Parse a feed from its bytes (plain or gzipped JSON), refusing another feed version. */
+export function parseFeed(buf, label = 'the feed') {
+  const text = buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf).toString('utf8') : buf.toString('utf8');
+  const doc = JSON.parse(text);
+  if (doc.feed_version !== FEED_VERSION) throw new Error(`${label} is feed version ${doc.feed_version}; this engine reads version ${FEED_VERSION}`);
+  return doc;
+}
+
+/**
+ * The reader's index: employer id -> { result, rows }. A listJobs result for an employer is what the feed says about it, in the
+ * shape listJobs returns: a full read is ok and complete; a partial read is ok and truncated (so nothing expires); a failed or
+ * absent employer is a failure with the reason.
+ */
+export function feedIndex(doc) {
+  const byCompany = new Map();
+  for (const r of doc.rows ?? []) {
+    if (!byCompany.has(r.company_id)) byCompany.set(r.company_id, []);
+    byCompany.get(r.company_id).push(r);
+  }
+  const resultFor = companyId => {
+    const e = doc.employers?.[companyId] ?? { state: 'absent' };
+    const jobs = (byCompany.get(companyId) ?? []).map(r => ({ ...r }));
+    const base = { company: companyId, jobs, ms: 0, feed: { state: e.state, generated_at: doc.generated_at } };
+    if (e.state === 'full') return { ok: true, ...base };
+    if (e.state === 'partial' || ((e.state === 'failed' || e.state === 'skipped') && jobs.length)) {
+      return { ok: true, truncated: true, truncated_reason: `the shared sweep did not read this employer in full (${e.state}${e.reason ? `: ${e.reason}` : ''})`, ...base };
+    }
+    if (e.state === 'skipped') return { ok: true, skipped: `shared sweep: ${e.reason ?? 'skipped'}`, ...base };
+    return { ok: false, error: e.state === 'absent' ? 'not in the shared feed' : `shared sweep: ${e.reason ?? 'did not answer'}`, ...base };
+  };
+  return { resultFor, rows: doc.rows?.length ?? 0, meta: { generated_at: doc.generated_at ?? null, region: doc.region ?? null, produced_by_commit: doc.produced_by_commit ?? null, counts: doc.counts ?? null } };
+}
+
+/** How old a feed may be before a search over it is named stale: the same 48 hours /top20 allows a corpus (lib/liveness.mjs). */
+export const FEED_STALE_HOURS = 48;
+
+/**
+ * The contract between a feed and the client scoring it (2026-12-13). A feed built for another region is REFUSED: its sweep's
+ * place lists decided what it read, so scoring it against another client's box would publish a list that cannot see the client's
+ * area and say nothing. A feed older than 48 hours is NAMED stale (the search runs, and says so). Returns { refuse, stale, age_hours, notes }.
+ */
+export function feedContract(meta, { region = null, now = Date.now() } = {}) {
+  const notes = [];
+  let refuse = null;
+  if (region && meta?.region && meta.region !== region) refuse = `the feed was read for the region "${meta.region}", and this profile's feed_region is "${region}"`;
+  if (!region) notes.push('this profile names no feed_region, so the feed\'s region was not checked');
+  else if (!meta?.region) notes.push('the feed records no region, so it could not be checked against this profile\'s feed_region');
+  const at = Date.parse(meta?.generated_at ?? '');
+  const age = Number.isFinite(at) ? Math.round((now - at) / 36e5) : null;
+  const stale = age === null || age > FEED_STALE_HOURS;
+  if (stale) notes.push(age === null ? 'the feed carries no generated_at, so its age is unknown' : `the feed is ${age} hours old, older than ${FEED_STALE_HOURS}`);
+  return { refuse, stale, age_hours: age, notes };
+}
+
+/**
+ * The client's employer list after a feed is installed: every employer the feed lists, in its public shape, with the client's
+ * own fields (tier, tracks, notes, anything else) kept for an employer the client already lists. An employer the client lists
+ * that the feed does not is kept as is (the client may read it some other way). Returns { doc, added, kept, updated }.
+ */
+export function mergeRegistry(own, feedRegistry) {
+  const mine = new Map((own?.companies ?? []).map(c => [c.id, c]));
+  let added = 0, updated = 0;
+  const seen = new Set();
+  const companies = [];
+  for (const f of feedRegistry ?? []) {
+    seen.add(f.id);
+    const m = mine.get(f.id);
+    if (!m) { added++; companies.push({ ...f }); continue; }
+    const next = { ...m, ...f };
+    if (JSON.stringify(next) !== JSON.stringify(m)) updated++;
+    companies.push(next);
+  }
+  for (const c of own?.companies ?? []) if (!seen.has(c.id)) companies.push(c);
+  return { doc: { ...(own ?? {}), companies }, added, updated, kept: companies.length - added };
+}

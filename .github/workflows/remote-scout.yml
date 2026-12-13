@@ -3,6 +3,10 @@ name: remote-scout
 on:
   workflow_dispatch:
     inputs:
+      use_private_minutes:
+        description: 'Run on the PRIVATE repository allowance. Leave false: dispatch this workflow in the public runner repository instead (CLAUDE.md section 7)'
+        type: boolean
+        default: false
       ref:
         description: 'Branch of the data repository to run against (blank = its default branch)'
         required: false
@@ -38,6 +42,13 @@ jobs:
       YOUWORK_BOX: remote
       YOUWORK_DATA_DIR: ${{ github.workspace }}/data/remote
     steps:
+      - name: Refuse to spend private minutes by accident
+        if: ${{ github.event_name == 'workflow_dispatch' && github.repository != 'pamelaestivam/job-hunter' && inputs.use_private_minutes != true }}
+        shell: bash
+        run: |
+          echo "::error::This workflow was dispatched on the private repository, which spends its Actions allowance. Dispatch it in pamelaestivam/job-hunter (ref main) instead, or re-run here with use_private_minutes=true."
+          exit 1
+
       - name: Record when this run started
         shell: bash
         run: echo "RUN_STARTED_AT=$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_ENV"
