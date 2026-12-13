@@ -124,6 +124,11 @@ Read `docs/17-the-delivery-gate.md` before starting work, when the client has it
   delivered or when the next step needs something only a person can do, and then it names that one thing.
 - Every round with development ends with a pull request merged to the default branch, after the tests, an adversarial review
   and the data check pass. A red gate that cannot be fixed small is the one reason to stop, and the reply says what is red.
+- One improvement, every place it applies. Before a change merges, list every sibling of what changed (every reader of the
+  same thing, every repository that carries a copy, every document, ledger row, prompt and test that states the old behaviour)
+  and change it too, or record in the work ledger exactly what is left. The pull request says "Where else this applies".
+- The owners decide who merges. Where they have ruled that the session reviews and merges, it does, and a setting (a secret, an
+  access grant, a branch protection or a required approval, a schedule) still waits for an owner's yes in chat.
 - Never hand-resolve a conflict in `data/`; use `node engine/merge-data.mjs`.
 - Before a session stops, the next session's pick-up point is merged: a handoff file in the client folder, every pending item
   as a work ledger row (`node engine/debt.mjs`) with an executable next action, and a coach log entry.

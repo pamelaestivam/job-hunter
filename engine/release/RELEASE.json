@@ -534,7 +534,7 @@
     {
       "path": "engine/rules/shared.md",
       "kind": "rules",
-      "sha256": "a3e65e6577df8b2b69c661122b97c459ff35fc985bcd3e9a4a80bc6b1025adf6"
+      "sha256": "315c0f83a246c75b99dc0c44c1f727cd6df45aafa92dd1b79c5a5a0fb41f52c9"
     },
     {
       "path": "engine/release/starter/CLAUDE.md.tmpl",
