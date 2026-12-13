@@ -32,6 +32,8 @@ export function lanesOf(profile, where = 'profile') {
     top20NoFloor: list('top20_no_floor'),
     remoteLane: list('remote_lane'),
     precisionOrder: list('precision_order'),
+    // Optional: the lanes this client's strategy calls most winnable, counted by one KPI. Empty when the profile names none.
+    highEv: lanes.high_ev === undefined ? Object.freeze([]) : list('high_ev'),
     emoji: Object.freeze(Object.fromEntries(tracks.filter(t => t.emoji).map(t => [t.id, t.emoji]))),
   });
 }

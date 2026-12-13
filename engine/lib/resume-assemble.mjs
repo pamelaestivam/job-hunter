@@ -497,9 +497,12 @@ export function assemble({ source, bank, tailor = {}, variant }) {
   // 'Trilingual' is not a default. A tagline may carry it only when the posting itself explicitly
   // demands the languages, and then tailor.json quotes that demand in `language_demand`. The
   // languages stay on the page in the summary ('in EN/PT/FR') and the Languages section.
-  if (/trilingual/i.test(tagline) && !(typeof tailor.language_demand === 'string' && tailor.language_demand.trim().length >= 10)) {
+  // The words are the client's (resume-source.json `gates.tagline_needs_language_demand`); none by default.
+  // Case-insensitive containment, as the check always was (no word boundary, so a plural or a word made of symbols still matches).
+  const langWord = (source.gates?.tagline_needs_language_demand ?? []).find(w => tagline.toLowerCase().includes(String(w).toLowerCase()));
+  if (langWord && !(typeof tailor.language_demand === 'string' && tailor.language_demand.trim().length >= 10)) {
     throw new AssemblyError(
-      "the tagline says 'Trilingual' but tailor.json has no language_demand (the quoted line from the posting that explicitly asks for the languages)",
+      `the tagline says '${langWord}' but tailor.json has no language_demand (the quoted line from the posting that explicitly asks for the languages)`,
       { tagline });
   }
 
@@ -598,7 +601,7 @@ export function assemble({ source, bank, tailor = {}, variant }) {
     const clearedSet = new Set(cleared.map(k => k.toLowerCase()));
     const bad = [];
     for (const label of labels) {
-      for (const phrase of UNBACKED_NOUNS) {
+      for (const phrase of unbackedNouns(source)) {
         if (label.toLowerCase().includes(phrase) && !clearedSet.has(phrase)) bad.push({ phrase, label });
       }
     }
@@ -638,8 +641,11 @@ export function assemble({ source, bank, tailor = {}, variant }) {
   };
 }
 
-/** Nouns that mirror a posting but that her record does not hold (experience graph and answer bank, 2026-11-03). */
-export const UNBACKED_NOUNS = ['customer research', 'user research', 'product ownership', 'product management', 'roadmap'];
+/**
+ * Nouns that mirror a posting but that this client's record does not hold: resume-source.json `gates.unbacked_nouns`. They were a
+ * constant here until 2026-12-13, which refused "product management" on every client's resume, a product manager's included.
+ */
+export const unbackedNouns = source => (source?.gates?.unbacked_nouns ?? []).map(x => String(x).toLowerCase());
 
 const REPEAT_STOP = new Set(('a an and the of to in for on at with by from as is are was were be been it its this that these those '
   + 'or but not no into over under across end per via than then so such who whom which while when where up out off').split(' '));

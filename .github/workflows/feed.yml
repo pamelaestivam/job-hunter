@@ -1,8 +1,9 @@
 name: feed
 
 # The shared postings feed (engine/lib/feed.mjs). This repository reads every employer in engine/registry/companies.json once,
-# keeps what is inside the Bay Area box (engine/profile/feed.box.json) and in a common business job family
-# (engine/profile/feed.json), and publishes it as the release asset postings.json.gz on the release "feed-latest". Each
+# keeps what is inside the Bay Area box (engine/profile/feed.box.json), drops no title (engine/profile/feed.json: no client's
+# exclusions; a board that must be searched is searched with broad family terms), and publishes it as the release asset
+# postings.json.gz on the release "feed-latest". Each
 # client's own Claude session downloads that file and scores it against the client's private profile in the client's own
 # private repository. No secret is used: nothing here opens any other repository.
 #
@@ -21,7 +22,7 @@ concurrency:
 jobs:
   feed:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -42,7 +43,9 @@ jobs:
           fi
 
       - name: Read every employer and write the feed
-        run: node engine/scout.mjs --emit-feed
+        # The feed admits every title, so far more postings need their full description read than in any one client's search.
+        # The budgets are raised to match (a public runner may run for hours at no cost); what was still left is printed below.
+        run: node engine/scout.mjs --emit-feed --run-budget-ms 3600000 --enrich-budget-ms 3600000
 
       - name: Publish the feed and the ledger to the release feed-latest
         env:
@@ -53,3 +56,6 @@ jobs:
           gh release view feed-latest >/dev/null 2>&1 || gh release create feed-latest --title "Shared postings feed" --notes "The latest shared postings feed. postings.json.gz is replaced on every run of the feed workflow; engine/lib/feed.mjs defines its format."
           gh release upload feed-latest data/feed/postings.json.gz "$RUNNER_TEMP/state.tar.gz" --clobber
           node -e 'const h=require("./data/health.json");console.log(JSON.stringify(h.feed))' | tee -a "$GITHUB_STEP_SUMMARY"
+          # What the run could NOT finish, so a gap is a number and not a silence: employers skipped by the run budget, postings
+          # whose description was throttled, failed or not refreshed, by employer.
+          node -e 'const h=require("./data/health.json");const n=o=>o==null?null:(Array.isArray(o)?o.length:typeof o==="object"?Object.keys(o).length:o);console.log(JSON.stringify({companies_skipped:h.companies_skipped??null,enrich_throttled:h.enrich_throttled??null,body_not_refreshed:h.body_not_refreshed??null,employers_with_failed_bodies:n(h.enrich_failed_by_company)}))' | tee -a "$GITHUB_STEP_SUMMARY"

@@ -39,15 +39,23 @@ import { KIT_FILES, kitRelPath, kitPath, CLIENT_DIR_REL, APPLICATIONS_DIR_REL, r
 const CAND = roleName('candidate'), COACH = roleName('coach');
 /** The client's own tailoring-brief lines (kit folder `tailor-notes.json`), or {} when it has none. */
 const TAILOR_NOTES = (() => { const f = kitPath(KIT_FILES.tailorNotes); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; })();
-/** The toolkit's lines for a client with no notes of its own. */
+/** The toolkit's lines for a client with no notes of its own. Neutral on purpose: coaching for a track or a resume variant is the client's
+ * own (its kit folder's tailor-notes.json), never shipped as a default another client would inherit. */
 const GENERIC_NOTES = {
-  'marketing': ['Frame against `pmm-competency-model`, and read its cross-contamination section: this', 'variant must not drift into sounding like a PM.'],
-  'product-management': ['Frame against `pm-competency-model`, not `pmm-competency-model`: this is a genuine PM req and GTM/campaign', 'vocabulary is the wrong register here. Use `gap-analysis` before writing anything, and never imply formal PM tenure or', 'titles the evidence bank does not hold.'],
-  'eval-analyst': ['**There is no competency-model skill for the eval-analyst ladder**: `pmm-competency-model` is the wrong frame here and', 'will pull the page toward GTM language this reader does not want. Frame from the evidence bank\'s evaluation work.'],
-  'portuguese': ['Use the resume\'s Languages section as it stands, and never claim a language variant, a certification or a translation', 'volume the evidence bank does not hold.'],
   'one_track': ['**One track only, never blend.**'],
-  'portuguese_portugal': ['\u26a0 **The posting names Portuguese (Portugal).** Read the body for whether the seat needs native European Portuguese', 'or Portuguese in general, and put that call to the team in the reply, never decide it silently.'],
+  'layout': ['**Resume layout:** leave `layout` out of `tailor.json`; the assembler builds the standard layout. Fix the wording when a content gate refuses the overlay, never the layout.'],
+  'submit_checklist': [],
 };
+
+/** Keys of a notes file that are not resume variants. */
+const RESERVED_NOTE_KEYS = new Set(['one_track', 'layout', 'submit_checklist', 'fallback_variant', 'portuguese', 'portuguese_portugal']);
+
+/**
+ * The coaching lines for a key: the client's own (tailor-notes.json in its kit folder) when it has them, else the toolkit's generic
+ * ones. {client_folder}, {candidate} and {coach} are filled in, so a client's file never needs a name typed into it.
+ */
+const note = key => (key == null ? [] : (TAILOR_NOTES[key] ?? GENERIC_NOTES[key] ?? []))
+  .map(l => l.replaceAll('{client_folder}', CLIENT_DIR_REL).replaceAll('{candidate}', CAND).replaceAll('{coach}', COACH));
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -277,8 +285,7 @@ function renderKit({ job, ats, atsMap, bank, answers }) {
   L.push('## Before you hit submit');
   L.push('');
   L.push('- [ ] The resume attached is the **`' + f.resume_variant + '`** variant, not the other one');
-  L.push('- [ ] No portfolio address on any form field. Work Samples only: use `approved_texts.work_samples.connection_wall` from the answer bank (CLAUDE.md section 4, ' + COACH + ' 2026-10-21 and 2026-10-23)');
-  L.push('- [ ] Nothing in the application says "senior" or claims product-marketing tenure she does not have');
+  for (const l of note('submit_checklist')) L.push(l);
   L.push('- [ ] Every number in the application appears in `evidence_bank`');
   L.push('- [ ] Nothing was advanced or submitted without a clear go-ahead in chat from you or ' + COACH + ' (this system\'s own tools never click Next or Submit; only Hark may, after that go-ahead)');
   L.push('');
@@ -311,7 +318,7 @@ export function renderTailorBrief({ job, bank, now = new Date().toISOString() })
   L.push('');
   L.push(`**Resume variant:** \`${f.resume_variant}\` · **Track:** ${f.track_label} · **Score:** ${f.score}/100`);
   L.push('');
-  L.push('**Resume layout: v2 is the standard (' + CAND + ' and ' + COACH + ', 2026-11-06).** Leave `layout` out of `tailor.json` and the assembler builds v2: degree first under EDUCATION, short courses under CONTINUING EDUCATION with their full unit names, certifications trimmed, full dates with tenure on every role, and two content gates (no phrase three times on a page, no heading noun the evidence bank does not back; the overlay may clear either with a named reason). Never set `layout: "v1"` on a new application: v1 exists only to rebuild resumes already sent, and the test suite fails a kit dated 2026-11-06 or later that uses it. If v2 refuses your overlay, fix the wording or add the named clearance; do not switch layout to get a build through.');
+  for (const l of note('layout')) L.push(l);
   L.push('');
 
   /* ── Stop-and-read, before any writing happens ────────────────────────────── */
@@ -446,8 +453,10 @@ export function renderTailorBrief({ job, bank, now = new Date().toISOString() })
   L.push('any number goes on it, and `voice-and-tone` so it still sounds like her.');
   // The coaching lines per resume variant: the client's own (tailor-notes.json in its kit folder) when it has them, else the
   // toolkit's generic ones. Moved out of this file on 2026-12-12; client 1's brief prints the same words as before.
-  const note = key => (TAILOR_NOTES[key] ?? GENERIC_NOTES[key] ?? []).map(l => l.replaceAll('{client_folder}', CLIENT_DIR_REL));
-  const variant = ['marketing', 'product-management'].includes(f.resume_variant) ? f.resume_variant : 'eval-analyst';
+  // The lines for this seat's own resume variant; a variant with no lines of its own uses the client's `fallback_variant`.
+  // Note keys that are not a resume variant are reserved, so a variant that happens to share a name cannot print them.
+  const v = f.resume_variant;
+  const variant = (!RESERVED_NOTE_KEYS.has(v) && Array.isArray(TAILOR_NOTES[v] ?? GENERIC_NOTES[v])) ? v : TAILOR_NOTES.fallback_variant;
   L.push('');
   for (const l of note(variant)) L.push(l);
   // A Portuguese-track seat: the language is why the seat is open, the function picked the resume above.
@@ -466,14 +475,14 @@ export function renderTailorBrief({ job, bank, now = new Date().toISOString() })
 
   L.push('## Evidence you may draw on');
   L.push('');
-  for (const [k, v] of Object.entries(bank.evidence_bank)) {
+  for (const [k, v] of Object.entries(bank.evidence_bank ?? {})) {
     if (k.startsWith('$') || k === 'never_claim') continue;
     L.push(`**${k}**, ${v}`);
     L.push('');
   }
   L.push('## Hard limits');
   L.push('');
-  for (const n of bank.evidence_bank.never_claim) L.push(`- ✗ ${n}`);
+  for (const n of bank.evidence_bank?.never_claim ?? []) L.push(`- ✗ ${n}`);
   L.push('');
   L.push('*`engine/attest.mjs` enforces these and exits non-zero. It is a gate, not a suggestion,');
   L.push('and it is not to be weakened to make a draft pass.*');

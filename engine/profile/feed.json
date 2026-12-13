@@ -5,7 +5,17 @@
   "home": "",
   "updated": "2026-12-12",
   "source_of_truth": "engine/release/feed-workspace/",
-  "$comment": "The profile the shared public sweep reads with. It belongs to no person: its tracks are broad job families, so the title gate admits every common business function, and it carries no level band, no disqualifier and no gate that means anything. A client never uses it; each client scores the feed against its own private profile. Widen a family here to widen what every client can see.",
+  "title_gate": "all",
+  "default_resume": null,
+  "search": {
+    "$comment": "The four broad terms every search ran before they moved into each profile (2026-12-13); the feed keeps them so a searched board returns at least what it returned before.",
+    "generic_nets": ["marketing", "content", "quality", "localization"]
+  },
+  "title_drops": {
+    "$comment": "None. The shared feed excludes no craft or status: each client excludes what it does not want in its own profile.",
+    "groups": []
+  },
+  "$comment": "The profile the shared public sweep reads with. It belongs to no person: title_gate all admits every title and title_drops is empty, so the feed excludes no craft or status. What it does NOT yet do is read every posting: an employer whose board returns everything at once (Greenhouse, Ashby, Lever and similar) is read whole, but an employer whose board must be SEARCHED (most Workday employers) is read only through the search terms of the broad families below, so a seat outside those families can be missing there. That gap is measured on the first public run (ledger row second-client-feed-title-families). Its tracks only label rows; a client never uses this profile, each scores the feed against its own private profile.",
   "gates": {
     "work_authorization": {
       "status": "",
@@ -19,7 +29,8 @@
     },
     "comp_floor_internal": 0,
     "comp_floor_is_spoken": false,
-    "comp_note": ""
+    "comp_note": "",
+    "comp_high_band": null
   },
   "level": {
     "target_band": "",
@@ -30,7 +41,10 @@
       0,
       40
     ],
-    "years_hard_ceiling": 60
+    "years_hard_ceiling": 60,
+    "below_band_titles": [],
+    "body_declares_senior_penalty": false,
+    "relevant_years": null
   },
   "tracks": [
     {
@@ -268,6 +282,7 @@
     }
   ],
   "lanes": {
+    "high_ev": [],
     "lead": [],
     "top20_no_floor": [],
     "remote_lane": [],

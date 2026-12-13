@@ -84,7 +84,10 @@ export function buildFeed({ rows, results, readInFull, generatedAt, producedBy =
   // anyone's registry (mergeRegistry below keeps the client's own tier and notes for an employer it already lists).
   const listed = (registry ?? []).filter(c => c?.id && employers[c.id]).map(publicRow);
   const out = rows.map(feedRow).filter(r => r.company_id && r.ats_id !== undefined);
-  const counts = { rows: out.length, employers: Object.keys(employers).length, by_state: {} };
+  // How many postings carry no read description (under 200 characters): a client scores those on the title and the list text
+  // only, so the gap is published as a number rather than left for each client to discover.
+  const counts = { rows: out.length, employers: Object.keys(employers).length, by_state: {},
+    no_description: out.filter(r => String(r.description ?? '').length < 200).length };
   for (const e of Object.values(employers)) counts.by_state[e.state] = (counts.by_state[e.state] ?? 0) + 1;
   return { feed_version: FEED_VERSION, generated_at: generatedAt, produced_by_commit: producedBy, region, counts, employers, registry: listed, rows: out };
 }

@@ -132,7 +132,7 @@ export async function main(argv = process.argv.slice(2)) {
     /**
      * Looser than the title prefilter ON PURPOSE, and the difference is worth knowing.
      *
-     * The prefilter also applies HARD_TITLE_DROP, so it removes "Senior Applied ML Engineer,
+     * The prefilter also applies the profile title_drops, so it removes "Senior Applied ML Engineer,
      * Search & Relevance" from her digest on the word engineer. That is right for a shortlist
      * and wrong for a census: the whole reason to query the box is to see what the vocabulary
      * is deciding on her behalf, and a query that reapplies the same drops can only ever agree

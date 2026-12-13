@@ -15,17 +15,33 @@
  * stated" and never "no floor". This labels; it does not drop or re-rank anything.
  */
 
-/** Years of directly relevant work she can show, for the thresholds below. */
-export const RELEVANT_YEARS = 2;
-/** More than twice her relevant years: a long shot. */
-export const LONG_SHOT_FROM = RELEVANT_YEARS * 2 + 1; // 5
-/** Above her band but within twice her relevant years: a stretch. */
-export const STRETCH_FROM = RELEVANT_YEARS + 1; // 3
+import { existsSync, readFileSync } from 'node:fs';
+import { profilePath } from './paths.mjs';
 
-/** `{ years, label, kind }` for a corpus row. `kind` is one of: in_band, stretch, long_shot, not_stated. */
+/**
+ * Years of directly relevant work the candidate can show: the profile's `level.relevant_years` (moved here from a constant on
+ * 2026-12-13, because another client's years are not hers). A profile without it gets the floor printed with no judgement.
+ */
+// Read once, through the one profile path. A missing file is a checkout with no client yet (no labels); a file that does not parse is
+// an error, never a silent "no labels", because that would drop every stretch and long-shot label from every table without a word.
+const fromProfile = () => {
+  const f = profilePath();
+  if (!existsSync(f)) return undefined;
+  return JSON.parse(readFileSync(f, 'utf8'))?.level?.relevant_years;
+};
+const YEARS = fromProfile();
+if (YEARS != null && !(Number.isFinite(YEARS) && YEARS >= 0)) throw new Error(`profile: level.relevant_years must be a number of years or null, got ${JSON.stringify(YEARS)}`);
+export const RELEVANT_YEARS = YEARS ?? null;
+/** More than twice the relevant years: a long shot. */
+export const LONG_SHOT_FROM = RELEVANT_YEARS == null ? null : RELEVANT_YEARS * 2 + 1;
+/** Above the band but within twice the relevant years: a stretch. */
+export const STRETCH_FROM = RELEVANT_YEARS == null ? null : RELEVANT_YEARS + 1;
+
+/** `{ years, label, kind }` for a corpus row. `kind` is one of: in_band, stretch, long_shot, stated (no relevant_years), not_stated. */
 export function yearsFloor(job) {
   const years = Number.isFinite(job?.fit?.years_required) ? job.fit.years_required : null;
   if (years == null) return { years: null, label: 'not stated', kind: 'not_stated' };
+  if (RELEVANT_YEARS == null) return { years, label: `${years}+`, kind: 'stated' };
   if (years >= LONG_SHOT_FROM) return { years, label: `${years}+ (long shot)`, kind: 'long_shot' };
   if (years >= STRETCH_FROM) return { years, label: `${years}+ (stretch)`, kind: 'stretch' };
   return { years, label: `${years}+`, kind: 'in_band' };

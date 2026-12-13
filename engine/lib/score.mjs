@@ -223,10 +223,10 @@ function levelScore(titleLower, bodyLower, profile) {
   // req wanting 15+ years of enterprise software sales and 5+ years leading leaders, 
   // matched none of `director`/`head of`/`vp`, took zero seniority penalty, and ranked
   // sixth on her list.
-  const veryHigh = lvl.leadership_titles
-    ?? ['director', 'head of', 'vp', 'vice president', 'chief', 'president', 'executive'];
+  // Every list here is the profile's: none is assumed, so a director-level or an entry-level client is not marked down by default.
+  const veryHigh = lvl.leadership_titles ?? [];
   const high = (lvl.penalise_titles ?? []).filter(t => !veryHigh.includes(t.trim()));
-  const low = ['intern', 'internship', 'apprentice', 'entry level', 'entry-level', 'co-op'];
+  const low = lvl.below_band_titles ?? [];
 
   // Word-boundary, not substring: `intern` inside "Internal Communications Manager" was
   // costing that role 15 points, and "communications manager" is in her own track vocab.
@@ -249,7 +249,7 @@ function levelScore(titleLower, bodyLower, profile) {
   // seniority check only ever read the title, so it took no penalty at all and the full
   // +18 years bonus on top. Only applied when the title does NOT already say senior, so
   // a "Senior PMM" req is not charged twice for the same fact.
-  if (!titleIsSenior && SELF_DECLARED_SENIOR.some(re => re.test(bodyLower))) {
+  if (lvl.body_declares_senior_penalty === true && !titleIsSenior && SELF_DECLARED_SENIOR.some(re => re.test(bodyLower))) {
     pts -= 12;
     notes.push({ text: 'the title says mid-level but the description calls this a senior role, so read it before you invest', adverse: true });
   }
@@ -674,7 +674,10 @@ export function scoreJob(j, profile, company, firstSeen, nowISO) {
   // The best function track WITH TITLE EVIDENCE. A seat whose title matches no function track at all ("Portuguese Customer Service
   // Representative") has only keyword noise behind its function scores (measured on the first live run: product-management won a
   // 35-to-35 tie), so it falls back to the eval-analyst resume, which carries her multilingual language-data record.
-  const byFunction = perTrack.find(x => !x.breakdown.language && x.score > 0 && x.breakdown.title.band !== 'none')?.resume ?? 'eval-analyst';
+  const byFunction = perTrack.find(x => !x.breakdown.language && x.score > 0 && x.breakdown.title.band !== 'none')?.resume ?? profile.default_resume
+    // No default named: the client's highest-priority function track (not the best-scoring one, which here is keyword noise).
+    ?? [...(profile.tracks ?? [])].sort((a, b) => (a.priority ?? Infinity) - (b.priority ?? Infinity)).find(t => !t.requires_language && t.resume && t.resume !== 'by-function')?.resume
+    ?? null;
   for (const x of perTrack) if (x.resume === 'by-function') x.resume = byFunction;
   const best = perTrack[0];
 

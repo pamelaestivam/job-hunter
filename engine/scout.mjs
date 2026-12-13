@@ -18,6 +18,7 @@
  * We never download a job description for a role in Austin.
  */
 
+import { assertProfileKeys } from './lib/profile-keys.mjs';
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -311,50 +312,21 @@ export function coverageDrops({ census, previousCensus, scoped = new Set(), skip
  * Keep if the title touches any track vocabulary; drop hard on the noise that
  * dominates a semiconductor or infrastructure company's board.
  */
-// Payroll is dropped as a CRAFT (payroll specialist, analyst, ...), not as a word: 'Staff Product Manager, Done For You Payroll Workflows' is a product seat
-// and was slug-dropped on the bare word (found by the other-track slug audit, 2026-10-26).
-const HARD_TITLE_DROP = [
-  // 'engineering' as well as 'engineer': whole-word matching means "engineer" does NOT
-  // match "Manager, Data and AI Engineering", which reached her apply band at 66 on the
-  // first live run after token-bag title matching widened the prefilter.
-  'engineer', 'engineering', 'developer', 'development engineer', 'architect',
-  'scientist', 'sre', 'devops', 'technician',
-  'physician', 'nurse', 'attorney', 'counsel', 'accountant', 'controller', 'auditor',
-  'recruiter', 'sourcer', 'payroll specialist', 'payroll analyst', 'payroll administrator', 'payroll manager', 'payroll coordinator', 'payroll accountant', 'payroll clerk', 'facilities', 'security officer', 'driver',
-  'warehouse', 'assembler', 'machinist', 'operator', 'custodian', 'chef', 'cook',
-  'intern', 'internship', 'phd', 'postdoc', 'professor', 'lecturer', 'faculty',
-  'account executive', 'sales representative', 'sdr', 'bdr', 'territory manager',
-  // Added 2026-10-24 with the vocabulary widening (engine/vocab-audit.mjs), because a wider
-  // vocabulary admits more titles and these are the words that should never come in with it.
-  // Quota-carrying sales (CLAUDE.md section 5; `quota-sales` already fatal-penalises these in
-  // the scorer, so this only saves the body fetch).
-  'sales executive', 'inside sales', 'sales specialist',
-  // Early-career cohort programs. `internships` is plural, which whole-word `intern` missed.
-  // Deliberately NOT here: `graduate` and `college grad`. Measured 2026-10-24 against the
-  // published corpus, they would have removed 14 roles she is shown today (Adobe "2027 MBA
-  // University Graduate - Product Manager", Applied Materials "Product Manager II, New College
-  // Grad"). Whether student-cohort seats are a status she does not hold is HER call, filed in
-  // the ledger as `student-cohort-seats`, and a first reaction is not a rule (CLAUDE.md 5b).
-  'internships', 'undergrad', 'co-op',
-  // Added 2026-10-25 (lanes round) with the trust-safety "policy" phrases below. Government relations and
-  // public-policy advocacy is a craft she does not practise (CLAUDE.md 5b: a structural reason, not a first
-  // reaction), and it is the one thing a bare "policy specialist" or "policy lead" phrase would otherwise
-  // admit: Google's board lists "Government Affairs and Public Policy Specialist" next to its content-policy
-  // seats. Measured against the committed inventory: 0 published rows carry these words.
-  'government affairs', 'government relations', 'public policy', 'regulatory policy',
-  // Added 2026-10-26 (the candidate or the coach: "regulatory affairs can be dropped"). Medical-device and pharma regulatory submissions
-  // work is a craft she does not practise. Measured the same day: 2 published rows (Procept, Abbott) and 15 inventory rows carry it.
-  'regulatory affairs',
-  // A craft she does not practise (CLAUDE.md 5b: a structural reason, not a first reaction).
-  // Phrases rather than the bare word, because "Content Designer" is a writing seat she can
-  // be read for. Motion designer is already encoded as `video-production-craft`.
-  'product designer', 'industrial designer', 'visual designer', 'ux designer', 'ui designer',
-  'brand designer', 'graphic designer', 'motion designer', 'game artist', 'technical artist',
-  // Engineering leadership under other names. "Member of Technical Staff - Grok Product" matched
-  // 'member of product staff' through the token bag, and a "Tech Lead Manager" is an engineering
-  // manager whatever the rest of the title says.
-  'member of technical staff', 'tech lead', 'technical lead', 'technical leader', 'tlm',
-];
+/**
+ * The title words that end a posting at the title gate are the PROFILE'S (`title_drops`, groups of {why, phrases}). They lived here
+ * as one list until 2026-12-13, when the owners ruled that the shared feed and every other client must not inherit the first
+ * client's exclusions: a second client may be exactly the engineer, recruiter or designer that list dropped. A profile with no
+ * `title_drops` drops nothing on the title beyond its own leadership band. A malformed list fails loudly, never as "drop nothing".
+ */
+export function titleDropWords(profile) {
+  const td = profile?.title_drops;
+  if (td === undefined) return [];
+  const groups = Array.isArray(td) ? td : td?.groups;
+  if (!Array.isArray(groups) || groups.some(g => !Array.isArray(g?.phrases) || g.phrases.some(x => typeof x !== 'string' || !x.trim()))) {
+    throw new Error(`profile "${profile?.id}": title_drops must be {"groups": [{"why": "...", "phrases": ["..."]}]}`);
+  }
+  return groups.flatMap(g => g.phrases.map(x => x.toLowerCase()));
+}
 
 /**
  * Director, Head-of and VP are drops (CLAUDE.md section 5, confirmed 2026-09-07), enforced as the
@@ -376,8 +348,8 @@ function dropHits(titleLower, phrase) {
 }
 
 export function leadershipTitleWords(profile) {
-  const d = (profile.disqualifiers ?? []).find(x => x.id === 'leadership-band');
-  return d?.signals ?? [];
+  // The disqualifiers flagged `title_prefilter: true` also end a title at the gate, from their own signal list (one vocabulary).
+  return (profile.disqualifiers ?? []).filter(x => x.title_prefilter === true).flatMap(x => x.signals ?? []);
 }
 
 /**
@@ -426,12 +398,16 @@ export function explainTitle(title, profile) {
   const t = (title || '').toLowerCase();
   if (!t) return { passes: false, reason: 'empty-title', wanted_by: [], drops: [] };
   const wantedBy = [];
-  for (const k of profile.tracks ?? []) {
+  // A profile may open the gate to every title (`title_gate: "all"`): the shared feed does, because it carries postings for clients
+  // whose fields no one profile can name. Its own drops (none for the feed) still apply.
+  if (profile.title_gate === 'all') wantedBy.push({ track: 'all', phrase: '*' });
+  else if (profile.title_gate !== undefined && profile.title_gate !== 'tracks') throw new Error(`profile "${profile.id}": title_gate must be "tracks" (the default) or "all"`);
+  if (!wantedBy.length) for (const k of profile.tracks ?? []) {
     for (const v of [...(k.title_exact ?? []), ...(k.title_strong ?? []), ...(k.title_adjacent ?? [])]) {
       if (hasWord(t, v) || titleTokensMatch(t, v)) { wantedBy.push({ track: k.key ?? k.id, phrase: v }); break; }
     }
   }
-  const drops = [...HARD_TITLE_DROP, ...leadershipTitleWords(profile)].filter(d => dropHits(t, d));
+  const drops = [...titleDropWords(profile), ...leadershipTitleWords(profile)].filter(d => dropHits(t, d));
   if (!wantedBy.length) return { passes: false, reason: 'no-track-vocabulary', wanted_by: [], drops };
   // "Marketing Engineer" is still an engineer; "Product Marketing Manager" is not.
   if (drops.length) return { passes: false, reason: 'hard-title-drop', wanted_by: wantedBy, drops };
@@ -1270,7 +1246,8 @@ export const PER_COMPANY_OMIT = new Set([
  * This changes only the ORDER in which we ask. The SET of terms is identical, and a test pins
  * that so this can never quietly become a coverage cut.
  */
-const GENERIC_NETS = ['marketing', 'content', 'quality', 'localization'];
+/** The profile's broad search words that run first on every employer's search budget (`search.generic_nets`); none by default. */
+const genericNets = profile => (profile?.search?.generic_nets ?? []).map(s => String(s).trim().toLowerCase()).filter(Boolean);
 
 /**
  * The tracks in the order their terms are ASKED: her stated priority, highest first.
@@ -1307,7 +1284,8 @@ export function tracksByPriority(tracks) {
  */
 export function searchTermPlan(profile) {
   const norm = s => String(s).trim().toLowerCase();
-  const raw = [...GENERIC_NETS];
+  const NETS = genericNets(profile);
+  const raw = [...NETS];
   const owners = {};
   const own = (term, trackId) => {
     const k = norm(term);
@@ -1335,7 +1313,7 @@ export function searchTermPlan(profile) {
   // either way, and attributing it to a lane would make a cut net read as a lane loss.
   const termTracks = {};
   for (const term of terms) {
-    if (!GENERIC_NETS.includes(term) && owners[term]) termTracks[term] = owners[term];
+    if (!NETS.includes(term) && owners[term]) termTracks[term] = owners[term];
   }
   return { terms, termTracks };
 }
@@ -1443,7 +1421,7 @@ export function makeCompanyLimiter(cap) {
  *
  * @returns {{write: boolean, reason: string|null}}
  */
-export function corpusWriteVerdict({ companiesOk, previousOk = null, enrichSkipped = 0, enrichOf = 0, partial = false, pulse = false, fixtures = false, fixturesOverRealData = false, force = false, committedDataDir = false, onRunner = true, allowSessionWrite = false }) {
+export function corpusWriteVerdict({ companiesOk, previousOk = null, enrichSkipped = 0, enrichOf = 0, partial = false, pulse = false, fixtures = false, fixturesOverRealData = false, force = false, committedDataDir = false, onRunner = true, allowSessionWrite = false, feedRun = false }) {
   // A scoped run has already passed its own deliberate gate (--force-partial), and a pulse
   // reads a subset of the registry by design and exits early when it finds nothing. Neither
   // is the failure this guards.
@@ -1508,7 +1486,7 @@ export function corpusWriteVerdict({ companiesOk, previousOk = null, enrichSkipp
   // scored low, and fell under the review bar, so the corpus lost 149 roles it had published that morning, and the committed result then failed
   // the scout's own delivery gate (every published position carries a description) and blocked the next scout. A thinner corpus is not a
   // fresher one: keep the last whole one and say why.
-  if (enrichOf > 0 && enrichSkipped / enrichOf > ENRICH_SKIP_REFUSE_SHARE) {
+  if (!feedRun && enrichOf > 0 && enrichSkipped / enrichOf > ENRICH_SKIP_REFUSE_SHARE) {
     return {
       write: false,
       reason: `${enrichSkipped} of ${enrichOf} role(s) (${Math.round(100 * enrichSkipped / enrichOf)}%) got no description fetch because the enrichment budget ran out `
@@ -1579,6 +1557,8 @@ async function pool(items, n, worker) {
 
 async function main() {
   const profile = await readJsonFileExact(profilePath(PROFILE_ID));
+  // Before anything is read: a profile key that is misspelled or missing would switch a rule off silently (lib/profile-keys.mjs).
+  assertProfileKeys(profile, PROFILE_ID);
   const registry = await loadRegistry();
 
   let companies = registry.companies;
@@ -2189,13 +2169,15 @@ async function main() {
      shape, plus whether each employer was read in full, so a client's own search can score it privately. Written beside the
      corpus, never in place of it. */
   if (flag('emit-feed') && !DRY) {
+    // A board the title stage recognised as a test sandbox never reaches another client's search.
+    const sandbox = new Set((health.suspected_fixture_boards ?? []).map(b => b.id));
     const doc = buildFeed({
-      rows: gated, results, readInFull: readInFullResult, generatedAt: nowISO, registry: registry.companies,
+      rows: gated.filter(j => !sandbox.has(j.company_id)), results, readInFull: readInFullResult, generatedAt: nowISO, registry: registry.companies,
       producedBy: process.env.GITHUB_SHA ?? null, region: profile.feed_region ?? profile.id ?? null,
     });
     await mkdir(join(DATA_DIR, 'feed'), { recursive: true });
     await writeFileAtomic(join(DATA_DIR, 'feed', FEED_FILE), encodeFeed(doc));
-    health.feed = doc.counts;
+    health.feed = { ...doc.counts, sandbox_boards_left_out: [...sandbox] };
     console.error(`▸ feed: ${doc.counts.rows} postings, ${doc.counts.employers} employers ${JSON.stringify(doc.counts.by_state)}`);
   }
 
@@ -2672,6 +2654,10 @@ async function main() {
     // A client's search over the shared feed (YOUWORK_FEED) contacts no employer: it is the normal way a client session
     // refreshes its own corpus, so it may write in a session like a runner may.
     allowSessionWrite: flag('allow-session-write') || Boolean(process.env.YOUWORK_FEED),
+    // The shared sweep (--emit-feed) admits every title, so far more postings wait for a description than in any one client's
+    // search. Its feed is already written above with no_description counted, and its corpus is only its own state, so rule C
+    // (most roles without a description) is reported there rather than refusing the run and losing the feed and its ledger.
+    feedRun: flag('emit-feed'),
   });
   if (!verdict.write && !DRY) {
     console.error('');

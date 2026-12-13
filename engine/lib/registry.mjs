@@ -37,6 +37,7 @@ import { fileURLToPath } from 'node:url';
 import { BOX_MODE } from './geo.mjs';
 import { remoteBasis } from './remote-criteria.mjs';
 import { reportShape } from './loaders.mjs';
+import { LANES } from './lanes.mjs';
 
 const REGISTRY_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'registry');
 
@@ -244,7 +245,7 @@ export async function explain(id, opts = {}) {
     else if (box === 'normal') why = `registered only in ${registered_in.join(', ')}, which has no office inside her commute box`;
     else if (box === 'extended') why = `registered only in ${registered_in.join(', ')}, which the extended box does not read`;
     else if (isMergedRow(row)) why = `merged into ${row.merged_into ?? 'another row'}; the remote search reads the acquirer`;
-    else why = `no remote entry basis: tier ${row.tier ?? 'none'}, board size under 50 or unmeasured, in no notable list, and no starved lane (eval-analyst, trust-safety, portuguese)`;
+    else why = `no remote entry basis: tier ${row.tier ?? 'none'}, board size under 50 or unmeasured, in no notable list, and no seat in a remote lane (${LANES.remoteLane.join(", ") || "none named"})`;
     boxes[box] = { included: false, read: false, reason: why, source: null };
   }
   return { id, registered_in, tier: row?.tier ?? null, terminal: row?.terminal ?? null, boxes };

@@ -261,7 +261,9 @@ export function compVerdict(band, profile) {
       note: `Posted band tops out at $${band.max.toLocaleString()}, under-levelled for you.`,
     };
   }
-  if (band.min >= 150_000) {
+  // The level a band's floor reads as above the candidate's band is the profile's (`gates.comp_high_band`); none by default.
+  const high = profile?.gates?.comp_high_band;
+  if (Number.isFinite(high) && band.min >= high) {
     return {
       adjust: 0,
       flag: 'high_band',

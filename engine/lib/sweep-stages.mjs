@@ -98,8 +98,19 @@ export function titleFilterStage(all, {
 
   // A board made of TEST FIXTURES is not a board, and it is worse than a dark one (LinkedIn's Easy Apply sandbox answered every run
   // with 53 healthy-looking postings). So the shape gets its own check.
+  // Read from the titles the gate dropped, because a fixture never matches a client's tracks. A gate that admits every title (the
+  // shared feed, title_gate "all") drops none, so there the check reads every fetched title instead, or a sandbox would flow in.
+  let fixtureBasis = droppedByCompany;
+  if (profile?.title_gate === 'all') {
+    fixtureBasis = {};
+    for (const j of all) {
+      const seen = (fixtureBasis[j.company_id] ??= { count: 0, titles: [] });
+      seen.count++;
+      if (seen.titles.length < 12 && !seen.titles.includes(j.title)) seen.titles.push(j.title);
+    }
+  }
   const fixtureBoards = [];
-  for (const [id, d] of Object.entries(droppedByCompany)) {
+  for (const [id, d] of Object.entries(fixtureBasis)) {
     if (d.count < 10 || !d.titles.length) continue;
     const fixtures = d.titles.filter(t => testFixtureTitle.test(String(t)));
     if (fixtures.length / d.titles.length < 0.5) continue;

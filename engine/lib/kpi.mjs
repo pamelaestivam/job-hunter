@@ -37,6 +37,7 @@
  *    waiting fifteen days, and so kpi.mjs can run the same computation over a temp directory.
  */
 
+import { LANES } from './lanes.mjs';
 import { annotate, partition, DISPOSITION } from './campaign.mjs';
 import { funnelCounts, stalledKits, responseStats, unreadableRows, MIN_SAMPLE } from './outcomes.mjs';
 import { pickLetter } from './store.mjs';
@@ -366,7 +367,7 @@ export function buildKpis({ jobs, pipeline = {}, health = {}, kitDirs = [], debt
   const inBox = rows.filter(j => j.geo?.verdict === 'in_box');
   const byTrack = {};
   for (const j of inBox) byTrack[j.fit?.track ?? 'unknown'] = (byTrack[j.fit?.track ?? 'unknown'] ?? 0) + 1;
-  const highEv = (byTrack['eval-analyst'] ?? 0) + (byTrack['trust-safety'] ?? 0);
+  const highEv = LANES.highEv.reduce((n, t) => n + (byTrack[t] ?? 0), 0);
   const [topTrack, topCount] = Object.entries(byTrack).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] ?? [null, 0];
   out.push(kpi({
     id: 'largest_track_share', category: 'truthfulness',
@@ -381,10 +382,10 @@ export function buildKpis({ jobs, pipeline = {}, health = {}, kitDirs = [], debt
 
   out.push(kpi({
     id: 'high_ev_track_supply', category: 'truthfulness',
-    label: 'In-box roles in her two highest-EV lanes',
-    definition: 'in-box roles on eval-analyst or trust-safety, the tracks her strategy stack calls winnable now',
+    label: 'In-box roles in the highest-EV lanes',
+    definition: `in-box roles on ${LANES.highEv.join(' or ') || 'no lane (the profile names none in lanes.high_ev)'}, the tracks the strategy calls winnable now`,
     value: highEv, unit: 'roles', target: null, direction: 'up',
-    note: 'The registry supplies these least and she is most likely to win them. Registry work aimed here is the only option that increases what she can apply to.',
+    note: 'The registry supplies these least and the candidate is most likely to win them. Registry work aimed here is the only option that increases what she can apply to.',
   }));
 
   /* ── 4. COVERAGE. Last, on purpose. ───────────────────────────────────────────────── */

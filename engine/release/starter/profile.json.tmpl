@@ -10,7 +10,9 @@
     "location": { "mode": "in_person_only", "hard": true, "note": "The commute box is engine/profile/{{PROFILE}}.box.json." },
     "comp_floor_internal": 0,
     "comp_floor_is_spoken": false,
-    "comp_note": ""
+    "comp_note": "",
+    "comp_high_band": null,
+    "$comp_high_band_comment": "A posted band whose floor is at or above this reads as levelled above the client's band (a flag, no score change). null: no flag."
   },
   "level": {
     "target_band": "",
@@ -18,7 +20,22 @@
     "penalise_titles": [],
     "leadership_titles": [],
     "years_sweet_spot": [0, 10],
-    "years_hard_ceiling": 15
+    "years_hard_ceiling": 15,
+    "below_band_titles": [],
+    "$below_band_titles_comment": "Title words below this client's band (for example intern, apprentice): each costs 15 points. Empty: none.",
+    "body_declares_senior_penalty": false,
+    "$body_declares_senior_penalty_comment": "true: a description that calls the seat senior while its title does not costs 12 points.",
+    "relevant_years": null,
+    "$relevant_years_comment": "Years of directly relevant work; a stated floor above twice this is labelled a long shot in role tables. null: the floor is printed with no label."
+  },
+  "default_resume": null,
+  "$default_resume_comment": "The resume a language-gated seat uses when no function track has title evidence. null: the resume of the highest-priority track that is not language-gated.",
+  "search": { "generic_nets": [], "$comment": "Broad words searched first on every employer, ahead of the track terms. Empty: track terms only." },
+  "title_gate": "tracks",
+  "$title_gate_comment": "tracks: a posting is kept only when its title matches one of this client's tracks. all: every title is kept.",
+  "title_drops": {
+    "$comment": "Title words that end a posting before its body is fetched (crafts, statuses or roles this client does not want), in groups that each say why. Empty until intake.",
+    "groups": []
   },
   "tracks": [
     {
@@ -38,7 +55,8 @@
     "lead": ["example-track"],
     "top20_no_floor": [],
     "remote_lane": [],
-    "precision_order": ["example-track"]
+    "precision_order": ["example-track"],
+    "high_ev": []
   },
   "differentiators": [],
   "delight_signals": [],
