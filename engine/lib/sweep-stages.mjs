@@ -477,9 +477,15 @@ export async function fillHeldBodies(rows, {
   const empty = rows.filter(j => j.held_from && String(j.description ?? '').length < thinFloor && byId[j.company_id]);
   // A row nothing would fetch (the employer's list already carries the whole description, or it has no detail route) is a thin
   // posting by the employer, never a failed fetch; an employer that refused or throttled this run is not asked again now.
-  const noRoute = empty.filter(j => !enrichWouldFetch(byId[j.company_id], j));
-  const throttled = empty.filter(j => !noRoute.includes(j) && skipCompanies.has(j.company_id));
-  const want = empty.filter(j => !noRoute.includes(j) && !throttled.includes(j));
+  // A held row is the PUBLISHED shape, which drops adapter-private fields: `_enrich`, the handle a detail fetch needs, survives
+  // only as `ats_handle` (payloadRowsStage). Restored here, because without it an adapter's enrich returns nothing WITHOUT
+  // making a request. Measured on the first runner proof, 2026-12-13 (run 49073646475): 14 held Workday rows "attempted", none
+  // filled, no request sent.
+  for (const j of empty) if (j._enrich == null && j.ats_handle != null) j._enrich = j.ats_handle;
+  const noHandle = empty.filter(j => j._enrich == null);
+  const noRoute = empty.filter(j => !noHandle.includes(j) && !enrichWouldFetch(byId[j.company_id], j));
+  const throttled = empty.filter(j => !noHandle.includes(j) && !noRoute.includes(j) && skipCompanies.has(j.company_id));
+  const want = empty.filter(j => !noHandle.includes(j) && !noRoute.includes(j) && !throttled.includes(j));
   const breaker = createEnrichBreaker ? createEnrichBreaker() : null;
   const started = Date.now();
   const limit = makeCompanyLimiter(ENRICH_PER_COMPANY);
@@ -506,7 +512,8 @@ export async function fillHeldBodies(rows, {
   for (const j of still) (byCompany[j.company_id] ??= []).push(jobKey(j));
   const report = {
     wanted: want.length, attempted, filled: filled.length, still_empty: still.length, out_of_time, breaker_deferred,
-    not_tried_employer_throttled: throttled.map(jobKey), thin_by_employer: noRoute.map(jobKey), still_empty_by_company: byCompany,
+    not_tried_employer_throttled: throttled.map(jobKey), thin_by_employer: noRoute.map(jobKey), no_detail_handle: noHandle.map(jobKey),
+    still_empty_by_company: byCompany,
   };
   if (empty.length) log(`▸ held roles without a description: ${empty.length}; asked ${want.length}, filled ${filled.length}, still empty ${still.length}`
     + `${out_of_time + breaker_deferred ? ` (${out_of_time + breaker_deferred} not tried: budget or breaker)` : ''}`

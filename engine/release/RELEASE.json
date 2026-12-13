@@ -414,7 +414,7 @@
     {
       "path": "engine/lib/sweep-stages.mjs",
       "kind": "file",
-      "sha256": "854fea6db30db7433c20ae8cbda41f3fc123d8c83d286c589513d450e4e78d7c"
+      "sha256": "ee15d90749c0c7ef1cd40220873de275e2db1019cfae7df37510047ad71f4132"
     },
     {
       "path": "engine/lib/term-accounting.mjs",
