@@ -29,7 +29,7 @@
     {
       "path": "engine/ci/public-repo-guard.mjs",
       "kind": "file",
-      "sha256": "ac93382de859b588df68dd36802028b6a7db253bf4caa804f69fde74b0812792"
+      "sha256": "fc34078eaccbcce04b7f2b7584de052974cd261cef041452256e5af4d5734865"
     },
     {
       "path": "engine/coverage.mjs",
