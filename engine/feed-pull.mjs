@@ -17,12 +17,13 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FEED_FILE, mergeRegistry, parseFeed } from './lib/feed.mjs';
+import { FEED_FILE, mergeRegistry, parseFeed, feedContract } from './lib/feed.mjs';
+import { existsSync, readFileSync } from 'node:fs';
 import { CORE_REGISTRY_PATH, loadCoreRegistry } from './lib/registry.mjs';
 import { readFile } from 'node:fs/promises';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { netFetch } from './lib/net-client.mjs';
-import { RUNNER_REPO } from './lib/paths.mjs';
+import { RUNNER_REPO, profilePath } from './lib/paths.mjs';
 import { DATA_DIR } from './lib/store.mjs';
 
 export const feedUrl = repo => `https://github.com/${repo}/releases/download/feed-latest/${FEED_FILE}`;
@@ -49,6 +50,13 @@ export async function main(argv = process.argv.slice(2)) {
   }
   let doc;
   try { doc = parseFeed(buf, url); } catch (e) { console.error(`feed-pull: the download is not a readable feed: ${e.message}`); return 1; }
+  // The contract (lib/feed.mjs feedContract): another region's feed never lands; a stale one lands and is named.
+  let own = {};
+  try { own = existsSync(profilePath()) ? JSON.parse(readFileSync(profilePath(), 'utf8')) : {}; }
+  catch (e) { console.error(`feed-pull: the profile ${profilePath()} is not readable JSON: ${e.message}`); return 1; }
+  const c = feedContract({ generated_at: doc.generated_at, region: doc.region }, { region: own.feed_region ?? null });
+  if (c.refuse) { console.error(`feed-pull: refused, ${c.refuse}`); return 1; }
+  for (const n of c.notes) console.error(`feed-pull: note, ${n}`);
   mkdirSync(dirname(out), { recursive: true });
   await writeFileAtomic(out, buf);
   const merged = mergeRegistry(await loadCoreRegistry({ companies: [] }), doc.registry ?? []);

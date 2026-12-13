@@ -19,10 +19,10 @@ import { LANES } from './lanes.mjs';
 
 const TRACK_EMOJI = LANES.emoji;
 
-/** A Portuguese-track seat says which Portuguese it names, so she sees at once whether it is the variant she speaks natively. */
-function portugueseTag(f) {
-  const lang = (f.tracks ?? []).find(t => t?.track === 'portuguese')?.breakdown?.language;
-  return f.track === 'portuguese' && lang?.variant ? ` (${variantLabel(lang.variant)})` : '';
+/** A language-gated seat says which variant of the language it names, so the reader sees at once whether it is the one they speak natively. */
+function languageVariantTag(f) {
+  const lang = (f.tracks ?? []).find(t => t?.track === f.track)?.breakdown?.language;
+  return lang?.applicable && lang?.variant ? ` (${variantLabel(lang.variant, lang.language)})` : '';
 }
 
 function ago(days) {
@@ -96,7 +96,7 @@ function jobBlock(j, pickId, nowISO) {
   const band = f.comp_band
     ? ` · **$${Math.round(f.comp_band.min / 1000)}k–$${Math.round(f.comp_band.max / 1000)}k** posted`
     : '';
-  lines.push(`**${j.company}** · ${city(j)} · ${dateLine(j, nowISO)}${band} · ${TRACK_EMOJI[f.track] ?? ''} ${f.track_label}${portugueseTag(f)}`);
+  lines.push(`**${j.company}** · ${city(j)} · ${dateLine(j, nowISO)}${band} · ${TRACK_EMOJI[f.track] ?? ''} ${f.track_label}${languageVariantTag(f)}`);
   lines.push('');
   // First, above everything the engine thinks, because it is the only line on this card that
   // can make the rest of it irrelevant. See lib/campaign.mjs.
@@ -193,12 +193,12 @@ export function verifiedSuffix(j, nowISO) {
  */
 function withBoxBanner(text) {
   if (BOX_MODE === 'remote') {
-    return `> **REMOTE BOX: seats she can take from home at top and high tier employers. This is NOT her `
+    return `> **REMOTE BOX: seats the candidate can take from home at top and high tier employers. This is NOT the candidate's `
       + `commute box, and a bare "Remote" is flagged because the posting body has to settle the country.**\n\n${text}`;
   }
   if (BOX_MODE !== 'extended') return text;
-  return `> **EXTENDED BOX: the Peninsula up to and including San Francisco. This is NOT her default `
-    + `commute box. It exists for a search she asked to extend.**\n\n${text}`;
+  return `> **EXTENDED BOX: the Peninsula up to and including San Francisco. This is NOT the candidate's default `
+    + `commute box. It exists for a search the candidate asked to extend.**\n\n${text}`;
 }
 
 export function renderDigest({ jobs, ambiguous, rescued = [], manual, health, profile, seenStats, generatedAt, previousKeys, market, provenance = null, freshKnown = true }) {

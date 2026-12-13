@@ -24,7 +24,7 @@
  */
 
 import { extractCompBand, compVerdict } from './comp.mjs';
-import { languageSeatFor, variantLabel } from './language-seat.mjs';
+import { languageSeatFor, variantLabel, clientLanguages } from './language-seat.mjs';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
@@ -151,7 +151,8 @@ function yearsBounds(parsed) {
  * Deliberately self-referential patterns only. A bare "senior" anywhere in the body is
  * useless, every JD mentions a senior director somewhere in the reporting line, or asks
  * you to partner with senior stakeholders. These are the phrasings a JD uses about the
- * seat it is advertising.
+ * seat it is advertising. The role names in "the senior <role>" are the client's (profile level.body_senior_role_names, moved
+ * here 2026-12-13), because which seat names matter depends on the tracks a client searches.
  */
 const SELF_DECLARED_SENIOR = [
   /\bthis senior\b/,
@@ -159,8 +160,17 @@ const SELF_DECLARED_SENIOR = [
   /\bas a senior\b/,
   /\bsenior[- ]level (?:role|position|individual contributor)\b/,
   /\bwe(?:'re| are) (?:looking for|seeking|hiring) a senior\b/,
-  /\bthe senior (?:pmm|product marketing manager|marketing manager)\b/,
 ];
+const escapeRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const seniorRoleCache = new Map();
+function selfDeclaredSenior(lvl) {
+  const names = lvl.body_senior_role_names ?? [];
+  const key = names.join('\u0000');
+  if (!seniorRoleCache.has(key)) {
+    seniorRoleCache.set(key, names.length ? [...SELF_DECLARED_SENIOR, new RegExp(`\\bthe senior (?:${names.map(escapeRe).join('|')})\\b`)] : SELF_DECLARED_SENIOR);
+  }
+  return seniorRoleCache.get(key);
+}
 
 function titleScore(titleLower, track) {
   for (const t of track.title_exact ?? []) if (titleLower.includes(t)) return { pts: 30, hit: t, band: 'exact' };
@@ -249,7 +259,7 @@ function levelScore(titleLower, bodyLower, profile) {
   // seniority check only ever read the title, so it took no penalty at all and the full
   // +18 years bonus on top. Only applied when the title does NOT already say senior, so
   // a "Senior PMM" req is not charged twice for the same fact.
-  if (lvl.body_declares_senior_penalty === true && !titleIsSenior && SELF_DECLARED_SENIOR.some(re => re.test(bodyLower))) {
+  if (lvl.body_declares_senior_penalty === true && !titleIsSenior && selfDeclaredSenior(lvl).some(re => re.test(bodyLower))) {
     pts -= 12;
     notes.push({ text: 'the title says mid-level but the description calls this a senior role, so read it before you invest', adverse: true });
   }
@@ -570,7 +580,7 @@ export function scoreJob(j, profile, company, firstSeen, nowISO) {
   const languages = {};
   for (const track of profile.tracks ?? []) {
     const id = track.requires_language;
-    if (id && !(id in languages)) languages[id] = languageSeatFor(id, j.title, j.description);
+    if (id && !(id in languages)) languages[id] = languageSeatFor(id, j.title, j.description, profile);
   }
 
   const perTrack = (profile.tracks ?? []).map(track => {
@@ -598,7 +608,7 @@ export function scoreJob(j, profile, company, firstSeen, nowISO) {
     // requirement alone cannot lift an unrelated function into her apply band (measured on the TikTok data center posting,
     // 2026-11-03: 76 with body credit, against a function score of 50). It still joins the track and inherits the function score.
     const t = seat
-      ? (seat.where === 'title' ? { pts: 30, hit: `${variantLabel(seat.variant)} named in the title`, band: 'exact' }
+      ? (seat.where === 'title' ? { pts: 30, hit: `${variantLabel(seat.variant, track.requires_language, profile)} named in the title`, band: 'exact' }
         : { pts: 0, hit: null, band: 'none' })
       : titleScore(titleLower, track);
     const b = bodyScore(bodyLower, track);
@@ -696,20 +706,21 @@ export function scoreJob(j, profile, company, firstSeen, nowISO) {
     deadline_passed: deadline.passed,
     tracks: perTrack,
     languages,
-    why: explain(best, j, fresh, compv),
-    concerns: concerns(best, level, penalty, compv, deadline),
+    why: explain(best, j, fresh, compv, profile),
+    concerns: concerns(best, level, penalty, compv, deadline, profile),
   };
 }
 
 /** Two or three plain sentences the candidate can read in the digest without decoding a rubric. */
-function explain(best, j, fresh, compv) {
+function explain(best, j, fresh, compv, profile = null) {
   if (!best) return [];
   const out = [];
   const b = best.breakdown;
   if (compv?.flag === 'in_band' || compv?.flag === 'high_band') out.push(compv.note);
   const article = b.title.band === 'exact' ? 'an' : 'a';
   if (b.language?.applicable) {
-    out.push(`The posting requires ${variantLabel(b.language.variant)}${b.language.kind === 'alternative' ? ' (as one of two accepted languages)' : ''}, which is native-level for you: "${b.language.quote}"`);
+    const level = clientLanguages(profile)[b.language.language]?.level;
+    out.push(`The posting requires ${variantLabel(b.language.variant, b.language.language, profile)}${b.language.kind === 'alternative' ? ' (as one of two accepted languages)' : ''}${level ? `, which is ${level} for you` : ''}: "${b.language.quote}"`);
     // When the entry inherited a function track's components, the title line describes THAT track, by name.
     if (b.language.inherits_from && b.title.hit) out.push(`Title is ${article} ${b.title.band} match for your ${b.language.inherits_label} track ("${b.title.hit}").`);
   } else if (b.title.hit) out.push(`Title is ${article} ${b.title.band} match for your ${best.label} track ("${b.title.hit}").`);
@@ -721,13 +732,16 @@ function explain(best, j, fresh, compv) {
   return out;
 }
 
-function concerns(best, level, penalty, compv, deadline) {
+function concerns(best, level, penalty, compv, deadline, profile = null) {
   const out = [...penalty.reasons];
   // First, because it is the only concern that can make the whole application worthless.
   if (deadline?.passed || deadline?.malformed) out.unshift(deadline.note);
   if (compv?.flag === 'below_floor') out.push(compv.note);
-  if (best?.breakdown?.language?.applicable && best.breakdown.language.variant === 'portugal') {
-    out.push('Names Portuguese (Portugal). Your Portuguese is Brazilian, so read whether the seat needs native European Portuguese before you invest.');
+  // A variant of the required language the client does not speak natively carries the client's own caution (profile "languages").
+  if (best?.breakdown?.language?.applicable) {
+    const lang = best.breakdown.language;
+    const caution = (clientLanguages(profile)[lang.language]?.variants ?? []).find(v => v.id === lang.variant)?.concern;
+    if (caution) out.push(caution);
   }
   if (best) {
     if (best.breakdown.title.band === 'adjacent') out.push('Title is adjacent rather than a direct hit, so the resume has to bridge it.');

@@ -179,7 +179,7 @@ export function buildKpis({ jobs, pipeline = {}, health = {}, kitDirs = [], debt
       label: 'Kits marked ready that have no tailored resume at all',
       definition: `${APPLICATIONS_DIR_REL}/<dir>/ with no resume.txt, while the ledger calls the kit ready`,
       value: untailored.length, unit: 'kits', target: 0, direction: 'down',
-      note: 'Worse than a stale Drive copy and it used to read as healthy: `skip` meant both "already delivered" and "never started". The stall alarm calls these finished work and tells her the only remaining step is hers, which for these is not true.',
+      note: 'Worse than a stale Drive copy and it used to read as healthy: `skip` meant both "already delivered" and "never started". The stall alarm calls these finished work and tells the candidate the only remaining step is hers, which for these is not true.',
     }));
   }
 
@@ -203,21 +203,21 @@ export function buildKpis({ jobs, pipeline = {}, health = {}, kitDirs = [], debt
     label: 'Worked roles the digest still lists under "Apply now"',
     definition: 'pick codes in latest.md\'s Apply-now section whose pipeline state is past shortlisted',
     value: digestReproposals(latestDigest, stamped, pipeline), unit: 'roles', target: 0, direction: 'down',
-    note: 'Read from the rendered document, not from the corpus, because the document is what she acts on.',
+    note: 'Read from the rendered document, not from the corpus, because the document is what the candidate acts on.',
   }));
 
   out.push(kpi({
     id: 'apply_band_already_worked', category: 'conversion',
-    label: 'Apply-band roles she is already working on',
+    label: 'Apply-band roles the candidate is already working on',
     definition: 'roles scoring into the apply band whose pipeline state is past shortlisted',
     value: applyBand.length - coldApplyBand.length, unit: 'roles', target: null, direction: 'flat',
-    note: 'Context, not a defect: these are open requisitions she has kits for. They belong in the "Already yours" section, not in the apply band.',
+    note: 'Context, not a defect: these are open requisitions the candidate has kits for. They belong in the "Already yours" section, not in the apply band.',
   }));
 
   out.push(kpi({
     id: 'apply_band_fresh_opportunity', category: 'conversion',
     label: 'Apply-band roles that are new work',
-    definition: 'apply-band roles with no campaign record, the size of what she could start today',
+    definition: 'apply-band roles with no campaign record, the size of what the candidate could start today',
     value: coldApplyBand.length, unit: 'roles', target: null, direction: 'up',
   }));
 
@@ -228,7 +228,7 @@ export function buildKpis({ jobs, pipeline = {}, health = {}, kitDirs = [], debt
     definition: 'responded/interviewing/offer over everything submitted',
     value: stats.rate == null ? null : Math.round(stats.rate * 1000) / 10, unit: '%',
     target: null, direction: 'up', sample: stats.submitted,
-    note: `Never graded under ${MIN_SAMPLE} submissions: a rate of zero reads as "she applies and nobody answers", which is a different and much more discouraging claim than "she has not applied yet".`,
+    note: `Never graded under ${MIN_SAMPLE} submissions: a rate of zero reads as "the candidate applies and nobody answers", which is a different and much more discouraging claim than "the candidate has not applied yet".`,
   }));
 
   /* ── 2. INTEGRITY. A number nobody can trust is worse than no number. ──────────────── */
@@ -273,7 +273,7 @@ export function buildKpis({ jobs, pipeline = {}, health = {}, kitDirs = [], debt
     label: 'Pick codes whose letter matches the band it names',
     definition: 'published pick_id letters that equal what pickLetter() mints for the same row today',
     value: pct(rows.length - stale.length, rows.length), unit: '%', target: 100, direction: 'up',
-    note: 'Below 100 means the corpus predates the current banding rule and the next scout sweep restates it. The legend she reads promises what the letter means.',
+    note: 'Below 100 means the corpus predates the current banding rule and the next scout sweep restates it. The legend the candidate reads promises what the letter means.',
   }));
 
   out.push(kpi({
@@ -385,7 +385,7 @@ export function buildKpis({ jobs, pipeline = {}, health = {}, kitDirs = [], debt
     label: 'In-box roles in the highest-EV lanes',
     definition: `in-box roles on ${LANES.highEv.join(' or ') || 'no lane (the profile names none in lanes.high_ev)'}, the tracks the strategy calls winnable now`,
     value: highEv, unit: 'roles', target: null, direction: 'up',
-    note: 'The registry supplies these least and the candidate is most likely to win them. Registry work aimed here is the only option that increases what she can apply to.',
+    note: 'The registry supplies these least and the candidate is most likely to win them. Registry work aimed here is the only option that increases what the candidate can apply to.',
   }));
 
   /* ── 4. COVERAGE. Last, on purpose. ───────────────────────────────────────────────── */
@@ -519,7 +519,7 @@ export function hiddenRelevantKpi(audits) {
   const { reviewed, others } = latestReviewedAudit(audits);
   const base = {
     id: 'hidden_relevant_rate', category: 'coverage',
-    label: 'Hidden in-box roles she would apply to (upper bound)',
+    label: 'Hidden in-box roles the candidate would apply to (upper bound)',
     definition: 'of a seeded sample of fresh in-box requisitions the title gate hides, the share a reviewer scores at or '
       + 'above the referral bar; value is the sample rate, `upper_bound` the Wilson one-sided 95% limit (data/audits/)',
     unit: '%', target: null, direction: 'down',

@@ -1,6 +1,9 @@
 {
+  "profile_version": 2,
   "id": "{{PROFILE}}",
   "display_name": "{{CANDIDATE_NAME}}",
+  "feed_region": null,
+  "$feed_region_comment": "The region of the shared feed this client scores (the feed records the region its sweep read, for example bay-area). A feed for another region is refused; null skips the check.",
   "home": "",
   "updated": "{{TODAY}}",
   "source_of_truth": "clients/{{PROFILE}}/",
@@ -36,6 +39,9 @@
   "title_drops": {
     "$comment": "Title words that end a posting before its body is fetched (crafts, statuses or roles this client does not want), in groups that each say why. Empty until intake.",
     "groups": []
+  },
+  "languages": {
+    "$comment": "Languages a track may REQUIRE (a track names one with requires_language): for each, name, level (how well this client speaks it, in words), words (a pattern naming it), optional stem, alternatives (other languages that may stand beside it), variants [{id, near, label, optional concern}], both_label, unspecified_label. Empty until intake."
   },
   "tracks": [
     {

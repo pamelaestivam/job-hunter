@@ -195,7 +195,7 @@ export async function main(argv = process.argv.slice(2)) {
       buckets.get(label).push(row);
     };
     for (const r of rows) {
-      if (published.has(r.key)) { add('published: she has already seen it', r); continue; }
+      if (published.has(r.key)) { add('published: the candidate has already seen it', r); continue; }
       const why = explainTitle(r.title, profile);
       if (why.reason === 'no-track-vocabulary') { add('title: no track vocabulary matched it', r); continue; }
       if (why.reason === 'hard-title-drop') { add(`title: hard drop on "${why.drops[0]}"`, r); continue; }

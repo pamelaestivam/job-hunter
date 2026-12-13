@@ -125,7 +125,7 @@ export function titleFilterStage(all, {
     .filter(([id, d]) => d.count >= 20 && !titled.some(j => j.company_id === id));
   for (const [id, d] of allCut) {
     log(`▸ ${id}: ${d.count} postings read, NOT ONE passed the title filter. `
-      + `Either she has no lane there, or this is the wrong board. Saw: ${d.titles.slice(0, 5).join(' | ')}`);
+      + `Either the candidate has no lane there, or this is the wrong board. Saw: ${d.titles.slice(0, 5).join(' | ')}`);
   }
   health.boards_entirely_title_filtered = allCut.map(([id, d]) => ({ id, count: d.count, sample: d.titles.slice(0, 5) }));
 
@@ -180,7 +180,7 @@ export function locationGateStage(titled, { funnel, classifyLocation, VERDICT })
  * [pulse_enrich_failed_on_carried], [enrich_failed_by_company]. Bracketed keys are written only when their condition holds.
  */
 export async function enrichStage(gated, {
-  byId, previousRun, PULSE, CONCURRENCY, ENRICH_BUDGET_MS, ENRICH_RETRY_BUDGET_MS, ENRICH_PER_COMPANY,
+  byId, previousRun, extraBodies = null, PULSE, CONCURRENCY, ENRICH_BUDGET_MS, ENRICH_RETRY_BUDGET_MS, ENRICH_PER_COMPANY,
   enrichJob, jobKey, pool, interleaveByCompany, makeCompanyLimiter, noteEnrichTiming, slowestEnrichers,
   bodyCoverageByCompany, enrichFailuresByCompany, createEnrichBreaker, carryHeldBodies, log = console.error,
 }) {
@@ -188,6 +188,9 @@ export async function enrichStage(gated, {
   const enrichStarted = Date.now();
   let enrichSkipped = 0;
   const prevBodyByKey = new Map((previousRun.jobs ?? []).filter(r => (r.description ?? '').length >= 200).map(r => [r.key, r.description]));
+  // The shared sweep also carries the bodies its own previous FEED held (2026-12-13): its jobs.json keeps only the rows its
+  // neutral profile banded, so without this every other posting's description was read again from scratch, or not at all.
+  for (const [k, d] of extraBodies ?? []) if (!prevBodyByKey.has(k) && String(d ?? '').length >= 200) prevBodyByKey.set(k, d);
   const enrichTiming = {};
   const companyLimit = makeCompanyLimiter(ENRICH_PER_COMPANY);
   /**
@@ -439,7 +442,7 @@ export function heldCorpusStage(gated, { PULSE, heldCorpus, previousRun, results
     results,
     fetchedKeys: new Set(gated.map(j => jobKey(j))),
     seen: seenForFetch,
-    heldFrom: previousRun.generated_at ?? null,
+    heldFrom: previousRun.generated_at ?? nowISO,
     nowISO,
     freshJobs: gated,
   });
@@ -454,6 +457,61 @@ export function heldCorpusStage(gated, { PULSE, heldCorpus, previousRun, results
       + 'from the employer\'s own board');
   }
   return { rows: [...gated, ...holdResult.jobs], dropped: {}, added: holdResult.jobs.length, health };
+}
+
+/**
+ * STEP 4c (part of the held-corpus step, not a stage of its own): a held role with no description gets a detail fetch.
+ *
+ * Found 2026-12-13 (owners: "descriptions would be recorded always for all positions"): 14 of 1,410 published roles carried an empty
+ * description. Each had failed its detail fetch on an earlier run, and on every run since its employer was not read in full, so the row
+ * was HELD from the previous corpus. Held rows join after the enrich stage, so nothing ever asked for their description again, and the
+ * gate described them as "an employer writing a thin posting". This step asks once per run, bounded by its own budget, and reports
+ * what it filled and what is still empty, by employer and by key, so an empty description is a named gap and never a silent one.
+ *
+ * In: every row after the held-corpus step. Out: the same rows, mutated in place. Touches the network through ctx.enrichJob only.
+ */
+export async function fillHeldBodies(rows, {
+  byId, enrichJob, enrichWouldFetch = () => true, createEnrichBreaker = null, skipCompanies = new Set(),
+  pool, makeCompanyLimiter, CONCURRENCY, ENRICH_PER_COMPANY, BUDGET_MS, jobKey, thinFloor = 200, log = console.error,
+}) {
+  const empty = rows.filter(j => j.held_from && String(j.description ?? '').length < thinFloor && byId[j.company_id]);
+  // A row nothing would fetch (the employer's list already carries the whole description, or it has no detail route) is a thin
+  // posting by the employer, never a failed fetch; an employer that refused or throttled this run is not asked again now.
+  const noRoute = empty.filter(j => !enrichWouldFetch(byId[j.company_id], j));
+  const throttled = empty.filter(j => !noRoute.includes(j) && skipCompanies.has(j.company_id));
+  const want = empty.filter(j => !noRoute.includes(j) && !throttled.includes(j));
+  const breaker = createEnrichBreaker ? createEnrichBreaker() : null;
+  const started = Date.now();
+  const limit = makeCompanyLimiter(ENRICH_PER_COMPANY);
+  let attempted = 0, out_of_time = 0, breaker_deferred = 0;
+  const filled = [];
+  await pool(want, CONCURRENCY, (j) => limit(j.company_id, async () => {
+    if (Date.now() - started > BUDGET_MS) { out_of_time++; return null; }
+    if (breaker?.isPaused(j.company_id)) { breaker_deferred++; return null; }
+    attempted++;
+    const before = { f: j.enrich_failed, e: j.enrich_error };
+    delete j.enrich_failed; delete j.enrich_error;
+    try { await enrichJob(byId[j.company_id], j); } catch (e) { j.enrich_failed = true; j.enrich_error = String(e?.message ?? e).slice(0, 200); }
+    breaker?.record(j.company_id, j);
+    if (String(j.description ?? '').length >= thinFloor) { filled.push(j); return null; }
+    if (!j.enrich_failed) {
+      // The page was read and carried no real body: say so rather than calling it a success.
+      j.enrich_failed = true; j.enrich_error = 'detail page read, no description in it';
+    }
+    if (j.enrich_error == null && before.e != null) j.enrich_error = before.e;
+    return null;
+  }));
+  const still = want.filter(j => String(j.description ?? '').length < thinFloor);
+  const byCompany = {};
+  for (const j of still) (byCompany[j.company_id] ??= []).push(jobKey(j));
+  const report = {
+    wanted: want.length, attempted, filled: filled.length, still_empty: still.length, out_of_time, breaker_deferred,
+    not_tried_employer_throttled: throttled.map(jobKey), thin_by_employer: noRoute.map(jobKey), still_empty_by_company: byCompany,
+  };
+  if (empty.length) log(`▸ held roles without a description: ${empty.length}; asked ${want.length}, filled ${filled.length}, still empty ${still.length}`
+    + `${out_of_time + breaker_deferred ? ` (${out_of_time + breaker_deferred} not tried: budget or breaker)` : ''}`
+    + `${throttled.length ? `, ${throttled.length} held back (employer throttled this run)` : ''}${noRoute.length ? `, ${noRoute.length} thin by the employer` : ''}`);
+  return { report, filled };
 }
 
 /**

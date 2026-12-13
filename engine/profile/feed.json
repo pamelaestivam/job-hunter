@@ -1,4 +1,5 @@
 {
+  "profile_version": 2,
   "id": "feed",
   "display_name": "The shared feed",
   "feed_region": "bay-area",
@@ -46,6 +47,7 @@
     "body_declares_senior_penalty": false,
     "relevant_years": null
   },
+  "languages": {},
   "tracks": [
     {
       "id": "product",

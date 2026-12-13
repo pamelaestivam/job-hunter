@@ -34,7 +34,7 @@
 
 import { FRESH_HOURS, MAX_AGE_HOURS, showable } from './liveness.mjs';
 import { laneEvidence } from './lane.mjs';
-import { languageSeatFor } from './language-seat.mjs';
+import { languageSeatFor, languageName } from './language-seat.mjs';
 import { formatPostedDate } from './posted.mjs';
 import { campaignOf } from './campaign.mjs';
 import { trackerKey, RATERS, ratingCol } from './tracker.mjs';
@@ -242,10 +242,10 @@ export function trackMembership(job, trackId, { profile = null, reviewBar = 41 }
   // refreshes the label). The seat's score is its function track's, which is what the language entry inherits.
   const gate = (profile?.tracks ?? []).find(t => (t.id ?? t.key) === trackId)?.requires_language;
   if (gate) {
-    const seat = job?.fit?.languages?.[gate] ?? languageSeatFor(gate, job?.title, job?.description);
+    const seat = job?.fit?.languages?.[gate] ?? languageSeatFor(gate, job?.title, job?.description, profile);
     if (seat?.required) {
       const score = Number.isFinite(entry?.score) && entry.score > 0 ? entry.score : (job?.fit?.score ?? null);
-      return { member: true, basis: `requires ${gate === 'portuguese' ? 'Portuguese' : gate}${seat.kind === 'alternative' ? ' (one of two accepted languages)' : ''}`, score, language: seat };
+      return { member: true, basis: `requires ${languageName(gate, profile)}${seat.kind === 'alternative' ? ' (one of two accepted languages)' : ''}`, score, language: { ...seat, id: gate } };
     }
     if (job?.fit?.track === trackId) return { member: true, basis: 'winning track', score: job.fit.score };
     return { member: false, basis: null, score: null };
@@ -360,7 +360,7 @@ export function buildCorpusReport({ corpusId, jobsDoc, liveness, seen = {}, pipe
     if (cutId.startsWith('track:')) {
       const m = trackMembership(c, cutId.slice(6), { profile, reviewBar });
       // The language the seat names, so the reader sees "Portuguese (Portugal)" before opening the posting.
-      return { track_basis: m.basis, ...(m.language ? { language: { where: m.language.where, kind: m.language.kind, variant: m.language.variant, quote: m.language.quote } } : {}) };
+      return { track_basis: m.basis, ...(m.language ? { language: { id: m.language.id, where: m.language.where, kind: m.language.kind, variant: m.language.variant, quote: m.language.quote } } : {}) };
     }
     return {};
   };

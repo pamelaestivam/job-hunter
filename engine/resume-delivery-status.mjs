@@ -94,7 +94,7 @@ async function main() {
     console.log('  create   → create_file into the Resume Claude Dev folder, record the new file_id.');
     console.log('  replace  → create_file the NEW content FIRST, confirm it, THEN trash_file the');
     console.log('             previousFileId this row names. Never trash before the replacement');
-    console.log('             exists. A crash between the two must never leave her with no resume.');
+    console.log('             exists. A crash between the two must never leave the candidate with no resume.');
     console.log('See engine/lib/drive-delivery.mjs for why update_file cannot be used here.');
   }
 }

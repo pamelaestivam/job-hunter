@@ -930,11 +930,11 @@ async function answerFromStore(search, { url, profile, registryAll, nowISO, dryR
   const h = search.hit, row = h.row, lv = h.liveness;
   const notes = [];
   if (lv.needs_live_check) {
-    notes.push(`not confirmed live in the last 36 hours (${lv.state ?? 'never checked'}${lv.checked_at ? `, checked ${lv.checked_at}, ${lv.age_hours} hours ago` : ''}). That rule gates lists shown to her, not a kit she asked for, so the kit is still built. To refresh: dispatch verify-live.yml with keys=${row.key} on a runner.`);
+    notes.push(`not confirmed live in the last 36 hours (${lv.state ?? 'never checked'}${lv.checked_at ? `, checked ${lv.checked_at}, ${lv.age_hours} hours ago` : ''}). That rule gates lists shown to the candidate, not a kit the candidate asked for, so the kit is still built. To refresh: dispatch verify-live.yml with keys=${row.key} on a runner.`);
   }
   for (const d of h.disagreements) notes.push(`the stored lists disagree: ${d}`);
   if (h.also_in.length) notes.push(`also stored in the ${h.also_in.map(a => `${a.lane} list as ${a.pick_id ?? a.key}`).join(', ')}; the ${h.lane} list wins`);
-  if (h.same_requisition_other_rows.length) notes.push(`the same requisition sits on ${h.same_requisition_other_rows.length} other row(s) of the ${h.lane} list (${h.same_requisition_other_rows.map(r => r.pick_id ?? r.key).join(', ')}); the one she has worked, then the longest text, was used`);
+  if (h.same_requisition_other_rows.length) notes.push(`the same requisition sits on ${h.same_requisition_other_rows.length} other row(s) of the ${h.lane} list (${h.same_requisition_other_rows.map(r => r.pick_id ?? r.key).join(', ')}); the one the candidate has worked, then the longest text, was used`);
   if (h.campaign && ['in_flight', 'submitted'].includes(h.campaign.disposition)) notes.push(`already yours: pipeline state ${h.campaign.state}`);
 
   if (h.lane === 'normal') {
@@ -1052,7 +1052,7 @@ function reportRecord(record, path, { askBeforeKit = false } = {}) {
     return 4;
   }
   if (askBeforeKit) {
-    console.log(`\nQuestion for ${CAND} or ${COACH}: this seat is outside the normal commute box (${j.geo.reason}). The box is a hard gate and a link she chose does not soften it. `
+    console.log(`\nQuestion for ${CAND} or ${COACH}: this seat is outside the normal commute box (${j.geo.reason}). The box is a hard gate and a link the candidate chose does not soften it. `
       + `Do you want the resume built for it anyway? Yes: I run \`node engine/kit.mjs --inbox ${j.key}\`. No: the record stays in data/inbox/ and nothing else happens. If nobody answers I stop here.`);
   } else {
     console.log(`\nNext: node engine/kit.mjs --inbox ${j.key}`);

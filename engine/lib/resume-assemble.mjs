@@ -422,13 +422,13 @@ export function assertReverseChronological(source, order) {
     if (!span) {
       throw new AssemblyError(
         `block "${id}" has no parseable date range in its meta line, so it cannot be placed in `
-        + 'reverse-chronological order (her hard rule, 2026-10-08)',
+        + 'reverse-chronological order (the candidate\'s hard rule, 2026-10-08)',
         { block: id, meta: block.display?.meta });
     }
     if (prev && (span.end > prev.span.end || (span.end === prev.span.end && span.start > prev.span.start))) {
       throw new AssemblyError(
         `roles out of reverse-chronological order: "${id}" (${block.display?.meta}) is more recent `
-        + `than "${prev.id}" (${prev.meta}), which prints above it. Her hard rule, 2026-10-08: `
+        + `than "${prev.id}" (${prev.meta}), which prints above it. The candidate's hard rule, 2026-10-08: `
         + 'newest role first, always, on every variant and every tailoring.',
         { order, offending: id, above: prev.id });
     }

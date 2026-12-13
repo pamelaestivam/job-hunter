@@ -101,8 +101,24 @@ function readLayout(root) {
 /** The parsed layout, read once per process. */
 export const LAYOUT = Object.freeze(readLayout(ROOT));
 
-/** The profile a command uses when none is named (`--profile=<id>` still wins where a command takes it). */
-export const PROFILE_ID = LAYOUT.profile;
+/**
+ * The ONE client this process serves (2026-12-13, the one-process-one-client rule). Several modules read the client's files when
+ * they are imported (lib/lanes.mjs, lib/years-floor.mjs, lib/geo.mjs, engine/kit.mjs, lib/language-seat.mjs), so the client
+ * must be fixed before any of them loads, and this module loads first. A `--profile=<id>` (or `--profile <id>`) on the command
+ * line, or YOUWORK_PROFILE, is read HERE; before this, scout's --profile changed only the profile scout read while every
+ * import-time reader went on reading the layout's profile, so one run could judge with two clients' values.
+ */
+function profileFromArgs(argv = process.argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const v = argv[i].startsWith('--profile=') ? argv[i].slice('--profile='.length)
+      : argv[i] === '--profile' && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : null;
+    // A plain id names a client; a path (the Market tools take --profile <file>) is that command's own input, not a client.
+    if (v !== null && /^[a-z0-9][a-z0-9_-]*$/i.test(v)) return v;
+  }
+  return null;
+}
+const envProfile = /^[a-z0-9][a-z0-9_-]*$/i.test(process.env.YOUWORK_PROFILE ?? '') ? process.env.YOUWORK_PROFILE : null;
+export const PROFILE_ID = profileFromArgs() ?? envProfile ?? LAYOUT.profile;
 
 /** The directory that holds profile files. */
 export const PROFILE_DIR = join(ROOT, 'engine', 'profile');

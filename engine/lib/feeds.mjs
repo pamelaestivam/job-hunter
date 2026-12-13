@@ -752,7 +752,7 @@ export function discoverWorkdayLocationFacet(facets, { classifyLocation: classif
         encloses_box: true,
         why: 'the same facet parameter carries a value covering the whole region the commute box '
           + 'sits inside, and facet values are OR-ed, so sending it alongside the city ids makes '
-          + 'the scope a strict SUPERSET of her board. An incomplete city list can no longer '
+          + 'the scope a strict SUPERSET of the candidate\'s board. An incomplete city list can no longer '
           + 'drop an in-box role, which is what the 2026-08-19 hpe revert was.',
       },
     } : {}),
@@ -1281,7 +1281,7 @@ const workday = {
           param: facets.param,
           new_values: drift.map(m => ({ id: m.id, descriptor: m.descriptor, count: m.count ?? null })),
           why: 'the board census offers in-box facet values this registry row does not send, so '
-            + 'the scoped read is NARROWER than her board. Add these ids to location_facets. This '
+            + 'the scoped read is NARROWER than the candidate\'s board. Add these ids to location_facets. This '
             + 'is the failure locationFilterHeld cannot see: the facet works, it is merely stale.',
         },
       } : {}),
@@ -2128,19 +2128,30 @@ function enrichFailure(adapter, r) {
   return e;
 }
 
+/**
+ * Whether enrichJob would READ a detail page for this row, by the same guards it applies (one definition: enrichJob calls this).
+ * False in feed mode, for an adapter with no detail route, and for an adapter whose list already carries the whole description.
+ * The held-row fill (sweep-stages.mjs fillHeldBodies) asks this first, so a row nothing would fetch is never marked a failed fetch.
+ */
+export function enrichWouldFetch(company, j) {
+  if (feedMode()) return false;
+  const adapter = ADAPTERS[company?.ats];
+  if (!adapter?.enrich) return false;
+  if (adapter.completeDescriptions && j.geo?.verdict !== 'ambiguous') return false;
+  return true;
+}
+
 /** Stage 2: pull the full description for a single surviving job. */
 export async function enrichJob(company, j) {
   // The shared feed already holds the description the shared sweep read; a client's search never fetches it again.
-  if (feedMode()) return j;
+  if (!enrichWouldFetch(company, j)) return j;
   const adapter = ADAPTERS[company.ats];
-  if (!adapter?.enrich) return j;
   // Adapters whose list() already returns the full description have nothing to enrich, and
   // their `enrich` is a no-op returning null. That null was being read as "the detail fetch
   // failed", so any posting from Greenhouse, Lever, Ashby, Eightfold or jsonld with a
   // genuinely short description got `enrich_failed`, which the digest renders as "we could
   // not read this one". Latent today (no published role is currently that short) and wrong
   // in exactly the direction that erodes trust in the flag when it does fire.
-  if (adapter.completeDescriptions && j.geo?.verdict !== 'ambiguous') return j;
   // Even with a description in hand, an unresolved location is worth a detail fetch, 
   // it is the difference between shortlisting a San Jose req and a London one.
   // `list_description: 'summary'` on a descriptor declares that the list payload carries a

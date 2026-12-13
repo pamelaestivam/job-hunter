@@ -130,7 +130,7 @@ export function main(args = process.argv.slice(2)) {
   const uncheckedRows = verdicts.filter(x => !x.v.ok && x.v.state !== 'gone' && x.v.state !== 'closed');
 
   if (deadRows.length) {
-    console.error(`${deadRows.length} of these requisition(s) are NOT open, so they must not be sent to her:\n`);
+    console.error(`${deadRows.length} of these requisition(s) are NOT open, so they must not be sent to the candidate:\n`);
     for (const { p, j, v } of deadRows) console.error(`  ${v.state.toUpperCase()}  ${p.id}  ${j.company} ${j.title}\n         ${v.why}\n         ${j.apply_url}`);
     console.error('\nDrop them from the picks file, or run scout so the corpus rebuilds without them.');
     return 1;
@@ -204,9 +204,9 @@ export function main(args = process.argv.slice(2)) {
     // A list built from the extended corpus says so above the table, so it can never be forwarded
     // as though it were her normal commute box.
     ...(jobs.box === 'extended'
-      ? ['**EXTENDED BOX (the Peninsula up to and including San Francisco). Not her default commute box; built only because she asked to extend.**', '']
+      ? ['**EXTENDED BOX (the Peninsula up to and including San Francisco). Not the candidate\'s default commute box; built only because the candidate asked to extend.**', '']
       : jobs.box === 'remote'
-        ? ['**REMOTE SEATS at top and high tier employers. Not her commute box; a "remote, country not stated" row needs its posting read before she relies on it.**', '']
+        ? ['**REMOTE SEATS at top and high tier employers. Not the candidate\'s commute box; a "remote, country not stated" row needs its posting read before the candidate relies on it.**', '']
         : []),
     '| # | ID | Role | Employer | Office | Track | Posted | Engine | Fit | Band | Yrs asked | Link |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|'];
@@ -227,7 +227,7 @@ export function main(args = process.argv.slice(2)) {
     const ledgerStatus = campaign && !campaign.unreadable ? campaign.state : null;
     if (p.status && ledgerStatus && p.status !== ledgerStatus && !p.status_override) {
       console.error(`${p.id} (${j.company}): picks.json says status "${p.status}" and data/pipeline.json says "${ledgerStatus}".`);
-      console.error('The ledger is the record of what she actually did. Fix the pick, log the outcome with');
+      console.error('The ledger is the record of what the candidate actually did. Fix the pick, log the outcome with');
       console.error('`node engine/apply.mjs log`, or set "status_override": true if the pick is deliberately ahead of it.');
       return 1;
     }
@@ -242,7 +242,7 @@ export function main(args = process.argv.slice(2)) {
     const extension = j.geo?.tier === 'extension';
     const remoteSeat = j.geo?.tier === 'remote';
     const office = (p.office ?? officeOf(j))
-      + (extension ? ' [EXTENDED BOX, outside her normal commute]' : '')
+      + (extension ? ' [EXTENDED BOX, outside the candidate\'s normal commute]' : '')
       + (remoteSeat ? (j.geo.verdict === 'in_box' ? ' [REMOTE, United States]' : ' [REMOTE, country not stated]') + (Array.isArray(j.remote_basis) && j.remote_basis.length ? ` (employer: ${j.remote_basis.join('; ')})` : '') : '');
     const band = p.band ?? 'not posted';
     const inBox = extension ? 'extended' : remoteSeat ? 'remote' : (j.geo.verdict === 'in_box' ? 'yes' : 'unconfirmed');

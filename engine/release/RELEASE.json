@@ -9,17 +9,17 @@
     {
       "path": "engine/attest.mjs",
       "kind": "file",
-      "sha256": "f694867d2973008ee47c9d3288f6ece6298d71a72df6f9f768648b4e45a38254"
+      "sha256": "42789bcc58aa63d30908b89f27e3b3df76399222df5b26ec59cbd4d782985143"
     },
     {
       "path": "engine/box.mjs",
       "kind": "file",
-      "sha256": "5b4befbf0ed9b881d09a0ef93afe0d8993e704a3e2ab64ba4ebbcfaf17f5876c"
+      "sha256": "a78a5244ad6e6fb08ffa36d5dc282b10e6ee7946079f65ea65cf7e3a3c495ba7"
     },
     {
       "path": "engine/census.mjs",
       "kind": "file",
-      "sha256": "5ce32ad8391fd0f5a06d62e8637d5ada58c02ed46669992feebd55524d11580e"
+      "sha256": "af1f9b227f2f38137a05129ce3cd6d685d16a0f9ec94c8b45e6e8f14b2e8bc79"
     },
     {
       "path": "engine/ci/dispatch-public.mjs",
@@ -34,7 +34,7 @@
     {
       "path": "engine/coverage.mjs",
       "kind": "file",
-      "sha256": "fa4eb53121a2edaf26237b51c4b6c25f66da48fa062cf3af570c7cc43c1cbb18"
+      "sha256": "8647a1d222b97393ad648498d00e2625c0f329ebd50c77b091ff2ae76769700d"
     },
     {
       "path": "engine/debt.mjs",
@@ -49,17 +49,17 @@
     {
       "path": "engine/feed-pull.mjs",
       "kind": "file",
-      "sha256": "304237e22e3fa786b7bba34a39d79cdb131a71a5ddd649ecaf9aa770f1f34676"
+      "sha256": "b8458a61189fc3b37dfc36873bd750c787b9345a219f17c6e06368aacdf595cc"
     },
     {
       "path": "engine/ingest.mjs",
       "kind": "file",
-      "sha256": "ee8eb46a9c871b69b4e2328f06a5e9f6c07671daebad857ba193c8ee487b6c0a"
+      "sha256": "0335ecf02211c1403154e00b5139804c3192a6c62ef1faec689651abfecae209"
     },
     {
       "path": "engine/kit.mjs",
       "kind": "file",
-      "sha256": "149a7335dadb51dc10abf67fb543a2bfbf718919bcc0e71be356bea7d6626c10"
+      "sha256": "7ca3b134d0b4372279c5b32fb8ed3ebedd86731a810a633ad5742c087e5bd5ce"
     },
     {
       "path": "engine/kpi.mjs",
@@ -124,7 +124,7 @@
     {
       "path": "engine/lib/digest.mjs",
       "kind": "file",
-      "sha256": "e1ded3da7f0e3ad780909b83108b6560b10835fe8d117fba4870f1cbdaa3bc1c"
+      "sha256": "9d389d990154370e17ea7df82410b73e02ec3f432bb346ddcb0a39a69a58522e"
     },
     {
       "path": "engine/lib/drive-delivery.mjs",
@@ -159,12 +159,12 @@
     {
       "path": "engine/lib/feed.mjs",
       "kind": "file",
-      "sha256": "9941990ccdd7a8b2abcd3126f1887967d0138c27c8733340026a8396a212bd9f"
+      "sha256": "2e6140d3369455793c2f5dbec73611ab80c48d430b2560294dc8c2f882e00715"
     },
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "23820536b7b39cf991a13a3e698110ff5c23e2da76ae334c80ec6948ecd28426"
+      "sha256": "bc16a1d742a2e4f131eb5e19cd664bd73e811fd40452a4a4e0fe6d61f416c21e"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -224,7 +224,7 @@
     {
       "path": "engine/lib/kpi.mjs",
       "kind": "file",
-      "sha256": "59dcb5b009d5e3cb6006146ace0e62135767dffc9c7d499fa8eefdacbdf4a619"
+      "sha256": "0326327aff1f6c1bc9b424635263f32b3307bdbdda67c42cdf462ad691f129d1"
     },
     {
       "path": "engine/lib/lane.mjs",
@@ -239,7 +239,7 @@
     {
       "path": "engine/lib/language-seat.mjs",
       "kind": "file",
-      "sha256": "b19b046b3dd4e61f4d35b2893985018fb4752c935b35fb7da7a6c888e4909ef0"
+      "sha256": "04e26ad213b6398cc4ce55cfe5eb4e7e8b46f5bae37927a9eef2a92e91bae9c8"
     },
     {
       "path": "engine/lib/leak-scan.mjs",
@@ -299,7 +299,7 @@
     {
       "path": "engine/lib/paths.mjs",
       "kind": "file",
-      "sha256": "f15a7e365e74c53899cac454c5d504f9058c04e6e4f545fbade5eb34650f8b2f"
+      "sha256": "77696f6daf9b40461f8e78968b71a2af1b7b2ef905bec1848347ed670cfdf677"
     },
     {
       "path": "engine/lib/posted.mjs",
@@ -319,7 +319,7 @@
     {
       "path": "engine/lib/profile-keys.mjs",
       "kind": "file",
-      "sha256": "d8bd01fdbd15df2654c0043395123a800e9e762baa142aa40bcd99cd0deaa847"
+      "sha256": "0830d0b70adf52d42d186541eb75d9746864c8da17f8468b91e11f8dbce426f4"
     },
     {
       "path": "engine/lib/provenance.mjs",
@@ -329,7 +329,7 @@
     {
       "path": "engine/lib/registry.mjs",
       "kind": "file",
-      "sha256": "ae530e22619cbb0213bce25b59d0dbe1da356621d9d5285af6ad6c08fc81aca7"
+      "sha256": "792c2a09bd2c0df77e2dfa1a708e932953b8e06b160a90fbdf4f1ddb51dc9c12"
     },
     {
       "path": "engine/lib/remote-body.mjs",
@@ -359,7 +359,7 @@
     {
       "path": "engine/lib/resume-assemble.mjs",
       "kind": "file",
-      "sha256": "7fb4c87bd30102c6321b828763874dc10d07e14ca27794e58e630e1670c20d9c"
+      "sha256": "922c63da2138c64e5b4b587353776f1162695302bcbbd66be21cc199b0de918c"
     },
     {
       "path": "engine/lib/robots.mjs",
@@ -379,7 +379,7 @@
     {
       "path": "engine/lib/score.mjs",
       "kind": "file",
-      "sha256": "3f496c50d2b34fd6bd45b6da0bdd81434fda53cff2e92ff2892c0c752b4fa7ba"
+      "sha256": "622ae0073d5167f09fcb6cc243a602ac7109d8d72878e0bd8cecb472013362aa"
     },
     {
       "path": "engine/lib/seen-merge.mjs",
@@ -414,7 +414,7 @@
     {
       "path": "engine/lib/sweep-stages.mjs",
       "kind": "file",
-      "sha256": "8a94fd074484a590d5bc8d69f111d1c0c9f1fa8af5c2919bc695ecfc8cbc1684"
+      "sha256": "854fea6db30db7433c20ae8cbda41f3fc123d8c83d286c589513d450e4e78d7c"
     },
     {
       "path": "engine/lib/term-accounting.mjs",
@@ -424,7 +424,7 @@
     {
       "path": "engine/lib/top20-tables.mjs",
       "kind": "file",
-      "sha256": "172d54ded39201cd6364075529038b861e3fb9f2fb675e47bdcf256bef4f15ea"
+      "sha256": "e67887c4c9c38ccddc270d50cf811e51a8dbcc47ddbb8c6845889f6a3b5346d5"
     },
     {
       "path": "engine/lib/tracker.mjs",
@@ -459,7 +459,7 @@
     {
       "path": "engine/release/migrate.mjs",
       "kind": "file",
-      "sha256": "f6933d3c8fda1201ed150cdc7a544d445f8f26e53d9ca804b5cd245a1dd37f97"
+      "sha256": "366284c231d4d747e9ef9548175763fbcaa1b7f831256edbaabd587e928788e5"
     },
     {
       "path": "engine/release/new-client.mjs",
@@ -479,7 +479,7 @@
     {
       "path": "engine/resume-delivery-status.mjs",
       "kind": "file",
-      "sha256": "87ac5776f359213f7bc3296e797e78dca7a5fefa02aa4fb259117a352cff9bc9"
+      "sha256": "771702f8b2412c358c3b793c3da6786c57489bb6a062de87a163f230744cace6"
     },
     {
       "path": "engine/resume.mjs",
@@ -494,27 +494,27 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "0851660e9f785baaaf278e1d4d495c9a061fdbb2fc58870149fcf3d3c9fb032e"
+      "sha256": "ab7fe993a2b009e7fcd3830672b1afe33b4034a3307137491b70e71ca5efb0d3"
     },
     {
       "path": "engine/shortlist.mjs",
       "kind": "file",
-      "sha256": "160e140cbc90a22b06b596bf3d71c4eb39569d8d75333e43e9b58499cd27efc3"
+      "sha256": "7ceec0cc380e041224210392edb0a13da9d24a1f6de2cb18e5bd678e4e635f8a"
     },
     {
       "path": "engine/top20-pool.mjs",
       "kind": "file",
-      "sha256": "15a5607eba99bd5a37a843b791bdfc7a5cf08a49df822f848a33305247a2aa81"
+      "sha256": "ca30451dd4c2230bbf7b2e7c4b48166bcd09f85d13c6d4245a7c30668bafd518"
     },
     {
       "path": "engine/verify-data.mjs",
       "kind": "file",
-      "sha256": "fa27699f26530a4bb2c1e7568df5df4e2b780ee6e0260bf1732d161ad0acacd1"
+      "sha256": "d1243c1ade657805031875d38c9470c578757453a7cb1ec2a0f6c3a78aa60a05"
     },
     {
       "path": "engine/verify-live.mjs",
       "kind": "file",
-      "sha256": "2f913d7fb3fcdac071c4982092e1c63a0ab31af0498cff19b79ae1c9a60108e2"
+      "sha256": "d22991706e698507373e447acd33ff4e918e2438b23c59ee2e340609f5de8b6c"
     },
     {
       "path": "engine/release/migrations/0001-baseline.mjs",
@@ -579,7 +579,7 @@
     {
       "path": "engine/release/starter/profile.json.tmpl",
       "kind": "starter",
-      "sha256": "a896ae94e3db8cba583e6368eeba47617f2aba5a424e0b1a5c725928368c28d7"
+      "sha256": "cadf6ca187225ac5ae2f839e3971ce48cbd7f9873f38497832fe42cc95fca412"
     },
     {
       "path": "engine/release/starter/youwork.json.tmpl",
@@ -599,7 +599,7 @@
     {
       "path": "engine/profile/feed.json",
       "kind": "workspace",
-      "sha256": "a8a31bd7e28ccfa2b332915511ff1984bbac7c5b8815b0238915d266bf07b239"
+      "sha256": "e302b3a38517aa9d543bdf3248f567cd8b86d8f4a238ac00791e76d306d46b09"
     },
     {
       "path": "engine/profile/feed.box.json",
@@ -609,7 +609,7 @@
     {
       "path": ".github/workflows/feed.yml",
       "kind": "workspace",
-      "sha256": "efea63fc2a10c619e65a41e1eed9b548e6bfe6a9ca82a2baffbbd8fefc920413"
+      "sha256": "101eab10ef880a0ee8b527270cd5704b5254757ae1094630df87cd8dbd866a96"
     },
     {
       "path": ".nvmrc",

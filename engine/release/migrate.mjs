@@ -5,8 +5,9 @@
  *   node engine/release/migrate.mjs --check     list the migrations not yet applied; exit 1 if any
  *   node engine/release/migrate.mjs             apply them in order and record each in youwork.json toolkit.migrations
  *
- * A migration is engine/release/migrations/NNNN-name.mjs exporting id, describe and up(layout) -> layout. It changes the
- * layout only (pure: input in, output out), never the client's data, and running it twice changes nothing. The release
+ * A migration is engine/release/migrations/NNNN-name.mjs exporting id, describe and up(layout) -> layout (pure: input in, output
+ * out). One that must also change a client FILE (0002 adds the profile keys a release requires) exports upFiles(root, layout),
+ * run once when the migration is applied, never under --check. Running either twice changes nothing. The release
  * version comes from engine/release/RELEASE.json.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -52,6 +53,10 @@ export async function main(argv = process.argv.slice(2), root = ROOT) {
   const { layout: next, applied } = applyMigrations(layout, await loadMigrations(), version);
   console.log(`toolkit ${version ?? '(no RELEASE.json)'}: ${applied.length} migration(s) pending${applied.length ? ': ' + applied.join(', ') : ''}`);
   if (argv.includes('--check')) return applied.length ? 1 : 0;
+  for (const m of await loadMigrations()) {
+    if (!applied.includes(m.id) || typeof m.upFiles !== 'function') continue;
+    for (const line of m.upFiles(root, next)) console.log(`  ${m.id}: added ${line}`);
+  }
   if (applied.length || JSON.stringify(layout.toolkit) !== JSON.stringify(next.toolkit)) {
     writeFileSync(file, JSON.stringify(next, null, 2) + '\n');
     console.log(`recorded in ${file}`);

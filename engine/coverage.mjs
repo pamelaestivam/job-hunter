@@ -133,7 +133,7 @@ export function buildLedger({ registry, health, jobs, probes, history = null }) 
        */
       detail = c.terminal
         ? `TERMINAL, ${TERMINAL_REASON[c.terminal] ?? c.terminal}`
-          + (c.search_template ? '. She has a pre-filtered deep link.' : '. NO deep link yet, so she gets a bare careers page.')
+          + (c.search_template ? '. The candidate has a pre-filtered deep link.' : '. NO deep link yet, so the candidate gets a bare careers page.')
         /**
          * "Stated wish" needs the Disallow to be on the origin that SERVES the requisitions.
          * This branch used to read ANY disallowed attempt as the employer's wish, which is how
@@ -144,7 +144,7 @@ export function buildLedger({ registry, health, jobs, probes, history = null }) 
         : (pr || history) && declinedOnServingOrigin(c, history ?? [{ file: 'probe', data: { robots_survey: probes?.robots_survey ?? [], results: [pr] } }])
           ? 'robots.txt declines automated access at the board origin, manual by the employer\'s own stated wish'
           : pr?.attempts?.some(a => a.verdict === 'disallowed')
-            ? 'a sibling origin declines automated access, but the origin that serves her requisitions was not refused: not a stated wish, still open work'
+            ? 'a sibling origin declines automated access, but the origin that serves the candidate\'s requisitions was not refused: not a stated wish, still open work'
             : (pr ? 'probed, no working descriptor yet' : 'never probed, candidate descriptor needed');
     } else if (es.state === STATE.NOT_ATTEMPTED) {
       detail = es.note;
@@ -191,7 +191,7 @@ export function buildLedger({ registry, health, jobs, probes, history = null }) 
       detail = p?.note ? p.note
         : !f ? 'answered but produced nothing (no funnel row)'
         : (f.fetched ?? 0) === 0
-          ? 'the board answered with ZERO postings: a dark board wearing a healthy status, not an employer with nothing for her'
+          ? 'the board answered with ZERO postings: a dark board wearing a healthy status, not an employer with nothing for the candidate'
         : f.title_passed === 0
           ? `${f.fetched} postings, not one matched any track vocabulary`
             + (cut?.titles?.length ? ` (saw: ${cut.titles.slice(0, 4).join('; ')})` : '')
@@ -265,8 +265,8 @@ export const TERMINAL_REASON = {
         closed_by_employer: 'closed by the employer: robots.txt declines, which is a stated wish and is final',
         unreachable_by_defence: 'unreachable by defence: the origin refuses automated access and there is no robots.txt to read, so this is a defence rather than a stated wish',
         unreachable_no_route: 'no route left: every surface graded and answered',
-        merged_into_unread_employer: 'merged into an employer we do NOT read, so her roles are on '
-          + 'a board outside the registry and the deep link is the only way she sees them',
+        merged_into_unread_employer: 'merged into an employer we do NOT read, so the candidate\'s roles are on '
+          + 'a board outside the registry and the deep link is the only way the candidate sees them',
 };
 
 /** Headline numbers, which are the actual answer to "are we reaching the best employers?" */
@@ -307,7 +307,7 @@ function md(rows, summary, generatedAt) {
   out.push('Every number here is joined from `data/health.json` and `data/jobs.json`. Nothing is typed.*');
   out.push('');
   out.push('**The question this file exists to answer: are we actually reaching the best employers');
-  out.push('inside her commute box?** The registry can only say who we watch. This says who');
+  out.push('inside the candidate\'s commute box?** The registry can only say who we watch. This says who');
   out.push('answered, and what they contributed.');
   out.push('');
   out.push('| Tier | Employers | Contributing | Dark | Unreachable | Silent | Partial | Detail blocked | Merged | Roles |');

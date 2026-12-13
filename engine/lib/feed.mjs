@@ -129,7 +129,28 @@ export function feedIndex(doc) {
     if (e.state === 'skipped') return { ok: true, skipped: `shared sweep: ${e.reason ?? 'skipped'}`, ...base };
     return { ok: false, error: e.state === 'absent' ? 'not in the shared feed' : `shared sweep: ${e.reason ?? 'did not answer'}`, ...base };
   };
-  return { resultFor, rows: doc.rows?.length ?? 0 };
+  return { resultFor, rows: doc.rows?.length ?? 0, meta: { generated_at: doc.generated_at ?? null, region: doc.region ?? null, produced_by_commit: doc.produced_by_commit ?? null, counts: doc.counts ?? null } };
+}
+
+/** How old a feed may be before a search over it is named stale: the same 48 hours /top20 allows a corpus (lib/liveness.mjs). */
+export const FEED_STALE_HOURS = 48;
+
+/**
+ * The contract between a feed and the client scoring it (2026-12-13). A feed built for another region is REFUSED: its sweep's
+ * place lists decided what it read, so scoring it against another client's box would publish a list that cannot see the client's
+ * area and say nothing. A feed older than 48 hours is NAMED stale (the search runs, and says so). Returns { refuse, stale, age_hours, notes }.
+ */
+export function feedContract(meta, { region = null, now = Date.now() } = {}) {
+  const notes = [];
+  let refuse = null;
+  if (region && meta?.region && meta.region !== region) refuse = `the feed was read for the region "${meta.region}", and this profile's feed_region is "${region}"`;
+  if (!region) notes.push('this profile names no feed_region, so the feed\'s region was not checked');
+  else if (!meta?.region) notes.push('the feed records no region, so it could not be checked against this profile\'s feed_region');
+  const at = Date.parse(meta?.generated_at ?? '');
+  const age = Number.isFinite(at) ? Math.round((now - at) / 36e5) : null;
+  const stale = age === null || age > FEED_STALE_HOURS;
+  if (stale) notes.push(age === null ? 'the feed carries no generated_at, so its age is unknown' : `the feed is ${age} hours old, older than ${FEED_STALE_HOURS}`);
+  return { refuse, stale, age_hours: age, notes };
 }
 
 /**

@@ -359,7 +359,7 @@ function checkEmployers(text, ledger, targetCompany, targetTitle = null) {
     // board or page is exempt; "for KiwiCo" alone, or "for KiwiCo's Greenhouse team", is not.
     if (/'s [a-z ]*\b(?:greenhouse|lever|ashby|workday|icims|smartrecruiters|taleo|successfactors)$/.test(name)
         && /^\s+(?:form|application|board|page|ats)\b/i.test(text.slice(m.index + m[0].length))) continue;
-    problems.push({ kind: 'employer', token: raw.trim(), why: 'presented as somewhere she worked, but it is not in her employment record' });
+    problems.push({ kind: 'employer', token: raw.trim(), why: 'presented as somewhere the candidate worked, but it is not in the candidate\'s employment record' });
   }
   }
   return problems;

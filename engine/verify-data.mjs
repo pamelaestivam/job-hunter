@@ -127,7 +127,7 @@ export async function verifyData(dataDir = DATA) {
       if (d && runDate && d !== runDate) {
         fail('latest.md describes the committed corpus',
           `jobs.json is from ${runDate} and latest.md is headed ${d}. `
-          + 'She reads latest.md; it is describing a corpus that is not the one in the repo.');
+          + 'The candidate reads latest.md; it is describing a corpus that is not the one in the repo.');
       }
       if (d && files.includes(`${d}.md`)) {
         const sameDay = await readFile(join(digestDir, `${d}.md`), 'utf8');
@@ -176,7 +176,7 @@ export async function verifyData(dataDir = DATA) {
         if (dead.length) {
           fail(`every pick code in ${f} resolves in the corpus`,
             `${dead.length} of ${codes.length} code(s) are not in jobs.json, e.g. ${dead.slice(0, 4).join(', ')}. `
-            + 'kit.mjs resolves a code against jobs.json alone, so she would be told the role does not exist.');
+            + 'kit.mjs resolves a code against jobs.json alone, so the candidate would be told the role does not exist.');
         }
       }
     }
@@ -215,7 +215,7 @@ export async function verifyData(dataDir = DATA) {
       fail('the corpus and the ledger agree on every pick code',
         `${drifted.length} job(s) carry a pick_id that differs from the ledger's pick_n, e.g. `
         + drifted.slice(0, 3).map(j => `${j.key} is ${j.pick_id} but the ledger says ${seen[j.key].pick_n}`).join('; ')
-        + '. The next run renders from the ledger, so the code she was shown changes under her.');
+        + '. The next run renders from the ledger, so the code the candidate was shown changes under them.');
     }
 
     const collisions = [...byN.entries()].filter(([, ks]) => ks.length > 1);
@@ -347,9 +347,9 @@ export async function verifyData(dataDir = DATA) {
          */
         const publishable = banded.filter(j => !worked.has(j.key) && (j.fit?.score ?? 0) >= (T.apply ?? Infinity));
         if (jobs.counts.apply !== publishable.length) {
-          fail('the published apply band excludes work she has already done',
+          fail('the published apply band excludes work the candidate has already done',
             `jobs.json counts.apply is ${jobs.counts.apply} and ${publishable.length} banded role(s) both `
-            + 'clear the apply bar and have no open campaign record. The headline she reads is built from '
+            + 'clear the apply bar and have no open campaign record. The headline the candidate reads is built from '
             + 'this number, so a difference means it is counting roles whose kits are already built.');
         }
         // The bands and the in-flight bucket must account for every banded row, or a role was
@@ -375,8 +375,8 @@ export async function verifyData(dataDir = DATA) {
           if (leaked.length) {
             fail('the digest does not list worked roles under "Apply now"',
               `${leaked.map(j => `${j.pick_id} ${j.company}`).join(', ')} appear in latest.md's apply section and `
-              + 'data/pipeline.json says she has already acted on them. The document is telling her to redo '
-              + 'work she has finished.');
+              + 'data/pipeline.json says the candidate has already acted on them. The document is telling the candidate to redo '
+              + 'work the candidate has finished.');
           }
         }
       }

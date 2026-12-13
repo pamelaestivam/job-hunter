@@ -216,7 +216,7 @@ export async function employersForBox(box = BOX_MODE, opts = {}) {
       return { source, basis: c.remote_basis ?? [], reason: `remote search: ${(c.remote_basis ?? []).join(', ')}` };
     }
     if (c.extended_only) return { source: 'extended-companies.json', basis: [], reason: 'office only in the extended box (San Francisco or the north Peninsula)' };
-    return { source: 'companies.json', basis: [], reason: 'office inside her commute box' };
+    return { source: 'companies.json', basis: [], reason: 'office inside the candidate\'s commute box' };
   };
   const entry = (c, skip) => ({ id: c.id, name: c.name ?? null, tier: c.tier ?? null, ats: c.ats ?? null, ...describe(c), read: skip === null, skip, row: c });
   const out = (reg.companies ?? []).map(c => entry(c, isMergedRow(c) ? `merged into ${c.merged_into ?? 'another row'}` : null));
@@ -242,7 +242,7 @@ export async function explain(id, opts = {}) {
     if (hit) { boxes[box] = { included: true, read: hit.read, reason: hit.read ? hit.reason : `${hit.reason}; not fetched: ${hit.skip}`, source: hit.source }; continue; }
     let why;
     if (!row) why = 'not in any registry file, so no box reads it';
-    else if (box === 'normal') why = `registered only in ${registered_in.join(', ')}, which has no office inside her commute box`;
+    else if (box === 'normal') why = `registered only in ${registered_in.join(', ')}, which has no office inside the candidate's commute box`;
     else if (box === 'extended') why = `registered only in ${registered_in.join(', ')}, which the extended box does not read`;
     else if (isMergedRow(row)) why = `merged into ${row.merged_into ?? 'another row'}; the remote search reads the acquirer`;
     else why = `no remote entry basis: tier ${row.tier ?? 'none'}, board size under 50 or unmeasured, in no notable list, and no seat in a remote lane (${LANES.remoteLane.join(", ") || "none named"})`;

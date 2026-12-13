@@ -532,7 +532,7 @@ export async function main(argv = process.argv.slice(2)) {
   console.log(`${downgradedByMarkupAnomaly} were downgraded from the generic length fallback because this `
     + 'employer\'s own history says a live row normally carries declared JobPosting markup and this one did not.');
   if (dead.length) {
-    console.log(`\n${dead.length} requisition(s) must not be shown to her. Run scout to rebuild the corpus,`);
+    console.log(`\n${dead.length} requisition(s) must not be shown to the candidate. Run scout to rebuild the corpus,`);
     console.log('or node engine/verify-live.mjs --stale after the next run to re-check the rest.');
   }
   return 0;

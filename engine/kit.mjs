@@ -32,7 +32,7 @@ import { requirementsVerdict } from './lib/page-capture.mjs';
 import { loadInbox } from './ingest.mjs';
 import { stripEmDashes, stripEmDashesDeep } from './lib/house-style.mjs';
 import { learnedEntries, learnedAsText } from './lib/learned-answers.mjs';
-import { variantLabel } from './lib/language-seat.mjs';
+import { variantLabel, languageName, clientLanguages } from './lib/language-seat.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { KIT_FILES, kitRelPath, kitPath, CLIENT_DIR_REL, APPLICATIONS_DIR_REL, roleName } from './lib/paths.mjs';
 /** Names come from the team in youwork.json; the code names roles, never people. */
@@ -48,7 +48,9 @@ const GENERIC_NOTES = {
 };
 
 /** Keys of a notes file that are not resume variants. */
-const RESERVED_NOTE_KEYS = new Set(['one_track', 'layout', 'submit_checklist', 'fallback_variant', 'portuguese', 'portuguese_portugal']);
+// The language notes (`<language id>` and `<language id>_<variant id>`, from the client profile's "languages") are reserved too.
+const RESERVED_NOTE_KEYS = new Set(['one_track', 'layout', 'submit_checklist', 'fallback_variant',
+  ...Object.entries(clientLanguages()).filter(([k]) => !k.startsWith('$')).flatMap(([id, s]) => [id, ...(s.variants ?? []).map(v => `${id}_${v.id}`)])]);
 
 /**
  * The coaching lines for a key: the client's own (tailor-notes.json in its kit folder) when it has them, else the toolkit's generic
@@ -112,7 +114,7 @@ export function briefStops(job, quals, nowISO) {
   // Every unverified kind stops the brief except `none_found`, which the thin-posting stop below already
   // covers in its own words.
   if (rq && rq.verified === false && rq.kind !== 'none_found') {
-    out.push(`**The requirement list is NOT verified** (${rq.kind}: ${rq.reason}). Do not write against it and do not tell her which lines are minimums. Get the page as a person sees it: \`node engine/ingest.mjs <link> --force --render\` (a real browser; the page's script hosts must be reachable, here or on a runner). A Hark capture already committed for the requisition is used if there is one, and is a fallback, never a step to wait on.`);
+    out.push(`**The requirement list is NOT verified** (${rq.kind}: ${rq.reason}). Do not write against it and do not tell the candidate which lines are minimums. Get the page as a person sees it: \`node engine/ingest.mjs <link> --force --render\` (a real browser; the page's script hosts must be reachable, here or on a runner). A Hark capture already committed for the requisition is used if there is one, and is a fallback, never a step to wait on.`);
   }
   const cap = job.provenance?.capture;
   if (cap?.closed_notice) {
@@ -121,7 +123,7 @@ export function briefStops(job, quals, nowISO) {
   const lv = job.liveness;
   const ageH = lv?.checked_at ? (Date.parse(nowISO) - Date.parse(lv.checked_at)) / 3.6e6 : Infinity;
   if (lv?.state !== 'live' || !(ageH <= 36)) {
-    out.push(`**Not confirmed open in the last 36 hours** (${lv?.state ?? 'never checked'}${lv?.checked_at ? `, checked ${lv.checked_at}` : ''}${cap && !cap.closed_notice && (cap.status_controls ?? []).some(c => /apply/i.test(c)) ? `; a ${cap.source} of the page at ${cap.captured_at ?? 'an unrecorded time'} showed "${(cap.status_controls ?? []).find(c => /apply/i.test(c))}" and no closed notice, which is evidence, not a verdict` : ''}). Run \`verify-live.yml\` with this pick before the resume reaches her (CLAUDE.md section 3, item 9).`);
+    out.push(`**Not confirmed open in the last 36 hours** (${lv?.state ?? 'never checked'}${lv?.checked_at ? `, checked ${lv.checked_at}` : ''}${cap && !cap.closed_notice && (cap.status_controls ?? []).some(c => /apply/i.test(c)) ? `; a ${cap.source} of the page at ${cap.captured_at ?? 'an unrecorded time'} showed "${(cap.status_controls ?? []).find(c => /apply/i.test(c))}" and no closed notice, which is evidence, not a verdict` : ''}). Run \`verify-live.yml\` with this pick before the resume reaches the candidate (CLAUDE.md section 3, item 9).`);
   }
   return out;
 }
@@ -247,9 +249,9 @@ function renderKit({ job, ats, atsMap, bank, answers }) {
   L.push('## Screening answers, generated per job');
   L.push('');
   L.push('> **`[agent: application-writer]`** Fill this section against the job description in');
-  L.push('> `job.json`. Rules: every claim must trace to `evidence_bank` in the answer bank, in her');
+  L.push('> `job.json`. Rules: every claim must trace to `evidence_bank` in the answer bank, in the candidate\'s');
   L.push('> voice, under 120 words per answer, no invented numbers. Anything in `never_claim` is');
-  L.push('> off-limits. If the JD asks something her history genuinely does not cover, say so');
+  L.push('> off-limits. If the JD asks something the candidate\'s history genuinely does not cover, say so');
   L.push('> honestly and pivot to the nearest real evidence, do not manufacture it.');
   L.push('');
   L.push('- [ ] **Why this company?**, ');
@@ -264,7 +266,7 @@ function renderKit({ job, ats, atsMap, bank, answers }) {
   if (learned.length) {
     L.push(`### Already answered on a previous application (${learned.length})`);
     L.push('');
-    L.push('*Approved by her, already attested. Reuse verbatim unless this form asks it differently.*');
+    L.push('*Approved by the candidate, already attested. Reuse verbatim unless this form asks it differently.*');
     L.push('');
     L.push('*An approved essay below that fits a question this posting asks (someone you learned from, feedback you disagreed with, why you left) is copied into this kit\'s answers.json `screening_answers` under a plain key such as learned_from, so the Hark packet prints it for this role and the pre-flight asks nothing. Copy only one written for the same kind of role.*');
     L.push('');
@@ -328,7 +330,7 @@ export function renderTailorBrief({ job, bank, now = new Date().toISOString() })
   }
   const seniorInBody = (b.level.notes ?? []).find(n => /description calls this a senior role/i.test(n.text));
   if (seniorInBody) {
-    stop.push('**The title is mid-level but the description calls this a senior role.** Do not answer that by inflating her: the `never_claim` list below forbids a senior-band scope claim and it is not negotiable. Answer it with scope and ownership evidence at her real level, and expect the level question in the screen.');
+    stop.push('**The title is mid-level but the description calls this a senior role.** Do not answer that by inflating the candidate: the `never_claim` list below forbids a senior-band scope claim and it is not negotiable. Answer it with scope and ownership evidence at the candidate\'s real level, and expect the level question in the screen.');
   }
   if (job.geo?.verdict === 'ambiguous') {
     stop.push(`**This posting never said where the desk is.** It listed: "${String(job.geo.evaluated ?? '').slice(0, 80)}". Confirm the office is inside the commute box before spending a session here.`);
@@ -352,7 +354,7 @@ export function renderTailorBrief({ job, bank, now = new Date().toISOString() })
       L.push('');
     }
     if (quals.preferred.length) {
-      L.push('**Stated as preferred, a miss here is not a disqualification, do not talk her out of applying over one:**');
+      L.push('**Stated as preferred, a miss here is not a disqualification, do not talk the candidate out of applying over one:**');
       L.push('');
       for (const r of quals.preferred) L.push(`- ${r}`);
       L.push('');
@@ -387,7 +389,7 @@ export function renderTailorBrief({ job, bank, now = new Date().toISOString() })
     L.push('> Work the required list with the `gap-analysis` skill: mark each hit, near-miss and');
     L.push('> genuine miss, and decide per line whether it is framable or has to be conceded. Mirror');
     L.push('> their nouns, not your synonyms for them (`skills-based-screening`), and mirror them in');
-    L.push('> sentences that describe what she did, never as a keyword list. Stuffing now actively');
+    L.push('> sentences that describe what the candidate did, never as a keyword list. Stuffing now actively');
     L.push('> hurts against 2026 skills-based screening.');
     L.push('');
   } else {
@@ -438,7 +440,7 @@ export function renderTailorBrief({ job, bank, now = new Date().toISOString() })
       ? `- Wants ${b.level.years_required}–${b.level.years_top} years`
       : `- Wants ${b.level.years_required}+ years`);
   }
-  if (b.edge.hits.length) L.push(`- **Asks for things she rarely gets to use:** ${b.edge.hits.join('; ')}`);
+  if (b.edge.hits.length) L.push(`- **Asks for things the candidate rarely gets to use:** ${b.edge.hits.join('; ')}`);
   if (b.body.hits.length) L.push(`- Rubric keyword hits (a ranking signal, *not* a tailoring checklist): ${b.body.hits.join(', ')}`);
   if (b.delight.hits.length) L.push(`- Perks worth noting in the screen: ${b.delight.hits.join('; ')}`);
   if (f.comp_band) L.push(`- Posted band: $${f.comp_band.min.toLocaleString()}–$${f.comp_band.max.toLocaleString()}`);
@@ -450,7 +452,7 @@ export function renderTailorBrief({ job, bank, now = new Date().toISOString() })
   L.push('The top third of the page decides this, summary, core skills, and the first block.');
   L.push(`Load it with the evidence *this* req names, in the req's own vocabulary. Use`);
   L.push('`resume-rubric` and `skills-based-screening` for the page, `impact-quantification` before');
-  L.push('any number goes on it, and `voice-and-tone` so it still sounds like her.');
+  L.push('any number goes on it, and `voice-and-tone` so it still sounds like the candidate.');
   // The coaching lines per resume variant: the client's own (tailor-notes.json in its kit folder) when it has them, else the
   // toolkit's generic ones. Moved out of this file on 2026-12-12; client 1's brief prints the same words as before.
   // The lines for this seat's own resume variant; a variant with no lines of its own uses the client's `fallback_variant`.
@@ -459,14 +461,16 @@ export function renderTailorBrief({ job, bank, now = new Date().toISOString() })
   const variant = (!RESERVED_NOTE_KEYS.has(v) && Array.isArray(TAILOR_NOTES[v] ?? GENERIC_NOTES[v])) ? v : TAILOR_NOTES.fallback_variant;
   L.push('');
   for (const l of note(variant)) L.push(l);
-  // A Portuguese-track seat: the language is why the seat is open, the function picked the resume above.
+  // A language-gated seat: the language is why the seat is open, the function picked the resume above.
   {
-    const lang = (job.fit?.tracks ?? []).find(t => t?.track === 'portuguese')?.breakdown?.language;
-    if (f.track === 'portuguese' && lang?.applicable) {
+    const lang = (job.fit?.tracks ?? []).find(t => t?.track === f.track)?.breakdown?.language;
+    if (lang?.applicable) {
       L.push('');
-      L.push('**Portuguese seat.** The posting requires ' + variantLabel(lang.variant) + (lang.kind === 'alternative' ? ' (as one of two accepted languages)' : '') + ': "' + lang.quote + '"');
-      for (const l of note('portuguese')) L.push(l);
-      if (lang.variant === 'portugal' || lang.variant === 'both') for (const l of note('portuguese_portugal')) L.push(l);
+      L.push('**' + languageName(lang.language) + ' seat.** The posting requires ' + variantLabel(lang.variant, lang.language) + (lang.kind === 'alternative' ? ' (as one of two accepted languages)' : '') + ': "' + lang.quote + '"');
+      for (const l of note(lang.language)) L.push(l);
+      // The notes for the variant the posting names; when it names several, the notes for every variant.
+      const variants = lang.variant === 'both' ? (clientLanguages()[lang.language]?.variants ?? []).map(x => x.id) : [lang.variant];
+      for (const vid of variants) for (const l of note(`${lang.language}_${vid}`)) L.push(l);
     }
   }
   L.push('');

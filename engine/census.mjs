@@ -228,8 +228,8 @@ export async function main() {
    * will over-read it, and the difference is a third of the number.
    */
   console.log('"in box" counts requisitions AVAILABLE in the commute box, which includes a');
-  console.log('multi-site req that lists one of her cities among several. That is the right');
-  console.log('question for her, and it is not the same as "located in Santa Clara".');
+  console.log('multi-site req that lists one of the candidate\'s cities among several. That is the right');
+  console.log('question for the candidate, and it is not the same as "located in Santa Clara".');
   console.log('');
 
   for (const tier of Object.keys(byTier).sort()) {

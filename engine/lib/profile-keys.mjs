@@ -12,7 +12,7 @@
 
 /** Keys every profile must carry explicitly, by section ('' is the top level). Empty or null is a valid answer. */
 export const REQUIRED_KEYS = Object.freeze({
-  '': ['id', 'tracks', 'title_gate', 'title_drops', 'default_resume', 'search', 'level', 'gates', 'lanes', 'disqualifiers', 'thresholds'],
+  '': ['id', 'profile_version', 'tracks', 'languages', 'title_gate', 'title_drops', 'default_resume', 'search', 'level', 'gates', 'lanes', 'disqualifiers', 'thresholds'],
   search: ['generic_nets'],
   level: ['leadership_titles', 'below_band_titles', 'body_declares_senior_penalty', 'relevant_years'],
   gates: ['comp_high_band'],
@@ -24,7 +24,7 @@ export const KNOWN_KEYS = Object.freeze({
   '': [...REQUIRED_KEYS[''], 'display_name', 'home', 'updated', 'source_of_truth', 'feed_region', 'differentiators', 'delight_signals',
     'track_watch', 'lane_watch', 'freshness'],
   search: [...REQUIRED_KEYS.search],
-  level: [...REQUIRED_KEYS.level, 'target_band', 'accept_titles', 'penalise_titles', 'penalise_titles_note', 'years_sweet_spot', 'years_hard_ceiling'],
+  level: [...REQUIRED_KEYS.level, 'target_band', 'accept_titles', 'penalise_titles', 'penalise_titles_note', 'years_sweet_spot', 'years_hard_ceiling', 'body_senior_role_names'],
   gates: [...REQUIRED_KEYS.gates, 'work_authorization', 'location', 'comp_floor_internal', 'comp_floor_is_spoken', 'comp_note'],
   lanes: [...REQUIRED_KEYS.lanes],
 });
@@ -54,6 +54,7 @@ export function profileKeyProblems(profile) {
     ['search.generic_nets', profile.search?.generic_nets, list, 'a list of words'],
     ['level.leadership_titles', profile.level?.leadership_titles, list, 'a list of words'],
     ['level.below_band_titles', profile.level?.below_band_titles, list, 'a list of words'],
+    ['level.body_senior_role_names', profile.level?.body_senior_role_names, list, 'a list of seat names'],
     ['level.body_declares_senior_penalty', profile.level?.body_declares_senior_penalty, v => typeof v === 'boolean', 'true or false'],
     ['level.relevant_years', profile.level?.relevant_years, numOrNull, 'a number of years or null'],
     ['gates.comp_high_band', profile.gates?.comp_high_band, numOrNull, 'a yearly amount as a number, or null'],
@@ -61,12 +62,27 @@ export function profileKeyProblems(profile) {
     ['lanes.high_ev', profile.lanes?.high_ev, list, 'a list of track ids'],
     ['title_gate', profile.title_gate, v => v === 'tracks' || v === 'all', '"tracks" or "all"'],
   ];
+  shape.push(['profile_version', profile.profile_version, v => Number.isInteger(v) && v >= 2, 'the number 2 or higher (node engine/release/migrate.mjs brings an older profile up)']);
   for (const [k, v, ok, want] of shape) if (v !== undefined && !ok(v)) out.push(`"${k}" must be ${want}, got ${JSON.stringify(v)}`);
+  // A track that requires a language needs that language described in "languages" (lib/language-seat.mjs reads it), and every
+  // pattern there must compile, so a typo fails here and not in the middle of a sweep.
+  const langs = profile.languages ?? {};
+  if (profile.languages !== undefined && (typeof langs !== 'object' || Array.isArray(langs))) out.push('"languages" must be an object');
+  for (const t of Array.isArray(profile.tracks) ? profile.tracks : []) {
+    if (t?.requires_language && !langs[t.requires_language]) out.push(`track "${t.id}" requires the language "${t.requires_language}", which "languages" does not describe`);
+  }
+  for (const [id, spec] of Object.entries(langs)) {
+    if (id.startsWith('$')) continue;
+    if (typeof spec?.words !== 'string' || !spec.words) { out.push(`"languages.${id}.words" must be a pattern naming the language`); continue; }
+    const pats = [spec.words, spec.stem, ...(spec.alternatives ?? []), ...(spec.variants ?? []).map(v => v?.near)].filter(x => x !== undefined);
+    for (const src of pats) { try { new RegExp(src, 'i'); } catch (e) { out.push(`"languages.${id}" has a pattern that does not compile: ${src} (${e.message})`); } }
+  }
   return out;
 }
 
 /** Throws, naming every problem, when the profile's keys do not pass. */
 export function assertProfileKeys(profile, label = profile?.id) {
   const p = profileKeyProblems(profile);
-  if (p.length) throw new Error(`profile "${label}": ${p.length} key problem(s):\n  - ${p.join('\n  - ')}`);
+  if (p.length) throw new Error(`profile "${label}": ${p.length} key problem(s):\n  - ${p.join('\n  - ')}`
+    + (p.some(m => m.startsWith('missing key')) ? '\nA profile made before the release that requires these keys: run node engine/release/migrate.mjs, which adds each one with its rule switched off.' : ''));
 }

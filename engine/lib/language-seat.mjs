@@ -1,52 +1,35 @@
 /**
- * language-seat.mjs, the ONE definition of "this requisition REQUIRES a language she speaks".
+ * language-seat.mjs, the ONE definition of "this requisition REQUIRES a language the client speaks".
  *
- * WHY THIS FILE EXISTS. The candidate, 2026-11-03: "create a track called Portuguese which would get
- * position which requires fluency in Brazilian Portuguese or Portuguese language in general."
- * A track in this repository is normally a bag of title and body vocabulary, and vocabulary is
- * the wrong tool here: the word "Brazil" appears in a pay-range footer, a privacy-report link and
- * "we are expanding into Brazil", none of which is a seat for a Portuguese speaker, and
- * "Portuguese is a plus" is a preference, not a requirement. What makes a seat a Portuguese seat
- * is a STATED LANGUAGE REQUIREMENT, which is a property of the requisition (the same class as
- * `required-language-gated` and `chinese-language-gated` in the profile, seen from the other
- * side: those drop a seat that requires a language she lacks, this one names a seat that requires
- * a language she has). So the track is gated on this detector, not on keywords.
+ * WHY. A seat that requires a language is open to a speaker of it whatever its function, and vocabulary is the wrong tool to find
+ * it: the name of a country appears in pay-range footers, privacy reports and "we are expanding into ...", none of which is a seat
+ * for a speaker, and "<language> is a plus" is a preference, not a requirement. What makes a language seat is a STATED LANGUAGE
+ * REQUIREMENT, which is a property of the requisition. So a language-gated track (`requires_language` in the profile) is gated on
+ * this detector, not on keywords. It is the mirror of a disqualifier that drops a seat requiring a language the client lacks.
  *
- * Pure. No I/O, no clock. Shared by the scorer (lib/score.mjs, the track gate), the /top20 table
- * builder (lib/top20-tables.mjs, which also runs it live over a stored description so a corpus
- * scored before the track existed still fills the table) and the kit brief (engine/kit.mjs).
+ * WHICH LANGUAGES ARE THE CLIENT'S (owners, 2026-12-13: "other client may have different language"). The engine names no
+ * language. Each language a client's tracks may require is a spec in the client profile's `languages` object (shape below); the
+ * requirement and preference cues here are about how a posting written in English states ANY requirement, so they stay here.
  *
- * WHAT COUNTS. Measured on the 2026-11-02/03 corpora (data/, data/extended, data/remote) before it
- * was written; the sentences it fires and does not fire on are pinned in
- * engine/test/suites/portuguese-track.mjs.
- *   - TITLE names the language ("Rapid Response Analyst (Bilingual Portuguese)", "AI Tutor,
- *     Portuguese", "Portuguese (Portugal) Language Analyst", "Product Manager, Agent Development
- *     (Brazilian Portuguese speaking)"). A title that says Portuguese is a seat for Portuguese
- *     speakers; where = 'title'.
- *   - BODY states it as a requirement: a sentence that names Portuguese AND carries a requirement
- *     cue (fluency, proficiency, native, bilingual, must, required, speak, CEFR C1/C2, "work is
- *     done in") and whose Portuguese clause carries no preference cue ("a plus", "preferred",
- *     "nice to have", "an advantage", "ideally"...). where = 'body'.
- *   - ALTERNATIVE: "Spanish or Portuguese", "Spanish and/or Portuguese" is a requirement she can
- *     meet with Portuguese, but the seat is not specifically a Portuguese seat. kind =
- *     'alternative'. It still joins the track (her native language is what qualifies her) and
- *     scores lower.
- *   - NEVER: the word "Brazil" or "Brazilian" alone (market, location, pay table, privacy report),
- *     and any mention whose own clause says it is a plus or preferred.
+ * WHAT COUNTS:
+ *   - the TITLE names the language: where = 'title';
+ *   - the BODY states it as a requirement: a sentence that names it AND carries a requirement cue (fluency, proficiency, native,
+ *     bilingual, must, required, speak, CEFR C1/C2, "work is done in"), whose own clause carries no preference cue: where = 'body';
+ *   - ALTERNATIVE: "<another language> or <this one>" is a requirement the client meets with this language: kind = 'alternative';
+ *   - NEVER: a country name alone, and any mention whose own clause says it is a plus or preferred.
+ * VARIANT: what the text right beside a mention names, from the spec's `variants`; 'both' when several, 'unspecified' when none.
+ * The first client's sentences are pinned in engine/test/suites/portuguese-track.mjs; a made-up second language in
+ * engine/test/suites/client-languages.mjs.
  *
- * VARIANT. Her Portuguese is Brazilian (born and raised in Campinas, 01-experience-graph.md). A
- * seat can say "Brazil", "Portugal" or nothing. `variant` is what the language mention itself
- * says, adjacent to it: 'brazil', 'portugal', 'both' or 'unspecified'. A 'portugal' seat that asks
- * for NATIVE European Portuguese is a variant stretch for her, and the reader names it on the row;
- * the detector does not drop it (her ruling 2026-11-03: "Brazilian Portuguese or Portuguese
- * language in general").
+ * Shared by the scorer (lib/score.mjs), the /top20 table builder (lib/top20-tables.mjs) and the kit brief (engine/kit.mjs).
+ * Pure apart from one read: when a caller passes no profile, the current client's profile file is read once per path.
  */
 
-/** The language mention itself. `português` / `portugues` / `pt-br` / `ptbr` / `pt_br` count. */
-const PT_WORD = /(?<![a-z])(?:portugu[eê]s(?:e|a)?|portuguese|pt[-_ ]?br|pt[-_ ]?pt)(?![a-z])/gi;
+import { existsSync, readFileSync } from 'node:fs';
+import { profilePath } from './paths.mjs';
 
-/** Wording that makes the mention a requirement of the seat. */
-const REQUIREMENT_CUE = /\b(?:fluen\w*|proficien\w*|native|mother tongue|bilingual|multilingual|speak\w*|spoken|written|verbal|required|requires?|must|cefr|c1|c2|professional working|work(?:ing)? (?:is|will be) (?:done|conducted)|language pair|in portuguese|fluent)\b/i;
+/** Wording that makes the mention a requirement of the seat (plus "in <the language>", added per language). */
+const REQUIREMENT_CUE_SRC = String.raw`fluen\w*|proficien\w*|native|mother tongue|bilingual|multilingual|speak\w*|spoken|written|verbal|required|requires?|must|cefr|c1|c2|professional working|work(?:ing)? (?:is|will be) (?:done|conducted)|language pair|fluent`;
 
 /**
  * Wording that makes the mention optional. Matched against the CLAUSE the mention sits in (the text
@@ -58,22 +41,40 @@ const REQUIREMENT_CUE = /\b(?:fluen\w*|proficien\w*|native|mother tongue|bilingu
  */
 const PREFERENCE_CUE = /\b(?:a plus|plus\b|preferred|preferably|prefer\b|nice to have|nice-to-have|bonus|desirable|an asset|advantage|is helpful|helpful|ideally|welcome|would be great|not required|not necessary|optional)\b/i;
 
-/** "Spanish or Portuguese", "Portuguese and/or French": the requirement is satisfied by either language. */
-const OTHER_LANG = '(?:spanish|french|english|italian|german|espa[nñ]ol|fran[cç]ais)';
-const ALTERNATIVE = new RegExp(
-  `${OTHER_LANG}\\s*(?:,\\s*)?(?:or|and\\s*/\\s*or|/)\\s*portugu|portugu\\w*\\s*(?:,\\s*)?(?:or|and\\s*/\\s*or|/)\\s*${OTHER_LANG}`, 'i');
-
 const clip = (s, n = 170) => { const t = String(s).replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 
-/** Variant from the text right around one mention: 'brazil', 'portugal' or null. */
-function variantNear(text, index, length) {
+/**
+ * One language spec from a client profile, compiled. Shape (profile `languages.<id>`):
+ *   name               the language as a word in prose ("Portuguese")
+ *   words              regex source for a mention of it (matched as a whole word, case-insensitive)
+ *   stem               optional regex source for the "X or <language>" alternative test; defaults to `words`
+ *   alternatives       regex sources of the other languages that may stand beside it ("Spanish or Portuguese")
+ *   variants           [{ id, near, label }]: a variant named within 28 characters of a mention
+ *   both_label, unspecified_label   labels when several variants, or none, are named
+ */
+const compiled = new Map();
+function compile(id, spec) {
+  if (!spec || typeof spec.words !== 'string' || !spec.words) throw new Error(`language ${id}: the profile's languages.${id} needs a "words" pattern`);
+  const key = `${id}\u0000${JSON.stringify(spec)}`;
+  if (compiled.has(key)) return compiled.get(key);
+  const other = `(?:${(spec.alternatives ?? []).join('|') || '(?!)'})`;
+  const stem = `(?:${spec.stem ?? spec.words})`;
+  const c = {
+    id, spec,
+    word: new RegExp(`(?<![a-z])(?:${spec.words})(?![a-z])`, 'gi'),
+    requirement: new RegExp(`\\b(?:${REQUIREMENT_CUE_SRC}|in (?:${spec.words}))\\b`, 'i'),
+    alternative: new RegExp(`${other}\\s*(?:,\\s*)?(?:or|and\\s*/\\s*or|/)\\s*${stem}|${stem}\\w*\\s*(?:,\\s*)?(?:or|and\\s*/\\s*or|/)\\s*${other}`, 'i'),
+    variants: (spec.variants ?? []).map(v => ({ id: v.id, near: new RegExp(v.near, 'i'), label: v.label })),
+  };
+  compiled.set(key, c);
+  return c;
+}
+
+/** Variant from the text right around one mention: a variant id, 'both', or null. */
+function variantNear(c, text, index, length) {
   const near = text.slice(Math.max(0, index - 28), index + length + 28).toLowerCase();
-  const br = /brazil|brasil|pt[-_ ]?br/.test(near);
-  const pt = /portugal|european|pt[-_ ]?pt/.test(near);
-  if (br && pt) return 'both';
-  if (br) return 'brazil';
-  if (pt) return 'portugal';
-  return null;
+  const hit = c.variants.filter(v => v.near.test(near)).map(v => v.id);
+  return hit.length > 1 ? 'both' : hit[0] ?? null;
 }
 
 const mergeVariant = (a, b) => (!a ? b : !b ? a : a === b ? a : 'both');
@@ -97,26 +98,24 @@ function around(text, index, length) {
 }
 
 /**
- * Does this posting REQUIRE Portuguese?
+ * Does this posting REQUIRE the language `spec` describes?
  *
- * @param {string} title
- * @param {string} body
  * @returns {{required: boolean, where: 'title'|'body'|null, kind: 'required'|'alternative'|null,
- *            variant: 'brazil'|'portugal'|'both'|'unspecified'|null, quote: string|null,
- *            mentioned: boolean, preference_only: boolean}}
+ *            variant: string|null, quote: string|null, mentioned: boolean, preference_only: boolean}}
  */
-export function portugueseSeat(title, body) {
+export function languageSeat(id, spec, title, body) {
+  const c = compile(id, spec);
   const t = String(title ?? '');
   const b = String(body ?? '');
   const none = { required: false, where: null, kind: null, variant: null, quote: null, mentioned: false, preference_only: false };
 
-  // 1. The title names the language: the seat is for Portuguese speakers.
-  PT_WORD.lastIndex = 0;
-  const tm = PT_WORD.exec(t);
+  // 1. The title names the language: the seat is for speakers of it.
+  c.word.lastIndex = 0;
+  const tm = c.word.exec(t);
   if (tm) {
-    let variant = variantNear(t, tm.index, tm[0].length);
-    // A title that says only "Portuguese" and a body that says "(Brazil)" / "(Portugal)" next to the language refines it.
-    const bodyVariant = scanVariant(b);
+    let variant = variantNear(c, t, tm.index, tm[0].length);
+    // A title that names only the language and a body that names a variant beside it refines it.
+    const bodyVariant = scanVariant(c, b);
     variant = variant ?? bodyVariant ?? 'unspecified';
     return { required: true, where: 'title', kind: 'required', variant, quote: clip(t), mentioned: true, preference_only: false };
   }
@@ -126,15 +125,15 @@ export function portugueseSeat(title, body) {
   let sawPreference = false;
   let best = null;
   let variant = null;
-  PT_WORD.lastIndex = 0;
+  c.word.lastIndex = 0;
   let m;
-  while ((m = PT_WORD.exec(b)) !== null) {
+  while ((m = c.word.exec(b)) !== null) {
     mentioned = true;
     const { sentence, clause } = around(b, m.index, m[0].length);
-    variant = mergeVariant(variant, variantNear(b, m.index, m[0].length));
+    variant = mergeVariant(variant, variantNear(c, b, m.index, m[0].length));
     if (PREFERENCE_CUE.test(clause)) { sawPreference = true; continue; }
-    if (!REQUIREMENT_CUE.test(sentence)) continue;
-    const alt = ALTERNATIVE.test(sentence);
+    if (!c.requirement.test(sentence)) continue;
+    const alt = c.alternative.test(sentence);
     const cand = { kind: alt ? 'alternative' : 'required', quote: clip(sentence) };
     // A plain requirement outranks an alternative found elsewhere in the same posting.
     if (!best || (best.kind === 'alternative' && cand.kind === 'required')) best = cand;
@@ -145,20 +144,23 @@ export function portugueseSeat(title, body) {
   return { ...none, mentioned, preference_only: mentioned && sawPreference };
 }
 
-/** The variant any Portuguese mention in `text` names beside the language, or null. */
-function scanVariant(text) {
+/** The variant any mention in `text` names beside the language, or null. */
+function scanVariant(c, text) {
   let v = null;
-  PT_WORD.lastIndex = 0;
+  c.word.lastIndex = 0;
   let m;
-  while ((m = PT_WORD.exec(text)) !== null) v = mergeVariant(v, variantNear(text, m.index, m[0].length));
+  while ((m = c.word.exec(text)) !== null) v = mergeVariant(v, variantNear(c, text, m.index, m[0].length));
   return v;
 }
 
-/**
- * Every language requirement the engine tracks, keyed by track `requires_language` id. One entry
- * today; a second language track is one detector away and nothing else here changes.
- */
-export const LANGUAGE_DETECTORS = { portuguese: portugueseSeat };
+/** The current client's language specs, read once per profile path when a caller passes no profile. */
+const byPath = new Map();
+export function clientLanguages(profile = null) {
+  if (profile) return profile.languages ?? {};
+  const p = profilePath();
+  if (!byPath.has(p)) byPath.set(p, existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')).languages ?? {}) : {});
+  return byPath.get(p);
+}
 
 /**
  * The language ids whose requirement this posting states, for every language-gated track in the profile.
@@ -167,21 +169,30 @@ export const LANGUAGE_DETECTORS = { portuguese: portugueseSeat };
  */
 export function languageAdmits(profile, title, body) {
   const ids = [...new Set((profile?.tracks ?? []).map(t => t.requires_language).filter(Boolean))];
-  return ids.filter(id => languageSeatFor(id, title, body)?.required);
+  return ids.filter(id => languageSeatFor(id, title, body, profile)?.required);
 }
 
-/** Run the detector a track names, or null when the track has none. */
-export function languageSeatFor(languageId, title, body) {
-  const fn = LANGUAGE_DETECTORS[languageId];
-  return fn ? fn(title, body) : null;
+/** Run the detector for the language a track names, from the client's spec. A track naming a language the profile does not describe is an error. */
+export function languageSeatFor(languageId, title, body, profile = null) {
+  if (!languageId) return null;
+  const spec = clientLanguages(profile)[languageId];
+  if (!spec) throw new Error(`a track requires the language "${languageId}" but the profile's "languages" object does not describe it`);
+  return languageSeat(languageId, spec, title, body);
 }
 
 /**
- * The variant label the reader prints. Plain words, no internal label.
+ * The variant label the reader prints. Plain words, no internal label. With no language id, the client's only language is meant.
  */
-export function variantLabel(v) {
-  return v === 'brazil' ? 'Brazilian Portuguese'
-    : v === 'portugal' ? 'Portuguese (Portugal)'
-    : v === 'both' ? 'Portuguese (Brazil and Portugal both named)'
-    : 'Portuguese (variant not stated)';
+export function variantLabel(v, languageId = null, profile = null) {
+  const langs = clientLanguages(profile);
+  const id = languageId ?? (Object.keys(langs).filter(k => !k.startsWith('$')).length === 1 ? Object.keys(langs).find(k => !k.startsWith('$')) : null);
+  const spec = id ? langs[id] : null;
+  if (!spec) return languageId ?? 'the language';
+  const hit = (spec.variants ?? []).find(x => x.id === v);
+  return hit ? hit.label : v === 'both' ? spec.both_label ?? spec.name : spec.unspecified_label ?? spec.name;
+}
+
+/** The language's name as a word in prose ("Portuguese"), from the client's spec. */
+export function languageName(languageId, profile = null) {
+  return clientLanguages(profile)[languageId]?.name ?? languageId;
 }

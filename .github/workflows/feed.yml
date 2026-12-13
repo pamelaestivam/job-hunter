@@ -37,6 +37,8 @@ jobs:
           mkdir -p data
           if gh release download feed-latest --pattern state.tar.gz --dir "$RUNNER_TEMP" 2>/dev/null; then
             tar -xzf "$RUNNER_TEMP/state.tar.gz" -C data
+            # The previous feed is kept only as the source of bodies already read; the new run must write its own feed.
+            if [ -f data/feed/postings.json.gz ]; then mv data/feed/postings.json.gz data/feed/previous.json.gz; fi
             echo "restored: $(ls data | tr '\n' ' ')"
           else
             echo "no earlier state: this is the first run"
@@ -52,9 +54,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test -s data/feed/postings.json.gz
-          tar -czf "$RUNNER_TEMP/state.tar.gz" -C data $(cd data && ls -d seen.json read-log.json health.json jobs.json 2>/dev/null)
+          tar -czf "$RUNNER_TEMP/state.tar.gz" -C data $(cd data && ls -d seen.json read-log.json health.json jobs.json feed/postings.json.gz 2>/dev/null)
           gh release view feed-latest >/dev/null 2>&1 || gh release create feed-latest --title "Shared postings feed" --notes "The latest shared postings feed. postings.json.gz is replaced on every run of the feed workflow; engine/lib/feed.mjs defines its format."
           gh release upload feed-latest data/feed/postings.json.gz "$RUNNER_TEMP/state.tar.gz" --clobber
+          echo "feed size: $(stat -c %s data/feed/postings.json.gz) bytes" | tee -a "$GITHUB_STEP_SUMMARY"
           node -e 'const h=require("./data/health.json");console.log(JSON.stringify(h.feed))' | tee -a "$GITHUB_STEP_SUMMARY"
           # What the run could NOT finish, so a gap is a number and not a silence: employers skipped by the run budget, postings
           # whose description was throttled, failed or not refreshed, by employer.

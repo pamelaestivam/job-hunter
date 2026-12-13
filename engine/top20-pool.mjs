@@ -93,7 +93,7 @@ const fmtRow = (r, cut) => {
   const v = r.verdict.ok ? `live ${r.verdict.age_hours}h` : `NEEDS CHECK (${r.verdict.state}${r.verdict.age_hours != null ? `, last ${r.verdict.age_hours}h` : ''})`;
   const extra = cut === 'entry' && r.entry ? ` | ${r.entry.tier}: ${r.entry.basis}${r.entry.student_cohort ? ' | STUDENT COHORT' : ''}`
     : cut === 'recent' && r.recent ? ` | ${r.recent.basis === 'employer_date' ? 'posted' : 'FIRST SEEN (no employer date)'} ${r.recent.age_days}d ago`
-      : (cut.startsWith('track:') && r.track_basis && (r.track_basis !== 'winning track' || r.language)) ? ` | ${r.track_basis}${r.language ? `: ${variantLabel(r.language.variant)}, stated in the ${r.language.where}${r.language.kind === 'alternative' ? ', one of two accepted languages' : ''}` : ''}` : '';
+      : (cut.startsWith('track:') && r.track_basis && (r.track_basis !== 'winning track' || r.language)) ? ` | ${r.track_basis}${r.language ? `: ${variantLabel(r.language.variant, r.language.id)}, stated in the ${r.language.where}${r.language.kind === 'alternative' ? ', one of two accepted languages' : ''}` : ''}` : '';
   const alsoIn = (r.in_cuts ?? []).filter(x => x !== cut);
   const flags = r.flags.filter(f => !f.startsWith('needs-page-check'));
   return `  ${String(r.pick_id).padEnd(7)} ${String(r.cut_score).padStart(3)}  ${r.company} | ${r.title} | ${r.office || 'no office'} | ${r.posted ? `posted ${r.posted}` : `first seen ${r.first_seen}`} | ${r.years_required != null ? `${r.years_required}+y` : 'no floor'} | ${v}${extra}${r.family_size > 1 ? ` | programme of ${r.family_size}: read one body` : ''}${alsoIn.length ? ` | also in ${alsoIn.join(', ')}` : ''}${flags.length ? ` | ${flags.join(', ')}` : ''}`;

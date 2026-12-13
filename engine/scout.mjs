@@ -20,11 +20,12 @@
 
 import { assertProfileKeys } from './lib/profile-keys.mjs';
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { netStats } from './lib/net-client.mjs';
-import { listJobs, enrichJob } from './lib/feeds.mjs';
+import { listJobs, enrichJob, enrichWouldFetch, feedMode } from './lib/feeds.mjs';
 import { closeRenderer } from './lib/render-board.mjs';
 import { settleRemoteCountry } from './lib/remote-body.mjs';
 import { classifyLocation, VERDICT, companyHasInBoxSite, placeMayBeInBox, mandatoryOfficeOutOfBox, BOX_MODE, scopingIsLocationEvidence } from './lib/geo.mjs';
@@ -53,10 +54,10 @@ import { loadRegistry, isMergedRow } from './lib/registry.mjs';
 import { STALE_CARRIED_DAYS, PUBLISHED_BASIS } from './lib/census-agreement.mjs';
 import { createEnrichBreaker } from './lib/enrich-breaker.mjs';
 import { createStageRecorder } from './lib/stage.mjs';
-import { titleFilterStage, locationGateStage, enrichStage, regateStage, heldCorpusStage, livenessDropStage, scoreStage, bandStage, pulseMergeStage, payloadRowsStage } from './lib/sweep-stages.mjs';
+import { titleFilterStage, locationGateStage, enrichStage, regateStage, heldCorpusStage, fillHeldBodies, livenessDropStage, scoreStage, bandStage, pulseMergeStage, payloadRowsStage } from './lib/sweep-stages.mjs';
 import { carryHeldBodies, classifyOutages } from './lib/outage.mjs';
 import { loadData } from './lib/loaders.mjs';
-import { buildFeed, encodeFeed, FEED_FILE } from './lib/feed.mjs';
+import { buildFeed, encodeFeed, FEED_FILE, readFeed, feedContract } from './lib/feed.mjs';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { readJsonFileExact } from './lib/loaders.mjs';
 import { PROFILE_ID as DEFAULT_PROFILE_ID, profilePath } from './lib/paths.mjs';
@@ -488,7 +489,7 @@ export function buildBoxCensus(all, { classify = classifyLocation, key = jobKey,
         ...geo,
         verdict: VERDICT.IN_BOX,
         by_scoping: true,
-        reason: `the employer's own location filter returned this for her cities, and its own `
+        reason: `the employer's own location filter returned this for the candidate's cities, and its own `
           + `location string ("${geo.evaluated}") names nowhere finer`,
       };
     }
@@ -1353,6 +1354,18 @@ export function searchTermsFor(profile) {
 /** More than this share of the roles skipped by the enrichment budget refuses the write (corpusWriteVerdict, rule C). */
 export const ENRICH_SKIP_REFUSE_SHARE = 0.5;
 /** In-flight detail fetches allowed per employer. */
+/** key -> description for every posting the previous shared feed held with a read body (the shared sweep only). */
+export function previousFeedBodies(path) {
+  if (!existsSync(path)) return null;
+  try {
+    const doc = readFeed(path);
+    return new Map((doc.rows ?? []).filter(r => String(r.description ?? '').length >= 200).map(r => [`${r.company_id}:${r.ats_id}`, r.description]));
+  } catch (e) {
+    console.error(`▸ previous feed unreadable, its bodies are not carried: ${e.message}`);
+    return null;
+  }
+}
+
 export const ENRICH_PER_COMPANY = Number(process.env.ENRICH_PER_COMPANY || 3);
 
 /* ──────────────────────────────────────────────────── enrichment scheduling */
@@ -1559,6 +1572,16 @@ async function main() {
   const profile = await readJsonFileExact(profilePath(PROFILE_ID));
   // Before anything is read: a profile key that is misspelled or missing would switch a rule off silently (lib/profile-keys.mjs).
   assertProfileKeys(profile, PROFILE_ID);
+  // A search over the shared feed checks the feed's contract first (lib/feed.mjs feedContract): another region's feed is refused,
+  // a feed over 48 hours old is named in the run's health and on the console.
+  let feedInput = null;
+  if (process.env.YOUWORK_FEED) {
+    const meta = feedMode().meta;
+    const c = feedContract(meta, { region: profile.feed_region ?? null });
+    if (c.refuse) { console.error(`✖ the shared feed is refused: ${c.refuse}. Pull the feed for this region, or correct feed_region in the profile.`); return 1; }
+    feedInput = { generated_at: meta.generated_at, region: meta.region, produced_by_commit: meta.produced_by_commit, age_hours: c.age_hours, stale: c.stale, notes: c.notes, rows: meta.counts?.rows ?? null, no_description: meta.counts?.no_description ?? null };
+    for (const n of c.notes) console.error(`▸ feed: ${n}`);
+  }
   const registry = await loadRegistry();
 
   let companies = registry.companies;
@@ -1651,7 +1674,7 @@ async function main() {
   ]);
   const vocabChanged = Boolean(readLog.profile_fingerprint) && readLog.profile_fingerprint !== vocabFingerprint;
   if (vocabChanged) {
-    console.error('▸ her track vocabulary changed since the last run, so the rung-3 read log is '
+    console.error('▸ the candidate\'s track vocabulary changed since the last run, so the rung-3 read log is '
       + 'discarded and every requisition page is re-read once. Otherwise a widened track could '
       + 'never see the pages the old vocabulary rejected.');
   }
@@ -1846,6 +1869,7 @@ async function main() {
   const health = {
     generated_at: nowISO,
     ...(BOX_MODE !== 'normal' ? { box: BOX_MODE } : {}),
+    ...(feedInput ? { feed_input: feedInput } : {}),
     /**
      * WHICH CODE AND WHICH CONFIG PRODUCED THIS RUN. Recorded because reading it wrong cost real
      * time on 2026-08-19.
@@ -2133,7 +2157,7 @@ async function main() {
    */
   const byId = Object.fromEntries(feedCompanies.map(c => [c.id, c]));
   const enrichRun = await stages.runAsync('enrich', enrichStage, gated, {
-    byId, previousRun, PULSE, CONCURRENCY, ENRICH_PER_COMPANY,
+    byId, previousRun, extraBodies: flag('emit-feed') ? (previousFeedBodies(join(DATA_DIR, 'feed', 'previous.json.gz')) ?? previousFeedBodies(join(DATA_DIR, 'feed', FEED_FILE))) : null, PULSE, CONCURRENCY, ENRICH_PER_COMPANY,
     ENRICH_BUDGET_MS: Number(opt('enrich-budget-ms', String(5 * 60 * 1000))),
     ENRICH_RETRY_BUDGET_MS: Number(opt('enrich-retry-budget-ms', String(2 * 60 * 1000))),
     enrichJob, jobKey, pool, interleaveByCompany, makeCompanyLimiter, noteEnrichTiming, slowestEnrichers,
@@ -2164,6 +2188,30 @@ async function main() {
   });
   Object.assign(health, heldRun.health);
   replaceInPlace(gated, heldRun.rows);
+  // 4c: a held role with no description gets its detail page asked for again (sweep-stages.mjs fillHeldBodies).
+  // Not in a pulse (additive only) and not over the shared feed, whose rows already carry the body the runner read.
+  if (!PULSE && !process.env.YOUWORK_FEED) {
+    // An employer that refused or throttled this run (its list, or the description stage's breaker) is not asked again now.
+    const skipCompanies = new Set([
+      ...results.filter(r => r && !r.ok && (r.transient || [403, 429, 436].includes(r.status))).map(r => r.company),
+      ...Object.keys(health.enrich_throttled ?? {}),
+    ]);
+    const fill = await fillHeldBodies(gated, {
+      byId, enrichJob, enrichWouldFetch, createEnrichBreaker, skipCompanies, pool, makeCompanyLimiter, CONCURRENCY, ENRICH_PER_COMPANY, jobKey,
+      BUDGET_MS: Number(opt('held-fill-budget-ms', String(3 * 60 * 1000))),
+    });
+    health.held_bodies = fill.report;
+    // A body read now has not been through the office check the other rows passed (step 4a): a filled row whose body names a
+    // required office outside the box, or settles a remote seat abroad, leaves here exactly as it would have at 4a.
+    if (fill.filled.length) {
+      const re = regateStage(fill.filled, { funnel, BOX_MODE, VERDICT, classifyLocation, mandatoryOfficeOutOfBox, settleRemoteCountry, log: () => {} });
+      const keep = new Set(re.rows);
+      const out = fill.filled.filter(j => !keep.has(j));
+      if (out.length) replaceInPlace(gated, gated.filter(j => !out.includes(j)));
+      health.ambiguous += re.adjust.ambiguous; health.in_box += re.adjust.in_box; health.out_of_box += re.adjust.out_of_box;
+      health.held_bodies.regated_out = out.map(jobKey);
+    }
+  }
 
   /* 4d ─ the shared feed (lib/feed.mjs). Only the public sweep asks for it (--emit-feed): every posting held now, in the raw
      shape, plus whether each employer was read in full, so a client's own search can score it privately. Written beside the
