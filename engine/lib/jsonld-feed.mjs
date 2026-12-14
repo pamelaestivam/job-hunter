@@ -31,6 +31,7 @@
  */
 
 import { robotsGate } from './net-client.mjs';
+import { scheduler as politeness } from './politeness.mjs';
 import {
   extractJsonLdJobs, extractMicrodataJobs, extractNextDataJobPost, extractSitemaps, extractEmbeddedState, extractAfInitData,
   describeAfInitData,
@@ -573,6 +574,9 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
   const DEADLINE_MS = Math.round((c.max_ms ?? 150_000) * scale.ms);
   const startedAt = Date.now();
   let ranOutOfTime = false;
+  // A host that refuses (HTTP 429, or a 403 challenge) is not asked again at the same speed: the page loop used to go on at full speed after the
+  // first 429 (Uber: 94 of 400 pages refused on 2026-12-13). The scheduler cools the host, and a host that keeps refusing is left for the next run.
+  let refusalStop = null;
   // Two shape reports is plenty; they are verbose and every page of a board has the same shape.
   let shapesReported = 0;
   // Short-bodied pages described so far this run (bodyDepthProbe); three is enough to see the shape.
@@ -588,7 +592,12 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
     if (pageGate.verdict === 'disallowed') { blocked++; detail.robots_declined++; continue; }
     // `page_query` is fetched but never published: iCIMS serves the posting itself only inside its iframe document
     // (`?in_iframe=1`), and the clean URL is the shell around it, with no markup. The posting keeps the clean URL.
+    if (!politeness.healthy(e.loc, 'page')) {
+      const adm = await politeness.pace(e.loc, 'page');
+      if (!adm.ok) { refusalStop = adm.why; break; }
+    }
     const r = await fetchText(d.page_query ? `${e.loc}${e.loc.includes('?') ? '&' : '?'}${d.page_query}` : e.loc);
+    politeness.note(e.loc, 'page', r.ok ? 200 : (r.status ?? 0), r.retryAfterSec ?? null, r.status === 429 || r.status === 403 ? { headers: r.headers, head: r.head } : null);
     if (!r.ok) {
       // A requisition URL that answers 404 or 410 has been taken down: CLOSED, not a failed read.
       // It is not retried as a failure and it does not make the employer partial. (It is also not
@@ -720,7 +729,7 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
   // truncation. Three is the smallest count that can be a wall; half is where it dominates.
   const examinedAll = detail.read + detail.refused + detail.unparsed + detail.closed;
   const massClosed = detail.closed >= MASS_CLOSED_MIN && detail.closed * 2 >= examinedAll;
-  const truncated = sel.capped > 0 || failed > 0 || blocked > 0 || ranOutOfTime || massClosed;
+  const truncated = sel.capped > 0 || failed > 0 || blocked > 0 || ranOutOfTime || massClosed || refusalStop != null;
   const reasons = [];
   if (massClosed) {
     reasons.push(`${detail.closed} of ${examinedAll} requisition page(s) answered 404 or 410; that many at once says `
@@ -730,6 +739,10 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
     reasons.push(`the ${Math.round(DEADLINE_MS / 1000)}s employer budget ran out after `
       + `${jobs.length} posting(s) of ${sel.selected.length} selected. The rest are picked up next run, `
       + 'and stopping early beats a cancelled job that writes nothing at all');
+  }
+  if (refusalStop) {
+    reasons.push(`the host asked us to slow down and kept refusing (${refusalStop}); reading stopped after ${jobs.length} posting(s) of ${sel.selected.length} selected, `
+      + 'and the rest are picked up next run at a gentler pace. Never read harder (docs/41)');
   }
   if (blocked) reasons.push(`${blocked} requisition page(s) declined by robots.txt, and those stay unread by design`);
   if (sel.capped) reasons.push(`${sel.capped} changed requisition(s) past the per-run cap of ${cap}, raise max_pages_per_run`);

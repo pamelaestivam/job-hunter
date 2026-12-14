@@ -164,7 +164,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "4c4de330f12f6507de1e089f9d67ad6990cb54a5756c5de301cc0069236aecd8"
+      "sha256": "c48a85c2aeecb375308a3c8efc8ebd3bab996fd2db6c7f495eb74f8a9f7a5e29"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -214,7 +214,7 @@
     {
       "path": "engine/lib/jsonld-feed.mjs",
       "kind": "file",
-      "sha256": "250da1acf7ac6b4e7d55df55503950368d3d06ca347131e07f714a854a54900a"
+      "sha256": "bde438d44c38c07b36c95c006f8e76bc8e4ecc885de43a34f67758126cf1f6ba"
     },
     {
       "path": "engine/lib/kpi-trend.mjs",
@@ -274,7 +274,7 @@
     {
       "path": "engine/lib/net-client.mjs",
       "kind": "file",
-      "sha256": "143a3dbf8eeab87dd0ae2062e2e387bfad411a8bbfb7d419371afd07b4aad4e1"
+      "sha256": "1214c73bd9d8d5f4bf490eafecedfcc284ee60fd3207c05314519a2657c280d4"
     },
     {
       "path": "engine/lib/workday-pages.mjs",
@@ -284,7 +284,7 @@
     {
       "path": "engine/lib/politeness.mjs",
       "kind": "file",
-      "sha256": "1eef6e3cdce9ce75c2f49f02de9cb16212c357c89f9be9222be8f1280548d13c"
+      "sha256": "f728a61a30fe56d8806c5b67ba52ced79d9a5bbcee1fc8094948c73eeda64184"
     },
     {
       "path": "engine/lib/openings.mjs",

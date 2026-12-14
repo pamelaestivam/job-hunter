@@ -140,7 +140,11 @@ export async function requestJson(url, { method = 'GET', body, headers = {}, noR
       if (res.status === 429 && noRetry429) {
         const ra = res.headers.get('retry-after');
         const sec = ra == null || ra === '' ? null : (Number.isFinite(Number(ra)) ? Number(ra) : Math.max(0, (Date.parse(ra) - Date.now()) / 1000));
-        return { ok: false, status: 429, error: 'rate limited (not retried: slow down)', transient: true, ...(Number.isFinite(sec) && sec != null ? { retry_after_sec: sec } : {}) };
+        // Say WHO refused and in what words, so a refusal can be investigated and not only counted (docs/41 refusal forensics).
+        const kept = {}; for (const k of REFUSAL_HEADERS) { const v = res.headers.get(k); if (v) kept[k] = v.slice(0, 160); }
+        for (const [k, v] of res.headers) if (/^(x-ratelimit|ratelimit|x-rate)/i.test(k)) kept[k] = String(v).slice(0, 80);
+        let head = ''; try { head = (await res.text()).replace(/\s+/g, ' ').slice(0, 160); } catch { /* body not needed */ }
+        return { ok: false, status: 429, error: 'rate limited (not retried: slow down)', transient: true, refusal: { headers: kept, head }, ...(Number.isFinite(sec) && sec != null ? { retry_after_sec: sec } : {}) };
       }
       if (res.status === 429 || res.status >= 500) {
         lastErr = new Error(res.status === 429 ? 'rate limited' : `HTTP ${res.status}`);
@@ -331,7 +335,14 @@ export async function gatedFetchText(url, { timeoutMs = 25_000, accept = 'text/h
   try {
     const res = await netFetch(url, { signal: ctl.signal, headers: { 'user-agent': SCOUT_UA, accept } });
     clearTimeout(timer);
-    return { status: res.status, text: await res.text(), final_url: res.url, ...(res.status === 429 ? { retryAfter: res.headers.get('retry-after'), retryAfterSec: retryAfterSeconds(res.headers.get('retry-after')) } : {}) };
+    const body = await res.text();
+    let refusal = null;
+    if (res.status === 429 || res.status === 403) {
+      const kept = {}; for (const k of REFUSAL_HEADERS) { const v = res.headers.get(k); if (v) kept[k] = v.slice(0, 160); }
+      for (const [k, v] of res.headers) if (/^(x-ratelimit|ratelimit|x-rate)/i.test(k)) kept[k] = String(v).slice(0, 80);
+      refusal = { headers: kept, head: body.replace(/\s+/g, ' ').slice(0, 160) };
+    }
+    return { status: res.status, text: body, final_url: res.url, ...(refusal ? { refusal } : {}), ...(res.status === 429 ? { retryAfter: res.headers.get('retry-after'), retryAfterSec: retryAfterSeconds(res.headers.get('retry-after')) } : {}) };
   } catch (e) {
     clearTimeout(timer);
     const code = e?.cause?.code ?? e?.code ?? null;

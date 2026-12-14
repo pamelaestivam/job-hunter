@@ -137,7 +137,7 @@ async function req(url, { method = 'GET', body, headers = {} } = {}) {
     const adm = await scheduler.pace(url, 'search');
     if (!adm.ok) return { ok: false, status: 0, error: `skipped: ${adm.family} refused earlier (${adm.why}), not asked again`, transient: true, skipped_for_cooldown: true };
     const r = await requestJson(url, { method, body, headers, noRetry429: true });
-    scheduler.note(url, 'search', r.ok ? 200 : r.status, r.retry_after_sec ?? null);
+    scheduler.note(url, 'search', r.ok ? 200 : r.status, r.retry_after_sec ?? null, r.refusal ?? null);
     return r;
   }
   return requestJson(url, { method, body, headers });
@@ -932,7 +932,7 @@ async function politeText(url, opts = {}) {
   nextSlot.set(fam, at + PAGE_GAP_MS);
   if (at > Date.now()) await new Promise(r => setTimeout(r, at - Date.now()));
   const r = await gatedFetchText(url, opts);
-  scheduler.note(url, 'page', r.status ?? 0, r.retryAfterSec ?? null);
+  scheduler.note(url, 'page', r.status ?? 0, r.retryAfterSec ?? null, r.refusal ?? null);
   return r;
 }
 export { politeText as workdayPoliteText };
