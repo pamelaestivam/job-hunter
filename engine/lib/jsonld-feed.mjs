@@ -401,7 +401,10 @@ export function jsonBlockDepth(html) {
  */
 export async function listViaJsonLd(c, opts, fetchText, job) {
   const d = c.descriptor ?? {};
-  const cap = d.max_pages_per_run ?? 200;
+  // The shared feed sweep (--emit-feed) has a public runner's whole job budget, so it reads further than her private daily sweep, which
+  // shares these registry values. An employer that REFUSES (Uber, HTTP 429) is exempt: a refusal is never answered with more requests.
+  const scale = d.no_feed_scale ? { cap: 1, ms: 1 } : (opts.feedScale ?? { cap: 1, ms: 1 });
+  const cap = Math.round((d.max_pages_per_run ?? 200) * scale.cap);
 
   const linkPages = d.link_pages ?? null;
   const found = linkPages
@@ -567,7 +570,7 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
    *
    * Stopping early is reported as truncation with the count reached, never as a clean finish.
    */
-  const DEADLINE_MS = c.max_ms ?? 150_000;
+  const DEADLINE_MS = Math.round((c.max_ms ?? 150_000) * scale.ms);
   const startedAt = Date.now();
   let ranOutOfTime = false;
   // Two shape reports is plenty; they are verbose and every page of a board has the same shape.

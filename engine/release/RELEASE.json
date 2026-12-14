@@ -164,7 +164,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "bc16a1d742a2e4f131eb5e19cd664bd73e811fd40452a4a4e0fe6d61f416c21e"
+      "sha256": "4c4de330f12f6507de1e089f9d67ad6990cb54a5756c5de301cc0069236aecd8"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -214,7 +214,7 @@
     {
       "path": "engine/lib/jsonld-feed.mjs",
       "kind": "file",
-      "sha256": "c29e1aafe56285e4a1163e501d9de6ec216e3e019e6c78e0f682346d784cf5f9"
+      "sha256": "250da1acf7ac6b4e7d55df55503950368d3d06ca347131e07f714a854a54900a"
     },
     {
       "path": "engine/lib/kpi-trend.mjs",
@@ -274,7 +274,17 @@
     {
       "path": "engine/lib/net-client.mjs",
       "kind": "file",
-      "sha256": "aa24f16ebed1e92548263f386b492736de129002fc27ba8fafc8750809eb55d8"
+      "sha256": "143a3dbf8eeab87dd0ae2062e2e387bfad411a8bbfb7d419371afd07b4aad4e1"
+    },
+    {
+      "path": "engine/lib/workday-pages.mjs",
+      "kind": "file",
+      "sha256": "b5adbc4191e0067ade476a572e8bddc9b121a75fd4ddaae2603515e7014bf30f"
+    },
+    {
+      "path": "engine/lib/politeness.mjs",
+      "kind": "file",
+      "sha256": "1eef6e3cdce9ce75c2f49f02de9cb16212c357c89f9be9222be8f1280548d13c"
     },
     {
       "path": "engine/lib/openings.mjs",
@@ -414,7 +424,7 @@
     {
       "path": "engine/lib/sweep-stages.mjs",
       "kind": "file",
-      "sha256": "216431e98efb9801c4a8320f3584bd2cb186bde4d6d89a918b67fc017180ab8a"
+      "sha256": "88c6d306871ee1669457f214bfb77ce37a5d462de05ab12fcf291662ffcfed79"
     },
     {
       "path": "engine/lib/term-accounting.mjs",
@@ -494,7 +504,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "ab7fe993a2b009e7fcd3830672b1afe33b4034a3307137491b70e71ca5efb0d3"
+      "sha256": "91e60581852625b33b228e47b47902bf69fa998debbcf22b39d4fc84be7f7181"
     },
     {
       "path": "engine/shortlist.mjs",
@@ -624,7 +634,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "9ccfdbe7591ca63ca480313c197818abffc1138b92c121a8174f31b2031811b0"
+      "sha256": "b3fd9462c665c3e8f7808e50da1834e0ab3cdf72f5526789811a80d33dcac091"
     }
   ]
 }
