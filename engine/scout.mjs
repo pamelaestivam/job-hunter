@@ -2114,6 +2114,7 @@ async function main() {
   };
 
   if (HEALTH_ONLY) {
+    health.politeness = politeness.counters();   // the refusal records (docs/41) belong in the probe's own output
     console.log(JSON.stringify(health, null, 2));
     if (!DRY) await saveHealth(health);
     return;
