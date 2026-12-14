@@ -49,7 +49,7 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
   const slot = (family, surface) => {
     const k = `${family}|${surface}`;
     let s = fam.get(k);
-    if (!s) fam.set(k, (s = { family, surface, consec: 0, streak: 0, gap: GAP_START_MS, nextAt: 0, waited_ms: 0, refused: 0, answered: 0, skipped: 0, stopped: false, until: 0, said: null, persist: false }));
+    if (!s) fam.set(k, (s = { family, surface, consec: 0, streak: 0, gap: GAP_START_MS, nextAt: 0, waited_ms: 0, refused: 0, answered: 0, skipped: 0, stopped: false, until: 0, said: null, persist: false, firstAt: null, first_refusal_after: null, first_refusal_ms: null, samples: [] }));
     return s;
   };
   return {
@@ -93,9 +93,16 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
       return { ok: true, family: s.family };
     },
     /** Tell it what the server said. `retryAfterSec` only from a real Retry-After header. */
-    note(urlOrHost, surface, status, retryAfterSec = null) {
+    note(urlOrHost, surface, status, retryAfterSec = null, evidence = null) {
       const host = /^https?:/.test(String(urlOrHost)) ? hostOfUrl(urlOrHost) : String(urlOrHost);
       const s = slot(familyOf(host), surface);
+      if (status === 429 || status === 403) {
+        // Refusal forensics: how many answers came first (0 means the very first request was refused: a block by who is asking, not by
+        // how much), how long into the run, what the server said and who said it. Three samples per lane keep the file small.
+        if (s.first_refusal_after == null) { s.first_refusal_after = s.answered; s.first_refusal_ms = now() - (s.firstAt ?? now()); }
+        if (s.samples.length < 3) s.samples.push({ status, after_answers: s.answered, retry_after_sec: retryAfterSec, ...(evidence?.headers ? { headers: evidence.headers } : {}), ...(evidence?.head ? { head: evidence.head } : {}) });
+      }
+      if (s.firstAt == null) s.firstAt = now();
       if (status === 429) {
         s.refused++; s.consec++;
         if (retryAfterSec != null && retryAfterSec > RETRY_AFTER_STOP_SEC) {
@@ -113,7 +120,7 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
     },
     counters() {
       const out = {};
-      for (const s of fam.values()) out[`${s.family}|${s.surface}`] = { refused: s.refused, answered: s.answered, skipped_for_cooldown: s.skipped, stopped: s.stopped, gap_ms: s.gap, waited_ms: s.waited_ms };
+      for (const s of fam.values()) out[`${s.family}|${s.surface}`] = { refused: s.refused, answered: s.answered, skipped_for_cooldown: s.skipped, stopped: s.stopped, gap_ms: s.gap, waited_ms: s.waited_ms, first_refusal_after: s.first_refusal_after, first_refusal_ms: s.first_refusal_ms, samples: s.samples };
       return out;
     },
     /** Cooldowns that came from a real Retry-After, for the next run. A bare stop is not in here. */
