@@ -284,7 +284,7 @@
     {
       "path": "engine/lib/politeness.mjs",
       "kind": "file",
-      "sha256": "f728a61a30fe56d8806c5b67ba52ced79d9a5bbcee1fc8094948c73eeda64184"
+      "sha256": "51d1ca68092077bacd71307057a34703d46752b011beecd28a77adb8ff03ba59"
     },
     {
       "path": "engine/lib/openings.mjs",

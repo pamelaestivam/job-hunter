@@ -103,7 +103,9 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
         if (s.samples.length < 3) s.samples.push({ status, after_answers: s.answered, retry_after_sec: retryAfterSec, ...(evidence?.headers ? { headers: evidence.headers } : {}), ...(evidence?.head ? { head: evidence.head } : {}) });
       }
       if (s.firstAt == null) s.firstAt = now();
-      if (status === 429) {
+      // A Cloudflare managed challenge (cf-mitigated: challenge) is a refusal whatever its status code: Workday's wd5, wd1, wd3, wd103 and
+      // Uber's job pages answer it on the very first request (docs/41, probe series 2026-12-14). It is counted and cooled like a 429.
+      if (status === 429 || (status === 403 && /challenge/i.test(evidence?.headers?.['cf-mitigated'] ?? ''))) {
         s.refused++; s.consec++;
         if (retryAfterSec != null && retryAfterSec > RETRY_AFTER_STOP_SEC) {
           s.until = now() + Math.min(retryAfterSec, COOLDOWN_CAP_SEC) * 1000; s.said = retryAfterSec; s.persist = true; s.stopped = true;
