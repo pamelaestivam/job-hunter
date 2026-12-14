@@ -848,3 +848,20 @@ export function payloadRowsStage(merged, { seen, liveness, PULSE, previous }) {
   }
   return { rows: jobs, dropped: {} };
 }
+
+/**
+ * Employers whose LAST run stopped at a per-run cap or a time budget, so part of their board was never read and, because the
+ * sitemap window only moves forward, would look "unchanged since" forever (found 2026-12-13: Google 2,314, Lam 1,257, Kaiser 942,
+ * Meta 573, Rivian 306 requisitions stranded behind a cap). Such an employer is read as if we had never seen it (the cold-start path,
+ * `hasHistory: false`), newest first, until a run finishes without a cap. Added reads only: nothing is closed by it. One definition,
+ * read by scout.mjs. A refusal is NOT a backlog (Uber answered 429 on 94 pages: slow down, never read harder), so only the two
+ * wordings the readers write for a cap and a budget count.
+ */
+export const BACKLOG_REASON = /per-run cap of \d+|employer budget ran out/;
+export function backlogEmployers(previousHealth) {
+  const out = new Set();
+  for (const d of previousHealth?.truncated_detail ?? []) {
+    if (d?.company && BACKLOG_REASON.test(String(d.reason ?? ''))) out.add(d.company);
+  }
+  return out;
+}

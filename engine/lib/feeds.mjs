@@ -36,7 +36,9 @@ import { feedIndex, readFeed } from './feed.mjs';
 
 // The identity, timeout, retry constants and the Retry-After reader live in lib/net-client.mjs (plan 94 action 9). They are
 // re-exported here so every existing import of them from this file keeps resolving.
-import { SCOUT_UA, RETRY_AFTER_CAP_MS, WALK_WAIT_BUDGET_MS, retryAfterMs, requestJson, makeTextFetcher, robotsGate } from './net-client.mjs';
+import { scheduler, familyOf } from './politeness.mjs';
+import { parseSitemap as parseWorkdaySitemap, slugText, candidatesFromSitemap, workdayPathKey, titleFromTail } from './workday-pages.mjs';
+import { SCOUT_UA, RETRY_AFTER_CAP_MS, WALK_WAIT_BUDGET_MS, retryAfterMs, requestJson, makeTextFetcher, robotsGate, gatedFetchText } from './net-client.mjs';
 export { SCOUT_UA, RETRY_AFTER_CAP_MS, WALK_WAIT_BUDGET_MS, retryAfterMs };
 
 /**
@@ -128,6 +130,15 @@ async function req(url, { method = 'GET', body, headers = {} } = {}) {
       return { ok: true, status: 200, data: v };
     }
     return { ok: false, status: 404, error: 'no fixture for this url' };
+  }
+  // The politeness scheduler (lib/politeness.mjs): a cluster that refused is not asked again this run, and a refusal is not retried.
+  const family = familyOf(url);
+  if (family.startsWith('workday:')) {
+    const adm = await scheduler.pace(url, 'search');
+    if (!adm.ok) return { ok: false, status: 0, error: `skipped: ${adm.family} refused earlier (${adm.why}), not asked again`, transient: true, skipped_for_cooldown: true };
+    const r = await requestJson(url, { method, body, headers, noRetry429: true });
+    scheduler.note(url, 'search', r.ok ? 200 : r.status, r.retry_after_sec ?? null);
+    return r;
   }
   return requestJson(url, { method, body, headers });
 }
@@ -907,6 +918,25 @@ export function truncationReason({
 // registry entry: { ats: "workday", host: "adobe.wd5.myworkdayjobs.com",
 //                   tenant: "adobe", site: "external_experienced" }
 
+/**
+ * The text reader for the Workday job-page surface: robots-gated, admitted by the scheduler as its own surface, paced to one request per
+ * 1.2 s per cluster (reserved synchronously, so six tenants of one cluster queue instead of bursting), and every answer noted.
+ */
+const PAGE_GAP_MS = 1200;
+const nextSlot = new Map();
+async function politeText(url, opts = {}) {
+  const adm = await scheduler.pace(url, 'page');
+  if (!adm.ok) return { status: 0, skipped: true, error: `skipped: ${adm.family} page surface ${adm.why}` };
+  const fam = familyOf(new URL(url).host);
+  const at = Math.max(Date.now(), nextSlot.get(fam) ?? 0);
+  nextSlot.set(fam, at + PAGE_GAP_MS);
+  if (at > Date.now()) await new Promise(r => setTimeout(r, at - Date.now()));
+  const r = await gatedFetchText(url, opts);
+  scheduler.note(url, 'page', r.status ?? 0, r.retryAfterSec ?? null);
+  return r;
+}
+export { politeText as workdayPoliteText };
+
 const workday = {
   /**
    * Workday is queried by SEARCH TERM, not by paging the whole board.
@@ -924,7 +954,91 @@ const workday = {
    *
    * Any truncation is now reported rather than hidden.
    */
+  /**
+   * The search interface first (unchanged), then the employer's own sitemap and job pages for what the search interface could not
+   * give: a refused cluster, or a read cut short by refusals. Search refusals are the sweep's biggest loss (docs/36, docs/39 2.1:
+   * 93 of 135 Workday hosts answered nothing on 2026-12-13) and the sitemap and job pages answered 200 at 1.2 seconds a request.
+   * A board whose search read finished is not touched, so nothing changes for the employers that already work.
+   */
   async list(c, opts = {}) {
+    const r = await workday._listSearch(c, opts);
+    const refused = !r.ok ? (r.transient || r.skipped_for_cooldown || /rate limited|skipped:/.test(String(r.error ?? '')))
+      : (r.truncated && /rate limit|not answering|failed mid-fetch|refused|retry/i.test(String(r.truncated_reason ?? '')));
+    const cooled = !scheduler.peek(c.host, 'search').ok;
+    if (c.sitemap_route === false || opts.noSitemapRoute || !(refused || cooled || c.sitemap_route === true)) return r;
+    const s = await workday._listViaSitemap(c, opts);
+    if (!s.ok) return r.ok ? { ...r, sitemap_route: s.counters ?? null } : { ...r, sitemap_route: s.counters ?? null, sitemap_error: s.error };
+    if (!r.ok) return { ...s, search_error: r.error, search_status: r.status ?? null, ...(r.term_accounting ? { term_accounting: r.term_accounting } : {}) };
+    const have = new Set(r.jobs.map(j => workdayPathKey(j.apply_url) ?? j.ats_id));
+    const extra = s.jobs.filter(j => !have.has(workdayPathKey(j.apply_url) ?? j.ats_id));
+    return { ...r, jobs: [...r.jobs, ...extra], read_route: 'search+sitemap', sitemap_route: s.counters, sitemap_added: extra.length };
+  },
+
+  /**
+   * The sitemap route (docs/36 5.2 rung 1, first slice). Reads `/{site}/siteMap.xml` (robots allows it), keeps the places that can
+   * ever be shown (a commute-box city, a US remote seat, a "N Locations" slug), applies scout's own title filter to the slug, and
+   * reads each chosen job page for the posting AND its description. One request at a time per cluster, 1.2 s apart, through the same
+   * scheduler as the search surface (a different SURFACE: a refused search does not stop it, and a refused page stops only pages).
+   * A requisition already stored is matched by its page URL and keeps its stored key. NEVER closes anything: `board_complete` is
+   * false, so absence proves nothing in this slice. Unknown rows are read first, then the stored rows that were confirmed longest ago.
+   */
+  async _listViaSitemap(c, opts = {}) {
+    const fetchText = opts.fetchText ?? politeText;
+    const nowMs = opts.nowMs ?? Date.now();
+    const counters = { sitemap_urls: 0, candidates: 0, title_filtered: 0, pages_read: 0, no_markup: 0, failed: 0, refused: 0, skipped_for_cooldown: 0, over_budget: 0 };
+    const smUrl = `https://${c.host}/${c.site}/siteMap.xml`;
+    const sm = await fetchText(smUrl, { accept: 'application/xml,text/xml,*/*' });
+    if (sm.robots === 'disallowed') return { ok: false, error: `robots.txt declines ${smUrl}`, counters };
+    if (sm.status === 429) { counters.refused++; return { ok: false, status: 429, error: 'sitemap answered 429', transient: true, counters }; }
+    if (sm.status !== 200 || !sm.text) return { ok: false, status: sm.status ?? 0, error: sm.skipped ? 'skipped: cluster refused' : `sitemap answered ${sm.status ?? 'nothing'}`, counters };
+    const entries = parseWorkdaySitemap(sm.text, { host: c.host });
+    counters.sitemap_urls = entries.length;
+    const { keep } = candidatesFromSitemap(entries);
+    const pass = typeof opts.titlePasses === 'function' ? opts.titlePasses : () => true;
+    const chosen = keep.filter(e => { const t = titleFromTail(e.path); if (t && !pass(t)) { counters.title_filtered++; return false; } return true; });
+    counters.candidates = chosen.length;
+    const stored = opts.workdayStored instanceof Map ? opts.workdayStored : new Map();   // `${company_id}|${path}` -> { ats_id, last_confirmed }
+    const withState = chosen.map(e => ({ e, st: stored.get(`${c.id}|${e.path}`) ?? null }));
+    withState.sort((a, b) => (a.st ? 1 : 0) - (b.st ? 1 : 0) || String(a.st?.last_confirmed ?? '').localeCompare(String(b.st?.last_confirmed ?? '')));
+    const budget = opts.workdayLane && !scheduler.healthy(c.host, 'page') ? Math.min(opts.workdayLane.pages, opts.workdayPageBudget ?? 150) : (opts.workdayPageBudget ?? 150);
+    const jobs = [];
+    let n = 0;
+    for (const { e, st } of withState) {
+      if (n >= budget) { counters.over_budget = withState.length - n; break; }
+      n++;
+      const r = await fetchText(e.url, { accept: 'text/html' });
+      if (r.skipped) { counters.skipped_for_cooldown++; counters.over_budget = withState.length - n + 1; break; }
+      if (r.robots === 'disallowed') break;
+      if (r.status === 429) { counters.refused++; break; }
+      if (r.status !== 200 || !r.text) { counters.failed++; continue; }
+      const jp = extractJsonLdJobs(r.text)[0];
+      if (!jp || !jp.title) { counters.no_markup++; continue; }
+      counters.pages_read++;
+      const j = job(c, {
+        ats_id: st?.ats_id ?? e.req ?? e.path,
+        title: jp.title,
+        location_raw: jp.locations?.length ? jp.locations : [slugText(e.slug)],
+        ...(jp.datePosted ? { posted_at: Number.isNaN(Date.parse(jp.datePosted)) ? null : new Date(jp.datePosted).toISOString(), posted_at_precision: Number.isNaN(Date.parse(jp.datePosted)) ? null : 'exact' } : { posted_at: null, posted_at_precision: null }),
+        apply_url: `https://${c.host}/${c.site}${e.path}`,
+        description: jobPostingBody(jp) || jp.description || '',
+      });
+      j.source_url = e.url;
+      jobs.push(j);
+    }
+    return { ok: true, jobs, incremental: true, truncated: counters.over_budget > 0, truncated_reason: counters.over_budget ? `${counters.over_budget} job page(s) past this run's page budget of ${budget}, read next run` : undefined,
+      board_urls: entries.map(e => `https://${c.host}/${c.site}${e.path}`), board_complete: false, read_route: 'sitemap_page', counters, sitemap_route: counters };
+  },
+
+  async _enrichFromPage(c, j, fetchText = politeText) {
+    const r = await fetchText(`https://${c.host}/${c.site}${j._enrich}`, { accept: 'text/html' });
+    if (r.status !== 200 || !r.text) return null;
+    const jp = extractJsonLdJobs(r.text)[0];
+    const text = jp ? (jobPostingBody(jp) || htmlToText(jp.description ?? '')) : '';
+    if (!text || text.length < 200) return null;
+    return { text, locations: jp.locations ?? [], posted_at_raw: jp.datePosted ?? null };
+  },
+
+  async _listSearch(c, opts = {}) {
     // Two passes at most: scoped by location facet if the registry has one, then unscoped
     // if the measurement says the facet was ignored. See locationFilterHeld().
     if (c.location_facets?.param && c.location_facets?.values?.length) {
@@ -1015,7 +1129,10 @@ const workday = {
     // `always()`, so nothing is written, seen.json does not advance, and her digest is
     // silently yesterday's. Widening the search vocabulary turned a slow employer into a
     // whole-run outage, which is precisely the silent degradation the house rules forbid.
-    const { budget_ms: DEADLINE_MS, budget_source } = employerBudget(c);
+    const eb = employerBudget(c);
+    const share = opts.workdayLane && !scheduler.healthy(c.host, 'search');   // only a cluster that has refused is rationed
+    const DEADLINE_MS = share ? Math.min(eb.budget_ms, opts.workdayLane.search_ms) : eb.budget_ms;
+    const budget_source = share && DEADLINE_MS < eb.budget_ms ? 'paced lane share' : eb.budget_source;
     const MAX_CONSECUTIVE_FAILURES = 3;
     const startedAt = Date.now();
     // The counter on both sides of the budget gate (lib/term-accounting.mjs): terms planned,
@@ -1238,6 +1355,12 @@ const workday = {
      * stopped short of, summed per term. That number is the vocabulary-and-cap loss in the
      * employer's own units, and it is the first time this pipeline could quote one.
      */
+    // A term that "still returns full pages at the offset cap" on a board we have read whole is a paging artefact, not a loss:
+    // Procept's board is 40 and 40 were read, yet two terms paged past its end and marked it partial (2026-12-13). Judged by the board's
+    // own total: unscoped read, no failed or abandoned term, and as many distinct rows as the board reports.
+    const wholeByTotal = truncated && !facets && !failedTerms.length && !abandoned
+      && Number.isFinite(boardTotal) && boardTotal > 0 && boardTotal !== 2000 && out.length >= boardTotal;
+    if (wholeByTotal) truncated = false;
     const demand = totalsByTerm.reduce((n, t) => n + t.total, 0);
     const censoredTotals = totalsByTerm.filter(t => t.capped_report).map(t => t.term || '(whole board)');
     const unreadDeepest = totalsByTerm
@@ -1247,6 +1370,7 @@ const workday = {
       ok: true, jobs: out, truncated, terms: terms.length, term_accounting,
       board_reported: {
         board_total: boardTotal,
+        ...(wholeByTotal ? { complete_by_board_total: true } : {}),
         queries: totalsByTerm.length,
         demand,
         read: out.length,
@@ -1295,6 +1419,10 @@ const workday = {
   },
   async enrich(c, j) {
     if (!j._enrich) return null;
+    // The job PAGE first (docs/36 5.3): it answered 200 where the search interface refused, carries the whole description, and is a
+    // separate surface in the scheduler. The detail endpoint stays as the fallback for a page without markup.
+    const page = await workday._enrichFromPage(c, j);
+    if (page) return page;
     const r = await req(`https://${c.host}/wday/cxs/${c.tenant}/${c.site}${j._enrich}`);
     // Workday is 28 of the registry's employers, so this is the largest single instance of the
     // bug class: a 403 or a 500 on one requisition's detail endpoint was recorded as a posting

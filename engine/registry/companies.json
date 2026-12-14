@@ -876,8 +876,8 @@
           "type": "offset",
           "start": 0,
           "size": 100,
-          "max_pages": 30,
-          "total_slack": 1,
+          "max_pages": 41,
+          "total_slack": 5,
           "expect_total_min": 2000
         },
         "map": {
@@ -1358,6 +1358,7 @@
           "/en/sitemap.xml"
         ],
         "max_sitemaps": 8,
+        "no_feed_scale": true,
         "max_pages_per_run": 400,
         "slug_prefilter": false,
         "location_filter": "client_side"
@@ -6635,7 +6636,7 @@
           "type": "offset",
           "start": 0,
           "size": 100,
-          "max_offset": 300
+          "max_offset": 1500
         },
         "map": {
           "root": "refineSearch.data.jobs",

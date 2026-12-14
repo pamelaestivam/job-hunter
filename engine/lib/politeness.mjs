@@ -1,0 +1,135 @@
+/**
+ * One politeness scheduler for every reader (docs/36 section 5.1, ledger row politeness-scheduler).
+ *
+ * The rule it carries: a 429 means SLOW DOWN, never read harder, never from another address, never under another identity. Workday
+ * refuses by the caller's ADDRESS and by cluster (wd1, wd5, wd3 refuse; wd12, wd108, wd501, wd503 answered on 2026-12-13), so a refusal
+ * on one tenant is a refusal for every tenant of that cluster, and the sweep used to find that out again on each of its 135 hosts
+ * (1,477 refused requests of 2,340). Here a cluster that has refused is not asked again in this run, counted as skipped, and a
+ * different cluster, or a different SURFACE (the search interface versus the job pages, which answered 200 at 1.2 s a request),
+ * is not stopped by it.
+ *
+ * Pure state in memory; the clock is injectable. Persisting a cooldown across runs (a Retry-After above RETRY_AFTER_STOP_SEC only)
+ * is `exportCooldowns` / `loadCooldowns`; a stop with no Retry-After is never written and never reaches the next run.
+ */
+
+/** A cluster that refuses this many requests with no answer in between is not asked again this run. */
+export const MAX_429_ADDRESS = 3;
+/** Workday limits by the caller's address across tenants; Greenhouse and the rest by the host itself. */
+export const ADDRESS_THROTTLED = new Set(['workday']);
+/** A Retry-After above this many seconds stops the family and (stored) the next run until it has passed. */
+export const RETRY_AFTER_STOP_SEC = 120;
+/** A stored cooldown never lasts longer than a day, whatever the server says. */
+export const COOLDOWN_CAP_SEC = 86400;
+
+/** The unit a refusal applies to: `workday:wd5` for any tenant on that cluster, otherwise the host itself. */
+export function familyOf(host) {
+  const h = String(host ?? '').toLowerCase().replace(/^https?:\/\//, '').split('/')[0].split(':')[0];
+  const m = h.match(/\.(wd\d+)\.myworkday(?:jobs|site)\.com$/);
+  return m ? `workday:${m[1]}` : h;
+}
+const hostOfUrl = url => { try { return new URL(String(url)).host; } catch { return String(url ?? ''); } };
+
+/**
+ * PACED LANES (2026-12-13, measured). Workday refuses a BURST, not a steady reader: on one runner address three requests in 12 s
+ * were answered and the fourth refused (nvidia, then intel on another tenant of the same cluster); after a pause, one request
+ * every 25 s on wd5 was answered four times running. So when a run gives the scheduler a deadline (`setDeadline`), a cluster is
+ * not stopped by three refusals: `pace` makes each request wait for its cluster's gap, a refusal widens the gap and cools the lane,
+ * a run of answers narrows it, and only a lane that still refuses at the widest gap, or a request that would not finish before the
+ * deadline, is skipped. A 429 still means slow down: nothing here reads harder, from another address or under another identity.
+ */
+export const GAP_START_MS = 12000;
+export const GAP_FLOOR_MS = 8000;
+export const GAP_CEIL_MS = 90000;
+export const COOL_AFTER_REFUSAL_MS = 60000;
+export const MAX_REFUSALS_PACED = 6;
+
+export function createScheduler({ now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  let deadlineAt = null;
+  const fam = new Map();   // `${family}|${surface}` -> { consec, refused, answered, skipped, stopped, until, said }
+  const slot = (family, surface) => {
+    const k = `${family}|${surface}`;
+    let s = fam.get(k);
+    if (!s) fam.set(k, (s = { family, surface, consec: 0, streak: 0, gap: GAP_START_MS, nextAt: 0, waited_ms: 0, refused: 0, answered: 0, skipped: 0, stopped: false, until: 0, said: null, persist: false }));
+    return s;
+  };
+  return {
+    /** Ask before a request. `{ ok: false, why }` means do not send it; the skip is counted. */
+    admit(urlOrHost, surface = 'search') {
+      const host = /^https?:/.test(String(urlOrHost)) ? hostOfUrl(urlOrHost) : String(urlOrHost);
+      const s = slot(familyOf(host), surface);
+      if (s.until > now()) { s.skipped++; return { ok: false, why: 'cooldown', family: s.family }; }
+      if (s.stopped) { s.skipped++; return { ok: false, why: 'run_stop', family: s.family }; }
+      return { ok: true, family: s.family };
+    },
+    /** Would a request be allowed right now? No counting, no waiting: for deciding a route, not for sending. */
+    peek(urlOrHost, surface = 'search') {
+      const host = /^https?:/.test(String(urlOrHost)) ? hostOfUrl(urlOrHost) : String(urlOrHost);
+      const s = slot(familyOf(host), surface);
+      if (s.stopped) return { ok: false, why: 'run_stop' };
+      if (deadlineAt == null && s.until > now()) return { ok: false, why: 'cooldown' };
+      return { ok: true };
+    },
+    /** True while a lane has never been refused in this run: a healthy cluster keeps its employers' full budgets. */
+    healthy(urlOrHost, surface = 'search') {
+      const host = /^https?:/.test(String(urlOrHost)) ? hostOfUrl(urlOrHost) : String(urlOrHost);
+      const s = slot(familyOf(host), surface);
+      return s.refused === 0 && !s.stopped;
+    },
+    /** Give the run's wall-clock end. With a deadline, `pace` waits for a lane instead of skipping a cooling one. */
+    setDeadline(at) { deadlineAt = at; },
+    /** Wait for this cluster's turn, then say go. `{ ok: false, why }` means do not send it (counted as skipped). */
+    async pace(urlOrHost, surface = 'search') {
+      const host = /^https?:/.test(String(urlOrHost)) ? hostOfUrl(urlOrHost) : String(urlOrHost);
+      const s = slot(familyOf(host), surface);
+      if (deadlineAt == null) return this.admit(urlOrHost, surface);
+      if (s.stopped) { s.skipped++; return { ok: false, why: 'run_stop', family: s.family }; }
+      const at = Math.max(now(), s.until, s.nextAt);
+      if (at + 1000 > deadlineAt) { s.skipped++; return { ok: false, why: 'time_budget', family: s.family }; }
+      // Every lane starts at GAP_START_MS and narrows toward GAP_FLOOR_MS as it is answered. A 1.2 s start was tried on 2026-12-14 (scout run 49185168855)
+      // and wd501 and wd503, which answered fully at 12 s, were refused at once; wd12 and wd108 narrow to 8 s by themselves.
+      s.nextAt = at + s.gap;
+      const wait = at - now();
+      if (wait > 0) { s.waited_ms += wait; await sleep(wait); }
+      return { ok: true, family: s.family };
+    },
+    /** Tell it what the server said. `retryAfterSec` only from a real Retry-After header. */
+    note(urlOrHost, surface, status, retryAfterSec = null) {
+      const host = /^https?:/.test(String(urlOrHost)) ? hostOfUrl(urlOrHost) : String(urlOrHost);
+      const s = slot(familyOf(host), surface);
+      if (status === 429) {
+        s.refused++; s.consec++;
+        if (retryAfterSec != null && retryAfterSec > RETRY_AFTER_STOP_SEC) {
+          s.until = now() + Math.min(retryAfterSec, COOLDOWN_CAP_SEC) * 1000; s.said = retryAfterSec; s.persist = true; s.stopped = true;
+        } else if (deadlineAt != null) {
+          s.streak = 0; s.gap = Math.min(GAP_CEIL_MS, s.gap * 2);
+          // A Retry-After of up to 120 s is honoured as well: never asked again before the server's own wait has passed.
+          s.until = now() + Math.max(COOL_AFTER_REFUSAL_MS, s.gap, (retryAfterSec ?? 0) * 1000); s.nextAt = Math.max(s.nextAt, s.until);
+          if (s.consec >= MAX_REFUSALS_PACED) s.stopped = true;
+        } else if (s.consec >= MAX_429_ADDRESS) s.stopped = true;
+      } else if (status >= 200 && status < 400) {
+        s.answered++; s.consec = 0; s.streak++;
+        if (deadlineAt != null && s.streak >= 3) { s.gap = Math.max(GAP_FLOOR_MS, Math.round(s.gap * 0.8)); s.streak = 0; }
+      }
+    },
+    counters() {
+      const out = {};
+      for (const s of fam.values()) out[`${s.family}|${s.surface}`] = { refused: s.refused, answered: s.answered, skipped_for_cooldown: s.skipped, stopped: s.stopped, gap_ms: s.gap, waited_ms: s.waited_ms };
+      return out;
+    },
+    /** Cooldowns that came from a real Retry-After, for the next run. A bare stop is not in here. */
+    exportCooldowns() {
+      const o = {};
+      for (const s of fam.values()) if (s.persist && s.until > now()) o[`${s.family}|${s.surface}`] = { until: new Date(s.until).toISOString(), said: s.said };
+      return o;
+    },
+    loadCooldowns(stored) {
+      for (const [k, v] of Object.entries(stored ?? {})) {
+        const [family, surface] = k.split('|'); const until = Date.parse(v?.until);
+        if (family && surface && until > now()) { const s = slot(family, surface); s.until = until; s.said = v.said ?? null; s.stopped = true; }
+      }
+    },
+  };
+}
+
+/** The process-wide scheduler every reader shares. Tests build their own with createScheduler(). */
+export const scheduler = createScheduler();

@@ -110,7 +110,7 @@ export function retryAfterMs(value, nowMs = Date.now()) {
 /* ───────────────────────────────────────────────────────── the scout's JSON transport */
 
 /** Fetch with timeout, retry and honest error surfacing. The network half of feeds.mjs `req()`. */
-export async function requestJson(url, { method = 'GET', body, headers = {} } = {}) {
+export async function requestJson(url, { method = 'GET', body, headers = {}, noRetry429 = false } = {}) {
   let lastErr;
   let lastStatus = 0;
   let lastRetryAfterMs = null;
@@ -135,6 +135,13 @@ export async function requestJson(url, { method = 'GET', body, headers = {} } = 
       // Transient by definition - retry. RETRIES was advertised but only ever reachable
       // for 429 and thrown network errors, so a single 503 during a deploy window marked
       // that employer dark for the whole run after exactly one attempt.
+      // A cluster that refuses by address is not asked again inside the same call: the retry was two more refused requests per page
+      // (docs/36 5.1). The caller (feeds.mjs req, through lib/politeness.mjs) decides what a refusal means for the rest of the run.
+      if (res.status === 429 && noRetry429) {
+        const ra = res.headers.get('retry-after');
+        const sec = ra == null || ra === '' ? null : (Number.isFinite(Number(ra)) ? Number(ra) : Math.max(0, (Date.parse(ra) - Date.now()) / 1000));
+        return { ok: false, status: 429, error: 'rate limited (not retried: slow down)', transient: true, ...(Number.isFinite(sec) && sec != null ? { retry_after_sec: sec } : {}) };
+      }
       if (res.status === 429 || res.status >= 500) {
         lastErr = new Error(res.status === 429 ? 'rate limited' : `HTTP ${res.status}`);
         lastStatus = res.status;

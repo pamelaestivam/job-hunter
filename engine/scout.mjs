@@ -54,7 +54,9 @@ import { loadRegistry, isMergedRow } from './lib/registry.mjs';
 import { STALE_CARRIED_DAYS, PUBLISHED_BASIS } from './lib/census-agreement.mjs';
 import { createEnrichBreaker } from './lib/enrich-breaker.mjs';
 import { createStageRecorder } from './lib/stage.mjs';
-import { titleFilterStage, locationGateStage, enrichStage, regateStage, heldCorpusStage, fillHeldBodies, livenessDropStage, scoreStage, bandStage, pulseMergeStage, payloadRowsStage } from './lib/sweep-stages.mjs';
+import { titleFilterStage, locationGateStage, enrichStage, regateStage, heldCorpusStage, fillHeldBodies, livenessDropStage, scoreStage, bandStage, pulseMergeStage, payloadRowsStage, backlogEmployers } from './lib/sweep-stages.mjs';
+import { scheduler as politeness, familyOf } from './lib/politeness.mjs';
+import { workdayPathKey } from './lib/workday-pages.mjs';
 import { carryHeldBodies, classifyOutages } from './lib/outage.mjs';
 import { loadData } from './lib/loaders.mjs';
 import { buildFeed, encodeFeed, FEED_FILE, readFeed, feedContract } from './lib/feed.mjs';
@@ -1681,6 +1683,9 @@ async function main() {
   // Which employers we already hold at least one posting for. See the cold-start note where
   // this is used: it is what separates "nothing changed" from "we have never looked".
   const historyByCompany = new Set((previousRun.jobs ?? []).map(j => j.company_id).filter(Boolean));
+  // Employers the last run stopped at a cap or time budget: read from scratch again, so the rest of the board is not stranded as "unchanged".
+  const backlogCompanies = backlogEmployers(previousHealthForOrder);
+  if (backlogCompanies.size) console.error(`▸ ${backlogCompanies.size} employer(s) were stopped by a cap or budget last run and are read as new (${[...backlogCompanies].join(', ')})`);
 
   /**
    * Requisitions the CUMULATIVE census already confirms are inside her commute box.
@@ -1710,6 +1715,22 @@ async function main() {
     // ("Posted 5 Days Ago") uses the same instant as sighting, scoring, naming and
     // persistence. Every other stage already shares nowISO; the feed adapters did not.
     nowMs: Date.parse(nowISO),
+    // Workday sitemap route (lib/feeds.mjs workday._listViaSitemap): the stored key and last confirmation of every Workday requisition by its
+    // page path, so a requisition read from its job page keeps the key the search interface minted, and the page budget per employer.
+    workdayStored: (() => {
+      const m = new Map();
+      for (const [k, v] of Object.entries(seenForFetch)) {
+        if (!v || v.closed || !v.company_id || !/myworkday/i.test(String(v.apply_url ?? v.source_url ?? ''))) continue;
+        const path = workdayPathKey(v.apply_url ?? v.source_url);
+        if (path) m.set(`${v.company_id}|${path}`, { ats_id: k.slice(v.company_id.length + 1), last_confirmed: v.last_confirmed ?? v.last_seen ?? null });
+      }
+      return m;
+    })(),
+    workdayPageBudget: flag('emit-feed') ? 450 : 150,
+    // In a paced lane (below) a tenant gets a small, rotating share of its cluster's time, so the cluster's tenants are all reached.
+    workdayLane: !FIXTURES && Number(opt('workday-lane-ms', '1')) > 0 ? { search_ms: 45000, pages: 6 } : null,
+    // The shared feed run reads sitemap employers further (docs/39 2.2): 3x pages, 2.5x time. Her own daily sweep is unchanged.
+    ...(flag('emit-feed') ? { feedScale: { cap: 3, ms: 2.5 } } : {}),
     searchTerms: searchTerms_unique,
     // term -> [track ids], so the budget counter can say WHICH lane an unreached term belonged to
     termTracks: searchTermTracks,
@@ -1823,7 +1844,7 @@ async function main() {
     const recrawl = RECRAWL.has(c.id);
     const r = await listJobs(c, {
       ...fetchOpts,
-      hasHistory: recrawl ? false : historyByCompany.has(c.id),
+      hasHistory: recrawl || backlogCompanies.has(c.id) ? false : historyByCompany.has(c.id),
       ...(recrawl ? { knownUrls: new Set() } : {}),
     });
     const mark = r.ok ? (r.truncated ? '~' : '✓') : '✗';
@@ -1835,7 +1856,34 @@ async function main() {
     if (!r.ok && r.failure_probe) console.error(`      not JSON: ${r.failure_probe.content_type ?? 'no content-type'}, ${r.failure_probe.body_chars} chars, begins "${r.failure_probe.body_head}"`);
     return r;
   };
-  let results = await pool(fetchOrder, CONCURRENCY, readEmployer);
+  /**
+   * WORKDAY RUNS IN PACED LANES (2026-12-13). Workday refuses a burst by address and cluster and answers a steady reader (one request
+   * every 25 s on wd5 was answered four times running), so its employers are not in the main pool, where a lane waiting for its gap would
+   * hold one of six workers: they run one lane per cluster, each lane in order, beside the main pool, until the lane deadline. A lane
+   * that is out of time reports the employer as skipped for time (counted), and the starved list puts it first on the next run.
+   * `--workday-lane-ms=0` and fixture runs keep the single pool.
+   */
+  const laneMs = FIXTURES ? 0 : Number(opt('workday-lane-ms', String(Math.max(0, RUN_BUDGET_MS - 90 * 1000))));
+  const useLanes = laneMs > 0 && fetchOrder.some(c => c.ats === 'workday');
+  let results = useLanes ? [] : await pool(fetchOrder, CONCURRENCY, readEmployer);
+  if (useLanes) {
+    politeness.setDeadline(fetchStarted + laneMs);
+    const isWd = c => c.ats === 'workday';
+    const lanes = new Map();
+    for (const c of fetchOrder.filter(isWd)) { const k = familyOf(c.host); if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(c); }
+    console.error(`▸ workday lanes: ${[...lanes].map(([k, v]) => `${k} x${v.length}`).join(', ')}; deadline ${Math.round(laneMs / 60000)} min`);
+    const byIdx = new Map(fetchOrder.map((c, i) => [c.id, i]));
+    const out = new Array(fetchOrder.length);
+    const rest = fetchOrder.filter(c => !isWd(c));
+    const [restRes, laneRes] = await Promise.all([
+      pool(rest, CONCURRENCY, readEmployer),
+      Promise.all([...lanes.values()].map(async list => { const o = []; for (const c of list) o.push(await readEmployer(c)); return o; })),
+    ]);
+    rest.forEach((c, i) => { out[byIdx.get(c.id)] = restRes[i]; });
+    [...lanes.values()].forEach((list, li) => list.forEach((c, i) => { out[byIdx.get(c.id)] = laneRes[li][i]; }));
+    results = out;
+    politeness.setDeadline(null);
+  }
   /**
    * SECOND PASS for an outage at one host (plan 93 phase 8). The 2026-11-14 pulse lost 87 Workday employers to one HTTP 521 at Workday's
    * edge: each had already retried three times in a few seconds, and nothing was seen for them until the next run. When several employers
@@ -1853,7 +1901,7 @@ async function main() {
       console.error(`▸ second pass: ${failed.length} employer(s) failed with a 5xx; waiting ${Math.round(waitMs / 1000)}s, then one more attempt each`);
       await new Promise(r => setTimeout(r, waitMs));
       const byId = new Map(feedCompanies.map(c => [c.id, c]));
-      const redo = await pool(failed.slice(0, 150).map(r => byId.get(r.company)).filter(Boolean), Math.min(3, CONCURRENCY), readEmployer);
+      const redo = await pool(failed.slice(0, 150).map(r => byId.get(r.company)).filter(c => c && c.ats !== 'workday'), Math.min(3, CONCURRENCY), readEmployer);
       const redoBy = new Map(redo.map(r => [r.company, r]));
       results = results.map(r => (redoBy.has(r.company) ? redoBy.get(r.company) : r));
       secondPass = { tried: redo.length, recovered: redo.filter(r => r.ok).length, still_failing: redo.filter(r => !r.ok).length, wait_ms: waitMs };
@@ -2649,6 +2697,7 @@ async function main() {
   // must stay the last key (plan 94 action 7); every earlier key keeps its place. An offline or fixtures run reads {} because nothing
   // went through the client.
   health.net = netStats();
+  health.politeness = politeness.counters();
   // One line per named stage: rows in, rows added, rows out, rows dropped by reason, ms. Added last so no existing key moves (plan 94 action 7).
   health.stages = stages.list();
 
