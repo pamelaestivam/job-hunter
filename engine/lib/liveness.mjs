@@ -529,3 +529,19 @@ export function deadRowsInCorpus(jobs, liveness) {
   }
   return dead;
 }
+
+/**
+ * Merge the shared verdicts (a public run's liveness.json over a shared feed) into a client's own: per key, the newer check wins,
+ * and a key the client does not hold is kept so a row the client scores later is already checked. Pure. Returns the merged document
+ * and counters (taken, kept, added).
+ */
+export function mergeLiveness(local, incoming) {
+  const out = { ...(local ?? {}), checks: { ...(local?.checks ?? {}) } };
+  const c = { taken: 0, kept: 0, added: 0 };
+  for (const [k, v] of Object.entries(incoming?.checks ?? {})) {
+    const mine = out.checks[k];
+    if (!mine) { out.checks[k] = v; c.added++; continue; }
+    if ((Date.parse(v?.checked_at ?? '') || 0) > (Date.parse(mine?.checked_at ?? '') || 0)) { out.checks[k] = v; c.taken++; } else c.kept++;
+  }
+  return { doc: out, counters: c };
+}

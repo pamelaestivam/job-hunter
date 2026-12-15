@@ -8,6 +8,7 @@
  *   node engine/verify-live.mjs --band                 everything at or above the review bar
  *   node engine/verify-live.mjs --stale                every published row with no fresh verdict
  *   node engine/verify-live.mjs --kits                 every finished-but-unsent kit in data/pipeline.json
+ *   node engine/verify-live.mjs --feed <file> --stale  the SHARED half: every posting of a shared feed file (no person's rows), written to liveness.json in the data directory
  *   node engine/verify-live.mjs --limit 200            cap the work (default 400)
  *
  * ## Why
@@ -29,7 +30,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePick, DATA_DIR } from './lib/store.mjs';
+import { resolvePick, jobKey, DATA_DIR } from './lib/store.mjs';
 import { classifyLiveness, classifyAtsVerdict, isFresh, markupRateByCompany, markupIsNormFor, LIVE, GONE, CLOSED, UNKNOWN } from './lib/liveness.mjs';
 import { ADAPTERS, SCOUT_UA } from './lib/feeds.mjs';
 import { checkRobots } from './lib/robots.mjs';
@@ -40,6 +41,7 @@ import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { loadData } from './lib/loaders.mjs';
 import { loadDataOr, readJsonFileExact } from './lib/loaders.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
+import { readFeed } from './lib/feed.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -452,7 +454,14 @@ export async function main(argv = process.argv.slice(2)) {
   };
   const flag = name => argv.includes(`--${name}`);
   const nowISO = new Date().toISOString();
-  const jobs = await loadData('jobs', { dir: DATA_DIR });
+  // The shared half (docs/40 step 5): the rows are every posting of a shared feed file, not one person's corpus, so nobody's picks ever
+  // reach a public run. A feed row's key is the same company_id:ats_id key a client's corpus uses, so a client merges the verdicts by key.
+  const feedPath = opt('feed');
+  let jobs;
+  if (feedPath) {
+    const doc = readFeed(feedPath);
+    jobs = { generated_at: doc.generated_at, jobs: (doc.rows ?? []).map(r => ({ ...r, key: jobKey(r) })) };
+  } else jobs = await loadData('jobs', { dir: DATA_DIR });
   const registry = await loadRegistry();
   const byCompany = new Map((registry.companies ?? registry).map(c => [c.id, c]));
   const liveness = await loadDataOr('liveness', { checks: {} }, DATA_DIR);   // first run: none yet

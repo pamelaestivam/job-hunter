@@ -49,7 +49,12 @@
     {
       "path": "engine/feed-pull.mjs",
       "kind": "file",
-      "sha256": "6c0cec7b5dce9384c3cb1e7d9bfa01e1432e5329f77cf57fb31b4b054c790bd8"
+      "sha256": "0d05df8e817c2f844c2f7b867fbc9d48bebddd19a65b74c31ac9917c070cd876"
+    },
+    {
+      "path": "engine/pull.mjs",
+      "kind": "file",
+      "sha256": "7e3ff4370ca972505c5b6ec6e0243d8fa0c8a9b437ec4aa9ddc7a069eea120c2"
     },
     {
       "path": "engine/ingest.mjs",
@@ -257,9 +262,14 @@
       "sha256": "e88e7dd4548be29f2fc202270b2d34270b9f0b38a08067fced3bb65697cf3eeb"
     },
     {
+      "path": "engine/lib/liveness-store.mjs",
+      "kind": "file",
+      "sha256": "2643b840a97d2e5bd9a1af0d3f90074b67fc043353a04f11007d5d0e33c8fe55"
+    },
+    {
       "path": "engine/lib/liveness.mjs",
       "kind": "file",
-      "sha256": "9dfa1ce0a4c5aff8c9192f7be04b5b57b06c2d10c2575dc637c3d134c2368054"
+      "sha256": "4d60ab1d07be16f619392b8915595d6b1e3b434b5f73b68894a82aca18551896"
     },
     {
       "path": "engine/lib/loaders.mjs",
@@ -524,7 +534,7 @@
     {
       "path": "engine/verify-live.mjs",
       "kind": "file",
-      "sha256": "d22991706e698507373e447acd33ff4e918e2438b23c59ee2e340609f5de8b6c"
+      "sha256": "6309c660995e8b206cfeaa54a00c02a1cdece9fae9491daaa27685fd877559d8"
     },
     {
       "path": "engine/release/migrations/0001-baseline.mjs",
@@ -625,6 +635,11 @@
       "path": ".github/workflows/feed.yml",
       "kind": "workspace",
       "sha256": "7fb22b2c2d8be756a4749dd2a24dbd1323289e8034c61dbf14f0a227bef0c8f4"
+    },
+    {
+      "path": ".github/workflows/verify-feed.yml",
+      "kind": "workspace",
+      "sha256": "f947d90b255af11a5c2e9f7436fb9de6fb8f3775f5edff02b02184944f3d3e87"
     },
     {
       "path": ".nvmrc",
