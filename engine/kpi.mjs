@@ -163,6 +163,11 @@ export async function main(argv = process.argv.slice(2)) {
     health, previous: earlier?.trend ?? null, box: boxName,
   });
 
+  // The completeness dial's reach, description and freshness numbers (docs/36 section 5.5), appended AFTER the trend so no earlier field moves.
+  // They follow conversion in the series; they are never a KPI that can turn the scoreboard red (a statement about reach, not a broken build).
+  const cl = health?.completeness?.layers;
+  if (cl) payload.completeness = { L2_pct: cl.L2?.pct ?? null, L2w_pct: cl.L2w?.pct ?? null, L5_pct: cl.L5?.pct ?? null, L6_pct_other: cl.L6?.pct_other ?? null };
+
   const comparePath = opt('compare');
   const previous = comparePath
     ? await readJson(comparePath.startsWith('/') ? comparePath : join(REPO, comparePath), null)

@@ -35,6 +35,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { unionSeen } from './lib/seen-merge.mjs';
+import { mergeCooldowns } from './lib/politeness.mjs';
 import { verifyData } from './verify-data.mjs';
 import { buildKpis } from './lib/kpi.mjs';
 import { loadAudits } from './lib/audit-sample.mjs';
@@ -335,6 +336,15 @@ export async function main(argv = process.argv.slice(2)) {
     );
     console.error(`▸ ${note}`);
     writes.push(['data/read-log.json', JSON.stringify(mergedReadLog, null, 2) + '\n']);
+  }
+
+  /* ── net-cooldowns.json: unioned (docs/36 WP2). A Retry-After a run stored must not be lost to a conflict: the later `until` wins per key, expired entries drop. */
+  const cdOurs = show(ours, 'data/net-cooldowns.json');
+  const cdTheirs = show(theirs, 'data/net-cooldowns.json');
+  if (cdOurs || cdTheirs) {
+    const merged = mergeCooldowns(cdOurs ? JSON.parse(cdOurs) : null, cdTheirs ? JSON.parse(cdTheirs) : null);
+    console.error(`▸ net cooldowns: ${Object.keys(merged.cooldowns).length} in force after the union`);
+    writes.push(['data/net-cooldowns.json', JSON.stringify(merged, null, 2) + '\n']);
   }
 
   // The digests are the same artefact as the corpus and travel with it. A dated digest

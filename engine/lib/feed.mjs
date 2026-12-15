@@ -55,7 +55,7 @@ export function publicRow(c) {
 
 /** Fields derived from the sweep's own profile, box or ledger: never published, always recomputed by the reader. */
 const DERIVED = new Set(['geo', 'fit', 'key', 'pick_id', 'rescued', 'liveness', 'first_seen', 'held_from', 'band', 'campaign',
-  'location', 'pulse_added_at', 'score', 'track']);
+  'location', 'pulse_added_at', 'score', 'track', 'read_route', 'held_reason']);
 
 /** One posting as the feed publishes it: the raw pipeline shape, no adapter-private state, nothing derived. */
 export function feedRow(j) {
@@ -124,7 +124,7 @@ export function feedIndex(doc) {
   }
   const resultFor = companyId => {
     const e = doc.employers?.[companyId] ?? { state: 'absent' };
-    const jobs = (byCompany.get(companyId) ?? []).map(r => ({ ...r }));
+    const jobs = (byCompany.get(companyId) ?? []).map(r => ({ ...r, read_route: 'feed' }));   // provenance (docs/36 5.4): this client read the row from the shared feed
     const base = { company: companyId, jobs, ms: 0, feed: { state: e.state, generated_at: doc.generated_at } };
     if (e.state === 'full') return { ok: true, ...base };
     if (e.state === 'partial' || ((e.state === 'failed' || e.state === 'skipped') && jobs.length)) {

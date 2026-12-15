@@ -185,6 +185,17 @@ export const FAMILIES = {
       topFields(c, v, { urls: 'object' });
     },
   },
+  netCooldowns: {
+    file: 'net-cooldowns.json', version: 1,
+    check(v, c) {
+      if (!top(c, v, 'net-cooldowns.json')) return;
+      topFields(c, v, { generated_at: 'stringOrNull', cooldowns: 'object' });
+      for (const [k, e] of Object.entries(isObj(v.cooldowns) ? v.cooldowns : {})) {
+        if (!/^[^|]+\|[^|]+$/.test(k)) c.add(`cooldowns.${k}`, 'the key must be family|surface');
+        else if (!isObj(e) || !(Date.parse(e.until) > 0)) c.add(`cooldowns.${k}`, 'must carry an until that parses as a date');
+      }
+    },
+  },
   coverageDebt: {
     file: 'coverage-debt.json', version: 1,
     check(v, c) {

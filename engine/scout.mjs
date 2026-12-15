@@ -46,7 +46,8 @@ import {
   pruneDigests, loadPipeline,
 } from './lib/store.mjs';
 import { annotate as annotateCampaign, partition as partitionCampaign } from './lib/campaign.mjs';
-import { countRedundant } from './lib/openings.mjs';
+import { countRedundant, MIN_BODY } from './lib/openings.mjs';
+import { computeCompleteness, degradedLayers } from './lib/completeness.mjs';
 import { replacementFor, sameRequisitionReplacement } from './lib/supersede.mjs';
 import { isQuietIncremental } from './lib/run-state.mjs';
 import { stripEmDashes } from './lib/house-style.mjs';
@@ -56,12 +57,14 @@ import { createEnrichBreaker } from './lib/enrich-breaker.mjs';
 import { createStageRecorder } from './lib/stage.mjs';
 import { titleFilterStage, locationGateStage, enrichStage, regateStage, heldCorpusStage, fillHeldBodies, livenessDropStage, scoreStage, bandStage, pulseMergeStage, payloadRowsStage, backlogEmployers } from './lib/sweep-stages.mjs';
 import { scheduler as politeness, familyOf } from './lib/politeness.mjs';
+import { installStoredCooldowns, cooldownDocument } from './lib/cooldown-store.mjs';
+import { createPageClock, heldReasonFor, rollupWorkdayPages, WORKDAY_REREAD_DAYS } from './lib/workday-incremental.mjs';
 import { workdayPathKey } from './lib/workday-pages.mjs';
 import { carryHeldBodies, classifyOutages } from './lib/outage.mjs';
 import { loadData } from './lib/loaders.mjs';
 import { buildFeed, encodeFeed, FEED_FILE, feedFileFor, FEED_REGIONS, readFeed, feedContract } from './lib/feed.mjs';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
-import { readJsonFileExact } from './lib/loaders.mjs';
+import { readJsonFileExact, readJsonFile } from './lib/loaders.mjs';
 import { PROFILE_ID as DEFAULT_PROFILE_ID, profilePath } from './lib/paths.mjs';
 export { STALE_CARRIED_DAYS, PUBLISHED_BASIS };
 
@@ -1081,7 +1084,7 @@ export function heldCorpus({
 
   const jobs = [];
   const stats = {
-    held: 0, off_board: 0, already_closed: 0, no_employer: 0, read_in_full: 0, aged_out: 0, duplicate_keys: 0,
+    held: 0, by_reason: {}, off_board: 0, already_closed: 0, no_employer: 0, read_in_full: 0, aged_out: 0, duplicate_keys: 0,
     superseded: 0,
     by_company: {},
   };
@@ -1165,13 +1168,18 @@ export function heldCorpus({
     // downstream, and carrying a stale score through a rescoring stage is how a corpus starts
     // disagreeing with itself.
     // `pulse_added_at` is a statement about ONE pulse and is not carried into a sweep's corpus.
-    const { fit, pick_id, rescued, location, pulse_added_at, ...rest } = row;
+    // `read_route` and `held_reason` are provenance of THIS run (docs/36 5.4): the previous row's are never carried.
+    const { fit, pick_id, rescued, location, pulse_added_at, read_route: _route, held_reason: _reason, ...rest } = row;
+    const reason = heldReasonFor(r, confirmedAt, now);
     jobs.push({
       ...rest,
       ats_id: row.key.slice(row.company_id.length + 1),
       location_raw: location,
       held_from: heldFrom ?? null,
+      read_route: 'held',
+      held_reason: reason,
     });
+    stats.by_reason[reason] = (stats.by_reason[reason] ?? 0) + 1;
     stats.held++;
     stats.by_company[row.company_id] = (stats.by_company[row.company_id] ?? 0) + 1;
   }
@@ -1710,6 +1718,8 @@ async function main() {
     console.error(`▸ ${priorityUrls.size} census-confirmed in-box URL(s) will be read before anything else on a rung-3 sweep`);
   }
 
+  const universeSweep = (await readJsonFile(join(DATA_DIR, 'universe', 'board-sweep.json'), null))?.results ?? {};
+  const noBodyKeys = new Set((previousRun.jobs ?? []).filter(j => j?.key && String(j.description ?? '').length < MIN_BODY).map(j => j.key));
   const fetchOpts = {
     // The run's clock, so an adapter that has to compute a date from a relative phrase
     // ("Posted 5 Days Ago") uses the same instant as sighting, scoring, naming and
@@ -1722,10 +1732,22 @@ async function main() {
       for (const [k, v] of Object.entries(seenForFetch)) {
         if (!v || v.closed || !v.company_id || !/myworkday/i.test(String(v.apply_url ?? v.source_url ?? ''))) continue;
         const path = workdayPathKey(v.apply_url ?? v.source_url);
-        if (path) m.set(`${v.company_id}|${path}`, { ats_id: k.slice(v.company_id.length + 1), last_confirmed: v.last_confirmed ?? v.last_seen ?? null });
+        if (path) m.set(`${v.company_id}|${path}`, { ats_id: k.slice(v.company_id.length + 1), last_confirmed: v.last_confirmed ?? v.last_seen ?? null, has_description: !(noBodyKeys.has(k)) });
       }
       return m;
     })(),
+    // The board's own posting count per Workday employer, for the complete-sitemap rule (docs/36 5.2). Unknown means incomplete.
+    workdayExpected: (() => {
+      const m = new Map();
+      for (const c of registry.companies) {
+        if (c.ats !== 'workday' || !c.host || !c.site) continue;
+        const [tn, cl] = String(c.host).toLowerCase().split('.');
+        const u = universeSweep[`workday:${tn}|${cl}|${c.site}`];
+        if (u?.status === 'read' && u.postings > 0) m.set(c.id, u.postings);
+      }
+      return m;
+    })(),
+    workdayPageClock: createPageClock(),
     workdayPageBudget: flag('emit-feed') ? 450 : 150,
     // In a paced lane (below) a tenant gets a small, rotating share of its cluster's time, so the cluster's tenants are all reached.
     workdayLane: !FIXTURES && Number(opt('workday-lane-ms', '1')) > 0 ? { search_ms: 45000, pages: 6 } : null,
@@ -1865,6 +1887,8 @@ async function main() {
    */
   const laneMs = FIXTURES ? 0 : Number(opt('workday-lane-ms', String(Math.max(0, RUN_BUDGET_MS - 90 * 1000))));
   const useLanes = laneMs > 0 && fetchOrder.some(c => c.ats === 'workday');
+  // WP2: a Retry-After cooldown stored by an earlier run (data/net-cooldowns.json) is honoured before the first request, and counted.
+  const cooldownsLoaded = FIXTURES ? 0 : await installStoredCooldowns(DATA_DIR, politeness).catch(() => 0);
   let results = useLanes ? [] : await pool(fetchOrder, CONCURRENCY, readEmployer);
   if (useLanes) {
     politeness.setDeadline(fetchStarted + laneMs);
@@ -2704,6 +2728,18 @@ async function main() {
   // went through the client.
   health.net = netStats();
   health.politeness = politeness.counters();
+  health.cooldowns_loaded = cooldownsLoaded;
+  health.workday_pages = rollupWorkdayPages(results, fetchOpts.workdayPageClock.spentMs());   // the WP3 contract in one object (docs/36 section 6)
+  // Written only when it is TRUE of this corpus: a pulse carries the previous run's rows verbatim and they predate provenance, so it must not claim it.
+  if (payloadRows.every(j => j.read_route && (!j.held_from || j.held_reason))) health.row_provenance_version = 1;   // verify-data enforces the fields from this marker on
+  // The completeness dial (docs/36 section 5.5, WP1): six layers from what this run holds. It adds a key and changes nothing else; it
+  // never fails the run, and a fall of more than 10 points in L2 or L6 against the previous run is named in health.degraded.
+  try {
+    const universe = (await readJsonFile(join(DATA_DIR, 'universe', 'board-sweep.json'), null))?.results ?? null;
+    health.completeness = computeCompleteness({ results: health.per_company ?? [], registry: registry.companies, net: health.net, jobs: payloadRows, held: health.held_corpus ?? null, health, universe, minBody: MIN_BODY });
+    for (const d of degradedLayers(health.completeness, previousHealth?.completeness)) degraded.push(`completeness ${d.layer} fell from ${d.was}% to ${d.now}% against the previous run`);
+    health.degraded = degraded;
+  } catch (e) { health.completeness = { error: String(e?.message ?? e).slice(0, 200) }; }
   // One line per named stage: rows in, rows added, rows out, rows dropped by reason, ms. Added last so no existing key moves (plan 94 action 7).
   health.stages = stages.list();
 
@@ -2780,6 +2816,7 @@ async function main() {
     if (prunedCount) console.error(`▸ pruned ${prunedCount} entries closed over 180 days ago`);
 
     const day = nowISO.slice(0, 10);
+    const cooldownDoc = FIXTURES ? null : await cooldownDocument(DATA_DIR, politeness).catch(() => null);
     const files = [
       [join(DATA_DIR, 'jobs.json'), payload],
       [join(DATA_DIR, 'seen.json'), seen],
@@ -2787,6 +2824,7 @@ async function main() {
       [join(DATA_DIR, 'digest', `${day}.md`), digest],
       [join(DATA_DIR, 'digest', 'latest.md'), digest],
       [join(DATA_DIR, 'digest', 'brief.md'), brief],
+      ...(cooldownDoc ? [[join(DATA_DIR, 'net-cooldowns.json'), cooldownDoc]] : []),
     ];
 
     /**
