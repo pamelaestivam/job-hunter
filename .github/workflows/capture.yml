@@ -39,6 +39,10 @@ jobs:
             echo "QUIET_LOGS=1" >> "$GITHUB_ENV"
             echo "DATA_BRANCH=${INPUT_REF:-master}" >> "$GITHUB_ENV"
           else
+            if [ "$GITHUB_REPOSITORY" = "pamelaestivam/job-hunter" ]; then
+              echo "::error::No data repository is reachable: the DATA_REPO secret is not set, so there is nothing to read or write. Stopping instead of running on nothing."
+              exit 1
+            fi
             echo "QUIET_LOGS=" >> "$GITHUB_ENV"
             echo "DATA_BRANCH=${INPUT_REF:-$GITHUB_REF_NAME}" >> "$GITHUB_ENV"
           fi
