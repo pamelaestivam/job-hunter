@@ -348,6 +348,15 @@ function md(rows, summary, generatedAt) {
 }
 
 async function main() {
+  if (flag('layers')) {
+    // The completeness dial (docs/36 section 5.5): the six layers, from the last run's health.json.
+    const { renderLayers } = await import('./lib/completeness.mjs');
+    const h = await loadData('health');
+    if (!h.completeness?.layers) { console.log('no completeness record in the last run\'s health.json: the next sweep writes it'); return; }
+    console.log(`completeness of the run of ${h.generated_at}`);
+    console.log(renderLayers(h.completeness));
+    return;
+  }
   const registry = await loadCoreRegistry();
   const health = await loadData('health');
   const corpus = await loadData('jobs');

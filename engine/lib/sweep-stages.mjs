@@ -797,6 +797,9 @@ export function payloadRowsStage(merged, { seen, liveness, PULSE, previous }) {
       ...(j._position_id ?? j.ats_position_id ? { ats_position_id: j._position_id ?? j.ats_position_id } : {}),
       ...(j.remote_basis ? { remote_basis: j.remote_basis } : {}),
       ...(j.held_from ? { held_from: j.held_from } : {}),
+      // Provenance (docs/36 5.4): which route read this row this run, and for a carried row why it was not read. Never empty.
+      read_route: j.held_from ? 'held' : (j.read_route ?? 'list'),
+      ...(j.held_from ? { held_reason: j.held_reason ?? 'partial_read' } : {}),
       ...(j.pulse_added_at ? { pulse_added_at: j.pulse_added_at } : {}),
       // What she has already done about this requisition, from data/pipeline.json. Carried on
       // the row rather than left in a second file, so every consumer reads one definition.

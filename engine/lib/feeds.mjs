@@ -37,6 +37,7 @@ import { feedIndex, readFeed } from './feed.mjs';
 // The identity, timeout, retry constants and the Retry-After reader live in lib/net-client.mjs (plan 94 action 9). They are
 // re-exported here so every existing import of them from this file keeps resolving.
 import { scheduler, familyOf } from './politeness.mjs';
+import { planPageReads, sitemapComplete, MIN_PAGES_AFTER_CLOCK } from './workday-incremental.mjs';
 import { parseSitemap as parseWorkdaySitemap, slugText, candidatesFromSitemap, workdayPathKey, titleFromTail } from './workday-pages.mjs';
 import { SCOUT_UA, RETRY_AFTER_CAP_MS, WALK_WAIT_BUDGET_MS, retryAfterMs, requestJson, makeTextFetcher, robotsGate, gatedFetchText } from './net-client.mjs';
 export { SCOUT_UA, RETRY_AFTER_CAP_MS, WALK_WAIT_BUDGET_MS, retryAfterMs };
@@ -985,7 +986,7 @@ const workday = {
   async _listViaSitemap(c, opts = {}) {
     const fetchText = opts.fetchText ?? politeText;
     const nowMs = opts.nowMs ?? Date.now();
-    const counters = { sitemap_urls: 0, candidates: 0, title_filtered: 0, pages_read: 0, no_markup: 0, failed: 0, refused: 0, skipped_for_cooldown: 0, over_budget: 0 };
+    const counters = { sitemap_urls: 0, candidates: 0, title_filtered: 0, pages_read: 0, no_markup: 0, failed: 0, refused: 0, skipped_for_cooldown: 0, over_budget: 0, not_due: 0, new: 0, no_description: 0, due: 0, clock_expired: 0 };
     const smUrl = `https://${c.host}/${c.site}/siteMap.xml`;
     const sm = await fetchText(smUrl, { accept: 'application/xml,text/xml,*/*' });
     if (sm.robots === 'disallowed') return { ok: false, error: `robots.txt declines ${smUrl}`, counters };
@@ -998,13 +999,21 @@ const workday = {
     const chosen = keep.filter(e => { const t = titleFromTail(e.path); if (t && !pass(t)) { counters.title_filtered++; return false; } return true; });
     counters.candidates = chosen.length;
     const stored = opts.workdayStored instanceof Map ? opts.workdayStored : new Map();   // `${company_id}|${path}` -> { ats_id, last_confirmed }
-    const withState = chosen.map(e => ({ e, st: stored.get(`${c.id}|${e.path}`) ?? null }));
-    withState.sort((a, b) => (a.st ? 1 : 0) - (b.st ? 1 : 0) || String(a.st?.last_confirmed ?? '').localeCompare(String(b.st?.last_confirmed ?? '')));
+    // The incremental plan (docs/36 5.2, lib/workday-incremental.mjs): new requisitions first, then rows with no description, then the oldest
+    // confirmed; a row read within WORKDAY_REREAD_DAYS is fresh by definition and is not asked for again.
+    const plan = planPageReads(chosen, e => stored.get(`${c.id}|${e.path}`) ?? null, nowMs);
+    counters.not_due = plan.not_due.length; counters.new = plan.new; counters.no_description = plan.no_description; counters.due = plan.due;
+    const withState = plan.order.map(e => ({ e, st: stored.get(`${c.id}|${e.path}`) ?? null }));
+    const expected = opts.workdayExpected instanceof Map ? (opts.workdayExpected.get(c.id) ?? null) : null;
+    const complete = sitemapComplete({ entries: entries.length, expected });
     const budget = opts.workdayLane && !scheduler.healthy(c.host, 'page') ? Math.min(opts.workdayLane.pages, opts.workdayPageBudget ?? 150) : (opts.workdayPageBudget ?? 150);
     const jobs = [];
-    let n = 0;
+    let n = 0, afterClock = 0;
     for (const { e, st } of withState) {
       if (n >= budget) { counters.over_budget = withState.length - n; break; }
+      // The run's shared page-stage minutes (15) are spent: every employer still reads MIN_PAGES_AFTER_CLOCK pages, so none is starved every run.
+      if (opts.workdayPageClock?.expired()) { counters.clock_expired = 1; if (afterClock >= MIN_PAGES_AFTER_CLOCK) { counters.over_budget = withState.length - n; break; } afterClock++; }
+      opts.workdayPageClock?.start();
       n++;
       const r = await fetchText(e.url, { accept: 'text/html' });
       if (r.skipped) { counters.skipped_for_cooldown++; counters.over_budget = withState.length - n + 1; break; }
@@ -1023,10 +1032,11 @@ const workday = {
         description: jobPostingBody(jp) || jp.description || '',
       });
       j.source_url = e.url;
+      j.read_route = 'sitemap_page';
       jobs.push(j);
     }
     return { ok: true, jobs, incremental: true, truncated: counters.over_budget > 0, truncated_reason: counters.over_budget ? `${counters.over_budget} job page(s) past this run's page budget of ${budget}, read next run` : undefined,
-      board_urls: entries.map(e => `https://${c.host}/${c.site}${e.path}`), board_complete: false, read_route: 'sitemap_page', counters, sitemap_route: counters };
+      board_urls: entries.map(e => `https://${c.host}/${c.site}${e.path}`), board_complete: false, sitemap_complete: complete, sitemap_expected: expected, read_route: 'sitemap_page', counters, sitemap_route: counters };
   },
 
   async _enrichFromPage(c, j, fetchText = politeText) {

@@ -104,6 +104,22 @@ export async function verifyData(dataDir = DATA) {
         `jobs.json says ${generated}, health.json says ${health.generated_at}. `
         + 'They are written seconds apart by one run, so a difference means two runs were merged.');
     }
+    // docs/36 WP2: a stored cooldown never lasts longer than a day past the run that wrote it, whatever a server said.
+    if (await exists(join(dataDir, 'net-cooldowns.json'))) {
+      const doc = await loadData('netCooldowns', { dir: dataDir, shape: 'off', tolerant: true, fallback: null });
+      const at = Date.parse(doc?.generated_at);
+      const over = Object.entries(doc?.cooldowns ?? {}).filter(([, v]) => !(Date.parse(v?.until) > 0) || (at > 0 && Date.parse(v.until) > at + 86400 * 1000 + 1000)).map(([k]) => k);
+      facts.net_cooldowns = Object.keys(doc?.cooldowns ?? {}).length;
+      if (over.length) fail('every stored cooldown is a date no more than a day past the run that wrote it', `net-cooldowns.json: ${over.join(', ')}`);
+    }
+    // docs/36 5.4 (WP3): from the run that wrote `row_provenance_version`, every published row says which route read it and every held row why.
+    if (health.row_provenance_version >= 1) {
+      const rows = jobs.jobs ?? [];
+      const noRoute = rows.filter(j => !j.read_route).length;
+      const noReason = rows.filter(j => j.held_from && !j.held_reason).length;
+      facts.rows_without_read_route = noRoute; facts.held_rows_without_reason = noReason;
+      if (noRoute || noReason) fail('every published row carries read_route, and every held row held_reason', `${noRoute} row(s) without read_route, ${noReason} held row(s) without held_reason`);
+    }
     // plan 94 action 7: a run that recorded its stages must have them add up (rows in + added = rows out + dropped). Older files carry no `stages`.
     if (health.stages !== undefined) {
       const broken = brokenStages(health.stages);

@@ -86,7 +86,7 @@ jobs:
         run: |
           D="${{ matrix.dir }}"
           test -s "$D/feed/${{ matrix.file }}"
-          tar -czf "$RUNNER_TEMP/${{ matrix.state }}" -C "$D" $(cd "$D" && ls -d seen.json read-log.json health.json jobs.json feed/${{ matrix.file }} 2>/dev/null)
+          tar -czf "$RUNNER_TEMP/${{ matrix.state }}" -C "$D" $(cd "$D" && ls -d seen.json read-log.json net-cooldowns.json health.json jobs.json feed/${{ matrix.file }} 2>/dev/null)
           gh release view feed-latest >/dev/null 2>&1 || gh release create feed-latest --title "Shared postings feed" --notes "The latest shared postings feeds, one file per region. engine/lib/feed.mjs defines the format."
           gh release upload feed-latest "$D/feed/${{ matrix.file }}" "$RUNNER_TEMP/${{ matrix.state }}" --clobber
           echo "${{ matrix.region }} feed size: $(stat -c %s "$D/feed/${{ matrix.file }}") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
