@@ -2,7 +2,7 @@
 /**
  * feed-pull.mjs: download the shared postings feed into this repository's data/feed/, so a search can score it.
  *
- *   node engine/feed-pull.mjs [--repo owner/name] [--out <file>] [--from <a feed file already on disk>]
+ *   node engine/feed-pull.mjs [--repo owner/name] [--region remote|extended] [--out <file>] [--from <a feed file already on disk>]
  *   YOUWORK_FEED=data/feed/postings.json.gz node engine/scout.mjs
  *
  * The feed is the release asset postings.json.gz on the release "feed-latest" of the shared runner repository (youwork.json
@@ -17,7 +17,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FEED_FILE, mergeRegistry, parseFeed, feedContract } from './lib/feed.mjs';
+import { FEED_FILE, feedFileFor, FEED_REGIONS, mergeRegistry, parseFeed, feedContract } from './lib/feed.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { CORE_REGISTRY_PATH, loadCoreRegistry } from './lib/registry.mjs';
 import { readFile } from 'node:fs/promises';
@@ -26,7 +26,7 @@ import { netFetch } from './lib/net-client.mjs';
 import { RUNNER_REPO, profilePath } from './lib/paths.mjs';
 import { DATA_DIR } from './lib/store.mjs';
 
-export const feedUrl = repo => `https://github.com/${repo}/releases/download/feed-latest/${FEED_FILE}`;
+export const feedUrl = (repo, region = null) => `https://github.com/${repo}/releases/download/feed-latest/${feedFileFor(region)}`;
 
 export function describe(doc, now = Date.now()) {
   const age = doc.generated_at ? Math.round((now - Date.parse(doc.generated_at)) / 36e5) : null;
@@ -38,9 +38,11 @@ export async function main(argv = process.argv.slice(2)) {
   const arg = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
   const repo = arg('--repo') ?? RUNNER_REPO;
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo ?? '')) { console.error(`feed-pull: "${repo}" is not owner/name; pass --repo`); return 2; }
-  const out = resolve(arg('--out') ?? join(DATA_DIR, 'feed', FEED_FILE));
+  const region = arg('--region') ?? null;
+  if (region && !FEED_REGIONS.includes(region)) { console.error(`feed-pull: "${region}" is not a feed region (${FEED_REGIONS.join(', ')})`); return 2; }
+  const out = resolve(arg('--out') ?? join(DATA_DIR, 'feed', feedFileFor(region)));
   const from = arg('--from');
-  const url = from ? resolve(from) : feedUrl(repo);
+  const url = from ? resolve(from) : feedUrl(repo, region);
   let buf;
   if (from) buf = await readFile(url);
   else {
@@ -54,7 +56,7 @@ export async function main(argv = process.argv.slice(2)) {
   let own = {};
   try { own = existsSync(profilePath()) ? JSON.parse(readFileSync(profilePath(), 'utf8')) : {}; }
   catch (e) { console.error(`feed-pull: the profile ${profilePath()} is not readable JSON: ${e.message}`); return 1; }
-  const c = feedContract({ generated_at: doc.generated_at, region: doc.region }, { region: own.feed_region ?? null });
+  const c = feedContract({ generated_at: doc.generated_at, region: doc.region }, { region: region ?? own.feed_region ?? null });
   if (c.refuse) { console.error(`feed-pull: refused, ${c.refuse}`); return 1; }
   for (const n of c.notes) console.error(`feed-pull: note, ${n}`);
   mkdirSync(dirname(out), { recursive: true });
