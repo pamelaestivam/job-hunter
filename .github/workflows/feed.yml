@@ -7,9 +7,14 @@ name: feed
 # client's own Claude session downloads that file and scores it against the client's private profile in the client's own
 # private repository. No secret is used: nothing here opens any other repository.
 #
-# Run on demand only. A schedule is added only when an owner says yes.
+# Schedule (owners, 2026-12-14: "you can pick schedule and report"): four runs a day, every six hours at minute 17 UTC (03:17, 09:17, 15:17, 21:17).
+# Several shorter reads a day let employers that refused one run be read first on the next (the read log carries the unread share), because
+# a bot challenge answers or refuses by the address a run lands on. Public minutes are free. A run that is still going delays the next, never
+# overlaps it (concurrency below).
 
 on:
+  schedule:
+    - cron: '17 3,9,15,21 * * *'
   workflow_dispatch:
 
 permissions:
