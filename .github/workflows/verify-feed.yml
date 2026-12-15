@@ -1,0 +1,75 @@
+name: verify-feed
+
+# The shared half of "nothing is shown that nothing has fetched" (docs/40 step 5). It fetches the page of every posting in each region of
+# the shared feed (the feed workflow publishes them) and publishes the verdicts as the release asset liveness-<region>.json.gz. It holds
+# no person's rows and no secret: each client merges the verdicts by key when it pulls the feed (engine/feed-pull.mjs).
+#
+# Schedule (owners, 2026-12-14: "you can pick schedule and report"): four runs a day, 90 minutes after each feed run (04:47, 10:47,
+# 16:47, 22:47 UTC). A verdict is good for 36 hours; a run checks only the postings with no fresh verdict, so it is cheap after the first.
+
+on:
+  schedule:
+    - cron: '47 4,10,16,22 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shared-verify
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - region: bay-area
+            box: ''
+            dir: data
+            feed: postings.json.gz
+          - region: remote
+            box: remote
+            dir: data/remote
+            feed: postings-remote.json.gz
+          - region: extended
+            box: extended
+            dir: data/extended
+            feed: postings-extended.json.gz
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      YOUWORK_BOX: ${{ matrix.box }}
+      YOUWORK_DATA_DIR: ${{ matrix.box != '' && format('{0}/{1}', github.workspace, matrix.dir) || '' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Download the region's feed and the last verdicts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "${{ matrix.dir }}/feed"
+          gh release download feed-latest --pattern "${{ matrix.feed }}" --dir "${{ matrix.dir }}/feed"
+          if gh release download feed-latest --pattern "liveness-${{ matrix.region }}.json.gz" --dir "$RUNNER_TEMP" 2>/dev/null; then
+            gunzip -c "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz" > "${{ matrix.dir }}/liveness.json"
+            echo "restored the last verdicts"
+          else
+            echo "no earlier verdicts: this is the first run of the ${{ matrix.region }} region"
+          fi
+
+      - name: Check every posting with no fresh verdict
+        run: node engine/verify-live.mjs --feed "${{ matrix.dir }}/feed/${{ matrix.feed }}" --stale --limit 6000
+
+      - name: Publish the verdicts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s "${{ matrix.dir }}/liveness.json"
+          gzip -c "${{ matrix.dir }}/liveness.json" > "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz"
+          gh release upload feed-latest "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz" --clobber
+          node -e 'const l=require(process.argv[1]+"/liveness.json");console.log(JSON.stringify({region:process.argv[2],verdicts:Object.keys(l.checks).length,last_batch:l.last_batch}))' "$PWD/${{ matrix.dir }}" "${{ matrix.region }}" | tee -a "$GITHUB_STEP_SUMMARY"

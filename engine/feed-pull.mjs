@@ -25,7 +25,10 @@ import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { netFetch } from './lib/net-client.mjs';
 import { RUNNER_REPO, profilePath } from './lib/paths.mjs';
 import { DATA_DIR } from './lib/store.mjs';
+import { installSharedVerdicts } from './lib/liveness-store.mjs';
+import { gunzipSync } from 'node:zlib';
 
+export const livenessUrl = (repo, region = null) => `https://github.com/${repo}/releases/download/feed-latest/liveness-${region ?? 'bay-area'}.json.gz`;
 export const feedUrl = (repo, region = null) => `https://github.com/${repo}/releases/download/feed-latest/${feedFileFor(region)}`;
 
 export function describe(doc, now = Date.now()) {
@@ -61,11 +64,26 @@ export async function main(argv = process.argv.slice(2)) {
   for (const n of c.notes) console.error(`feed-pull: note, ${n}`);
   mkdirSync(dirname(out), { recursive: true });
   await writeFileAtomic(out, buf);
-  const merged = mergeRegistry(await loadCoreRegistry({ companies: [] }), doc.registry ?? []);
-  await writeFileAtomic(CORE_REGISTRY_PATH, JSON.stringify(merged.doc, null, 2) + '\n');
+  // Only the Bay Area region's list is merged into this client's employer list: the remote and extended regions read employers this
+  // client may not want in its normal registry, and they carry no tier. A client's remote entry rule runs on its own side.
+  const mergeList = !region || region === 'bay-area';
+  const merged = mergeList ? mergeRegistry(await loadCoreRegistry({ companies: [] }), doc.registry ?? []) : null;
+  if (merged) await writeFileAtomic(CORE_REGISTRY_PATH, JSON.stringify(merged.doc, null, 2) + '\n');
+  // The shared verdicts (verify-feed.yml checked every posting of this feed on a public runner): the newer check wins per key. Missing
+  // verdicts are a note, never a failure: the client's own verify step still runs for what it shows.
+  if (!from) {
+    try {
+      const lr = await netFetch(livenessUrl(repo, region), { redirect: 'follow' });
+      if (lr.ok) {
+        const incoming = JSON.parse(gunzipSync(Buffer.from(await lr.arrayBuffer())).toString('utf8'));
+        const cn = await installSharedVerdicts(DATA_DIR, incoming);
+        console.log(`feed-pull: shared verdicts merged (${cn.added} added, ${cn.taken} newer, ${cn.kept} kept)`);
+      } else console.error(`feed-pull: note, no shared verdicts for this region yet (HTTP ${lr.status})`);
+    } catch (e) { console.error(`feed-pull: note, shared verdicts not merged: ${e.message}`); }
+  }
   console.log(`feed-pull: ${buf.length} bytes from ${from ? url : repo} into ${out}`);
   console.log(`feed-pull: ${describe(doc)}`);
-  console.log(`feed-pull: employer list ${merged.doc.companies.length} (added ${merged.added}, refreshed ${merged.updated}, kept ${merged.kept})`);
+  console.log(merged ? `feed-pull: employer list ${merged.doc.companies.length} (added ${merged.added}, refreshed ${merged.updated}, kept ${merged.kept})` : `feed-pull: the ${region} region's employer list is not merged into this client's registry`);
   return 0;
 }
 
