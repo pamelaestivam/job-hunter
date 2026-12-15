@@ -59,7 +59,7 @@ import { scheduler as politeness, familyOf } from './lib/politeness.mjs';
 import { workdayPathKey } from './lib/workday-pages.mjs';
 import { carryHeldBodies, classifyOutages } from './lib/outage.mjs';
 import { loadData } from './lib/loaders.mjs';
-import { buildFeed, encodeFeed, FEED_FILE, readFeed, feedContract } from './lib/feed.mjs';
+import { buildFeed, encodeFeed, FEED_FILE, feedFileFor, FEED_REGIONS, readFeed, feedContract } from './lib/feed.mjs';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { readJsonFileExact } from './lib/loaders.mjs';
 import { PROFILE_ID as DEFAULT_PROFILE_ID, profilePath } from './lib/paths.mjs';
@@ -1579,7 +1579,7 @@ async function main() {
   let feedInput = null;
   if (process.env.YOUWORK_FEED) {
     const meta = feedMode().meta;
-    const c = feedContract(meta, { region: profile.feed_region ?? null });
+    const c = feedContract(meta, { region: BOX_MODE !== 'normal' ? BOX_MODE : (profile.feed_region ?? null) });
     if (c.refuse) { console.error(`✖ the shared feed is refused: ${c.refuse}. Pull the feed for this region, or correct feed_region in the profile.`); return 1; }
     feedInput = { generated_at: meta.generated_at, region: meta.region, produced_by_commit: meta.produced_by_commit, age_hours: c.age_hours, stale: c.stale, notes: c.notes, rows: meta.counts?.rows ?? null, no_description: meta.counts?.no_description ?? null };
     for (const n of c.notes) console.error(`▸ feed: ${n}`);
@@ -2266,14 +2266,19 @@ async function main() {
      shape, plus whether each employer was read in full, so a client's own search can score it privately. Written beside the
      corpus, never in place of it. */
   if (flag('emit-feed') && !DRY) {
+    // The region this feed is for: --feed-region=remote|extended (each read in its own box), else the profile's own region.
+    const regionArg = process.argv.find(a => a.startsWith('--feed-region='))?.split('=')[1];
+    if (regionArg && !FEED_REGIONS.includes(regionArg)) throw new Error(`--feed-region=${regionArg} is not a feed region (${FEED_REGIONS.join(', ')})`);
+    if (regionArg && regionArg !== 'bay-area' && regionArg !== BOX_MODE) throw new Error(`--feed-region=${regionArg} must be read in its own box (this process is the ${BOX_MODE} box); the workflow sets the box for the region`);
+    const feedRegion = regionArg ?? profile.feed_region ?? profile.id ?? null;
     // A board the title stage recognised as a test sandbox never reaches another client's search.
     const sandbox = new Set((health.suspected_fixture_boards ?? []).map(b => b.id));
     const doc = buildFeed({
       rows: gated.filter(j => !sandbox.has(j.company_id)), results, readInFull: readInFullResult, generatedAt: nowISO, registry: registry.companies,
-      producedBy: process.env.GITHUB_SHA ?? null, region: profile.feed_region ?? profile.id ?? null,
+      producedBy: process.env.GITHUB_SHA ?? null, region: feedRegion,
     });
     await mkdir(join(DATA_DIR, 'feed'), { recursive: true });
-    await writeFileAtomic(join(DATA_DIR, 'feed', FEED_FILE), encodeFeed(doc));
+    await writeFileAtomic(join(DATA_DIR, 'feed', feedFileFor(feedRegion)), encodeFeed(doc));
     health.feed = { ...doc.counts, sandbox_boards_left_out: [...sandbox] };
     console.error(`▸ feed: ${doc.counts.rows} postings, ${doc.counts.employers} employers ${JSON.stringify(doc.counts.by_state)}`);
   }

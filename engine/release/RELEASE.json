@@ -49,7 +49,7 @@
     {
       "path": "engine/feed-pull.mjs",
       "kind": "file",
-      "sha256": "b8458a61189fc3b37dfc36873bd750c787b9345a219f17c6e06368aacdf595cc"
+      "sha256": "6c0cec7b5dce9384c3cb1e7d9bfa01e1432e5329f77cf57fb31b4b054c790bd8"
     },
     {
       "path": "engine/ingest.mjs",
@@ -159,7 +159,7 @@
     {
       "path": "engine/lib/feed.mjs",
       "kind": "file",
-      "sha256": "2e6140d3369455793c2f5dbec73611ab80c48d430b2560294dc8c2f882e00715"
+      "sha256": "2f6b86f5fc5154c651e797822f4462e7e5c4d9d0f244b1d1703eef62d84f1608"
     },
     {
       "path": "engine/lib/feeds.mjs",
@@ -339,7 +339,7 @@
     {
       "path": "engine/lib/registry.mjs",
       "kind": "file",
-      "sha256": "792c2a09bd2c0df77e2dfa1a708e932953b8e06b160a90fbdf4f1ddb51dc9c12"
+      "sha256": "70c950caa27343fe279b0ec4ec3445c2832415c8c497927de487be404f9d2798"
     },
     {
       "path": "engine/lib/remote-body.mjs",
@@ -504,7 +504,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "b9337bcccefa88b6f79bf995191c46f9c7c407824610bc9c1fe029a688162806"
+      "sha256": "083ad7c67b4d1d334af25a1e62433ceca162bfd52cdd14e09ab795782422c824"
     },
     {
       "path": "engine/shortlist.mjs",
@@ -624,7 +624,7 @@
     {
       "path": ".github/workflows/feed.yml",
       "kind": "workspace",
-      "sha256": "7c7b8f9290b49a9456532953ce978f3515e896279a466f33d0a663779766b585"
+      "sha256": "7fb22b2c2d8be756a4749dd2a24dbd1323289e8034c61dbf14f0a227bef0c8f4"
     },
     {
       "path": ".nvmrc",
@@ -635,6 +635,16 @@
       "path": "engine/registry/companies.json",
       "kind": "workspace",
       "sha256": "b3fd9462c665c3e8f7808e50da1834e0ab3cdf72f5526789811a80d33dcac091"
+    },
+    {
+      "path": "engine/registry/extended-companies.json",
+      "kind": "workspace",
+      "sha256": "1e29eda2d071cf8b83440d81562fb27bb28f5837cc6a84ab791d01a605997838"
+    },
+    {
+      "path": "engine/registry/remote-companies.json",
+      "kind": "workspace",
+      "sha256": "7c81e21e0e52adfc65a8c5569e79efe0680d108bd236c4ca9892553a892bcf4a"
     }
   ]
 }

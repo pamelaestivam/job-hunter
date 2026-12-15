@@ -23,6 +23,10 @@ import { existsSync, readFileSync } from 'node:fs';
 
 export const FEED_VERSION = 1;
 export const FEED_FILE = 'postings.json.gz';
+/** The Bay Area region keeps the original file name; another region (remote, extended) publishes beside it as postings-<region>.json.gz. */
+export const feedFileFor = region => (!region || region === 'bay-area') ? FEED_FILE : `postings-${String(region).replace(/[^a-z0-9-]/gi, '')}.json.gz`;
+/** The regions the shared feed publishes. */
+export const FEED_REGIONS = Object.freeze(['bay-area', 'remote', 'extended']);
 
 /**
  * One employer as the feed (and the public employer list) publishes it: how to READ it, nothing about why it matters to anyone.

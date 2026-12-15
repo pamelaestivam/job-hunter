@@ -26,8 +26,34 @@ concurrency:
 
 jobs:
   feed:
+    # One job per region. Each reads its own box in its own data directory, so nothing of one region can be written into another.
+    # The remote region reads EVERY employer (YOUWORK_REMOTE_SCOPE=all): this repository holds no tier, track or list, so the entry rule
+    # for a client's remote search is applied by that client when it pulls the region.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - region: bay-area
+            box: ''
+            dir: data
+            state: state.tar.gz
+            file: postings.json.gz
+          - region: remote
+            box: remote
+            dir: data/remote
+            state: state-remote.tar.gz
+            file: postings-remote.json.gz
+          - region: extended
+            box: extended
+            dir: data/extended
+            state: state-extended.tar.gz
+            file: postings-extended.json.gz
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    env:
+      YOUWORK_BOX: ${{ matrix.box }}
+      YOUWORK_DATA_DIR: ${{ matrix.box != '' && format('{0}/{1}', github.workspace, matrix.dir) || '' }}
+      YOUWORK_REMOTE_SCOPE: ${{ matrix.region == 'remote' && 'all' || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -39,31 +65,32 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p data
-          if gh release download feed-latest --pattern state.tar.gz --dir "$RUNNER_TEMP" 2>/dev/null; then
-            tar -xzf "$RUNNER_TEMP/state.tar.gz" -C data
+          mkdir -p "${{ matrix.dir }}"
+          if gh release download feed-latest --pattern "${{ matrix.state }}" --dir "$RUNNER_TEMP" 2>/dev/null; then
+            tar -xzf "$RUNNER_TEMP/${{ matrix.state }}" -C "${{ matrix.dir }}"
             # The previous feed is kept only as the source of bodies already read; the new run must write its own feed.
-            if [ -f data/feed/postings.json.gz ]; then mv data/feed/postings.json.gz data/feed/previous.json.gz; fi
-            echo "restored: $(ls data | tr '\n' ' ')"
+            if [ -f "${{ matrix.dir }}/feed/${{ matrix.file }}" ]; then mv "${{ matrix.dir }}/feed/${{ matrix.file }}" "${{ matrix.dir }}/feed/previous.json.gz"; fi
+            echo "restored: $(ls ${{ matrix.dir }} | tr '\n' ' ')"
           else
-            echo "no earlier state: this is the first run"
+            echo "no earlier state: this is the first run of the ${{ matrix.region }} region"
           fi
 
       - name: Read every employer and write the feed
         # The feed admits every title, so far more postings need their full description read than in any one client's search.
         # The budgets are raised to match (a public runner may run for hours at no cost); what was still left is printed below.
-        run: node engine/scout.mjs --emit-feed --run-budget-ms 3600000 --enrich-budget-ms 3600000
+        run: node engine/scout.mjs --emit-feed --feed-region=${{ matrix.region }} --run-budget-ms 3600000 --enrich-budget-ms 3600000
 
       - name: Publish the feed and the ledger to the release feed-latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          test -s data/feed/postings.json.gz
-          tar -czf "$RUNNER_TEMP/state.tar.gz" -C data $(cd data && ls -d seen.json read-log.json health.json jobs.json feed/postings.json.gz 2>/dev/null)
-          gh release view feed-latest >/dev/null 2>&1 || gh release create feed-latest --title "Shared postings feed" --notes "The latest shared postings feed. postings.json.gz is replaced on every run of the feed workflow; engine/lib/feed.mjs defines its format."
-          gh release upload feed-latest data/feed/postings.json.gz "$RUNNER_TEMP/state.tar.gz" --clobber
-          echo "feed size: $(stat -c %s data/feed/postings.json.gz) bytes" | tee -a "$GITHUB_STEP_SUMMARY"
-          node -e 'const h=require("./data/health.json");console.log(JSON.stringify(h.feed))' | tee -a "$GITHUB_STEP_SUMMARY"
+          D="${{ matrix.dir }}"
+          test -s "$D/feed/${{ matrix.file }}"
+          tar -czf "$RUNNER_TEMP/${{ matrix.state }}" -C "$D" $(cd "$D" && ls -d seen.json read-log.json health.json jobs.json feed/${{ matrix.file }} 2>/dev/null)
+          gh release view feed-latest >/dev/null 2>&1 || gh release create feed-latest --title "Shared postings feed" --notes "The latest shared postings feeds, one file per region. engine/lib/feed.mjs defines the format."
+          gh release upload feed-latest "$D/feed/${{ matrix.file }}" "$RUNNER_TEMP/${{ matrix.state }}" --clobber
+          echo "${{ matrix.region }} feed size: $(stat -c %s "$D/feed/${{ matrix.file }}") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          node -e 'const h=require(process.argv[1]+"/health.json");console.log(JSON.stringify(h.feed))' "$PWD/$D" | tee -a "$GITHUB_STEP_SUMMARY"
           # What the run could NOT finish, so a gap is a number and not a silence: employers skipped by the run budget, postings
           # whose description was throttled, failed or not refreshed, by employer.
-          node -e 'const h=require("./data/health.json");const n=o=>o==null?null:(Array.isArray(o)?o.length:typeof o==="object"?Object.keys(o).length:o);console.log(JSON.stringify({companies_skipped:h.companies_skipped??null,enrich_throttled:h.enrich_throttled??null,body_not_refreshed:h.body_not_refreshed??null,employers_with_failed_bodies:n(h.enrich_failed_by_company)}))' | tee -a "$GITHUB_STEP_SUMMARY"
+          node -e 'const h=require(process.argv[1]+"/health.json");const n=o=>o==null?null:(Array.isArray(o)?o.length:typeof o==="object"?Object.keys(o).length:o);console.log(JSON.stringify({companies_skipped:h.companies_skipped??null,enrich_throttled:h.enrich_throttled??null,body_not_refreshed:h.body_not_refreshed??null,employers_with_failed_bodies:n(h.enrich_failed_by_company)}))' "$PWD/$D" | tee -a "$GITHUB_STEP_SUMMARY"

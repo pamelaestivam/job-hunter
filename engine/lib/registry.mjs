@@ -127,8 +127,11 @@ export function remoteRegistry(core, extra = { companies: [] }, { evidence = {},
    * Phases 5 and 6 (ruling 2026-11-14): an employer enters on ANY basis in lib/remote-criteria.mjs, whatever its tier. Tier 1 and 2
    * still qualify by tier. No tier is changed; the basis is recorded on the row (`remote_basis`) and shown on the /top20 row.
    */
+  // The shared public feed (YOUWORK_REMOTE_SCOPE=all) reads EVERY registered employer for the remote region: the public registry carries no
+  // tier, track or list (those are each client's own judgment), so the entry rule runs on the client's side when it pulls the region.
+  const everyone = process.env.YOUWORK_REMOTE_SCOPE === 'all';
   const tiered = [...(core.companies ?? []), ...added, ...only].filter(c => !isMergedRow(c))
-    .map(c => ({ c, basis: remoteBasis(c, evidence, notable) })).filter(x => x.basis.length)
+    .map(c => ({ c, basis: everyone ? ['shared feed: every employer'] : remoteBasis(c, evidence, notable) })).filter(x => x.basis.length)
     .map(x => ({ ...x.c, remote_basis: x.basis }));
   /**
    * Workday joined the list on 2026-10-24. Its adapter scopes a read to her commute box through `location_facets`
