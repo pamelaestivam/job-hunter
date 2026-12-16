@@ -1377,11 +1377,11 @@
     {
       "id": "xai",
       "name": "xAI",
-      "ats": "greenhouse",
+      "ats": "merged",
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "xai"
+      "merged_into": "spacex"
     },
     {
       "id": "welo",
@@ -3024,7 +3024,7 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "nectar-social"
+      "token": "nectar"
     },
     {
       "id": "nex",
@@ -3074,7 +3074,7 @@
     {
       "id": "harmony",
       "name": "Harmony",
-      "ats": "lever",
+      "ats": "ashby",
       "sites": [
         "Palo Alto, CA"
       ],

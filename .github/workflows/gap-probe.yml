@@ -1,0 +1,57 @@
+name: gap-probe
+
+# The refusal experiment (docs/41): measures which hosts answer a slow, polite, identified reader and what changes the answer (the
+# gap between requests, the surface, the time of day, the runner's address). It reads nothing for anyone and writes only a results
+# file, published as the release asset gap-probe-<run id>.json. Manual only: a person dispatches it, at different times of day.
+
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: 'Rounds in this run (each asks every cluster once per tenant, one gap per round)'
+        default: '6'
+      interval_min:
+        description: 'Minutes from the start of one round to the next'
+        default: '10'
+      label:
+        description: 'Free text for the analysis, for example night, day, after-feed'
+        default: ''
+      gaps:
+        description: 'Seconds between requests to one host, rotated by round (never below 8)'
+        default: '8,15,30,60'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gap-probe-${{ github.run_id }}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Measure
+        env:
+          ROUNDS: ${{ inputs.rounds }}
+          INTERVAL: ${{ inputs.interval_min }}
+          LABEL: ${{ inputs.label }}
+          GAPS: ${{ inputs.gaps }}
+        run: |
+          node engine/experiments/gap-probe.mjs --out "$RUNNER_TEMP/gap-probe.json" --rounds "$ROUNDS" --interval-min "$INTERVAL" --label "$LABEL" --gaps "$GAPS"
+          test -s "$RUNNER_TEMP/gap-probe.json"
+          node engine/experiments/gap-analyze.mjs "$RUNNER_TEMP/gap-probe.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view probe-results >/dev/null 2>&1 || gh release create probe-results --title "Refusal experiment results" --notes "One file per run of gap-probe.yml. Analyse with engine/experiments/gap-analyze.mjs."
+          cp "$RUNNER_TEMP/gap-probe.json" "$RUNNER_TEMP/gap-probe-${{ github.run_id }}.json"
+          gh release upload probe-results "$RUNNER_TEMP/gap-probe-${{ github.run_id }}.json" --clobber
