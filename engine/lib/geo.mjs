@@ -482,7 +482,11 @@ export function usOfficeBesideRemote(rawLocation) {
 
 function classifyRemote({ fragments, evaluated, inHits, outHits, remote, onsite }) {
   const base = { matched: [], rejected: [...outHits], remote, onsite, evaluated };
-  if (inHits.size > 0) {
+  // The shared feed's remote region (YOUWORK_REMOTE_SCOPE=all) is nobody's search: it keeps a remote seat whatever offices it names, because
+  // the feed box is the whole Bay Area (San Francisco included) and each client applies its OWN commute box when it scores the file.
+  // Found 2026-12-16: dropping every seat that names a feed-box office left San Francisco plus Remote seats in neither region file
+  // (103 of one client's remote rows were in the Bay Area file only, another 200 at remote-only employers the Bay Area region never reads).
+  if (inHits.size > 0 && process.env.YOUWORK_REMOTE_SCOPE !== 'all') {
     return { ...base, verdict: VERDICT.OUT_OF_BOX, rejected: [...inHits],
       reason: `names an in-box office (${[...inHits].join(', ')}), so it belongs to the normal corpus and not to this one` };
   }
