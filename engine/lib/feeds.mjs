@@ -86,8 +86,14 @@ export function _setFixtures(obj) {
   FIXTURES = obj === null ? undefined : obj;
 }
 
+
+/** Time an employer has spent against its own budget: wall time since it started minus the time it waited for its cluster lane's turn. */
+export function employerElapsedMs(now, startedAt, laneWaitMs = 0) {
+  return Math.max(0, now - startedAt - Math.max(0, laneWaitMs));
+}
+
 /** Fetch with timeout, retry and honest error surfacing. */
-async function req(url, { method = 'GET', body, headers = {} } = {}) {
+async function req(url, { method = 'GET', body, headers = {}, waitSink = null } = {}) {
   const FIXTURES = fixtures();
   if (FIXTURES) {
     REQUEST_LOG.push({ url, method, body: body ? JSON.parse(JSON.stringify(body)) : null });
@@ -135,7 +141,9 @@ async function req(url, { method = 'GET', body, headers = {} } = {}) {
   // The politeness scheduler (lib/politeness.mjs): a cluster that refused is not asked again this run, and a refusal is not retried.
   const family = familyOf(url);
   if (family.startsWith('workday:')) {
+    const paceStart = Date.now();
     const adm = await scheduler.pace(url, 'search');
+    if (waitSink) waitSink.ms += Date.now() - paceStart;   // the lane's own cooldown is not the employer's time (see the Workday adapter's budget check)
     if (!adm.ok) return { ok: false, status: 0, error: `skipped: ${adm.family} refused earlier (${adm.why}), not asked again`, transient: true, skipped_for_cooldown: true };
     const r = await requestJson(url, { method, body, headers, noRetry429: true });
     scheduler.note(url, 'search', r.ok ? 200 : r.status, r.retry_after_sec ?? null, r.refusal ?? null);
@@ -1145,6 +1153,10 @@ const workday = {
     const budget_source = share && DEADLINE_MS < eb.budget_ms ? 'paced lane share' : eb.budget_source;
     const MAX_CONSECUTIVE_FAILURES = 3;
     const startedAt = Date.now();
+    // Time this tenant spent waiting for its cluster lane's turn (a cooldown after another tenant's refusal) is NOT charged to its own budget.
+    // Measured 2026-12-16: cisco and appliedmaterials ended with 0 of 1 terms queried and 52 s and 91 s elapsed under a 45 s share, because the
+    // lane's 60 to 90 s cooldown was slept inside the budget before the first term was sent. The run deadline still bounds the total.
+    const laneWait = { ms: 0 };
     // The counter on both sides of the budget gate (lib/term-accounting.mjs): terms planned,
     // queried and unreached, with what each queried term cost. The unfiltered board census above
     // is not a term and is not counted.
@@ -1193,6 +1205,7 @@ const workday = {
         method: 'POST',
         body: { appliedFacets: {}, limit: 20, offset: 0, searchText: '' },
         headers: { accept: 'application/json' },
+        waitSink: laneWait,
       });
       if (census.ok) {
         censusOk = true;
@@ -1202,7 +1215,7 @@ const workday = {
     }
 
     for (const [termIndex, term] of terms.entries()) {
-      if (Date.now() - startedAt > DEADLINE_MS) {
+      if (employerElapsedMs(Date.now(), startedAt, laneWait.ms) > DEADLINE_MS) {
         abandoned = `employer budget of ${Math.round(DEADLINE_MS / 1000)}s exhausted`;
         truncated = true;
         ledger.cut(terms.slice(termIndex), 'employer budget');
@@ -1220,6 +1233,7 @@ const workday = {
           method: 'POST',
           body: { appliedFacets, limit: 20, offset, searchText: term },
           headers: { accept: 'application/json' },
+          waitSink: laneWait,
         });
         if (!r.ok) {
           if (!firstError) firstError = r;
