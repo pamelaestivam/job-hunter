@@ -518,7 +518,7 @@
     {
       "id": "webflow",
       "name": "Webflow",
-      "ats": "greenhouse",
+      "ats": "ashby",
       "sites": [
         "San Francisco, CA (Hybrid); U.S. Remote",
         "San Francisco, CA (Hybrid)"
@@ -570,7 +570,7 @@
     {
       "id": "cribl",
       "name": "Cribl",
-      "ats": "greenhouse",
+      "ats": "ashby",
       "sites": [
         "Remote - San Francisco, California"
       ],
@@ -1092,7 +1092,7 @@
     {
       "id": "upgrade",
       "name": "Upgrade",
-      "ats": "greenhouse",
+      "ats": "ashby",
       "sites": [
         "San Francisco",
         "San Francisco; Wilmington",

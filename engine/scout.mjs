@@ -1021,6 +1021,19 @@ export function expiryInputs({ results = [], seen = {} } = {}) {
  * the job is open, and treating it as a no would quietly empty her corpus the first time an
  * employer added Cloudflare.
  */
+
+/**
+ * In the shared sweep (emit-feed) an open ledger entry is LOST when it was read and then not carried into the feed: it is flagged
+ * `filtered_out`, or no held row carries its key. The read log and the ledger call such a page known, so without this it is never read again.
+ * Measured 2026-12-16: Google (1,146 filtered_out entries) and Meta (34 of 43 hers open, unflagged, held nowhere).
+ */
+export function lostFromFeedKey(key, entry, heldKeys, emitFeed) {
+  return Boolean(emitFeed) && !entry?.closed && Boolean(entry?.filtered_out || !heldKeys.has(key));
+}
+export function lostFromFeedUrls({ seen, heldKeys, emitFeed }) {
+  return new Set(Object.entries(seen ?? {}).filter(([k, v]) => lostFromFeedKey(k, v, heldKeys, emitFeed)).flatMap(([, v]) => [v.source_url, v.apply_url]).filter(Boolean));
+}
+
 /**
  * The committed liveness evidence, or an empty set on the first run.
  *
@@ -1689,11 +1702,12 @@ async function main() {
   // The shared sweep (--emit-feed) keeps no scored corpus, so a ledger entry marked `filtered_out` there is a posting that was read
   // and then NOT carried into the feed: it is unread as far as the feed is concerned, whatever the ledger and the read log say.
   // Measured 2026-12-16: all 1,146 open Google entries and 1,136 of the 1,146 pages in the read log were in that state.
-  const lostFromFeed = flag('emit-feed')
-    ? new Set(Object.values(seenForFetch).filter(v => v.filtered_out && !v.closed).flatMap(v => [v.source_url, v.apply_url]).filter(Boolean))
-    : new Set();
+  // A second kind of loss, measured 2026-12-16 on Meta: 34 of her 43 Meta rows sat in the ledger as open, unflagged entries and in the read log, yet no
+  // row for them existed anywhere (the feed held 8 Meta rows). An open entry whose key no held row carries was read and then not carried, so it is lost too.
+  const lostFromFeed = lostFromFeedUrls({ seen: seenForFetch, heldKeys: new Set((previousRun.jobs ?? []).map(j => j.key).filter(Boolean)), emitFeed: flag('emit-feed') });
+  const isLost = (k, v) => lostFromFeedKey(k, v, new Set((previousRun.jobs ?? []).map(j => j.key).filter(Boolean)), flag('emit-feed'));
   const knownUrls = new Set([
-    ...Object.values(seenForFetch).filter(v => !(flag('emit-feed') && v.filtered_out && !v.closed)).flatMap(v => [v.source_url, v.apply_url]).filter(Boolean),
+    ...Object.entries(seenForFetch).filter(([k, v]) => !isLost(k, v)).flatMap(([, v]) => [v.source_url, v.apply_url]).filter(Boolean),
     // A vocabulary change invalidates every decision the log encodes, so the log is not
     // consulted on the run that discovers one. updateReadLog clears it at the end of the run;
     // this is the same condition applied at the start, so the re-read happens THIS run rather

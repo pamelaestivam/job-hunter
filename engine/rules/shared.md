@@ -88,6 +88,8 @@ own CLAUDE.md, except attestation, which is universal.
 There is always more than one way to read an employer. Before calling an employer unreachable, try the other methods (a
 different surface of the same hiring system, a sitemap, the employer's own API, a second board) and record each attempt.
 
+Gaps are worked as experiments: state the premise, change one thing or nothing, repeat the query at several times of day and with shorter and longer gaps, and record what moved. A registry field that is wrong (token, hiring system, region, merged employer) is the first suspect when a board answers nothing. A coverage number rises only because rows arrived, never because content was removed. The limits stay: the politeness floor, robots Disallow, no browser identity, no challenge solving, no extra addresses.
+
 ## 8. The delivery gate, on every change
 
 Read `docs/17-the-delivery-gate.md` before starting work, when the client has it; otherwise these are its gates:

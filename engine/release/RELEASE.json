@@ -47,6 +47,11 @@
       "sha256": "fff5d5fbfe70b341248940ff36f84834bfbf8d25e55f92fe83f769b3ec6fb711"
     },
     {
+      "path": "engine/experiments/field-audit.mjs",
+      "kind": "file",
+      "sha256": "1d44582bb7c93a13eebe6c3d65a1fa987d5b4eb27e481cb5e11d07e1f383f9b9"
+    },
+    {
       "path": "engine/experiments/gap-probe.mjs",
       "kind": "file",
       "sha256": "296ab9640c3eb6e83eef7b7b974960e5a52ae1a4ccee7aa28c75f5fe3ff68fbe"
@@ -184,7 +189,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "ec4bff81af3d38a561181d8aa8271f482c7b5fa3abbf79f9feaa1cbb22f4583f"
+      "sha256": "b6fb072a5efca16a28746d14f0894d7804cfa6a865cc74a4da4adf2dd35c4b85"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -544,7 +549,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "485a2ecf2d908be0fabf30e309dca1cd503c859f1f955b316928defc37c30128"
+      "sha256": "23d985056086cbd3555db0a5bae2f7df4df79aa55154fb9fbf22d97e2a8583aa"
     },
     {
       "path": "engine/shortlist.mjs",
@@ -584,7 +589,7 @@
     {
       "path": "engine/rules/shared.md",
       "kind": "rules",
-      "sha256": "315c0f83a246c75b99dc0c44c1f727cd6df45aafa92dd1b79c5a5a0fb41f52c9"
+      "sha256": "fa516f5e1ca8687ee195f4096c8d65e4852954d84c54cedf1b2cc07facec3c0c"
     },
     {
       "path": "engine/release/starter/CLAUDE.md.tmpl",
@@ -689,7 +694,7 @@
     {
       "path": "engine/registry/extended-companies.json",
       "kind": "workspace",
-      "sha256": "1e29eda2d071cf8b83440d81562fb27bb28f5837cc6a84ab791d01a605997838"
+      "sha256": "40458992f0d74887b64ec6cdd46c0ee3b6fcf93a296e2be4e32ca7d0f0013ff3"
     },
     {
       "path": "engine/registry/remote-companies.json",
