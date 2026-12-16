@@ -42,6 +42,13 @@ export const GAP_FLOOR_MS = 8000;
 export const GAP_CEIL_MS = 90000;
 export const COOL_AFTER_REFUSAL_MS = 60000;
 export const MAX_REFUSALS_PACED = 6;
+/**
+ * A lane that has been ANSWERED at least once in this run is intermittent, not walled (measured 2026-12-16 on scout run 49710701842:
+ * wd5 job pages 4 answered against 13 refused, wd503 3 against 1; a wall answers none). Six refusals in a row end a wall, but with about
+ * a quarter of requests answered six in a row happen by chance about one time in five, which stopped lanes that had more to give.
+ * Such a lane gets twice the patience at the same slow gap; nothing here goes faster, from another address or under another identity.
+ */
+export const MAX_REFUSALS_PACED_INTERMITTENT = 12;
 
 export function createScheduler({ now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   let deadlineAt = null;
@@ -123,7 +130,7 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
           s.streak = 0; s.gap = Math.min(GAP_CEIL_MS, s.gap * 2);
           // A Retry-After of up to 120 s is honoured as well: never asked again before the server's own wait has passed.
           s.until = now() + Math.max(COOL_AFTER_REFUSAL_MS, s.gap, (retryAfterSec ?? 0) * 1000); s.nextAt = Math.max(s.nextAt, s.until);
-          if (s.consec >= MAX_REFUSALS_PACED) s.stopped = true;
+          if (s.consec >= (s.answered > 0 ? MAX_REFUSALS_PACED_INTERMITTENT : MAX_REFUSALS_PACED)) s.stopped = true;
         } else if (s.consec >= MAX_429_ADDRESS) s.stopped = true;
       } else if (status >= 200 && status < 400) {
         s.answered++; s.consec = 0; s.streak++;

@@ -62,7 +62,7 @@ import { createPageClock, heldReasonFor, rollupWorkdayPages, WORKDAY_REREAD_DAYS
 import { workdayPathKey } from './lib/workday-pages.mjs';
 import { carryHeldBodies, classifyOutages } from './lib/outage.mjs';
 import { loadData } from './lib/loaders.mjs';
-import { buildFeed, encodeFeed, FEED_FILE, feedFileFor, FEED_REGIONS, readFeed, feedContract } from './lib/feed.mjs';
+import { buildFeed, encodeFeed, FEED_FILE, feedFileFor, FEED_REGIONS, readFeed, feedContract, feedRowsAsJobs } from './lib/feed.mjs';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { readJsonFileExact, readJsonFile } from './lib/loaders.mjs';
 import { PROFILE_ID as DEFAULT_PROFILE_ID, profilePath } from './lib/paths.mjs';
@@ -1655,7 +1655,19 @@ async function main() {
   if (swept.length) console.error(`▸ swept ${swept.length} temp file(s) left by a previous run: ${swept.join(', ')}`);
 
   const seenForFetch = await loadSeen();
-  const previousRun = await loadJobs();
+  let previousRun = await loadJobs();
+  // The shared sweep (--emit-feed) holds its own previous FEED forward, not a scored corpus (it has none): see feedRowsAsJobs.
+  if (flag('emit-feed') && !PULSE) {
+    const prevFeed = [join(DATA_DIR, 'feed', 'previous.json.gz'), join(DATA_DIR, 'feed', FEED_FILE)].find(p => existsSync(p));
+    if (prevFeed) {
+      try {
+        const doc = readFeed(prevFeed);
+        const jobs = feedRowsAsJobs(doc);
+        previousRun = { ...previousRun, jobs, generated_at: doc.generated_at ?? previousRun.generated_at };
+        console.error(`▸ shared sweep: ${jobs.length} posting(s) of the previous feed are held forward for any employer not read in full this run`);
+      } catch (e) { console.error(`▸ previous feed unreadable, nothing is held forward: ${e.message}`); }
+    }
+  }
   // Read before the fetch, because the fetch ORDER depends on who ran out of time last time.
   const previousHealthForOrder = await loadHealth();
   // The census is CUMULATIVE for employers we did not read in full. See mergeCensus.
@@ -1674,14 +1686,21 @@ async function main() {
    */
   const readLog = await loadReadLog();
   const vocabFingerprint = vocabularyFingerprint(profile);
+  // The shared sweep (--emit-feed) keeps no scored corpus, so a ledger entry marked `filtered_out` there is a posting that was read
+  // and then NOT carried into the feed: it is unread as far as the feed is concerned, whatever the ledger and the read log say.
+  // Measured 2026-12-16: all 1,146 open Google entries and 1,136 of the 1,146 pages in the read log were in that state.
+  const lostFromFeed = flag('emit-feed')
+    ? new Set(Object.values(seenForFetch).filter(v => v.filtered_out && !v.closed).flatMap(v => [v.source_url, v.apply_url]).filter(Boolean))
+    : new Set();
   const knownUrls = new Set([
-    ...Object.values(seenForFetch).flatMap(v => [v.source_url, v.apply_url]).filter(Boolean),
+    ...Object.values(seenForFetch).filter(v => !(flag('emit-feed') && v.filtered_out && !v.closed)).flatMap(v => [v.source_url, v.apply_url]).filter(Boolean),
     // A vocabulary change invalidates every decision the log encodes, so the log is not
     // consulted on the run that discovers one. updateReadLog clears it at the end of the run;
     // this is the same condition applied at the start, so the re-read happens THIS run rather
     // than one run late.
-    ...(readLog.profile_fingerprint === vocabFingerprint ? Object.keys(readLog.urls ?? {}) : []),
+    ...(readLog.profile_fingerprint === vocabFingerprint ? Object.keys(readLog.urls ?? {}).filter(u => !lostFromFeed.has(u)) : []),
   ]);
+  if (lostFromFeed.size) console.error(`▸ shared sweep: ${lostFromFeed.size} page(s) were read but never carried into the feed; they are read again`);
   const vocabChanged = Boolean(readLog.profile_fingerprint) && readLog.profile_fingerprint !== vocabFingerprint;
   if (vocabChanged) {
     console.error('▸ the candidate\'s track vocabulary changed since the last run, so the rung-3 read log is '

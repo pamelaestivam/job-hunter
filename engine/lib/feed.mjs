@@ -103,6 +103,24 @@ export function readFeed(path) {
   return parseFeed(readFileSync(path), path);
 }
 
+/**
+ * The previous feed's rows, back in the shape the held-corpus step carries (the published feed row plus its `key` and `location`).
+ *
+ * Found 2026-12-16 (measured on the runner's own state): the shared sweep has no scored corpus of its own (its jobs.json holds 0
+ * rows), so the step that carries an unfinished employer's earlier rows forward had nothing to carry. A sitemap employer that reads
+ * a few pages a run therefore kept only THIS run's pages in the feed (Google 10 rows, Meta 43 short, Intuit, Cisco, Applied
+ * Materials), while every page it had read before sat in the read log as "known" and was never read again. The previous feed is
+ * the corpus the shared sweep must hold forward. Pure.
+ */
+export function feedRowsAsJobs(doc) {
+  const out = [];
+  for (const r of doc?.rows ?? []) {
+    if (!r?.company_id || r.ats_id === undefined) continue;
+    out.push({ ...r, key: `${r.company_id}:${r.ats_id}`, location: r.location_raw });
+  }
+  return out;
+}
+
 /** Parse a feed from its bytes (plain or gzipped JSON), refusing another feed version. */
 export function parseFeed(buf, label = 'the feed') {
   const text = buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf).toString('utf8') : buf.toString('utf8');
