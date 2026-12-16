@@ -19,6 +19,12 @@ on:
       gaps:
         description: 'Seconds between requests to one host, rotated by round (never below 8)'
         default: '8,15,30,60'
+      fixed:
+        description: 'true = the same tenants every round (tests whether a tenant answers the same each time); false = rotate'
+        default: 'false'
+      per_cluster:
+        description: 'Tenants asked per cluster per round'
+        default: '3'
 
 permissions:
   contents: write
@@ -43,8 +49,10 @@ jobs:
           INTERVAL: ${{ inputs.interval_min }}
           LABEL: ${{ inputs.label }}
           GAPS: ${{ inputs.gaps }}
+          FIXED: ${{ inputs.fixed }}
+          PER: ${{ inputs.per_cluster }}
         run: |
-          node engine/experiments/gap-probe.mjs --out "$RUNNER_TEMP/gap-probe.json" --rounds "$ROUNDS" --interval-min "$INTERVAL" --label "$LABEL" --gaps "$GAPS"
+          node engine/experiments/gap-probe.mjs --out "$RUNNER_TEMP/gap-probe.json" --rounds "$ROUNDS" --interval-min "$INTERVAL" --label "$LABEL" --gaps "$GAPS" --per-cluster "$PER" $([ "$FIXED" = "true" ] && echo --fixed)
           test -s "$RUNNER_TEMP/gap-probe.json"
           node engine/experiments/gap-analyze.mjs "$RUNNER_TEMP/gap-probe.json" | tee -a "$GITHUB_STEP_SUMMARY"
 

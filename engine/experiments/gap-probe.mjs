@@ -3,7 +3,7 @@
  * The refusal experiment (docs/41, ledger row workday-cxs-address-throttled). A public runner runs this to MEASURE, not to read:
  * which hosts answer, which refuse, and what changes the answer. It reads nothing for a client and writes only a results file.
  *
- *   node engine/experiments/gap-probe.mjs --out results.json [--rounds 6] [--interval-min 10] [--per-cluster 3] [--label night]
+ *   node engine/experiments/gap-probe.mjs --out results.json [--rounds 6] [--interval-min 10] [--per-cluster 3] [--fixed] [--label night]
  *        [--gaps 8,15,30,60] [--clusters wd1,wd5] [--registry engine/registry/companies.json] [--dry-run]
  *
  * Rules it keeps, because they are the house rules and not options: the scout's own identity (no browser identity), no challenge
@@ -90,7 +90,7 @@ export async function main() {
     // One lane per cluster, run side by side: a cluster is asked one thing at a time, `gap` apart; different clusters do not wait for each other.
     await Promise.all([...byCluster].map(async ([cl, list]) => {
       let lastAt = 0;
-      for (const t of pickTenants(list, per, round)) {
+      for (const t of pickTenants(list, per, process.argv.includes('--fixed') ? 0 : round)) {
         let robotsAllows = true;
         for (const s of surfaces(t)) {
           if (s.id !== 'robots' && !robotsAllows) continue;

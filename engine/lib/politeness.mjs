@@ -2,9 +2,10 @@
  * One politeness scheduler for every reader (docs/36 section 5.1, ledger row politeness-scheduler).
  *
  * The rule it carries: a 429 means SLOW DOWN, never read harder, never from another address, never under another identity. Workday
- * refuses by the caller's ADDRESS and by cluster (wd1, wd5, wd3 refuse; wd12, wd108, wd501, wd503 answered on 2026-12-13), so a refusal
- * on one tenant is a refusal for every tenant of that cluster, and the sweep used to find that out again on each of its 135 hosts
- * (1,477 refused requests of 2,340). Here a cluster that has refused is not asked again in this run, counted as skipped, and a
+ * refuses by the caller's ADDRESS and by cluster (wd1, wd5, wd3 refuse; wd12, wd108, wd501, wd503 answered on 2026-12-13), so, as
+ * first believed, a refusal on one tenant was a refusal for every tenant of that cluster (the sweep used to find that out again on each of its
+ * 135 hosts, 1,477 refused requests of 2,340). CORRECTED 2026-12-16 (gap-probe run 49736363603): wd3 and wd103 refuse every tenant, but on wd1 and
+ * wd5 the refusal is per TENANT host (see TENANT_STOP_REFUSALS). Here a cluster that has refused is not asked again in this run, counted as skipped, and a
  * different cluster, or a different SURFACE (the search interface versus the job pages, which answered 200 at 1.2 s a request),
  * is not stopped by it.
  *
@@ -49,9 +50,25 @@ export const MAX_REFUSALS_PACED = 6;
  * Such a lane gets twice the patience at the same slow gap; nothing here goes faster, from another address or under another identity.
  */
 export const MAX_REFUSALS_PACED_INTERMITTENT = 12;
+/**
+ * TENANT WALLS (2026-12-16, gap-probe run 49736363603): refusal is a property of the TENANT host, not of the cluster. In one 30 minute window on wd1
+ * intel, cadence, appliedmaterials, kla, marvell, guardanthealth and centific answered the search interface while broadcom and equinix were
+ * challenged; on wd5 ebay, hp, zoom and chegg answered while adobe, nvidia, cisco, hpe and paloaltonetworks were challenged; wd3 and wd103 refused
+ * every tenant. The pacing stays shared by the cluster (the request rate is unchanged); what changes is who is stopped. A tenant host that has
+ * refused this many requests in a row and has never answered is walled for the run: it is skipped without a request, and its refusals no longer
+ * slow, cool or stop the lane the other tenants of the cluster are using.
+ */
+export const TENANT_STOP_REFUSALS = 2;
 
 export function createScheduler({ now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   let deadlineAt = null;
+  const hosts = new Map();   // `${host}|${surface}` -> { family, surface, host, refused, answered, consec, stopped, skipped }: the tenant's own record
+  const hostSlot = (host, surface) => {
+    const k = `${host}|${surface}`;
+    let h = hosts.get(k);
+    if (!h) hosts.set(k, (h = { family: familyOf(host), surface, host, refused: 0, answered: 0, consec: 0, stopped: false, skipped: 0 }));
+    return h;
+  };
   const fam = new Map();   // `${family}|${surface}` -> { consec, refused, answered, skipped, stopped, until, said }
   const slot = (family, surface) => {
     const k = `${family}|${surface}`;
@@ -64,6 +81,7 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
     admit(urlOrHost, surface = 'search') {
       const host = /^https?:/.test(String(urlOrHost)) ? hostOfUrl(urlOrHost) : String(urlOrHost);
       const s = slot(familyOf(host), surface);
+      { const hs = hostSlot(host, surface); if (hs.stopped) { hs.skipped++; s.skipped++; return { ok: false, why: 'tenant_refused', family: s.family }; } }
       // A stored cooldown (an earlier run's Retry-After) grants ONE probe request: this run may be on a different address, and a
       // refusal that depends on the address must not follow the run to a clean one (docs/41). An answer clears it, a refusal keeps it.
       if (s.until > now() && s.probe && !s.probing) { s.probing = true; return { ok: true, family: s.family, probe: true }; }
@@ -75,6 +93,7 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
     peek(urlOrHost, surface = 'search') {
       const host = /^https?:/.test(String(urlOrHost)) ? hostOfUrl(urlOrHost) : String(urlOrHost);
       const s = slot(familyOf(host), surface);
+      if (hostSlot(host, surface).stopped) return { ok: false, why: 'tenant_refused' };
       if (s.stopped) return { ok: false, why: 'run_stop' };
       if (deadlineAt == null && s.until > now()) return { ok: false, why: 'cooldown' };
       return { ok: true };
@@ -91,6 +110,7 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
     async pace(urlOrHost, surface = 'search') {
       const host = /^https?:/.test(String(urlOrHost)) ? hostOfUrl(urlOrHost) : String(urlOrHost);
       const s = slot(familyOf(host), surface);
+      { const hs = hostSlot(host, surface); if (hs.stopped) { hs.skipped++; s.skipped++; return { ok: false, why: 'tenant_refused', family: s.family }; } }
       if (deadlineAt == null) return this.admit(urlOrHost, surface);
       if (s.until > now() && s.probe && !s.probing) { s.probing = true; return { ok: true, family: s.family, probe: true }; }
       if (s.stopped) { s.skipped++; return { ok: false, why: 'run_stop', family: s.family }; }
@@ -122,7 +142,14 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
       }
       // A Cloudflare managed challenge (cf-mitigated: challenge) is a refusal whatever its status code: Workday's wd5, wd1, wd3, wd103 and
       // Uber's job pages answer it on the very first request (docs/41, probe series 2026-12-14). It is counted and cooled like a 429.
-      if (status === 429 || (status === 403 && /challenge/i.test(evidence?.headers?.['cf-mitigated'] ?? ''))) {
+      const hs = hostSlot(host, surface);
+      const isRefusal = status === 429 || (status === 403 && /challenge/i.test(evidence?.headers?.['cf-mitigated'] ?? ''));
+      if (isRefusal) { hs.refused++; hs.consec++; }
+      else if (status >= 200 && status < 400) { hs.answered++; hs.consec = 0; }
+      if (isRefusal && deadlineAt != null && hs.answered === 0 && hs.consec >= TENANT_STOP_REFUSALS) {
+        // This tenant is walled, not the lane: counted, the tenant stops, and the lane is left as the other tenants found it.
+        hs.stopped = true; s.refused++;
+      } else if (isRefusal) {
         s.refused++; s.consec++;
         if (retryAfterSec != null && retryAfterSec > RETRY_AFTER_STOP_SEC) {
           s.until = now() + Math.min(retryAfterSec, COOLDOWN_CAP_SEC) * 1000; s.said = retryAfterSec; s.persist = true; s.stopped = true;
@@ -140,6 +167,12 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
     counters() {
       const out = {};
       for (const s of fam.values()) out[`${s.family}|${s.surface}`] = { refused: s.refused, answered: s.answered, skipped_for_cooldown: s.skipped, stopped: s.stopped, gap_ms: s.gap, waited_ms: s.waited_ms, first_refusal_after: s.first_refusal_after, first_refusal_ms: s.first_refusal_ms, samples: s.samples, probe_answered: s.probe_answered, probe_refused: s.probe_refused };
+      for (const h of hosts.values()) {
+        const o = out[`${h.family}|${h.surface}`]; if (!o) continue;
+        o.tenants_seen = (o.tenants_seen ?? 0) + 1;
+        if (h.stopped) { o.tenants_walled = (o.tenants_walled ?? 0) + 1; (o.walled_hosts ??= []).length < 40 && o.walled_hosts.push(h.host); }
+        if (h.answered > 0) o.tenants_answered = (o.tenants_answered ?? 0) + 1;
+      }
       return out;
     },
     /** Cooldowns that came from a real Retry-After, for the next run. A bare stop is not in here. */
