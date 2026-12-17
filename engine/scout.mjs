@@ -47,6 +47,7 @@ import {
 } from './lib/store.mjs';
 import { annotate as annotateCampaign, partition as partitionCampaign } from './lib/campaign.mjs';
 import { countRedundant, MIN_BODY } from './lib/openings.mjs';
+import { makeOpt } from './lib/cli-opt.mjs';
 import { computeCompleteness, degradedLayers } from './lib/completeness.mjs';
 import { replacementFor, sameRequisitionReplacement } from './lib/supersede.mjs';
 import { isQuietIncremental } from './lib/run-state.mjs';
@@ -71,7 +72,7 @@ export { STALE_CARRIED_DAYS, PUBLISHED_BASIS };
 const HERE = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const flag = n => argv.includes(`--${n}`);
-const opt = (n, d) => (argv.find(a => a.startsWith(`--${n}=`)) || `=${d}`).split('=').slice(1).join('=');
+const opt = makeOpt(argv);
 
 const DRY = flag('dry-run');
 const HEALTH_ONLY = flag('health-only');

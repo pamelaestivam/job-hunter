@@ -337,6 +337,11 @@
       "sha256": "3be99ad45c854d720de4da19d94bc1a286d6ccc5d9bb0d134e6b25cdb4d302a2"
     },
     {
+      "path": "engine/lib/cli-opt.mjs",
+      "kind": "file",
+      "sha256": "af78066b70d26da78cf74592497e67047a2d3faa12dc1cbd90808db5b2e5041e"
+    },
+    {
       "path": "engine/lib/outage.mjs",
       "kind": "file",
       "sha256": "498cfb71295597f78ad5b209ada6a7e30fcbdf6f56b4449a758a6774d68d7a83"
@@ -549,7 +554,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "23d985056086cbd3555db0a5bae2f7df4df79aa55154fb9fbf22d97e2a8583aa"
+      "sha256": "4d2564b5fe6e23aca81ee47cc6cd22b3f33810676004a8cf6c1ba6b1284a3eb0"
     },
     {
       "path": "engine/shortlist.mjs",
