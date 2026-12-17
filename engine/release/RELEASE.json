@@ -184,12 +184,12 @@
     {
       "path": "engine/lib/feed.mjs",
       "kind": "file",
-      "sha256": "a1e43897c04a23ab563133abf65e45bc3a1d5c63cc8c1dcd52f9df738e2dc36c"
+      "sha256": "560dc241e774ba561e55304877dcc5c6de7affccdbeaff0accf774db62a74106"
     },
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "b6fb072a5efca16a28746d14f0894d7804cfa6a865cc74a4da4adf2dd35c4b85"
+      "sha256": "69caeae41339ccd64668a12f86127078191a213e238948d3fb39b3fc65a25fee"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -340,6 +340,11 @@
       "path": "engine/lib/cli-opt.mjs",
       "kind": "file",
       "sha256": "af78066b70d26da78cf74592497e67047a2d3faa12dc1cbd90808db5b2e5041e"
+    },
+    {
+      "path": "engine/lib/second-board.mjs",
+      "kind": "file",
+      "sha256": "7ffa72885f5c4b951c882650133b63bb97e2c6e3b6e28c54078f9b228f9aa262"
     },
     {
       "path": "engine/lib/outage.mjs",
@@ -554,7 +559,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "4d2564b5fe6e23aca81ee47cc6cd22b3f33810676004a8cf6c1ba6b1284a3eb0"
+      "sha256": "b64c7fbfc4d3fb4976c6fa958a8c41820026e1d28fe14880daa1cb8ce90b3671"
     },
     {
       "path": "engine/shortlist.mjs",
@@ -694,7 +699,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "33fb52a58088a772836e233a4a029b9b9ca0a9a84c959944b563d0324992d8a1"
+      "sha256": "46a86af98d4ca32c7099cec9438fc7dde46c73e684ff6ae84c57e58505d6541b"
     },
     {
       "path": "engine/registry/extended-companies.json",

@@ -2281,13 +2281,22 @@ function enrichFailure(adapter, r) {
 }
 
 /**
+ * Which adapter owns a row's detail route. A row read through the employer's second board (lib/second-board.mjs) was read by the markup
+ * reader, so its detail route is that reader's, not the primary hiring system's: asking the refused system for a page the second board
+ * already delivered whole would spend a refusal on nothing.
+ */
+export function adapterIdFor(company, j) {
+  return j?.second_board ? (company?.second_board?.kind ?? 'jsonld') : company?.ats;
+}
+
+/**
  * Whether enrichJob would READ a detail page for this row, by the same guards it applies (one definition: enrichJob calls this).
  * False in feed mode, for an adapter with no detail route, and for an adapter whose list already carries the whole description.
  * The held-row fill (sweep-stages.mjs fillHeldBodies) asks this first, so a row nothing would fetch is never marked a failed fetch.
  */
 export function enrichWouldFetch(company, j) {
   if (feedMode()) return false;
-  const adapter = ADAPTERS[company?.ats];
+  const adapter = ADAPTERS[adapterIdFor(company, j)];
   if (!adapter?.enrich) return false;
   if (adapter.completeDescriptions && j.geo?.verdict !== 'ambiguous') return false;
   return true;
@@ -2297,7 +2306,7 @@ export function enrichWouldFetch(company, j) {
 export async function enrichJob(company, j) {
   // The shared feed already holds the description the shared sweep read; a client's search never fetches it again.
   if (!enrichWouldFetch(company, j)) return j;
-  const adapter = ADAPTERS[company.ats];
+  const adapter = ADAPTERS[adapterIdFor(company, j)];
   // Adapters whose list() already returns the full description have nothing to enrich, and
   // their `enrich` is a no-op returning null. That null was being read as "the detail fetch
   // failed", so any posting from Greenhouse, Lever, Ashby, Eightfold or jsonld with a

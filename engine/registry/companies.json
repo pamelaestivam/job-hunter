@@ -33,7 +33,21 @@
         ],
         "granularity": "city"
       },
-      "max_offset_scoped": 900
+      "max_offset_scoped": 900,
+      "second_board": {
+        "kind": "jsonld",
+        "descriptor": {
+          "origin": "https://careers.adobe.com",
+          "sitemaps": [
+            "https://careers.adobe.com/us/en/sitemap.xml"
+          ],
+          "url_pattern": "/us/en/job/",
+          "slug_prefilter": true,
+          "max_pages_per_run": 600,
+          "max_sitemaps": 12,
+          "location_filter": "client_side"
+        }
+      }
     },
     {
       "id": "nvidia",
@@ -73,6 +87,20 @@
           "1cf8ea09530d1001f4c77fd260d60000"
         ],
         "granularity": "city"
+      },
+      "second_board": {
+        "kind": "jsonld",
+        "descriptor": {
+          "origin": "https://careers.cisco.com",
+          "sitemaps": [
+            "https://careers.cisco.com/global/en/sitemap_index.xml"
+          ],
+          "url_pattern": "/global/en/job/",
+          "slug_prefilter": true,
+          "max_pages_per_run": 600,
+          "max_sitemaps": 12,
+          "location_filter": "client_side"
+        }
       }
     },
     {
@@ -91,6 +119,20 @@
           "faedd7c80dd5102a3a2841b618e60041"
         ],
         "granularity": "city"
+      },
+      "second_board": {
+        "kind": "jsonld",
+        "descriptor": {
+          "origin": "https://jobs.ebayinc.com",
+          "sitemaps": [
+            "https://jobs.ebayinc.com/us/en/sitemap.xml"
+          ],
+          "url_pattern": "/us/en/job/",
+          "slug_prefilter": true,
+          "max_pages_per_run": 600,
+          "max_sitemaps": 12,
+          "location_filter": "client_side"
+        }
       }
     },
     {
@@ -248,7 +290,21 @@
       },
       "max_offset": 1040,
       "max_offset_scoped": 400,
-      "max_ms": 300000
+      "max_ms": 300000,
+      "second_board": {
+        "kind": "jsonld",
+        "descriptor": {
+          "origin": "https://careers.hpe.com",
+          "sitemaps": [
+            "https://careers.hpe.com/us/en/sitemap_index.xml"
+          ],
+          "url_pattern": "/us/en/job/",
+          "slug_prefilter": true,
+          "max_pages_per_run": 600,
+          "max_sitemaps": 12,
+          "location_filter": "client_side"
+        }
+      }
     },
     {
       "id": "broadcom",
@@ -2199,6 +2255,20 @@
           "ec3d210e4240442e99a28fa70419aec5"
         ],
         "granularity": "region"
+      },
+      "second_board": {
+        "kind": "jsonld",
+        "descriptor": {
+          "origin": "https://www.jobs.abbott",
+          "sitemaps": [
+            "https://www.jobs.abbott/us/en/sitemap_index.xml"
+          ],
+          "url_pattern": "/us/en/job/",
+          "slug_prefilter": true,
+          "max_pages_per_run": 600,
+          "max_sitemaps": 12,
+          "location_filter": "client_side"
+        }
       }
     },
     {
@@ -5125,6 +5195,20 @@
           "2c468e2642bb1000b9d75c3a9f960000"
         ],
         "granularity": "city"
+      },
+      "second_board": {
+        "kind": "jsonld",
+        "descriptor": {
+          "origin": "https://careers.acrisure.com",
+          "sitemaps": [
+            "https://careers.acrisure.com/us/en/sitemap.xml"
+          ],
+          "url_pattern": "/us/en/job/",
+          "slug_prefilter": true,
+          "max_pages_per_run": 600,
+          "max_sitemaps": 12,
+          "location_filter": "client_side"
+        }
       }
     },
     {
