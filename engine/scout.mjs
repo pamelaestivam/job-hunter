@@ -48,6 +48,7 @@ import {
 import { annotate as annotateCampaign, partition as partitionCampaign } from './lib/campaign.mjs';
 import { countRedundant, MIN_BODY } from './lib/openings.mjs';
 import { makeOpt } from './lib/cli-opt.mjs';
+import { readSecondBoard, needsSecondBoard } from './lib/second-board.mjs';
 import { computeCompleteness, degradedLayers } from './lib/completeness.mjs';
 import { replacementFor, sameRequisitionReplacement } from './lib/supersede.mjs';
 import { isQuietIncremental } from './lib/run-state.mjs';
@@ -1943,6 +1944,35 @@ async function main() {
     politeness.setDeadline(null);
   }
   /**
+   * THE SECOND BOARD (lib/second-board.mjs, 2026-12-17). An employer whose primary read FAILED and whose registry row names its own careers
+   * site is read once more through that site, here and not inside a Workday lane: the lane is one request series per cluster and a board of
+   * hundreds of pages would hold every other tenant of that cluster. Counted in `health.second_board` (tried, recovered, postings, failed)
+   * so a recovery is a number; an employer without a `second_board` is never touched.
+   */
+  let secondBoard = null;
+  {
+    const idxs = results.map((r, i) => (needsSecondBoard(fetchOrder[i], r) ? i : -1)).filter(i => i >= 0);
+    if (idxs.length && !FIXTURES) {
+      console.error(`▸ second board: ${idxs.length} employer(s) failed their primary read and name their own careers site`);
+      const outcome = await pool(idxs, Math.min(3, CONCURRENCY), async i => {
+        const c = fetchOrder[i];
+        if (Date.now() - fetchStarted > RUN_BUDGET_MS) return { i, r: { ...results[i], second_board_error: 'run budget spent before the second board was read' } };
+        const recrawl = RECRAWL.has(c.id);
+        const r = await readSecondBoard({ c, primary: results[i], listJobs, log: m => console.error(m),
+          opts: { ...fetchOpts, knownUrls: recrawl ? new Set() : (fetchOpts.knownUrls ?? knownUrls) } });
+        return { i, r };
+      });
+      for (const { i, r } of outcome) results[i] = r;
+      const got = outcome.filter(o => o.r.ok);
+      secondBoard = {
+        tried: outcome.length, recovered: got.length, failed: outcome.length - got.length,
+        postings: got.reduce((n, o) => n + (o.r.jobs?.length ?? 0), 0),
+        by_company: outcome.map(o => ({ company: fetchOrder[o.i].id, ok: Boolean(o.r.ok), postings: o.r.jobs?.length ?? 0, error: o.r.ok ? null : (o.r.second_board_error ?? o.r.error ?? null) })),
+      };
+      console.error(`▸ second board: ${secondBoard.recovered} of ${secondBoard.tried} recovered, ${secondBoard.postings} postings`);
+    }
+  }
+  /**
    * SECOND PASS for an outage at one host (plan 93 phase 8). The 2026-11-14 pulse lost 87 Workday employers to one HTTP 521 at Workday's
    * edge: each had already retried three times in a few seconds, and nothing was seen for them until the next run. When several employers
    * fail with the same 5xx, the host is down, not the employers: wait, then ask each of them ONCE more. One extra attempt per employer, a
@@ -2018,6 +2048,7 @@ async function main() {
      */
     companies_terminal: registry.companies.filter(c => c.terminal).length,
     ...(secondPass ? { second_pass: secondPass } : {}),
+    ...(secondBoard ? { second_board: secondBoard } : {}),
     // ONE outage at a host is one line here, not N employer failures (plan 94 action 1). Judged after the second pass, so it names
     // only what is STILL failing. Held rows are the protection: a failed employer expires nothing (okCompanies) and keeps its rows.
     ...(() => { const o = classifyOutages(results); return o.detected ? { outage: o } : {}; })(),

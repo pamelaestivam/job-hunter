@@ -35,7 +35,7 @@ export const FEED_REGIONS = Object.freeze(['bay-area', 'remote', 'extended']);
  */
 const KEEP = ['id', 'name', 'ats', 'host', 'tenant', 'site', 'sites', 'token', 'domain', 'careers_url', 'descriptor', 'search_template',
   'location_facets', 'locations', 'radius_miles', 'max_offset', 'max_offset_scoped', 'max_pages', 'max_ms', 'page_pause_ms',
-  'merged_into', 'terminal'];
+  'merged_into', 'terminal', 'second_board'];
 const FACET_KEEP = ['param', 'values', 'granularity'];
 const DESCRIPTOR_DROP = /^(note|hypothesis|confidence|keyword_history|probe_sample|\$.*|.*_note|.*_comment|.*_why)$/;
 
@@ -49,6 +49,8 @@ export function publicRow(c) {
   for (const k of KEEP) if (c[k] !== undefined) out[k] = c[k];
   if (out.location_facets) out.location_facets = Object.fromEntries(FACET_KEEP.filter(k => c.location_facets[k] !== undefined).map(k => [k, c.location_facets[k]]));
   if (out.descriptor) out.descriptor = strip(c.descriptor);
+  // The employer's own careers site as a second way to read it (lib/second-board.mjs): how to read it is operational, the evidence prose is not.
+  if (out.second_board) out.second_board = { kind: c.second_board.kind, descriptor: strip(c.second_board.descriptor) };
   return out;
 }
 
