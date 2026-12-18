@@ -188,7 +188,7 @@ jobs:
     needs: [prepare, shard]
     if: ${{ always() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 240   # merge: 8 min for no rows, 43 min for 187k rows, over 90 (cancelled) for 7 systems at once on 2026-12-18; the lap lines below say which stage grows
     steps:
       - name: Decide where this run reads and writes
         shell: bash
@@ -232,18 +232,26 @@ jobs:
           gh release download market-lake --repo "$DATA_SLUG" --pattern "counters-${GITHUB_RUN_ID}-*.json" --dir /tmp/ctr --clobber || true
           for f in parts/*.sqlite.gz; do if [ -e "$f" ]; then gunzip -f "$f"; fi; done
           for f in /tmp/ctr/counters-*.json; do if [ -e "$f" ]; then mv "$f" "${f%.json}.counters.json"; fi; done
+          T0=$(date +%s); lap() { echo "lap $1 $(( $(date +%s) - T0 ))s"; T0=$(date +%s); }
+          lap downloaded_and_unpacked
           parts=$(ls parts/part-*.sqlite 2>/dev/null | paste -sd, - || true)
           if [ -n "$parts" ]; then
             node engine/market-harvest.mjs merge --lake .market/lake.sqlite --parts "$parts" --run "h-${GITHUB_RUN_ID}" | tee /tmp/merge.json
           else
             echo '{}' > /tmp/merge.json
           fi
+          lap merged
           node engine/market-harvest.mjs settle --lake .market/lake.sqlite | tee /tmp/settle.json
+          lap settled
           node engine/market.mjs build --keep | tee /tmp/enrich.log > /dev/null
+          lap enriched
           node engine/market-harvest.mjs check --lake .market/lake.sqlite
+          lap checked
           gzip -k -f .market/lake.sqlite
           cp .market/lake.sqlite.gz "lake-merged-${GITHUB_RUN_ID}.sqlite.gz"
+          lap gzipped
           gh release upload market-lake "lake-merged-${GITHUB_RUN_ID}.sqlite.gz" --repo "$DATA_SLUG" --clobber
+          lap uploaded
           gh api "repos/${DATA_SLUG}/releases/tags/market-lake" --jq '.assets' > /tmp/assets.json || echo '[]' > /tmp/assets.json
           node engine/market-harvest.mjs prune --assets /tmp/assets.json --keep 2 --run "${GITHUB_RUN_ID}" > /tmp/prune.json || echo '[]' > /tmp/prune.json
           for id in $(node -e 'for (const a of JSON.parse(require("fs").readFileSync("/tmp/prune.json","utf8"))) console.log(a.id)'); do gh api -X DELETE "repos/${DATA_SLUG}/releases/assets/${id}" || true; done
