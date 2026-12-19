@@ -41,6 +41,7 @@ import { buildKpis } from './lib/kpi.mjs';
 import { loadAudits } from './lib/audit-sample.mjs';
 import { deliveryStatus } from './resume-delivery-status.mjs';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
+import { loadDataOr } from './lib/loaders.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { APPLICATIONS_DIR_REL } from './lib/paths.mjs';
 
@@ -292,8 +293,7 @@ export async function main(argv = process.argv.slice(2)) {
         const healthData = resolvedHealthBody ? JSON.parse(resolvedHealthBody) : {};
         const pipelineData = await readFile(join(REPO, 'data', 'pipeline.json'), 'utf8')
           .then(JSON.parse).catch(() => ({}));
-        const debtData = await readFile(join(REPO, 'data', 'coverage-debt.json'), 'utf8')
-          .then(JSON.parse).catch(() => null);
+        const debtData = await loadDataOr('coverageDebt', null, join(REPO, 'data'));
         let kitDirs = [];
         try { kitDirs = (await readdir(join(REPO, APPLICATIONS_DIR_REL), { withFileTypes: true })).filter(d => d.isDirectory()).map(d => d.name); } catch { /* none */ }
         const deliveryRows = await deliveryStatus(join(REPO, APPLICATIONS_DIR_REL));

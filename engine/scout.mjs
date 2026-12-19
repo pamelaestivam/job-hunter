@@ -1868,6 +1868,7 @@ async function main() {
   }
   let budgetSpent = false;
   let secondPass = null;
+  let workdayRetry = null;
 
   const readEmployer = async c => {
     if (Date.now() - fetchStarted > RUN_BUDGET_MS) {
@@ -1941,6 +1942,23 @@ async function main() {
     rest.forEach((c, i) => { out[byIdx.get(c.id)] = restRes[i]; });
     [...lanes.values()].forEach((list, li) => list.forEach((c, i) => { out[byIdx.get(c.id)] = laneRes[li][i]; }));
     results = out;
+    /* SECOND TRY for walled Workday tenants (ledger workday-cxs-address-throttled, docs/43): in the shared feed run only, a tenant that was walled
+       (two refusals, never an answer) gets ONE more read after every lane has finished its first pass, spaced by the cluster gap (8 s floor) and
+       bounded by its own deadline. Counted in health.workday_retry (tried, recovered), so whether a later attempt in the same run helps is a number. */
+    const retryMs = flag('emit-feed') ? Number(opt('workday-retry-ms', '300000')) : 0;
+    if (retryMs > 0) {
+      politeness.setDeadline(Date.now() + retryMs);
+      const again = [...lanes.values()].map(list => list.filter(c => { const r = out[byIdx.get(c.id)]; return r && !r.ok && politeness.unwallTenant(c.host, 'search'); }));
+      const tried = again.flat();
+      if (tried.length) {
+        const second = await Promise.all(again.map(async list => { const o = []; for (const c of list) o.push(await readEmployer(c)); return o; }));
+        let recovered = 0;
+        again.forEach((list, li) => list.forEach((c, i) => { const r2 = second[li][i]; if (r2?.ok) { recovered++; out[byIdx.get(c.id)] = r2; } }));
+        results = out;
+        workdayRetry = { tried: tried.length, recovered, ms: retryMs, tenants: tried.slice(0, 40).map(c => c.id) };
+        console.error(`▸ workday second try: ${recovered} of ${tried.length} walled tenants answered`);
+      }
+    }
     politeness.setDeadline(null);
   }
   /**
@@ -2049,6 +2067,7 @@ async function main() {
     companies_terminal: registry.companies.filter(c => c.terminal).length,
     ...(secondPass ? { second_pass: secondPass } : {}),
     ...(secondBoard ? { second_board: secondBoard } : {}),
+    ...(workdayRetry ? { workday_retry: workdayRetry } : {}),
     // ONE outage at a host is one line here, not N employer failures (plan 94 action 1). Judged after the second pass, so it names
     // only what is STILL failing. Held rows are the protection: a failed employer expires nothing (okCompanies) and keeps its rows.
     ...(() => { const o = classifyOutages(results); return o.detected ? { outage: o } : {}; })(),

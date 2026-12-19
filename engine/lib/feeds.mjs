@@ -976,8 +976,22 @@ const workday = {
     const cooled = !scheduler.peek(c.host, 'search').ok;
     if (c.sitemap_route === false || opts.noSitemapRoute || !(refused || cooled || c.sitemap_route === true)) return r;
     const s = await workday._listViaSitemap(c, opts);
-    if (!s.ok) return r.ok ? { ...r, sitemap_route: s.counters ?? null } : { ...r, sitemap_route: s.counters ?? null, sitemap_error: s.error };
-    if (!r.ok) return { ...s, search_error: r.error, search_status: r.status ?? null, ...(r.term_accounting ? { term_accounting: r.term_accounting } : {}) };
+    if (!s.ok) {
+      if (r.ok) return { ...r, sitemap_route: s.counters ?? null };
+      // Search and sitemap both refused. A posting PAGE is its own surface (a different lane in the scheduler), so the rows already stored for this
+      // employer are confirmed by their own pages: a page that answers with its markup turns a held row into a read one (2026-12-19: 81 of 196
+      // rows the feed lacked were verified live by their page the same day). Nothing is closed here; a refusal says nothing about the job.
+      const h = await workday._confirmHeld(c, opts);
+      const base = { ...r, sitemap_route: { ...(s.counters ?? {}), ...h.counters }, sitemap_error: s.error };
+      return h.jobs.length ? { ...base, ok: true, jobs: h.jobs, incremental: true, truncated: true, truncated_reason: 'search and sitemap refused (rate limited); held rows confirmed by their own pages', read_route: 'held_page_confirm', board_complete: false, search_error: r.error, search_status: r.status ?? null } : base;
+    }
+    if (!r.ok) {
+      // The search read failed, so its terms were never queried: the sitemap rows are a partial read and say so (found 2026-12-19, gate 4: a10networks and
+      // uniphore reported 39 unreached terms with truncated false). Truncated never closes anything; a clean flag could.
+      const lost = Number(r.term_accounting?.unreached ?? 0) > 0 || !r.term_accounting;
+      return { ...s, search_error: r.error, search_status: r.status ?? null, ...(r.term_accounting ? { term_accounting: r.term_accounting } : {}),
+        ...(lost && !s.truncated ? { truncated: true, truncated_reason: `search read failed (${String(r.error ?? 'no answer').slice(0, 80)}); the sitemap route read what it could` } : {}) };
+    }
     const have = new Set(r.jobs.map(j => workdayPathKey(j.apply_url) ?? j.ats_id));
     const extra = s.jobs.filter(j => !have.has(workdayPathKey(j.apply_url) ?? j.ats_id));
     return { ...r, jobs: [...r.jobs, ...extra], read_route: 'search+sitemap', sitemap_route: s.counters, sitemap_added: extra.length };
@@ -1045,6 +1059,49 @@ const workday = {
     }
     return { ok: true, jobs, incremental: true, truncated: counters.over_budget > 0, truncated_reason: counters.over_budget ? `${counters.over_budget} job page(s) past this run's page budget of ${budget}, read next run` : undefined,
       board_urls: entries.map(e => `https://${c.host}/${c.site}${e.path}`), board_complete: false, sitemap_complete: complete, sitemap_expected: expected, read_route: 'sitemap_page', counters, sitemap_route: counters };
+  },
+
+  /**
+   * Confirm the rows already stored for this employer by fetching each posting page (robots-gated, paced as the 'page' surface of its cluster):
+   * oldest confirmation first, within the page budget and the shared page clock, stopping at the first refusal. Never lists, never closes.
+   * A page with posting markup returns the row with its stored key; a page without markup is counted (`no_markup`) and left held.
+   */
+  async _confirmHeld(c, opts = {}) {
+    const fetchText = opts.fetchText ?? politeText;
+    const counters = { held_asked: 0, held_confirmed: 0, held_no_markup: 0, held_failed: 0, held_refused: 0, held_skipped: 0 };
+    const stored = opts.workdayStored instanceof Map ? opts.workdayStored : new Map();
+    const mine = [...stored.entries()].filter(([k]) => k.startsWith(`${c.id}|`)).map(([k, v]) => ({ path: k.slice(c.id.length + 1), st: v }));
+    mine.sort((a, b) => String(a.st.last_confirmed ?? '').localeCompare(String(b.st.last_confirmed ?? '')));
+    const budget = opts.workdayLane && !scheduler.healthy(c.host, 'page') ? Math.min(opts.workdayLane.pages, opts.workdayPageBudget ?? 150) : (opts.workdayPageBudget ?? 150);
+    const jobs = [];
+    let afterClock = 0;
+    for (const { path, st } of mine) {
+      if (counters.held_asked >= budget) break;
+      if (opts.workdayPageClock?.expired()) { if (afterClock >= MIN_PAGES_AFTER_CLOCK) break; afterClock++; }
+      opts.workdayPageClock?.start();
+      counters.held_asked++;
+      const url = `https://${c.host}/${c.site}${path}`;
+      const r = await fetchText(url, { accept: 'text/html' });
+      if (r.skipped) { counters.held_skipped++; break; }
+      if (r.robots === 'disallowed') break;
+      if (r.status === 429) { counters.held_refused++; break; }
+      if (r.status !== 200 || !r.text) { counters.held_failed++; continue; }
+      const jp = extractJsonLdJobs(r.text)[0];
+      if (!jp || !jp.title) { counters.held_no_markup++; continue; }
+      counters.held_confirmed++;
+      const j = job(c, {
+        ats_id: st.ats_id ?? path,
+        title: jp.title,
+        location_raw: jp.locations?.length ? jp.locations : [slugText(path.split('/').pop() ?? '')],
+        ...(jp.datePosted ? { posted_at: Number.isNaN(Date.parse(jp.datePosted)) ? null : new Date(jp.datePosted).toISOString(), posted_at_precision: Number.isNaN(Date.parse(jp.datePosted)) ? null : 'exact' } : { posted_at: null, posted_at_precision: null }),
+        apply_url: url,
+        description: jobPostingBody(jp) || jp.description || '',
+      });
+      j.source_url = url;
+      j.read_route = 'held_page_confirm';
+      jobs.push(j);
+    }
+    return { jobs, counters };
   },
 
   async _enrichFromPage(c, j, fetchText = politeText) {
