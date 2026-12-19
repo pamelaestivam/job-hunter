@@ -1,0 +1,67 @@
+name: vendor-canary
+
+# The vendor canary (owners, 2026-12-19, "Yes"; docs/45-dark-boards.md). Every six hours it asks each hiring system two plain questions with
+# one request each, eight seconds apart, robots-gated: what does the vendor's own public status page say, and does one data request answer.
+# It records one line per system on the branch `canary-series` of THIS public repository (no private data, nothing about any employer), and
+# when a system that was down in the previous line now answers, it starts ONE harvest of that system so its longest-dark boards are read
+# again. It holds no secret and costs no private minutes. It never reads a board and decides nothing about any board.
+
+on:
+  schedule:
+    - cron: '37 1,7,13,19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: vendor-canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Fetch the series so far
+        run: |
+          set -eu
+          git fetch origin canary-series 2>/dev/null && git show FETCH_HEAD:series.ndjson > "$RUNNER_TEMP/series.ndjson" || : > "$RUNNER_TEMP/series.ndjson"
+          wc -l "$RUNNER_TEMP/series.ndjson"
+
+      - name: Probe each hiring system once
+        run: |
+          set -eu
+          cp "$RUNNER_TEMP/series.ndjson" "$RUNNER_TEMP/series.ndjson.prev"
+          node engine/vendor-canary.mjs --out "$RUNNER_TEMP/series.ndjson" --prev "$RUNNER_TEMP/series.ndjson.prev" | tee "$RUNNER_TEMP/canary.txt" || true
+        env:
+          NODE_NO_WARNINGS: '1'
+
+      - name: Record the series on its own branch
+        run: |
+          set -eu
+          tail -n 2000 "$RUNNER_TEMP/series.ndjson" > "$RUNNER_TEMP/series.keep"
+          git config user.name "vendor-canary"; git config user.email "vendor-canary@users.noreply.github.com"
+          if git fetch origin canary-series 2>/dev/null; then git checkout -q -B canary-series FETCH_HEAD; else git checkout -q --orphan canary-series; git rm -rf -q . 2>/dev/null || true; fi
+          cp "$RUNNER_TEMP/series.keep" series.ndjson
+          git add series.ndjson
+          git commit -q -m "vendor canary $(date -u +%FT%TZ) [skip ci]" || echo "nothing new"
+          git push -q origin canary-series
+
+      - name: Start one harvest for each system that came back
+        run: |
+          set -eu
+          for v in $(grep '^RESUME ' "$RUNNER_TEMP/canary.txt" | awk '{print $2}'); do
+            echo "vendor-canary: $v answers again after being down; dispatching one harvest"
+            gh api -X POST "repos/$REPO/actions/workflows/harvest.yml/dispatches" -f ref=main -f "inputs[systems]=$v"
+          done

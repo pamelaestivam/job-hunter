@@ -985,7 +985,13 @@ const workday = {
       const base = { ...r, sitemap_route: { ...(s.counters ?? {}), ...h.counters }, sitemap_error: s.error };
       return h.jobs.length ? { ...base, ok: true, jobs: h.jobs, incremental: true, truncated: true, truncated_reason: 'search and sitemap refused (rate limited); held rows confirmed by their own pages', read_route: 'held_page_confirm', board_complete: false, search_error: r.error, search_status: r.status ?? null } : base;
     }
-    if (!r.ok) return { ...s, search_error: r.error, search_status: r.status ?? null, ...(r.term_accounting ? { term_accounting: r.term_accounting } : {}) };
+    if (!r.ok) {
+      // The search read failed, so its terms were never queried: the sitemap rows are a partial read and say so (found 2026-12-19, gate 4: a10networks and
+      // uniphore reported 39 unreached terms with truncated false). Truncated never closes anything; a clean flag could.
+      const lost = Number(r.term_accounting?.unreached ?? 0) > 0 || !r.term_accounting;
+      return { ...s, search_error: r.error, search_status: r.status ?? null, ...(r.term_accounting ? { term_accounting: r.term_accounting } : {}),
+        ...(lost && !s.truncated ? { truncated: true, truncated_reason: `search read failed (${String(r.error ?? 'no answer').slice(0, 80)}); the sitemap route read what it could` } : {}) };
+    }
     const have = new Set(r.jobs.map(j => workdayPathKey(j.apply_url) ?? j.ats_id));
     const extra = s.jobs.filter(j => !have.has(workdayPathKey(j.apply_url) ?? j.ats_id));
     return { ...r, jobs: [...r.jobs, ...extra], read_route: 'search+sitemap', sitemap_route: s.counters, sitemap_added: extra.length };

@@ -42,19 +42,14 @@
       "sha256": "ddc02db4d422c39f9fd903e58082875e88a9559189e33f0f45fff217877f128b"
     },
     {
-      "path": "engine/lib/debt-store.mjs",
+      "path": "engine/experiments/field-audit.mjs",
       "kind": "file",
-      "sha256": "954c09f26be31ba2970a29a1b64c031fc8ff7300832503eb68c2ab070775455c"
+      "sha256": "1d44582bb7c93a13eebe6c3d65a1fa987d5b4eb27e481cb5e11d07e1f383f9b9"
     },
     {
       "path": "engine/experiments/gap-analyze.mjs",
       "kind": "file",
       "sha256": "fff5d5fbfe70b341248940ff36f84834bfbf8d25e55f92fe83f769b3ec6fb711"
-    },
-    {
-      "path": "engine/experiments/field-audit.mjs",
-      "kind": "file",
-      "sha256": "1d44582bb7c93a13eebe6c3d65a1fa987d5b4eb27e481cb5e11d07e1f383f9b9"
     },
     {
       "path": "engine/experiments/gap-probe.mjs",
@@ -70,11 +65,6 @@
       "path": "engine/feed-pull.mjs",
       "kind": "file",
       "sha256": "0d05df8e817c2f844c2f7b867fbc9d48bebddd19a65b74c31ac9917c070cd876"
-    },
-    {
-      "path": "engine/pull.mjs",
-      "kind": "file",
-      "sha256": "7e3ff4370ca972505c5b6ec6e0243d8fa0c8a9b437ec4aa9ddc7a069eea120c2"
     },
     {
       "path": "engine/ingest.mjs",
@@ -102,9 +92,9 @@
       "sha256": "6413b6b7196070082dbaa4d25ce740144e722c56f1341be10ba6d80ee69e985c"
     },
     {
-      "path": "engine/lib/completeness.mjs",
+      "path": "engine/lib/ats-fingerprint.mjs",
       "kind": "file",
-      "sha256": "7e872094f5643236885b533fe5374ca2154550dd299717e06793bd5f1656909a"
+      "sha256": "3c32454c9b6ae4b5179fdc6443a60fc44f16c1d844ead15df7e6ee87629d4ec1"
     },
     {
       "path": "engine/lib/audit-sample.mjs",
@@ -115,6 +105,11 @@
       "path": "engine/lib/bamboohr-feed.mjs",
       "kind": "file",
       "sha256": "9bbc16ce904d564ee0232619399f159f8ba9948c2eb33ee12d42cde1d2a8dca3"
+    },
+    {
+      "path": "engine/lib/board-darkness.mjs",
+      "kind": "file",
+      "sha256": "0a2f747720cbe929bc9d551dd9559f53b7046a6bc9c8f6fd5626dd3e7267bf03"
     },
     {
       "path": "engine/lib/boq-posting.mjs",
@@ -142,9 +137,29 @@
       "sha256": "6e347c31848ff3494fa6fa117d53fc40e951ff84a33f6e8f98cdd19ebcdb8eef"
     },
     {
+      "path": "engine/lib/cli-opt.mjs",
+      "kind": "file",
+      "sha256": "af78066b70d26da78cf74592497e67047a2d3faa12dc1cbd90808db5b2e5041e"
+    },
+    {
       "path": "engine/lib/comp.mjs",
       "kind": "file",
       "sha256": "099b2595b712578b91cf9c920007b923de4d00d885120b0651eb4213ec943af2"
+    },
+    {
+      "path": "engine/lib/completeness.mjs",
+      "kind": "file",
+      "sha256": "7e872094f5643236885b533fe5374ca2154550dd299717e06793bd5f1656909a"
+    },
+    {
+      "path": "engine/lib/cooldown-store.mjs",
+      "kind": "file",
+      "sha256": "5c3cfae213fa26500f48be45c70910d68a78ae19a3dbdb2e74415ebe75702043"
+    },
+    {
+      "path": "engine/lib/debt-store.mjs",
+      "kind": "file",
+      "sha256": "954c09f26be31ba2970a29a1b64c031fc8ff7300832503eb68c2ab070775455c"
     },
     {
       "path": "engine/lib/delivered.mjs",
@@ -194,7 +209,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "309823bd519cc45ef0dc3d0f71fde4b52981de2223fcc573de0ffa629a7022b0"
+      "sha256": "cdec505d4c73b588af01aae0c6d725f637764a4ef7c237bc5de6a1bf0d5451f9"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -287,16 +302,6 @@
       "sha256": "e88e7dd4548be29f2fc202270b2d34270b9f0b38a08067fced3bb65697cf3eeb"
     },
     {
-      "path": "engine/lib/ats-fingerprint.mjs",
-      "kind": "file",
-      "sha256": "3c32454c9b6ae4b5179fdc6443a60fc44f16c1d844ead15df7e6ee87629d4ec1"
-    },
-    {
-      "path": "engine/lib/cooldown-store.mjs",
-      "kind": "file",
-      "sha256": "5c3cfae213fa26500f48be45c70910d68a78ae19a3dbdb2e74415ebe75702043"
-    },
-    {
       "path": "engine/lib/liveness-store.mjs",
       "kind": "file",
       "sha256": "2643b840a97d2e5bd9a1af0d3f90074b67fc043353a04f11007d5d0e33c8fe55"
@@ -322,34 +327,9 @@
       "sha256": "1214c73bd9d8d5f4bf490eafecedfcc284ee60fd3207c05314519a2657c280d4"
     },
     {
-      "path": "engine/lib/workday-incremental.mjs",
-      "kind": "file",
-      "sha256": "50b1669e9de6ff5cd5a4d1d331848dc8fbc43883afaea477c559675dd3f40728"
-    },
-    {
-      "path": "engine/lib/workday-pages.mjs",
-      "kind": "file",
-      "sha256": "b5adbc4191e0067ade476a572e8bddc9b121a75fd4ddaae2603515e7014bf30f"
-    },
-    {
-      "path": "engine/lib/politeness.mjs",
-      "kind": "file",
-      "sha256": "4855f2a5c6b088d76d9942621dd59bb979cf34e46a31c7c5e826e581886a7563"
-    },
-    {
       "path": "engine/lib/openings.mjs",
       "kind": "file",
       "sha256": "3be99ad45c854d720de4da19d94bc1a286d6ccc5d9bb0d134e6b25cdb4d302a2"
-    },
-    {
-      "path": "engine/lib/cli-opt.mjs",
-      "kind": "file",
-      "sha256": "af78066b70d26da78cf74592497e67047a2d3faa12dc1cbd90808db5b2e5041e"
-    },
-    {
-      "path": "engine/lib/second-board.mjs",
-      "kind": "file",
-      "sha256": "7ffa72885f5c4b951c882650133b63bb97e2c6e3b6e28c54078f9b228f9aa262"
     },
     {
       "path": "engine/lib/outage.mjs",
@@ -370,6 +350,11 @@
       "path": "engine/lib/paths.mjs",
       "kind": "file",
       "sha256": "77696f6daf9b40461f8e78968b71a2af1b7b2ef905bec1848347ed670cfdf677"
+    },
+    {
+      "path": "engine/lib/politeness.mjs",
+      "kind": "file",
+      "sha256": "4855f2a5c6b088d76d9942621dd59bb979cf34e46a31c7c5e826e581886a7563"
     },
     {
       "path": "engine/lib/posted.mjs",
@@ -452,6 +437,11 @@
       "sha256": "622ae0073d5167f09fcb6cc243a602ac7109d8d72878e0bd8cecb472013362aa"
     },
     {
+      "path": "engine/lib/second-board.mjs",
+      "kind": "file",
+      "sha256": "7ffa72885f5c4b951c882650133b63bb97e2c6e3b6e28c54078f9b228f9aa262"
+    },
+    {
       "path": "engine/lib/seen-merge.mjs",
       "kind": "file",
       "sha256": "18ddab5f67700b58915cea31fdfed6c8a4b773450759fe9cab43423d92b57573"
@@ -507,6 +497,16 @@
       "sha256": "c8b7a2f40ab2459ac1fdab3e999cd689a74ea8ff8ab590aa474eded9b78c8c30"
     },
     {
+      "path": "engine/lib/workday-incremental.mjs",
+      "kind": "file",
+      "sha256": "50b1669e9de6ff5cd5a4d1d331848dc8fbc43883afaea477c559675dd3f40728"
+    },
+    {
+      "path": "engine/lib/workday-pages.mjs",
+      "kind": "file",
+      "sha256": "b5adbc4191e0067ade476a572e8bddc9b121a75fd4ddaae2603515e7014bf30f"
+    },
+    {
       "path": "engine/lib/years-floor.mjs",
       "kind": "file",
       "sha256": "d842241c0b3cc69dd1be5ae70c6fa45f834164b411f6663465b75bc5bb577746"
@@ -527,9 +527,24 @@
       "sha256": "17ba13b970a5eff5fcf1011ffc6d7f1c09724a8acf3da29158f098c35f0a1d42"
     },
     {
+      "path": "engine/pull.mjs",
+      "kind": "file",
+      "sha256": "7e3ff4370ca972505c5b6ec6e0243d8fa0c8a9b437ec4aa9ddc7a069eea120c2"
+    },
+    {
       "path": "engine/release/migrate.mjs",
       "kind": "file",
       "sha256": "2a50aedb0ceb8554e114f3c46ed3ef3715ef5cc44bbc891ac177a03f27feef3f"
+    },
+    {
+      "path": "engine/release/migrations/0001-baseline.mjs",
+      "kind": "file",
+      "sha256": "329720bbfce62d1ee8f1280195ec4f239b575ce604dd2c782e088d86c77fe0ff"
+    },
+    {
+      "path": "engine/release/migrations/0002-client-judgement-keys.mjs",
+      "kind": "file",
+      "sha256": "4edafe34f42753bedb1bcf0511145b8dbda8b04b606af54b33bb85e7e6b1765a"
     },
     {
       "path": "engine/release/new-client.mjs",
@@ -577,6 +592,11 @@
       "sha256": "ca30451dd4c2230bbf7b2e7c4b48166bcd09f85d13c6d4245a7c30668bafd518"
     },
     {
+      "path": "engine/vendor-canary.mjs",
+      "kind": "file",
+      "sha256": "eb0a841b0981c4db58c87adfb899b9df4aeb49d04306b32b2a4ade605ddfb9cf"
+    },
+    {
       "path": "engine/verify-data.mjs",
       "kind": "file",
       "sha256": "30b176f1148c3bab6b93afe12698b5a8785ab30d298cc60636459b0622f2b47e"
@@ -585,16 +605,6 @@
       "path": "engine/verify-live.mjs",
       "kind": "file",
       "sha256": "6309c660995e8b206cfeaa54a00c02a1cdece9fae9491daaa27685fd877559d8"
-    },
-    {
-      "path": "engine/release/migrations/0001-baseline.mjs",
-      "kind": "file",
-      "sha256": "329720bbfce62d1ee8f1280195ec4f239b575ce604dd2c782e088d86c77fe0ff"
-    },
-    {
-      "path": "engine/release/migrations/0002-client-judgement-keys.mjs",
-      "kind": "file",
-      "sha256": "4edafe34f42753bedb1bcf0511145b8dbda8b04b606af54b33bb85e7e6b1765a"
     },
     {
       "path": "engine/rules/universal.md",
@@ -695,6 +705,11 @@
       "path": ".github/workflows/slot-watch.yml",
       "kind": "workspace",
       "sha256": "e2ab8c1952cad184295a390254536ff4861ddc8b1ed9e471da985ae3ba8f70d1"
+    },
+    {
+      "path": ".github/workflows/vendor-canary.yml",
+      "kind": "workspace",
+      "sha256": "c7fc6ee613ab5f967dc566b7c274e057f849f28b26aa365c4b0ff7ca3e5c2db6"
     },
     {
       "path": ".github/workflows/gap-probe.yml",
