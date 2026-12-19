@@ -1,0 +1,45 @@
+name: slot-watch
+
+# The watchdog for the shared feed (owners, 2026-12-19, "Yes"): GitHub sometimes drops a scheduled run (the 15:17 slot of 2026-12-18 never
+# fired, and three others ran two to three hours late). Twice a day it asks one question of THIS repository's own run list: did the feed
+# workflow start since the last slot began? If it did not, and none is running, it starts the feed itself with a manual dispatch and says so
+# in the log. It uses only the run's own token, reads nothing private and holds no secret. It runs 45 minutes after each feed slot, in
+# this public repository, so it costs no private minutes.
+
+on:
+  schedule:
+    - cron: '23 4,10,16,22 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: slot-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Did the feed start since the last slot?
+        run: |
+          set -eu
+          now=$(date -u +%s)
+          hour=$(date -u +%H | sed 's/^0//')
+          # the last slot hour at or before now: 3, 9, 15 or 21 (the previous day's 21 before 03:00)
+          slot_hour=21; day_back=1
+          for h in 3 9 15 21; do if [ "$hour" -ge "$h" ]; then slot_hour=$h; day_back=0; fi; done
+          slot=$(date -u -d "$(date -u -d "-$day_back day" +%F) $(printf '%02d' "$slot_hour"):00:00" +%s)
+          since=$(date -u -d "@$slot" +%FT%TZ)
+          started=$(gh api "repos/$REPO/actions/workflows/feed.yml/runs?per_page=20&created=>=$since" --jq '.workflow_runs|length')
+          echo "slot began $since; feed runs created since: $started"
+          if [ "$started" -gt 0 ]; then echo "slot-watch: the feed fired for this slot"; exit 0; fi
+          echo "slot-watch: NO feed run since $since; dispatching feed.yml by hand"
+          gh api -X POST "repos/$REPO/actions/workflows/feed.yml/dispatches" -f ref=main
+          echo "slot-watch: dispatched"
