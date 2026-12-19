@@ -243,3 +243,6 @@ export function leadTrackLosses(rollUp, leadTracks = LEAD_TRACKS) {
   }
   return losses;
 }
+
+/** Every value `budget_source` may carry in a term accounting: the one list the gate audits against (feeds.mjs writes 'paced lane share' when the run's shared deadline shortens an employer's own budget). */
+export const BUDGET_SOURCES = ['registry max_ms', 'adapter default', 'paced lane share'];

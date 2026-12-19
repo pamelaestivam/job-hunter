@@ -75,6 +75,7 @@ export function createPageClock(minutes = WORKDAY_PAGE_MINUTES, now = () => Date
 export function heldReasonFor(result, confirmedAt, nowMs, rereadDays = WORKDAY_REREAD_DAYS) {
   const r = result ?? {};
   if (r.ok === false) return (r.transient || r.skipped_for_cooldown || [403, 429, 436].includes(r.status) || /rate limited|skipped:/.test(String(r.error ?? ''))) ? 'address_throttled' : 'employer_failed';
+  if (r.read_route === 'held_page_confirm') return 'address_throttled';   // the list and the sitemap were refused; only the pages answered, so every row not confirmed stays throttled
   const viaSitemap = /sitemap/.test(String(r.read_route ?? ''));
   if (r.incremental && viaSitemap) {
     const k = r.counters ?? r.sitemap_route ?? {};

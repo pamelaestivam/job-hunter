@@ -52,13 +52,12 @@
     {
       "id": "nvidia",
       "name": "NVIDIA",
-      "ats": "workday",
-      "host": "nvidia.wd5.myworkdayjobs.com",
-      "tenant": "nvidia",
-      "site": "NVIDIAExternalCareerSite",
+      "ats": "eightfold",
+      "host": "jobs.nvidia.com",
       "sites": [
         "Santa Clara, CA"
       ],
+      "domain": "nvidia.com",
       "location_facets": {
         "param": "locations",
         "values": [
@@ -66,6 +65,7 @@
         ],
         "granularity": "city"
       },
+      "max_offset": 4000,
       "max_offset_scoped": 1400
     },
     {

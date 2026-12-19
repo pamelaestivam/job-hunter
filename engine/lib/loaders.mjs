@@ -28,6 +28,7 @@
  * build on any other module that names one of them and parses it itself.
  */
 
+import { readLedgerText } from './debt-store.mjs';
 import { readFile } from 'node:fs/promises';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -321,14 +322,14 @@ function settle(family, p, readText, opts) {
 export async function loadData(family, opts = {}) {
   const p = opts.path ?? dataFileFor(family, opts.dir ?? DATA_DIR);
   let raw = null, readErr = null;
-  try { raw = await readFile(p, 'utf8'); } catch (e) { readErr = e; }
+  try { raw = (family === 'coverageDebt' ? readLedgerText(p) : null) ?? await readFile(p, 'utf8'); } catch (e) { readErr = e; }
   return settle(family, p, () => { if (readErr) throw readErr; return raw; }, opts).value;
 }
 
 /** Synchronous form of loadData, for the readers that cannot be async. Same options, same results. */
 export function loadDataSync(family, opts = {}) {
   const p = opts.path ?? dataFileFor(family, opts.dir ?? DATA_DIR);
-  return settle(family, p, () => readFileSync(p, 'utf8'), opts).value;
+  return settle(family, p, () => (family === 'coverageDebt' ? readLedgerText(p) : null) ?? readFileSync(p, 'utf8'), opts).value;
 }
 
 export const dataFileExists = (family, dir = DATA_DIR) => existsSync(dataFileFor(family, dir));

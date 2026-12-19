@@ -164,6 +164,19 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
         if (deadlineAt != null && s.streak >= 3) { s.gap = Math.max(GAP_FLOOR_MS, Math.round(s.gap * 0.8)); s.streak = 0; }
       }
     },
+    /**
+     * One more try for a WALLED tenant (two refusals, never an answer) later in the same run: the wall is lifted once per tenant and surface, only
+     * when its cluster is not itself stopped or cooling, and the cluster gap still spaces the request (never under the 8 s probe floor).
+     * Returns true when the wall was lifted. `retryAnswered` in counters() says whether the second try was answered (docs/43, ledger workday-cxs-address-throttled).
+     */
+    unwallTenant(urlOrHost, surface = 'search') {
+      const host = /^https?:/.test(String(urlOrHost)) ? hostOfUrl(urlOrHost) : String(urlOrHost);
+      const hs = hostSlot(host, surface), s = slot(familyOf(host), surface);
+      if (!hs.stopped || hs.retried || s.stopped || (s.until > now() && s.persist)) return false;   // a Retry-After wait stands; an ordinary cooling is waited out by pace()
+      hs.stopped = false; hs.consec = 0; hs.retried = true; hs.answeredBeforeRetry = hs.answered;
+      s.nextAt = Math.max(s.nextAt, now() + 8000);
+      return true;
+    },
     counters() {
       const out = {};
       for (const s of fam.values()) out[`${s.family}|${s.surface}`] = { refused: s.refused, answered: s.answered, skipped_for_cooldown: s.skipped, stopped: s.stopped, gap_ms: s.gap, waited_ms: s.waited_ms, first_refusal_after: s.first_refusal_after, first_refusal_ms: s.first_refusal_ms, samples: s.samples, probe_answered: s.probe_answered, probe_refused: s.probe_refused };
@@ -172,6 +185,7 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
         o.tenants_seen = (o.tenants_seen ?? 0) + 1;
         if (h.stopped) { o.tenants_walled = (o.tenants_walled ?? 0) + 1; (o.walled_hosts ??= []).length < 40 && o.walled_hosts.push(h.host); }
         if (h.answered > 0) o.tenants_answered = (o.tenants_answered ?? 0) + 1;
+        if (h.retried) { o.tenants_retried = (o.tenants_retried ?? 0) + 1; if (h.answered > (h.answeredBeforeRetry ?? 0)) o.tenants_retry_answered = (o.tenants_retry_answered ?? 0) + 1; }
       }
       return out;
     },

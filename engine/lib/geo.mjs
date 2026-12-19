@@ -523,6 +523,25 @@ const spanishSanJose = p => (typeof p === 'string' && /san\s+jos\u00e9/i.test(p)
  * @returns {{verdict: string, matched: string[], rejected: string[], remote: boolean,
  *            onsite: boolean, reason: string, evaluated: string}}
  */
+const US_STATE_CODE_BY_NAME = { alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', colorado: 'CO', connecticut: 'CT', delaware: 'DE', florida: 'FL', georgia: 'GA', hawaii: 'HI', idaho: 'ID', illinois: 'IL', indiana: 'IN', iowa: 'IA', kansas: 'KS', kentucky: 'KY', louisiana: 'LA', maine: 'ME', maryland: 'MD', massachusetts: 'MA', michigan: 'MI', minnesota: 'MN', mississippi: 'MS', missouri: 'MO', montana: 'MT', nebraska: 'NE', nevada: 'NV', 'new hampshire': 'NH', 'new jersey': 'NJ', 'new mexico': 'NM', 'new york': 'NY', 'north carolina': 'NC', 'north dakota': 'ND', ohio: 'OH', oklahoma: 'OK', oregon: 'OR', pennsylvania: 'PA', 'rhode island': 'RI', 'south carolina': 'SC', 'south dakota': 'SD', tennessee: 'TN', texas: 'TX', utah: 'UT', vermont: 'VT', virginia: 'VA', washington: 'WA', 'west virginia': 'WV', wisconsin: 'WI', wyoming: 'WY' };
+/**
+ * Board location spellings the classifier cannot read as written (measured 2026-12-18 over the lake's 193,267 unclear rows):
+ * iCIMS writes "US-NY-Bronx" or "3535 Southern Blvd | US-OH-Kettering" (country, state, city: 73,576 rows), a Canadian portal "CA-AB-Calgary",
+ * and "US-DC". Rewritten to the "City, ST" form the classifier reads. A bare two-letter state code ("TX", 1,219 rows) means that
+ * state; California alone stays as written because a state-wide "CA" says nothing about the box. Anything else comes back unchanged.
+ * One definition, called by the Market's settle step only. It is NOT inside classifyLocation: that changed 77 battery verdicts and the iCIMS dash-form guard (US-NJ-Newark is not Newark, California) in the 2026-12-18 suite, and the sweep's own handling of the dash form is a separate, tested path (ledger row universe-unplaced-location carries the sibling check).
+ */
+export function normalizeBoardLocation(raw) {
+  const s = String(raw ?? '').trim();
+  const m = /^(?:.*\|\s*)?(US|CA)-([A-Z]{2})-(.+)$/.exec(s);
+  if (m) { const city = m[3].trim(); return m[1] === 'US' ? `${city}, ${m[2]}` : `${city}, ${m[2]}, Canada`; }
+  const dc = /^US-(DC)$/.exec(s); if (dc) return 'Washington, DC';
+  const onsite = /^(.*?)\s*\|\s*(?:onsite|on-site|unspecified)\s*$/i.exec(s); if (onsite && onsite[1]) return normalizeBoardLocation(onsite[1]);   // 'Calgary, AB | onsite': the work-mode word is a second fragment with no place and made the text ambiguous (remote and hybrid are kept: they say something)
+  const st = US_STATE_CODE_BY_NAME[s.toLowerCase().replace(/,?\s*(united states( of america)?|usa)$/, '')]; if (st) return `${st}, United States`;   // 'Illinois', 'Texas, United States': a whole non-California state is outside the box
+  if (/^[A-Z]{2}$/.test(s) && s !== 'CA' && US_STATE_CODES.includes(s.toLowerCase())) return `${s}, United States`;
+  return s;
+}
+
 export function classifyLocation(rawLocation) {
   const parts = (Array.isArray(rawLocation) ? rawLocation : [rawLocation]).map(spanishSanJose);
   const joined = parts.filter(Boolean).join(' | ');

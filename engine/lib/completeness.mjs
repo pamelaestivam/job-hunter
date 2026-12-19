@@ -29,6 +29,8 @@ export function workdayCluster(host) {
 /** Was this employer read in full or by an incremental route, this run? Mirrors scout's own predicate: ok, not partial, not skipped. */
 export const answeredInFull = r => {
   if (!(r?.ok && !r.skipped && (!r.truncated || r.incremental))) return false;
+  // Held rows confirmed by their own pages while the list and the sitemap were refused: some rows were re-read, the board was not.
+  if (r.read_route === 'held_page_confirm') return false;
   // A sitemap that answered while every job page was refused, skipped or past the budget read NOTHING: it is not "reached".
   const c = r.counters ?? r.sitemap_route ?? null;
   if (r.incremental && c && /sitemap/.test(String(r.read_route ?? '')) && (c.pages_read ?? 0) === 0 && (c.not_due ?? 0) === 0
