@@ -109,7 +109,7 @@
     {
       "path": "engine/lib/board-darkness.mjs",
       "kind": "file",
-      "sha256": "0a2f747720cbe929bc9d551dd9559f53b7046a6bc9c8f6fd5626dd3e7267bf03"
+      "sha256": "8d85ed57a99c83afe964e55d3877360fba46b8cc73f3e80e56ae204c3dec375a"
     },
     {
       "path": "engine/lib/boq-posting.mjs",

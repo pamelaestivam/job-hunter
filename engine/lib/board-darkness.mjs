@@ -230,8 +230,10 @@ export function statusFromHtml(html) {
  */
 export function vendorVerdict({ status, data }) {
   const http = num(data?.http);
-  const answering = http !== null && http > 0 && http < 500;
+  const blocked = http !== null && [401, 403, 429].includes(http);                 // the vendor answered, but refused this request: a block, not "up" (first runner run, 2026-12-19: Workday robots.txt answered 429)
+  const answering = http !== null && http > 0 && http < 500 && !blocked;
   if (answering) return status === 'outage' ? 'up_despite_status' : 'up';          // resume, longest-dark first
+  if (blocked) return 'address_block_suspected';                                    // refused by the vendor whatever its status page says
   if (status === 'outage') return 'vendor_outage';                                  // theirs: wait, probe again
   if (status === 'ok') return 'address_block_suspected';                            // status good, data plane fails from our runners
   return 'down_unexplained';                                                        // no status page (Workday) or unreadable: keep probing, change nothing
