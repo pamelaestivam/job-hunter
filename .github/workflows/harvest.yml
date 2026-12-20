@@ -1,6 +1,8 @@
 name: harvest
 
 on:
+  schedule:
+    - cron: '17 4 1-31/2 * *'
   workflow_dispatch:
     inputs:
       ref:
@@ -48,6 +50,7 @@ defaults:
 
 jobs:
   prepare:
+    if: ${{ github.event_name != 'schedule' || github.repository == 'pamelaestivam/job-hunter' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
