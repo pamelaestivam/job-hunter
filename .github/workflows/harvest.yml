@@ -247,6 +247,8 @@ jobs:
           lap enriched
           node engine/market-harvest.mjs check --lake .market/lake.sqlite
           lap checked
+          node engine/lake-integrity.mjs --lake .market/lake.sqlite --label "harvest ${GITHUB_RUN_ID}" --write || echo "::warning title=Lake integrity report failed::the harvest result stands; read the log"
+          lap integrity
           gzip -k -f .market/lake.sqlite
           cp .market/lake.sqlite.gz "lake-merged-${GITHUB_RUN_ID}.sqlite.gz"
           lap gzipped
@@ -257,7 +259,7 @@ jobs:
           for id in $(node -e 'for (const a of JSON.parse(require("fs").readFileSync("/tmp/prune.json","utf8"))) console.log(a.id)'); do gh api -X DELETE "repos/${DATA_SLUG}/releases/assets/${id}" || true; done
           echo "pruned $(node -e 'console.log(JSON.parse(require("fs").readFileSync("/tmp/prune.json","utf8")).length)') old release assets"
           rc=0
-          node engine/market-harvest.mjs counters --dir /tmp/ctr --merge /tmp/merge.json --settle /tmp/settle.json --planned "$PLANNED" --run "h-${GITHUB_RUN_ID}" || rc=$?
+          node engine/market-harvest.mjs counters --dir /tmp/ctr --merge /tmp/merge.json --settle /tmp/settle.json --build /tmp/enrich.log --planned "$PLANNED" --run "h-${GITHUB_RUN_ID}" || rc=$?
           echo "counters_rc=$rc" > /tmp/counters_rc
 
       - name: Commit health.json and nothing else
@@ -267,12 +269,12 @@ jobs:
         run: |
           git config user.name  "youwork-market-harvest"
           git config user.email "market-harvest@users.noreply.github.com"
-          stray=$(git diff --name-only | grep -v -e '^data/market/health.json$' -e '^data/ci-logs/' || true)
+          stray=$(git diff --name-only | grep -v -e '^data/market/health.json$' -e '^data/market/integrity.json$' -e '^data/market/integrity.md$' -e '^data/ci-logs/' || true)
           if [ -n "$stray" ]; then
             echo "::error title=The harvest modified files outside data/market/health.json::$(echo "$stray" | tr '\n' ' ')"
             exit 1
           fi
-          git add data/market/health.json
+          git add data/market/health.json data/market/integrity.json data/market/integrity.md
           if git diff --staged --quiet; then echo "nothing to commit"; exit 0; fi
           git commit -m "market-harvest: counters for run ${GITHUB_RUN_ID} [skip ci]"
           pushed=""
