@@ -8,3 +8,8 @@
 {"at":"2026-12-20T07:03:46.247Z","vendor":"lever","status":"ok","data_http":404,"data_error":null,"verdict":"up"}
 {"at":"2026-12-20T07:04:02.947Z","vendor":"ashby","status":"ok","data_http":404,"data_error":null,"verdict":"up"}
 {"at":"2026-12-20T07:04:11.364Z","vendor":"workday","status":"none","data_http":200,"data_error":null,"verdict":"up"}
+{"at":"2026-12-20T13:43:44.022Z","vendor":"icims","status":"outage","data_http":504,"data_error":null,"verdict":"vendor_outage"}
+{"at":"2026-12-20T13:44:00.687Z","vendor":"greenhouse","status":"ok","data_http":404,"data_error":null,"verdict":"up"}
+{"at":"2026-12-20T13:44:18.207Z","vendor":"lever","status":"ok","data_http":404,"data_error":null,"verdict":"up"}
+{"at":"2026-12-20T13:44:34.976Z","vendor":"ashby","status":"ok","data_http":404,"data_error":null,"verdict":"up"}
+{"at":"2026-12-20T13:44:43.096Z","vendor":"workday","status":"none","data_http":429,"data_error":null,"verdict":"address_block_suspected"}
