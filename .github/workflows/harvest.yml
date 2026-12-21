@@ -106,7 +106,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           mkdir -p .market
-          if [ -z "$SYSTEMS" ] && [ "$EVENT" = "schedule" ] && [ $((10#$(date -u +%d) % 2)) -eq 0 ]; then SYSTEMS="bamboohr,gem,greenhouse"; echo "even day: reading $SYSTEMS only"; fi
+          if [ -z "$SYSTEMS" ] && [ "$EVENT" = "schedule" ] && [ $((10#$(date -u +%j) % 2)) -eq 0 ]; then SYSTEMS="bamboohr,gem,greenhouse"; echo "even day: reading $SYSTEMS only"; fi
           base=$(gh api "repos/${DATA_SLUG}/releases/tags/market-lake" --jq '[.assets[]|select(.name|startswith("lake-merged-"))]|sort_by(.created_at)|last|.id // empty' 2>/dev/null || true)
           keep=""
           if [ -n "$base" ]; then
@@ -270,8 +270,9 @@ jobs:
           cp .market/lake.sqlite.gz "lake-merged-${GITHUB_RUN_ID}.sqlite.gz"
           lap gzipped
           gz=$(stat -c %s ".market/lake.sqlite.gz"); echo "merged lake: ${gz} bytes gz"
-          if [ "$gz" -gt 1700000000 ]; then echo "::error title=Lake too large to store::${gz} bytes gz is over the 1.7 GB guard (release assets stop at 2 GiB); nothing uploaded, the previous lake stays the base. Split the lake or drop closed rows before widening."; exit 1; fi
-          gh release upload market-lake "lake-merged-${GITHUB_RUN_ID}.sqlite.gz" --repo "$DATA_SLUG" --clobber
+          toolarge=""
+          if [ "$gz" -gt 1700000000 ]; then toolarge=yes; echo "::error title=Lake too large to store::${gz} bytes gz is over the 1.7 GB guard (release assets stop at 2 GiB); nothing uploaded, the previous lake stays the base. Split the lake or drop closed rows before widening."; echo "toolarge" > /tmp/toolarge; fi
+          if [ -z "$toolarge" ]; then gh release upload market-lake "lake-merged-${GITHUB_RUN_ID}.sqlite.gz" --repo "$DATA_SLUG" --clobber; fi
           lap uploaded
           gh api "repos/${DATA_SLUG}/releases/tags/market-lake" --jq '.assets' > /tmp/assets.json || echo '[]' > /tmp/assets.json
           node engine/market-harvest.mjs prune --assets /tmp/assets.json --keep 2 --run "${GITHUB_RUN_ID}" > /tmp/prune.json || echo '[]' > /tmp/prune.json
@@ -309,6 +310,7 @@ jobs:
           done
           if [ -z "$pushed" ] && [ -n "$conflicted" ]; then echo "::error title=Harvest counters were not committed::another run changed data/market/health.json while this one worked"; exit 1; fi
           if [ -z "$pushed" ]; then echo "::error title=Harvest counters were not committed::4 push attempts failed"; exit 1; fi
+          if [ -f /tmp/toolarge ]; then echo "::error title=Lake too large to store::the merged lake was not uploaded (see the merge step); the counters above are committed so the record shows it"; exit 1; fi
           if [ -f /tmp/counters_rc ] && ! grep -q 'counters_rc=0' /tmp/counters_rc; then
             echo "::error title=Harvest counters disagree::shard rows written differ from merge rows in, or a planned shard never reported (data/market/health.json harvest.consistency)"
             exit 1
