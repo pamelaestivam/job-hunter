@@ -24,6 +24,16 @@ on:
         description: 'Workday only: cxs (the JSON list, throttled per address), sitemap (siteMap.xml plus each page JobPosting) or auto (sitemap, and the CXS list too when the sitemap is a window)'
         default: 'auto'
         required: false
+      workday_scope:
+        description: 'Workday only: box (her in-box and US-remote location values, the default) or full (the whole board through the CXS list, outside her box too; forces the cxs surface)'
+        default: 'box'
+        type: choice
+        options: ['box', 'full']
+        required: false
+      workday_board:
+        description: 'Workday only: read exactly this one board token (a staged proof of the full scope)'
+        default: ''
+        required: false
       workday_pass:
         description: 'Workday only: all (boards with in-box inventory first, then the rest) or inbox (only boards the sweep measured with in-box postings)'
         default: 'inbox'
@@ -170,6 +180,8 @@ jobs:
           OBSERVE: ${{ inputs.observe_only }}
           WDSURFACE: ${{ inputs.workday_surface }}
           WDPASS: ${{ inputs.workday_pass }}
+          WDSCOPE: ${{ inputs.workday_scope }}
+          WDBOARD: ${{ inputs.workday_board }}
           BODIES: ${{ inputs.bodies }}
         run: |
           mkdir -p .market parts
@@ -179,7 +191,7 @@ jobs:
           node engine/market-harvest.mjs check --lake .market/lake.sqlite
           set -- --ats "$ATS" --slice "$SLICE" --part "parts/part-${NAME}.sqlite" --run "h-${GITHUB_RUN_ID}" --max-minutes "${MAXMIN:-40}"
           if [ "$OBSERVE" = "true" ]; then set -- "$@" --limit 2; fi
-          if [ "$ATS" = "workday" ]; then set -- "$@" --surface "${WDSURFACE:-auto}" --pass "${WDPASS:-inbox}"; fi
+          if [ "$ATS" = "workday" ]; then set -- "$@" --surface "${WDSURFACE:-auto}" --pass "${WDPASS:-inbox}" --scope "${WDSCOPE:-box}"; if [ -n "$WDBOARD" ]; then set -- "$@" --board "$WDBOARD"; fi; fi
           if [ "$BODIES" = "true" ]; then set -- "$@" --bodies auto; fi
           node engine/market-harvest.mjs shard "$@" | tee "/tmp/shard-${NAME}.log"
           gzip -k -f "parts/part-${NAME}.sqlite"
