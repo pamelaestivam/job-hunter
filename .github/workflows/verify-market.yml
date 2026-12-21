@@ -10,6 +10,10 @@ on:
         description: 'Verify the best N view rows by fit (default 500, at most 2000)'
         default: '500'
         required: false
+      false_open_sample:
+        description: 'true = instead check the committed false-open sample of lake rows (data/market/false-open-sample.json), one request per host per 8 s, and write data/market/false-open-results.json (lake integrity round 6)'
+        default: 'false'
+        required: false
 
 permissions:
   contents: write
@@ -25,7 +29,7 @@ defaults:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - name: Decide where this run reads and writes
         shell: bash
@@ -56,15 +60,22 @@ jobs:
       - name: Select and verify the rows
         env:
           TOP: ${{ inputs.top }}
+          SAMPLE: ${{ inputs.false_open_sample }}
         run: |
-          node engine/market.mjs verify-select --top "${TOP:-500}" --out /tmp/keys.txt | tee /tmp/select.log
-          node engine/market.mjs verify --runner --keys-file /tmp/keys.txt | tee /tmp/verify.log
+          if [ "$SAMPLE" = "true" ]; then
+            node engine/market.mjs false-open-run --sample data/market/false-open-sample.json --out data/market/false-open-results.json | tee /tmp/verify.log
+          else
+            node engine/market.mjs verify-select --top "${TOP:-500}" --out /tmp/keys.txt | tee /tmp/select.log
+            node engine/market.mjs verify --runner --keys-file /tmp/keys.txt | tee /tmp/verify.log
+          fi
 
       - name: Commit the verdicts
+        if: ${{ always() }}
         run: |
           git config user.name  "youwork-market-verify"
           git config user.email "market-verify@users.noreply.github.com"
           git add -A data/liveness.json
+          if [ -f data/market/false-open-results.json ]; then git add -A data/market/false-open-results.json; fi
           if git diff --staged --quiet; then
             echo "No change in liveness evidence."
             exit 0
