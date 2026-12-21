@@ -2,7 +2,7 @@ name: harvest
 
 on:
   schedule:
-    - cron: '17 4 1-31/2 * *'
+    - cron: '17 4 * * *'
   workflow_dispatch:
     inputs:
       ref:
@@ -103,8 +103,10 @@ jobs:
           SYSTEMS: ${{ inputs.systems }}
           SHARDS: ${{ inputs.shards }}
           OBSERVE: ${{ inputs.observe_only }}
+          EVENT: ${{ github.event_name }}
         run: |
           mkdir -p .market
+          if [ -z "$SYSTEMS" ] && [ "$EVENT" = "schedule" ] && [ $((10#$(date -u +%d) % 2)) -eq 0 ]; then SYSTEMS="bamboohr,gem,greenhouse"; echo "even day: reading $SYSTEMS only"; fi
           base=$(gh api "repos/${DATA_SLUG}/releases/tags/market-lake" --jq '[.assets[]|select(.name|startswith("lake-merged-"))]|sort_by(.created_at)|last|.id // empty' 2>/dev/null || true)
           keep=""
           if [ -n "$base" ]; then
@@ -191,7 +193,7 @@ jobs:
           node engine/market-harvest.mjs check --lake .market/lake.sqlite
           set -- --ats "$ATS" --slice "$SLICE" --part "parts/part-${NAME}.sqlite" --run "h-${GITHUB_RUN_ID}" --max-minutes "${MAXMIN:-40}"
           if [ "$OBSERVE" = "true" ]; then set -- "$@" --limit 2; fi
-          if [ "$ATS" = "workday" ]; then set -- "$@" --surface "${WDSURFACE:-auto}" --pass "${WDPASS:-inbox}" --scope "${WDSCOPE:-box}"; if [ -n "$WDBOARD" ]; then set -- "$@" --board "$WDBOARD"; fi; fi
+          if [ "$ATS" = "workday" ]; then set -- "$@" --surface "${WDSURFACE:-auto}" --pass "${WDPASS:-all}" --scope "${WDSCOPE:-full}"; if [ -n "$WDBOARD" ]; then set -- "$@" --board "$WDBOARD"; fi; fi
           if [ "$BODIES" = "true" ]; then set -- "$@" --bodies auto; fi
           node engine/market-harvest.mjs shard "$@" | tee "/tmp/shard-${NAME}.log"
           gzip -k -f "parts/part-${NAME}.sqlite"
@@ -267,6 +269,8 @@ jobs:
           gzip -k -f .market/lake.sqlite
           cp .market/lake.sqlite.gz "lake-merged-${GITHUB_RUN_ID}.sqlite.gz"
           lap gzipped
+          gz=$(stat -c %s ".market/lake.sqlite.gz"); echo "merged lake: ${gz} bytes gz"
+          if [ "$gz" -gt 1700000000 ]; then echo "::error title=Lake too large to store::${gz} bytes gz is over the 1.7 GB guard (release assets stop at 2 GiB); nothing uploaded, the previous lake stays the base. Split the lake or drop closed rows before widening."; exit 1; fi
           gh release upload market-lake "lake-merged-${GITHUB_RUN_ID}.sqlite.gz" --repo "$DATA_SLUG" --clobber
           lap uploaded
           gh api "repos/${DATA_SLUG}/releases/tags/market-lake" --jq '.assets' > /tmp/assets.json || echo '[]' > /tmp/assets.json
