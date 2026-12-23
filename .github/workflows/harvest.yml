@@ -21,7 +21,7 @@ on:
         default: '40'
         required: false
       workday_surface:
-        description: 'Workday only: cxs (the JSON list, throttled per address), sitemap (siteMap.xml plus each page JobPosting), auto (sitemap, and the CXS list too when the sitemap is a window) or census (scope full only: every sitemap entry becomes a posting; opt-in until its runner proof)'
+        description: 'Workday only: cxs (the JSON list, throttled per address), sitemap (siteMap.xml plus each page JobPosting), auto (sitemap, and the CXS list too when the sitemap is a window) or census (scope full only: every sitemap entry becomes a posting; it adds and refreshes rows and never closes one, 2026-12-23)'
         default: 'auto'
         required: false
       workday_scope:
