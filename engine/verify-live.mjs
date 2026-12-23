@@ -70,7 +70,13 @@ const TIMEOUT_MS = 20_000;
 const TEXT_LIMIT_CHARS = 2_000_000;
 
 /**
- * The identities this sweep is willing to ask with, in order, and why there are two.
+ * The identity this sweep asks with: ONLY the honest scout one (owners' rule, no browser identity; applied 2026-12-23).
+ * Until 2026-12-23 a plain Chrome user agent asked first and the scout identity second; the history below explains why the
+ * scout identity was added, and it is also the evidence that the scout identity reads pages the browser string could not
+ * (Meta answered HTTP 400 to the Chrome string and 200 to SCOUT_UA). The guard test `no-browser-identity` fails the build if a
+ * request header pretending to be a browser comes back anywhere in the engine.
+ *
+ * The history, as written when there were two:
  *
  * Measured 2026-09-04 against the committed `data/liveness.json`: all 38 Meta requisitions read
  * `unknown` with the reason `HTTP 400, unrecognised`, on the exact URLs the scout had fetched
@@ -83,18 +89,13 @@ const TEXT_LIMIT_CHARS = 2_000_000;
  * origin. Rule 8 is untouched: robots.txt is still checked once, before either attempt, and a
  * Disallow still ends it before a single request.
  *
- * The order is deliberate and the browser identity stays FIRST. Some origins answer a browser
+ * (History: until 2026-12-23 the browser identity was FIRST.) Some origins answer a browser
  * string and refuse a bot one, and 805 rows already hold verdicts obtained with it; reversing
  * the order would re-decide all of them on an untested identity. The second attempt fires only
  * where the first could not decide, so it can rescue an `unknown` and can never overturn a
  * verdict the first identity already reached.
  */
 export const IDENTITIES = [
-  {
-    label: 'browser',
-    ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-    accept: 'text/html,application/xhtml+xml',
-  },
   {
     label: 'scout',
     ua: SCOUT_UA,
@@ -516,7 +517,7 @@ export async function main(argv = process.argv.slice(2)) {
     liveness.checks[job.key] = v;
     counts[v.state] = (counts[v.state] ?? 0) + 1;
     if (v.via === 'ats') decidedByAts++;
-    if (v.identity === 'scout' && v.state !== UNKNOWN) decidedBySecondIdentity++;
+    if ((v.attempts?.length ?? 0) > 1 && v.state !== UNKNOWN) decidedBySecondIdentity++;   // one identity since 2026-12-23: stays 0 unless a caller passes two
     if (v.state === UNKNOWN && /anomalous for this employer/.test(v.reason ?? '')) downgradedByMarkupAnomaly++;
     if (v.state === GONE || v.state === CLOSED) {
       dead.push({ key: job.key, company: job.company, title: job.title, ...v });

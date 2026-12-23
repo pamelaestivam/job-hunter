@@ -27,7 +27,9 @@ one wins. The universal layer (`engine/rules/universal.md`) is never overridden.
   purpose, and says what it could not see.
 - Never quote a coverage number from memory or from a document: run `node engine/coverage.mjs` and quote that.
 - Nothing is shown from a corpus swept more than 48 hours ago (`MAX_AGE_HOURS` in `engine/lib/liveness.mjs`); a stale section is
-  withheld with the reason, and the session dispatches the sweep that refreshes it.
+  withheld with the reason. A client that reads the shared feed refreshes with `node engine/feed-pull.mjs` after the next scheduled feed
+  run; it holds no role on the runner repository and never dispatches its workflows (nobody grants one to make a dispatch work). Only the
+  runner repository's owners dispatch a sweep.
 - Every table of roles carries the apply link in each row, emitted by `engine/shortlist.mjs`. Narrow a table by cutting a prose
   column, never the link. No per-role commentary under a table; the why-it-fits text goes into the picks file.
 
