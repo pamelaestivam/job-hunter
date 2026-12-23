@@ -258,10 +258,16 @@ export async function listViaSrCareerSite(c, opts, fetchText, job, { checkRobots
     const url = `${origin}/${slug}/api/groups?page=${page}`;
     // the host refused earlier in this run, or the run's budget is spent: stop here, keep what was read, and say why (a partial board)
     if (run?.refused?.has(host)) { firstError ??= `${host} refused earlier in this run: ${run.refused.get(host).said}`; stopped = 'host refused earlier in this run'; break; }
-    if (opts.deadlineAt != null && clock() + SR_CITY_GAP_MS > opts.deadlineAt) { stopped = 'run time budget'; break; }
+    // A walk the run's budget cuts off is a PARTIAL read and says so: reported as complete, every row on the pages not reached would be
+    // expired and closed (review 2026-12-23). Before page 0 it is a skipped employer, the same as one the budget never reached.
+    if (opts.deadlineAt != null && clock() + SR_CITY_GAP_MS > opts.deadlineAt) {
+      if (page === 0) return { ok: true, status: 0, jobs: [], skipped: 'run budget spent before the first groups page; none of its postings were expired' };
+      firstError ??= `the run's time budget ended before groups page ${page}`; stopped = 'run time budget'; break;
+    }
     await hostPause();
     const r = await fetchText(url);
-    if (!r.ok && REFUSED.has(r.status) && run) run.refused.set(host, { host, url, status: r.status, said: said(r) });
+    // only a 429 speaks for the whole host; a 401 or 403 may be one company's board (not measured), so it ends that board only
+    if (!r.ok && r.status === 429 && run) run.refused.set(host, { host, url, status: r.status, said: said(r) });
     if (!r.ok) {
       firstError ??= `${url} -> ${r.error ?? `HTTP ${r.status}`}`;
       stopped = `HTTP ${r.status ?? 0}`;
@@ -336,7 +342,7 @@ export async function listViaSrCareerSite(c, opts, fetchText, job, { checkRobots
       : fetchText;
     const got = await readSrCityPages({ token: slug, cities, owner, fetchText: gatedText, pause: hostPause, c: cityCounters,
       maxPages: opts.cityMaxPages ?? SR_DAILY_CITY_MAX_PAGES, deadlineAt: opts.deadlineAt ?? null, now: clock, gapMs: opts.deadlineAt != null ? SR_CITY_GAP_MS : 0 });
-    if (cityCounters.sr_city_stopped && run && !run.refused.has(host)) run.refused.set(host, cityCounters.sr_city_stopped);
+    if (cityCounters.sr_city_stopped?.status === 429 && run && !run.refused.has(host)) run.refused.set(host, cityCounters.sr_city_stopped);
     for (const pg of got.pages) {
       const before = byId.size;
       // Only the rows the route's checks saw (the strict list parser): a row only a looser parser finds was never checked against the control.
@@ -367,7 +373,7 @@ export async function listViaSrCareerSite(c, opts, fetchText, job, { checkRobots
   }
 
   const missingLocation = pages.reduce((n, p) => n + p.groups_without_location, 0);
-  const truncated = stopped === 'per-run page cap' || !!firstError;
+  const truncated = stopped === 'per-run page cap' || stopped === 'run time budget' || stopped === 'host refused earlier in this run' || !!firstError;
   const reasons = [];
   if (stopped === 'per-run page cap') reasons.push(`the per-run cap of ${maxPages} page(s) bound before the board ended`);
   if (firstError) reasons.push(`the walk stopped on ${firstError}`);
@@ -499,7 +505,7 @@ function ownPage(r, token) {
  * completed, still_short }, where pages hold only this company's job lists of cities whose control held.
  */
 export async function readSrCityPages({ token, cities, owner, fetchText, pause, c, maxPages = SR_CITY_MAX_PAGES, deadlineAt = null, now = () => Date.now(), gapMs = 0 }) {
-  const out = []; let budget = maxPages; let boardStop = null; let completed = 0; let stillShort = 0;
+  const out = []; let budget = maxPages; let boardStop = null; let completed = 0; let stillShort = 0; let refusedHere = 0;
   const viaRoute = new Map();   // city key -> { added, completed }: rows a city took through the route in this call
   const withdrawn = new Set();
   const reasons = (c.sr_city_short_reasons ??= {});
@@ -526,7 +532,7 @@ export async function readSrCityPages({ token, cities, owner, fetchText, pause, 
         (c.sr_city_refusals ??= []).length < 5 && c.sr_city_refusals.push(rec);
         // a Disallow names a path: it ends this board's city route (every city of a board shares the path), never another employer's (rule 8)
         if (r.robots === 'disallowed') { c.sr_city_robots = (c.sr_city_robots || 0) + 1; why = 'robots_disallowed'; boardStop = 'robots_disallowed'; }
-        else if (refused) { c.sr_city_refused = (c.sr_city_refused || 0) + 1; c.sr_city_stopped = rec; why = 'refused'; }
+        else if (refused) { c.sr_city_refused = (c.sr_city_refused || 0) + 1; refusedHere++; c.sr_city_stopped = rec; why = 'refused'; }
         else { why = r.status === 404 || r.status === 410 ? 'route_not_found' : 'fetch_failed'; boardStop = 'board_stopped'; }
         break;
       }
@@ -563,5 +569,6 @@ export async function readSrCityPages({ token, cities, owner, fetchText, pause, 
     if (pages.length) viaRoute.set(city.key, { added: [...added], completed: whole });
     if (whole) { completed++; c.sr_cities_completed = (c.sr_cities_completed || 0) + 1; } else short(why ?? 'list_ended_short');
   }
-  return { pages: out.filter(p => !withdrawn.has(p.key)).map(({ heading, html }) => ({ heading, html })), completed, still_short: stillShort };
+  // `refused`: the refusals of THIS call, so a caller sharing `c` across workers never reads another board's refusal as its own
+  return { pages: out.filter(p => !withdrawn.has(p.key)).map(({ heading, html }) => ({ heading, html })), completed, still_short: stillShort, refused: refusedHere };
 }

@@ -1953,12 +1953,13 @@ async function main() {
   const cooldownsLoaded = FIXTURES ? 0 : await installStoredCooldowns(DATA_DIR, politeness).catch(() => 0);
   let results = useLanes ? [] : await pool(fetchOrder, CONCURRENCY, readEmployer);
   if (useLanes) {
-    politeness.setDeadline(fetchStarted + laneMs);
+    // the Workday lane deadline applies only when there are Workday lanes (the career-site lane alone has the run's own deadline, fetchOpts.deadlineAt)
+    if (fetchOrder.some(c => c.ats === 'workday')) politeness.setDeadline(fetchStarted + laneMs);
     const isWd = c => c.ats === 'workday';
     const lanes = new Map();
     for (const c of fetchOrder.filter(isWd)) { const k = familyOf(c.host); if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(c); }
     const srSites = fetchOrder.filter(isSrSite);   // their own lane, read in order; the run's deadline (fetchOpts.deadlineAt) ends a board mid-walk
-    console.error(`▸ workday lanes: ${[...lanes].map(([k, v]) => `${k} x${v.length}`).join(', ')}; deadline ${Math.round(laneMs / 60000)} min`);
+    if (lanes.size) console.error(`▸ workday lanes: ${[...lanes].map(([k, v]) => `${k} x${v.length}`).join(', ')}; deadline ${Math.round(laneMs / 60000)} min`);
     const byIdx = new Map(fetchOrder.map((c, i) => [c.id, i]));
     const out = new Array(fetchOrder.length);
     const rest = fetchOrder.filter(c => !isWd(c) && !isSrSite(c));

@@ -192,7 +192,7 @@ export function failureProbe(r) {
  * invents `titel` should produce a row with an empty title rather than a row with a new field
  * nothing downstream reads.
  */
-function job(company, fields) {
+export function job(company, fields) {
   const priv = {};
   for (const [k, v] of Object.entries(fields)) if (k.startsWith('_')) priv[k] = v;
   return {
@@ -2028,7 +2028,7 @@ const srcareersite = {
     // rather than re-deriving the box here is what stops a second definition drifting.
     // One 8 s floor for the careers host across the whole run (every employer, the groups pages and the city pages), not one per employer.
     // the run's shared state (one 8 s floor and one refusal record for the careers host); a caller with none gets its own, for this employer only
-    return listViaSrCareerSite(c, { srRun: opts.srRun ?? srRunState(), ...opts }, makeFetchText(BROWSERISH), job, { checkRobots });
+    return listViaSrCareerSite(c, { ...opts, srRun: opts.srRun ?? srRunState() }, makeFetchText(BROWSERISH), job, { checkRobots });
   },
   /**
    * The posting page, for its description.

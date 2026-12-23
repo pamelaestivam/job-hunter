@@ -35,7 +35,7 @@ on:
         default: ''
         required: false
       workday_pass:
-        description: 'Workday only: all (the default: every read board; scope full reads them least recently tried first, scope box puts boards with in-box inventory first) or inbox (only boards the sweep measured with in-box postings)'
+        description: 'Workday only: all (the default: every read board; the census (workday_surface census) reads them least recently tried first, every other read puts boards with in-box inventory first) or inbox (only boards the sweep measured with in-box postings)'
         default: 'all'
         required: false
       bodies:
