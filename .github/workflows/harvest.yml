@@ -203,7 +203,7 @@ jobs:
 
   merge:
     needs: [prepare, shard]
-    if: ${{ always() }}
+    if: ${{ always() && (github.event_name != 'schedule' || github.repository == 'pamelaestivam/job-hunter') }}
     runs-on: ubuntu-latest
     timeout-minutes: 240   # merge: 8 min for no rows, 43 min for 187k rows, over 90 (cancelled) for 7 systems at once on 2026-12-18; the lap lines below say which stage grows
     steps:
