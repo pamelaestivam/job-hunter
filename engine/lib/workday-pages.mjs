@@ -4,6 +4,15 @@
  */
 import { classifyLocation, remoteSeatScope } from './geo.mjs';
 
+/**
+ * The requisition id at the end of a Workday job URL tail: `_` then an optional letter prefix (joined by `_` or `-`) and a part that starts with a digit.
+ * The prefix joined by `_` matters (fixed 2026-12-22): the older pattern took only what followed the last underscore, so `..._REQ_00242859` gave
+ * `00242859` while the search interface's own id is `REQ_00242859` (888 more of 139,740 open lake rows now match their stored id; none matched less).
+ */
+export const WORKDAY_REQ_TAIL = /_([A-Za-z]*[_-]?\d[\w-]*)$/;
+/** decodeURIComponent that never throws: a malformed escape in one URL must not end the read of a whole board. */
+export const safeDecode = s => { try { return decodeURIComponent(s); } catch { return String(s); } };
+
 /** [{ url, path, slug, req }] from a sitemap body: only /job/ URLs, each once (the xhtml alternates repeat the same job under /en-US/). */
 export function parseSitemap(xml, { host = null } = {}) {
   const out = []; const seen = new Set();
@@ -13,14 +22,14 @@ export function parseSitemap(xml, { host = null } = {}) {
     if (!j) continue;
     if (host && new URL(j[1]).host !== host) continue;   // an entry on another host is never fetched (red team 2026-11-19)
     const path = `/job/${j[3]}/${j[4]}`; if (seen.has(path)) continue; seen.add(path);
-    const req = (j[4].match(/_([A-Za-z]*-?\d[\w-]*)$/) ?? [])[1] ?? null;
+    const req = (j[4].match(WORKDAY_REQ_TAIL) ?? [])[1] ?? null;
     out.push({ url: `${j[1]}/${j[2]}${path}`, path, slug: j[3], req });
   }
   return out;
 }
 
 /** The place a slug names, as text the shared classifier reads ("San-Jose-CA" -> "San Jose, CA"). */
-export const slugText = slug => decodeURIComponent(slug).replace(/-/g, ' ').replace(/\s+([A-Z]{2})$/, ', $1').trim();
+export const slugText = slug => safeDecode(slug).replace(/-/g, ' ').replace(/\s+([A-Z]{2})$/, ', $1').trim();
 
 /** Which sitemap entries are worth a page read: a place in her box, a US remote seat, or a slug that hides its places ("2 Locations", "Multiple"). */
 export function candidatesFromSitemap(entries) {
@@ -51,6 +60,6 @@ export function workdayPathKey(url) {
 /** A readable title from the last path segment (`Product-Marketing-Manager_REQ-123` becomes "Product Marketing Manager"), for the title prefilter only. */
 export function titleFromTail(path) {
   const tail = String(path ?? '').split('/').pop() ?? '';
-  const t = decodeURIComponent(tail).replace(/_[A-Za-z]*-?\d[\w-]*$/, '').replace(/-+/g, ' ').trim();
+  const t = safeDecode(tail).replace(WORKDAY_REQ_TAIL, '').replace(/-+/g, ' ').trim();
   return t || null;
 }

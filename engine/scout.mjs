@@ -18,6 +18,7 @@
  * We never download a job description for a role in Austin.
  */
 
+import { srRunState } from './lib/sr-careersite.mjs';
 import { assertProfileKeys } from './lib/profile-keys.mjs';
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -1071,8 +1072,23 @@ export function dropDeadRows(rows, liveness, { keyOf = null } = {}) {
   return { kept, dropped, by_company };
 }
 
+/**
+ * Each registered Workday employer's posting count from the universe sweep. The sweep keys a board in lower case (`workday:tenant|cluster|site`), so
+ * the site is lower-cased here too: kept as the registry spells it, `NVRO_Careers` and `Chegg` never found their count (review 2026-12-23).
+ */
+export function workdayExpectedFrom(companies, universeSweep) {
+  const m = new Map();
+  for (const c of companies ?? []) {
+    if (c.ats !== 'workday' || !c.host || !c.site) continue;
+    const [tn, cl] = String(c.host).toLowerCase().split('.');
+    const u = universeSweep?.[`workday:${tn}|${cl}|${String(c.site).toLowerCase()}`];
+    if (u?.status === 'read' && u.postings > 0) m.set(c.id, u.postings);
+  }
+  return m;
+}
+
 export function heldCorpus({
-  previousJobs = [], results = [], fetchedKeys = new Set(), seen = {}, heldFrom = null,
+  previousJobs = [], results = [], fetchedKeys = new Set(), readKeys = new Set(), seen = {}, heldFrom = null,
   nowISO = null, maxHeldDays = 45, freshJobs = [],
 } = {}) {
   /**
@@ -1100,7 +1116,7 @@ export function heldCorpus({
   const jobs = [];
   const stats = {
     held: 0, by_reason: {}, off_board: 0, already_closed: 0, no_employer: 0, read_in_full: 0, aged_out: 0, duplicate_keys: 0,
-    superseded: 0,
+    superseded: 0, reread_this_run: 0, unproven_location: 0,
     by_company: {},
   };
   const offBoardSample = [];
@@ -1112,6 +1128,10 @@ export function heldCorpus({
   for (const row of previousJobs) {
     if (!row?.key || !row.company_id) continue;
     if (fetchedKeys.has(row.key)) continue;                 // this run has a fresher copy
+    // This run READ the requisition again and a gate dropped it (2026-12-23 review): the fresh copy is the truth, so the old copy is not
+    // carried. Before this, a row the old SmartRecruiters reader had labelled with the wrong city was held forward under that label by any
+    // short read, even when the same run read it in its real city and the commute gate dropped it.
+    if (readKeys.has(row.key)) { stats.reread_this_run++; continue; }
     if (heldKeys.has(row.key)) { stats.duplicate_keys++; continue; }
     heldKeys.add(row.key);
     const r = byId.get(row.company_id);
@@ -1125,6 +1145,12 @@ export function heldCorpus({
     // recordSightings for exactly this, and its absence means the row was genuinely observed.
     const entry = seen[row.key];
     const confirmedAt = entry?.last_confirmed ?? entry?.last_seen ?? entry?.first_seen;
+    // A SmartRecruiters career-site row the fixed reader did not produce has an unproven city: the old expansion sent location=, which the
+    // site ignores, and labelled every row with the in-box city it was expanding (8 of 20 such rows were outside the box, measured
+    // 2026-12-23). The fixed reader marks each row it writes (`location_proof`), so this is provenance, not a date: a run of the old reader
+    // anywhere stamps no mark (review 2026-12-23). Such a row is not carried; if its city is real, the next read lists it through the
+    // proven route. Counted per employer.
+    if (row.source === 'srcareersite' && !row.location_proof) { stats.unproven_location++; (stats.unproven_location_by ??= {})[row.company_id] = (stats.unproven_location_by[row.company_id] || 0) + 1; continue; }
     if (ageCutoff && confirmedAt && Date.parse(confirmedAt) < ageCutoff) {
       stats.aged_out++;
       continue;
@@ -1772,16 +1798,7 @@ async function main() {
       return m;
     })(),
     // The board's own posting count per Workday employer, for the complete-sitemap rule (docs/36 5.2). Unknown means incomplete.
-    workdayExpected: (() => {
-      const m = new Map();
-      for (const c of registry.companies) {
-        if (c.ats !== 'workday' || !c.host || !c.site) continue;
-        const [tn, cl] = String(c.host).toLowerCase().split('.');
-        const u = universeSweep[`workday:${tn}|${cl}|${c.site}`];
-        if (u?.status === 'read' && u.postings > 0) m.set(c.id, u.postings);
-      }
-      return m;
-    })(),
+    workdayExpected: workdayExpectedFrom(registry.companies, universeSweep),
     workdayPageClock: createPageClock(),
     workdayPageBudget: flag('emit-feed') ? 450 : 150,
     // In a paced lane (below) a tenant gets a small, rotating share of its cluster's time, so the cluster's tenants are all reached.
@@ -1851,6 +1868,12 @@ async function main() {
    * amortises the rest.
    */
   const RUN_BUDGET_MS = Number(opt('run-budget-ms', String(17 * 60 * 1000)));
+  // A reader that walks many pages inside one employer (the SmartRecruiters city route, 8 s a page) stops at the run's own budget, so one
+  // employer cannot carry the run past the workflow's timeout (review 2026-12-23); the board stays partial with the reason time_budget.
+  fetchOpts.deadlineAt = FIXTURES ? null : fetchStarted + RUN_BUDGET_MS;
+  // one 8 s floor and one refusal record for the SmartRecruiters careers host, shared by every career-site employer of this run (review 2026-12-23)
+  // A fixture run asks no host, so it waits on no floor (the real floor made each fixture pulse 40 s slower, re-review 2026-12-23).
+  fetchOpts.srRun = srRunState(FIXTURES ? { gapMs: 0 } : {});
   const wasStarvedLastRun = new Set([
     ...(previousHealthForOrder.companies_skipped ?? []).map(x => x.company),
     ...(previousHealthForOrder.truncated ?? []),
@@ -1922,24 +1945,31 @@ async function main() {
    * `--workday-lane-ms=0` and fixture runs keep the single pool.
    */
   const laneMs = FIXTURES ? 0 : Number(opt('workday-lane-ms', String(Math.max(0, RUN_BUDGET_MS - 90 * 1000))));
-  const useLanes = laneMs > 0 && fetchOrder.some(c => c.ats === 'workday');
+  // The SmartRecruiters career sites share one host and one 8 s floor (review 2026-12-23): they run as one lane of their own beside the pool, so
+  // employers waiting for that floor never hold the pool's workers.
+  const isSrSite = c => c.ats === 'srcareersite';
+  const useLanes = laneMs > 0 && fetchOrder.some(c => c.ats === 'workday' || isSrSite(c));
   // WP2: a Retry-After cooldown stored by an earlier run (data/net-cooldowns.json) is honoured before the first request, and counted.
   const cooldownsLoaded = FIXTURES ? 0 : await installStoredCooldowns(DATA_DIR, politeness).catch(() => 0);
   let results = useLanes ? [] : await pool(fetchOrder, CONCURRENCY, readEmployer);
   if (useLanes) {
-    politeness.setDeadline(fetchStarted + laneMs);
+    // the Workday lane deadline applies only when there are Workday lanes (the career-site lane alone has the run's own deadline, fetchOpts.deadlineAt)
+    if (fetchOrder.some(c => c.ats === 'workday')) politeness.setDeadline(fetchStarted + laneMs);
     const isWd = c => c.ats === 'workday';
     const lanes = new Map();
     for (const c of fetchOrder.filter(isWd)) { const k = familyOf(c.host); if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(c); }
-    console.error(`▸ workday lanes: ${[...lanes].map(([k, v]) => `${k} x${v.length}`).join(', ')}; deadline ${Math.round(laneMs / 60000)} min`);
+    const srSites = fetchOrder.filter(isSrSite);   // their own lane, read in order; the run's deadline (fetchOpts.deadlineAt) ends a board mid-walk
+    if (lanes.size) console.error(`▸ workday lanes: ${[...lanes].map(([k, v]) => `${k} x${v.length}`).join(', ')}; deadline ${Math.round(laneMs / 60000)} min`);
     const byIdx = new Map(fetchOrder.map((c, i) => [c.id, i]));
     const out = new Array(fetchOrder.length);
-    const rest = fetchOrder.filter(c => !isWd(c));
-    const [restRes, laneRes] = await Promise.all([
+    const rest = fetchOrder.filter(c => !isWd(c) && !isSrSite(c));
+    const [restRes, laneRes, srRes] = await Promise.all([
       pool(rest, CONCURRENCY, readEmployer),
       Promise.all([...lanes.values()].map(async list => { const o = []; for (const c of list) o.push(await readEmployer(c)); return o; })),
+      (async () => { const o = []; for (const c of srSites) o.push(await readEmployer(c)); return o; })(),
     ]);
     rest.forEach((c, i) => { out[byIdx.get(c.id)] = restRes[i]; });
+    srSites.forEach((c, i) => { out[byIdx.get(c.id)] = srRes[i]; });
     [...lanes.values()].forEach((list, li) => list.forEach((c, i) => { out[byIdx.get(c.id)] = laneRes[li][i]; }));
     results = out;
     /* SECOND TRY for walled Workday tenants (ledger workday-cxs-address-throttled, docs/43): in the shared feed run only, a tenant that was walled

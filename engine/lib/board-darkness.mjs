@@ -203,7 +203,10 @@ export function summarize(entries, now) {
  * One request per URL per probe, robots-gated and 8 seconds apart by the caller. Workday has no public status page (not observed).
  */
 export const VENDOR_PROBES = Object.freeze({
-  icims: { status: 'https://statuspage.icims.com/', data: 'https://careers-rambus.icims.com/robots.txt' },
+  // more than one tenant (2026-12-22): one tenant that left iCIMS answers 'fetch failed' for ever and reads as a vendor outage; the vendor is
+  // answering when ANY of these answers. The extra tenants each held the cap of 1,500 open rows from the last good read (lake 2026-11-19).
+  icims: { status: 'https://statuspage.icims.com/', data: 'https://careers-rambus.icims.com/robots.txt',
+    data_alt: ['https://careers-piedmont.icims.com/robots.txt', 'https://jobs-selectmedicalcorp.icims.com/robots.txt'] },
   greenhouse: { status: 'https://status.greenhouse.io/', data: 'https://boards-api.greenhouse.io/v1/boards/zz-probe-nonexistent/jobs' },
   lever: { status: 'https://status.lever.co/', data: 'https://api.lever.co/v0/postings/zz-probe-nonexistent?mode=json' },
   ashby: { status: 'https://status.ashbyhq.com/', data: 'https://api.ashbyhq.com/posting-api/job-board/zz-probe-nonexistent' },

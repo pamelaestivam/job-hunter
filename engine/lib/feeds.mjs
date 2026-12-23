@@ -28,7 +28,7 @@ import { renderBoard } from './render-board.mjs';
 import { jobPostingBody, jobPostingLocations } from './endpoint-discovery.mjs';
 import { listViaJsonLd, readPostingsFromPage } from './jsonld-feed.mjs';
 import { newTermLedger, employerBudget } from './term-accounting.mjs';
-import { listViaSrCareerSite } from './sr-careersite.mjs';
+import { listViaSrCareerSite, srRunState } from './sr-careersite.mjs';
 import { extractJsonLdJobs } from './endpoint-discovery.mjs';
 import { listViaBoqResults, enrichViaBoqPosting } from './boq-results-feed.mjs';
 import { parsePostedAt, PRECISION } from './posted.mjs';
@@ -192,7 +192,7 @@ export function failureProbe(r) {
  * invents `titel` should produce a row with an empty title rather than a row with a new field
  * nothing downstream reads.
  */
-function job(company, fields) {
+export function job(company, fields) {
   const priv = {};
   for (const [k, v] of Object.entries(fields)) if (k.startsWith('_')) priv[k] = v;
   return {
@@ -221,6 +221,8 @@ function job(company, fields) {
     apply_url: fields.apply_url,
     description: fields.description ?? '',    // filled by enrich()
     compensation: fields.compensation ?? null,
+    // which reader proved the row's place (the SmartRecruiters career site, 2026-12-23): the held corpus carries such a row only with it
+    ...(fields.location_proof ? { location_proof: fields.location_proof } : {}),
     _enrich: fields._enrich ?? null,          // adapter-private handle for stage 2
   };
 }
@@ -2024,7 +2026,9 @@ const srcareersite = {
     // `opts.placeInBox` is scout's OWN commute-box predicate, the same one the rung-3 slug
     // prefilter receives. It decides which city groups are worth expanding, and passing it
     // rather than re-deriving the box here is what stops a second definition drifting.
-    return listViaSrCareerSite(c, opts, makeFetchText(BROWSERISH), job, { checkRobots });
+    // One 8 s floor for the careers host across the whole run (every employer, the groups pages and the city pages), not one per employer.
+    // the run's shared state (one 8 s floor and one refusal record for the careers host); a caller with none gets its own, for this employer only
+    return listViaSrCareerSite(c, { ...opts, srRun: opts.srRun ?? srRunState() }, makeFetchText(BROWSERISH), job, { checkRobots });
   },
   /**
    * The posting page, for its description.

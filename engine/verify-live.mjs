@@ -272,7 +272,7 @@ export async function verifyViaAts(row, company, { enrichImpl = null, board = nu
  * when the page could not decide, which is what the fallback is for and is also what keeps the
  * request count honest: 269 of the first 400 never reach it.
  */
-export async function verifyOne(job, { nowISO, fetchImpl, robotsImpl = checkRobots, company = null, enrichImpl = null, board = null, liveIdsImpl = null, markupIsNorm = false } = {}) {
+export async function verifyOne(job, { nowISO, fetchImpl, robotsImpl = checkRobots, company = null, enrichImpl = null, board = null, liveIdsImpl = null, markupIsNorm = false, identities = IDENTITIES } = {}) {
   const url = job.apply_url;
   const viaAts = async (base) => {
     if (!company) return base;
@@ -305,7 +305,7 @@ export async function verifyOne(job, { nowISO, fetchImpl, robotsImpl = checkRobo
    */
   const attempts = [];
   let base = null;
-  for (const identity of IDENTITIES) {
+  for (const identity of identities) {   // a caller may ask with the honest scout identity alone (the lake's page check does: no browser identity, owners' rule)
     const r = await fetchPosting(url, { fetchImpl, identity });
     const jsonLd = r.body ? safeJsonLd(r.body) : null;
     const verdict = classifyLiveness({ ...r, json_ld: jsonLd }, { nowISO, markupIsNorm });

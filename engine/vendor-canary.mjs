@@ -45,8 +45,17 @@ export async function runCanary({ only = null, probe = probeOnce, now = () => ne
     }
     if (!first) await wait(GAP_MS);
     first = false;
-    const d = await probe(p.data);
-    lines.push({ at: now().toISOString(), vendor, status, data_http: d.http, data_error: d.error ?? null, verdict: vendorVerdict({ status, data: { http: d.http } }) });
+    let d = await probe(p.data);
+    const tried = [{ url: p.data, http: d.http ?? null, error: d.error ?? null }];
+    // a data plane that did not answer is asked again on the other tenants, one at a time, the same gap apart; the first that answers decides
+    const answers = x => x.http != null && x.http > 0 && x.http < 500 && ![401, 403, 429].includes(x.http);
+    for (const alt of (p.data_alt ?? [])) {
+      if (answers(d)) break;
+      await wait(GAP_MS);
+      const a = await probe(alt); tried.push({ url: alt, http: a.http ?? null, error: a.error ?? null });
+      if (answers(a) || d.http == null) d = a;
+    }
+    lines.push({ at: now().toISOString(), vendor, status, data_http: d.http, data_error: d.error ?? null, ...(tried.length > 1 ? { data_tried: tried } : {}), verdict: vendorVerdict({ status, data: { http: d.http } }) });
   }
   return lines;
 }

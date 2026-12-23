@@ -210,7 +210,21 @@ export async function requestJson(url, { method = 'GET', body, headers = {}, noR
 
 /** The response headers worth keeping from a refusal: they name the party that said no. */
 const REFUSAL_HEADERS = ['server', 'content-type', 'content-length', 'retry-after', 'location', 'via',
-  'cf-ray', 'cf-mitigated', 'x-cache', 'x-served-by', 'x-amzn-requestid', 'x-datadome', 'x-akamai-request-id'];
+  'cf-ray', 'cf-mitigated', 'x-cache', 'x-served-by', 'x-amzn-requestid', 'x-datadome', 'x-akamai-request-id', 'x-iinfo'];
+
+/**
+ * What a failing answer of the board sweep's gated reads looked like (2026-12-22): every one of 2,531 iCIMS requests of harvest run 50794748648
+ * came back 4xx and nothing said which code or who answered. `fail_evidence` travels beside `status` on any answer of 400 or more: the headers
+ * that name the answerer (REFUSAL_HEADERS) and the first 1,000 characters of the body as sent. Additive: no caller reads it unless it asks.
+ */
+function failEvidence(res, body) {
+  const headers = {}; for (const k of REFUSAL_HEADERS) { const v = res.headers?.get?.(k); if (v) headers[k] = String(v).slice(0, 160); }
+  return { headers, head: String(body ?? '').slice(0, 1000) };
+}
+const bodyOf = async res => { try { return await res.text(); } catch { return ''; } };
+/** Where an answer came from (additive fields on every answer of the gated reads): the URL after redirects, whether fetch followed a redirect (fetch exposes no
+ *  redirect COUNT), and the robots verdict the gate gave the request ('allowed', or 'unknown' when robots.txt could not be read). */
+const answerMeta = (res, gate) => ({ final_url: res.url || null, redirected: res.redirected === true, robots_verdict: gate?.verdict ?? null });
 
 /**
  * The scout's text transport (HTML, XML, a sitemap), one GET with a timeout and a refusal diagnostic.
@@ -312,12 +326,15 @@ export async function gatedFetchJson(url, { method = 'GET', body = null, headers
     const timer = setTimeout(() => ctl.abort(), timeoutMs);
     try {
       const res = await netFetch(url, { method, signal: ctl.signal, headers: { 'user-agent': SCOUT_UA, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      // A failing answer's body is read while the timer is still armed, so a server that stalls its error page cannot hang the run.
+      const ev = res.ok ? null : failEvidence(res, await bodyOf(res));
       clearTimeout(timer);
-      if (res.status === 429 && !retryOn429) return { status: 429, error: 'HTTP 429', retryAfter: res.headers.get('retry-after'), retryAfterSec: retryAfterSeconds(res.headers.get('retry-after')) };
-      if (res.status === 429 || res.status >= 500) { last = { status: res.status, error: `HTTP ${res.status}`, retryAfter: res.headers.get('retry-after'), retryAfterSec: retryAfterSeconds(res.headers.get('retry-after')) }; continue; }
-      if (!res.ok) return { status: res.status, error: `HTTP ${res.status}` };
+      const meta = answerMeta(res, gate);
+      if (res.status === 429 && !retryOn429) return { status: 429, error: 'HTTP 429', retryAfter: res.headers.get('retry-after'), retryAfterSec: retryAfterSeconds(res.headers.get('retry-after')), fail_evidence: ev, ...meta };
+      if (res.status === 429 || res.status >= 500) { last = { status: res.status, error: `HTTP ${res.status}`, retryAfter: res.headers.get('retry-after'), retryAfterSec: retryAfterSeconds(res.headers.get('retry-after')), ...(ev ? { fail_evidence: ev } : {}), ...meta }; continue; }
+      if (!res.ok) return { status: res.status, error: `HTTP ${res.status}`, fail_evidence: ev, ...meta };
       const text = await res.text();
-      try { return { status: res.status, data: JSON.parse(text) }; } catch { return { status: res.status, error: 'response was not JSON' }; }
+      try { return { status: res.status, data: JSON.parse(text), ...meta }; } catch { return { status: res.status, error: 'response was not JSON', fail_evidence: { headers: {}, head: text.slice(0, 1000) }, ...meta }; }
     } catch (e) {
       clearTimeout(timer);
       last = { status: 0, error: String(e?.name === 'AbortError' ? 'timeout' : e?.message ?? e) };
@@ -342,7 +359,7 @@ export async function gatedFetchText(url, { timeoutMs = 25_000, accept = 'text/h
       for (const [k, v] of res.headers) if (/^(x-ratelimit|ratelimit|x-rate)/i.test(k)) kept[k] = String(v).slice(0, 80);
       refusal = { headers: kept, head: body.replace(/\s+/g, ' ').slice(0, 160) };
     }
-    return { status: res.status, text: body, final_url: res.url, ...(refusal ? { refusal } : {}), ...(res.status === 429 ? { retryAfter: res.headers.get('retry-after'), retryAfterSec: retryAfterSeconds(res.headers.get('retry-after')) } : {}) };
+    return { status: res.status, text: body, final_url: res.url, redirected: res.redirected === true, robots_verdict: gate.verdict ?? null, ...(refusal ? { refusal } : {}), ...(res.status >= 400 ? { fail_evidence: failEvidence(res, body) } : {}), ...(res.status === 429 ? { retryAfter: res.headers.get('retry-after'), retryAfterSec: retryAfterSeconds(res.headers.get('retry-after')) } : {}) };
   } catch (e) {
     clearTimeout(timer);
     const code = e?.cause?.code ?? e?.code ?? null;
