@@ -259,7 +259,7 @@
     {
       "path": "engine/lib/jsonld-feed.mjs",
       "kind": "file",
-      "sha256": "bde438d44c38c07b36c95c006f8e76bc8e4ecc885de43a34f67758126cf1f6ba"
+      "sha256": "dfd3f3fc1d7aea3b1a98ccde5ac4a74b6a4b440e96e093255ba41f542ee221bf"
     },
     {
       "path": "engine/lib/kpi-trend.mjs",
