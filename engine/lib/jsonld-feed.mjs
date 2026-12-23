@@ -262,6 +262,29 @@ function toJob(posting, url, c, job) {
   return j;
 }
 
+/**
+ * Fold rows that carry the same identifier into one (see the call in listViaJsonLd). Exported for the test.
+ * @returns {{jobs: object[], pages: number, sample: string[]}} `pages` is how many extra pages were folded into an earlier row.
+ */
+export function foldSameRequisition(rows) {
+  const byId = new Map(); const out = []; let pages = 0; const sample = [];
+  for (const j of rows) {
+    // the title must match too: one identifier under two DIFFERENT titles is an adapter reading a field that is not unique (the Intel
+    // "Spotlight Job" badge, scout.mjs key collisions), and folding it would hide a distinct requisition, so it is left for the alarm
+    const norm = t => String(t ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const id = j?.ats_id == null ? null : `${j.ats_id}\u0000${norm(j.title)}`;
+    const first = id != null ? byId.get(id) : undefined;
+    if (!first) { if (id != null) byId.set(id, j); out.push(j); continue; }
+    pages++;
+    if (sample.length < 5) sample.push(`${j.ats_id}: ${j.source_url ?? j.apply_url ?? ''}`);
+    const locs = [...(first.location_raw ?? [])];
+    for (const l of j.location_raw ?? []) if (!locs.includes(l)) locs.push(l);
+    first.location_raw = locs;
+    for (const f of ['title', 'description', 'posted_at', 'apply_url']) if (!first[f] && j[f]) first[f] = j[f];
+  }
+  return { jobs: out, pages, sample };
+}
+
 function safeIso(v) {
   const d = new Date(String(v));
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
@@ -718,6 +741,14 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
     }
   }
 
+  // ONE requisition published on several pages (Cisco's careers site lists a multi-location requisition once per city, scout run
+  // 51248217131 and 51255103104 on 2026-12-23: two pages, one identifier 2034310) is ONE row: the same employer, the same identifier,
+  // so the same key. Two rows with one key were published twice and failed the data check, which stopped the day's commit. The first
+  // page's row is kept, its locations take the union of every copy, an empty field is filled from a later copy, and the fold is
+  // counted. Distinct identifiers are never merged; a row keyed on its URL (no identifier) is unique by construction.
+  const folded = foldSameRequisition(jobs);
+  jobs.length = 0; jobs.push(...folded.jobs);
+
   // A page that answered but carried no JobPosting is the signature of a descriptor pointed at
   // the wrong URL pattern, and it is the failure most likely to look like "this employer is
   // quiet". Surfaced as truncation with the actual URLs, never swallowed.
@@ -804,6 +835,7 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
     slug_dropped_track_sample: sel.slug_dropped_track_sample ?? {},
     place_dropped: sel.place_dropped ?? 0,
     ...(prefilterParts.length ? { prefilter_note: prefilterParts.join('; ') } : {}),
+    ...(folded.pages ? { same_requisition_pages: folded.pages, same_requisition_sample: folded.sample } : {}),
     // Consumer: lib/employer-state.mjs (detailReads), printed by coverage.mjs and census.mjs.
     ...(detail.read + detail.closed + detail.refused + detail.unparsed + detail.robots_declined
       ? { detail_reads: { attempted: detail.read + detail.closed + detail.refused + detail.unparsed, ...detail } }
