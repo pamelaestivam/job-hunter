@@ -441,6 +441,9 @@ export function heldCorpusStage(gated, { PULSE, heldCorpus, previousRun, results
     previousJobs: previousRun.jobs ?? [],
     results,
     fetchedKeys: new Set(gated.map(j => jobKey(j))),
+    // read this run, before any gate: the fresh copy decides where the row is, so the old copy is not carried. A row read with no title is not a
+    // fresh copy (a markup change can blank every title, and the title filter would then drop the row): its old copy may still be held (re-review 2026-12-23).
+    readKeys: new Set((results ?? []).flatMap(r => (Array.isArray(r?.jobs) ? r.jobs : []).filter(j => String(j?.title ?? '').trim()).map(j => jobKey(j)))),
     seen: seenForFetch,
     heldFrom: previousRun.generated_at ?? nowISO,
     nowISO,
@@ -456,6 +459,9 @@ export function heldCorpusStage(gated, { PULSE, heldCorpus, previousRun, results
       + `read in full this run${top ? ` (${top})` : ''}; ${heldStats.off_board} dropped as gone `
       + 'from the employer\'s own board');
   }
+  // a SmartRecruiters career-site row the fixed reader never produced is not carried (its city is unproven): said per employer, never silent
+  if (heldStats.unproven_location) log(`▸ not carried, city unproven (read before the 2026-12-23 city-route fix): ${heldStats.unproven_location} row(s): `
+    + Object.entries(heldStats.unproven_location_by ?? {}).map(([id, n]) => `${id} ${n}`).join(', '));
   return { rows: [...gated, ...holdResult.jobs], dropped: {}, added: holdResult.jobs.length, health };
 }
 
@@ -796,6 +802,7 @@ export function payloadRowsStage(merged, { seen, liveness, PULSE, previous }) {
       ...(j._enrich ?? j.ats_handle ? { ats_handle: j._enrich ?? j.ats_handle } : {}),
       ...(j._position_id ?? j.ats_position_id ? { ats_position_id: j._position_id ?? j.ats_position_id } : {}),
       ...(j.remote_basis ? { remote_basis: j.remote_basis } : {}),
+      ...(j.location_proof ? { location_proof: j.location_proof } : {}),
       ...(j.held_from ? { held_from: j.held_from } : {}),
       // Provenance (docs/36 5.4): which route read this row this run, and for a carried row why it was not read. Never empty.
       read_route: j.held_from ? 'held' : (j.read_route ?? 'list'),

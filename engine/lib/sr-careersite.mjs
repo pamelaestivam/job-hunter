@@ -192,9 +192,13 @@ export function parseGroupsPage(html, slug) {
   let groupsWithoutLocation = 0;
   for (const g of groups) {
     if (!g.location) groupsWithoutLocation++;
-    for (const r of rowsIn(g.html, slug)) {
-      rows.push({ ...r, location_raw: g.location ? [g.location] : [] });
-    }
+    // A group's own rows end at the next <section>: a nested section (a featured or promoted list) is not this city's, so its rows carry
+    // no city (review 2026-12-23; the harvest splits the same way).
+    const cut = String(g.html).search(/<section\b/i);
+    const own = cut < 0 ? g.html : String(g.html).slice(0, cut);
+    const rest = cut < 0 ? '' : String(g.html).slice(cut);
+    for (const r of rowsIn(own, slug)) rows.push({ ...r, location_raw: g.location ? [g.location] : [] });
+    for (const r of rowsIn(rest, slug)) rows.push({ ...r, location_raw: [] });
   }
   return {
     rows,
@@ -230,7 +234,7 @@ export async function listViaSrCareerSite(c, opts, fetchText, job, { checkRobots
   const maxPages = c.max_pages ?? 40;
 
   if (checkRobots) {
-    const gate = await robotsDeclined(`${origin}/${slug}/api/groups?page=1`, { check: checkRobots });
+    const gate = await robotsDeclined(`${origin}/${slug}/api/groups?page=0`, { check: checkRobots });
     if (gate) {
       return { ok: false, status: 0, robots: gate, jobs: [],
         error: `robots.txt disallows this path: ${gate.reason}` };
@@ -242,25 +246,35 @@ export async function listViaSrCareerSite(c, opts, fetchText, job, { checkRobots
   let stopped = 'exhausted';
   let firstError = null;
   let declaredTotal = null;
-  // Every group we saw, so the second pass can expand the ones worth expanding.
-  const groupsSeen = new Map();
 
-  for (let page = 1; page <= maxPages; page++) {
+  // The groups list starts at page 0 (observed 2026-12-22 on softwaremind, brainlab and 3SBusinessCorporationInc1: page 0 is what the board's own home page
+  // shows, page 1 is the next cities). Starting at 1 lost the first six cities of every board.
+  const owner = new Map(); const cityByLoc = new Map(); let cityN = 0;
+  const run = opts.srRun ?? null;
+  const hostPause = opts.hostPause ?? run?.floor ?? opts.cityPause ?? (async () => {});
+  const host = (() => { try { return new URL(origin).host; } catch { return SR_HOST; } })();
+  const clock = opts.now ?? (() => Date.now());
+  for (let page = 0; page < maxPages; page++) {
     const url = `${origin}/${slug}/api/groups?page=${page}`;
+    // the host refused earlier in this run, or the run's budget is spent: stop here, keep what was read, and say why (a partial board)
+    if (run?.refused?.has(host)) { firstError ??= `${host} refused earlier in this run: ${run.refused.get(host).said}`; stopped = 'host refused earlier in this run'; break; }
+    if (opts.deadlineAt != null && clock() + SR_CITY_GAP_MS > opts.deadlineAt) { stopped = 'run time budget'; break; }
+    await hostPause();
     const r = await fetchText(url);
+    if (!r.ok && REFUSED.has(r.status) && run) run.refused.set(host, { host, url, status: r.status, said: said(r) });
     if (!r.ok) {
       firstError ??= `${url} -> ${r.error ?? `HTTP ${r.status}`}`;
       stopped = `HTTP ${r.status ?? 0}`;
       break;
     }
     const parsed = parseGroupsPage(r.text ?? '', slug);
-    for (const g of parsed.group_index ?? []) {
-      // Flattened deliberately: the expansion route's fields live on `more`, and reaching
-      // through two levels at the call site is how `g.path` silently became undefined and built
-      // a request to `/undefined?page=0`. The suite caught it; the shape is what invited it.
-      if (g.more?.path && g.location && !groupsSeen.has(g.location)) {
-        groupsSeen.set(g.location, { ...g.more, qty: g.qty });
-      }
+    // Each city group's own rows, so the city route can check that its page 0 is exactly this group's sample, and know which city owns each id.
+    for (const g of splitGroups(r.text ?? '')) {
+      const own = String(g.html).split(/<section\b/i)[0];
+      const ids = rowsIn(own, slug).map(x => x.id);
+      const key = `g${cityN++}`;
+      for (const id of ids) if (!owner.has(id)) owner.set(id, key);
+      if (g.location && g.qty != null && !cityByLoc.has(g.location)) cityByLoc.set(g.location, { key, heading: g.location, qty: g.qty, more: g.more ?? null, ids: new Set(ids) });
     }
     if (parsed.declared) declaredTotal = (declaredTotal ?? 0) + parsed.declared;
     const before = byId.size;
@@ -270,6 +284,7 @@ export async function listViaSrCareerSite(c, opts, fetchText, job, { checkRobots
         ats_id: row.id,
         title: row.title,
         location_raw: row.location_raw,
+        location_proof: 'sr_groups',   // the place is the groups page's own city heading (or none, for a nested section)
         apply_url: row.apply_url,
         description: '',            // the board carries none; enrich() reads the posting page
         _enrich: row.apply_url,
@@ -279,7 +294,7 @@ export async function listViaSrCareerSite(c, opts, fetchText, job, { checkRobots
       groups: parsed.groups, groups_without_location: parsed.groups_without_location });
     if (!parsed.rows.length) { stopped = 'a page with no recognisable row'; break; }
     if (byId.size === before) { stopped = 'page repeated, end of pagination'; break; }
-    if (page === maxPages) stopped = 'per-run page cap';
+    if (page === maxPages - 1) stopped = 'per-run page cap';
   }
 
   /**
@@ -297,41 +312,49 @@ export async function listViaSrCareerSite(c, opts, fetchText, job, { checkRobots
    * a place the classifier positively rules OUT, so an unrecognised city is expanded rather than
    * skipped. Unknown is not a no.
    */
+  // The expansion route is the site's own "more" link with ITS filter, type=location&value=<city> (readSrCityPages below, one definition with the
+  // Market harvest). Until 2026-12-22 this reader sent location=<city>, a parameter the site ignores: it paged the WHOLE board and every row came back
+  // without a heading, so each was stamped with the in-box city being expanded. Measured 2026-12-23: 8 of 20 rows this reader had labelled with an
+  // in-box city were in another country or state, each read from the posting's own page. The route now counts a city's pages only
+  // when page 0 repeats that group's own sample, drops a page that carries another city's rows, and labels a row with the city only on those terms.
   const expanded = [];
   let groupsSkipped = 0;
   const placeInBox = opts.placeInBox ?? null;
-  for (const [location, g] of groupsSeen) {
+  const cities = [];
+  for (const [location, city] of cityByLoc) {
     if (placeInBox && !placeInBox([location])) { groupsSkipped++; continue; }
-    // Nothing to expand: we already hold as many rows as this city declares.
-    const held = [...byId.values()].filter(j => (j.location_raw ?? []).includes(location)).length;
-    if (g.qty != null && held >= g.qty) continue;
-    let page = g.page ?? 0;
-    for (let i = 0; i < (c.max_group_pages ?? 20); i++) {
-      const u = new URL(g.path, origin);
-      u.searchParams.set('page', String(page));
-      if (g.type && g.value) u.searchParams.set(g.type, g.value);
-      const r = await fetchText(u.toString());
-      if (!r.ok) { firstError ??= `${u} -> ${r.error ?? `HTTP ${r.status}`}`; break; }
-      const parsed = parseGroupsPage(r.text ?? '', slug);
+    if (city.ids.size >= city.qty) continue;   // nothing to expand: the group is whole
+    cities.push(city);
+  }
+  const cityCounters = {};
+  if (cities.length) {
+    // A refusal on this host earlier in the run stops every later city route too (one host, one decision).
+    if (run?.refused?.has(host)) cityCounters.sr_city_stopped = run.refused.get(host);
+    // Every city page is checked against robots.txt before it is asked (rule 8: before every request of the sweep).
+    const gatedText = checkRobots
+      ? async url => { const gate = await robotsDeclined(url, { check: checkRobots }); return gate ? { ok: false, status: 0, robots: 'disallowed', error: `robots.txt disallows this path: ${gate.reason}` } : fetchText(url); }
+      : fetchText;
+    const got = await readSrCityPages({ token: slug, cities, owner, fetchText: gatedText, pause: hostPause, c: cityCounters,
+      maxPages: opts.cityMaxPages ?? SR_DAILY_CITY_MAX_PAGES, deadlineAt: opts.deadlineAt ?? null, now: clock, gapMs: opts.deadlineAt != null ? SR_CITY_GAP_MS : 0 });
+    if (cityCounters.sr_city_stopped && run && !run.refused.has(host)) run.refused.set(host, cityCounters.sr_city_stopped);
+    for (const pg of got.pages) {
       const before = byId.size;
-      for (const row of parsed.rows) {
+      // Only the rows the route's checks saw (the strict list parser): a row only a looser parser finds was never checked against the control.
+      for (const row of srListRows(pg.html, slug)) {
         if (byId.has(row.id)) continue;
         byId.set(row.id, job(c, {
           ats_id: row.id,
-          title: row.title,
-          // The expansion is already scoped to this city, so a row that arrives without its own
-          // heading still knows where it is. That is the filter's own statement, not a guess.
-          location_raw: row.location_raw.length ? row.location_raw : [location],
-          apply_url: row.apply_url,
+          title: decodeEntities(row.title ?? '').trim(),
+          location_raw: [pg.heading],   // the city whose filter the control proved
+          location_proof: 'sr_city_route',
+          apply_url: String(row.url).split('?')[0],
           description: '',
-          _enrich: row.apply_url,
+          _enrich: String(row.url).split('?')[0],
         }));
       }
-      const added = byId.size - before;
-      expanded.push({ location, page, rows: parsed.rows.length, added });
-      if (!parsed.rows.length || added === 0) break;
-      page++;
+      expanded.push({ location: pg.heading, added: byId.size - before });
     }
+    if (got.still_short) firstError ??= `${got.still_short} in-box city group(s) could not be read whole (${Object.entries(cityCounters.sr_city_short_reasons ?? {}).map(([k, v]) => `${k} ${v}`).join(', ')})`;
   }
 
   const jobs = [...byId.values()];
@@ -365,7 +388,10 @@ export async function listViaSrCareerSite(c, opts, fetchText, job, { checkRobots
     ok: true,
     jobs,
     pages_read: pages.length,
-    groups_expanded: expanded.length,
+    groups_expanded: cities.length,
+    cities_completed: cityCounters.sr_cities_completed ?? 0,
+    city_pages: expanded,
+    city_route: cityCounters,
     groups_skipped_out_of_box: groupsSkipped,
     rows_declared: declaredTotal,
     groups_without_location: missingLocation,
@@ -373,4 +399,169 @@ export async function listViaSrCareerSite(c, opts, fetchText, job, { checkRobots
     truncated,
     ...(truncated || reasons.length ? { truncated_reason: reasons.join('; ') } : {}),
   };
+}
+
+/* ---- The SmartRecruiters list row and the city route, shared by the daily sweep (above) and the Market harvest (engine/market-harvest.mjs). ---- */
+
+const SR_ROW_RE = /<li class="opening-job[^"]*"><a href="(https:\/\/jobs\.smartrecruiters\.com\/([^"\/]+)\/(\d+)-[^"]*)"[^>]*><h4[^>]*>([^<]*)<\/h4>(?:<p[^>]*><span[^>]*>([^<]*)<\/span>)?/g;
+/** The job rows of one SmartRecruiters list fragment, as the row parser reads them: { url, slug, id, title, employment }. With `token`, only this company's links. */
+export function srListRows(html, token = null) {
+  const out = []; const want = token == null ? null : String(token).toLowerCase();
+  for (const m of String(html ?? '').matchAll(SR_ROW_RE)) if (want == null || m[2].toLowerCase() === want) out.push({ url: m[1], slug: m[2], id: m[3], title: m[4], employment: m[5] });
+  return out;
+}
+
+/**
+ * sr-city-pages.mjs: read the rest of a SmartRecruiters city that the career site's groups page only sampled.
+ *
+ * OBSERVED 2026-12-22 from a session, one request at a time, 8 s or more apart, identity "YouWork-JobScout/1.0 personal-job-search"
+ * (docs/46 section 10.9 holds the request log):
+ *
+ *   - each city group on `careers.smartrecruiters.com/{company}/api/groups?page=N` lists the first rows of its city (9 seen) next to its
+ *     total (`data-qty`), and carries the site's own "show more" link: `data-more="/{Company}/api/more" data-type="location"
+ *     data-value="Krak%C3%B3w%2C%20PL" data-page="0"`;
+ *   - `GET /{Company}/api/more?type=location&value=Krak%C3%B3w%2C%20PL&page=N` answers bare `<li class="opening-job">` rows of that city
+ *     only: page 0 is exactly the group's sample in the same order (SoftwareMind Krakow 9 of 9, 3SBusinessCorporationInc1 Houston 9 of 9),
+ *     page 1 and on hold 10 rows each, and the page after the last answers HTTP 200 with an empty body. Krakow 9 + 10 + 6 = 25 = data-qty;
+ *     Houston 9 + 10 + 6 = 25 = data-qty; no row of another city appeared;
+ *   - the same path with `location=` (the non-script fallback link's parameter) IGNORES the filter and pages the whole board with no city
+ *     (49 + 16 = 65 = the board's summed data-qty). That decoy is why page 0 is read as a CONTROL: a city's pages are trusted only when
+ *     page 0 repeats the group's own sample exactly; and a page carrying a row another city listed discards that city's pages.
+ *
+ * Only this company's own route is followed: the `data-more` path's first segment must be the board's token (any letter case, the site
+ * writes "SoftwareMind" for the token "softwaremind"), the origin is fixed, and a row is counted only when its link is this company's.
+ * A refusal (robots Disallow, 401, 403, 429) is recorded with the host and the server's words and stops every city route for the rest of
+ * the shard (it is not routed around); a 5xx, a timeout or a 404 stops this board's city routes. Counters, on both sides:
+ * sr_cities_short (cities still short after the groups pages) = sr_cities_completed + sr_cities_still_short, with the reasons in
+ * sr_city_short_reasons; sr_city_requests (requests asked) and sr_city_pages_read (pages answered with this company's job list, the
+ * control included).
+ */
+
+export const SR_ORIGIN = 'https://careers.smartrecruiters.com';
+/** Rows per "more" page after page 0 (observed 10). Only sizes the per-city page cap, never decides completeness. */
+export const SR_CITY_PAGE_ROWS = 10;
+/** Pages a city may take beyond what its missing rows need at SR_CITY_PAGE_ROWS a page (the control, the empty end page, one spare). */
+export const SR_CITY_PAGE_SLACK = 3;
+/** City pages one board may ask in one read; a board that needs more stays a window (reason board_page_cap). */
+export const SR_CITY_MAX_PAGES = 400;
+/** The floor between two city-route requests to the careers host: the owners' standing rule is 8 seconds between requests to one host (2026-12-22). */
+export const SR_CITY_GAP_MS = 8000;
+/**
+ * A pause that keeps at least `gapMs` between the requests it precedes (one per shard, shared by every board of the shard). The harvest shard passes it as the
+ * city route's pause, with the shard's own clock, so a fake clock proves the spacing.
+ */
+export function hostFloor(gapMs = SR_CITY_GAP_MS, { now = () => Date.now(), sleep = ms => new Promise(res => setTimeout(res, ms)) } = {}) {
+  // Callers queue on one chain, so several workers sharing the floor go out one at a time, gapMs apart (four workers used to wake together).
+  let last = null; let chain = Promise.resolve();
+  return () => {
+    const turn = chain.then(async () => { if (last != null) { const w = last + gapMs - now(); if (w > 0) await sleep(w); } last = now(); });
+    chain = turn.catch(() => {});
+    return turn;
+  };
+}
+
+/** The careers host of every SmartRecruiters career site. */
+export const SR_HOST = 'careers.smartrecruiters.com';
+/** The daily sweep's cap on city pages per board (10 rows a page): a board needing more stays partial, named `board_page_cap`. */
+export const SR_DAILY_CITY_MAX_PAGES = 60;
+/**
+ * The state one sweep run shares across its SmartRecruiters employers, created by the run and passed in `opts.srRun` (never a module global, so two
+ * runs or two tests in one process never share it, review 2026-12-23): `floor` is the one 8 s floor for the careers host, and `refused` holds a
+ * host that refused (HTTP 401, 403 or 429) a groups or city page in this run, so later employers stop asking it. A robots.txt Disallow is not a
+ * host refusal: it names a path, and it ends only the board it names (rule 8).
+ */
+export function srRunState({ gapMs = SR_CITY_GAP_MS, now, sleep } = {}) {
+  return { floor: hostFloor(gapMs, { ...(now ? { now } : {}), ...(sleep ? { sleep } : {}) }), refused: new Map() };
+}
+
+/** The site's own "more" URL for one page of one city, or null when the group carries no route or the route is not this company's. */
+export function srCityUrl(token, more, page) {
+  if (!more?.path || !more.type || more.value == null || !token) return null;
+  const m = String(more.path).match(/^\/([^/?#]+)\/api\/more$/);
+  if (!m) return null;
+  let seg = m[1]; try { seg = decodeURIComponent(seg); } catch { /* keep as written */ }
+  if (seg.toLowerCase() !== String(token).toLowerCase()) return null;
+  return `${SR_ORIGIN}${more.path}?type=${encodeURIComponent(more.type)}&value=${encodeURIComponent(more.value)}&page=${page}`;
+}
+
+const REFUSED = new Set([401, 403, 429]);
+const said = r => (r.retryAfter != null ? `HTTP ${r.status}, Retry-After: ${r.retryAfter}` : r.refusal?.head ?? r.head ?? r.error ?? String(r.text ?? '').replace(/\s+/g, ' ').slice(0, 160)) || `HTTP ${r.status ?? 0}`;
+
+/** The page is this company's, on the fixed origin (a redirect elsewhere is not a page of this city). */
+function ownPage(r, token) {
+  if (!r.final_url) return true;
+  try { const u = new URL(r.final_url); return u.origin === SR_ORIGIN && decodeURIComponent(u.pathname.split('/')[1] ?? '').toLowerCase() === String(token).toLowerCase(); } catch { return false; }
+}
+
+/**
+ * Follow the "more" route of every short city. `cities`: [{ key, heading, qty, more, ids: Set }] (the groups' own sample ids);
+ * `owner`: Map id -> city key for every row the groups pages listed (updated with the rows read here). Returns { pages: [{ heading, html }],
+ * completed, still_short }, where pages hold only this company's job lists of cities whose control held.
+ */
+export async function readSrCityPages({ token, cities, owner, fetchText, pause, c, maxPages = SR_CITY_MAX_PAGES, deadlineAt = null, now = () => Date.now(), gapMs = 0 }) {
+  const out = []; let budget = maxPages; let boardStop = null; let completed = 0; let stillShort = 0;
+  const viaRoute = new Map();   // city key -> { added, completed }: rows a city took through the route in this call
+  const withdrawn = new Set();
+  const reasons = (c.sr_city_short_reasons ??= {});
+  const short = why => { stillShort++; c.sr_cities_still_short = (c.sr_cities_still_short || 0) + 1; reasons[why] = (reasons[why] || 0) + 1; };
+  for (const city of cities) {
+    c.sr_cities_short = (c.sr_cities_short || 0) + 1;
+    if (c.sr_city_stopped) { short('refused_earlier'); continue; }
+    if (boardStop) { short(boardStop); continue; }
+    if (!city.more) { short('no_route'); continue; }
+    if (!srCityUrl(token, city.more, 0)) { short('route_not_this_company'); continue; }
+    const ids = new Set(city.ids); const pages = []; const added = []; let why = null;
+    const cap = Math.ceil(Math.max(0, city.qty - ids.size) / SR_CITY_PAGE_ROWS) + SR_CITY_PAGE_SLACK;
+    for (let p = 0; ; p++) {
+      if (budget <= 0) { why = 'board_page_cap'; boardStop = 'board_page_cap'; break; }
+      if (p > cap) { why = 'city_page_cap'; break; }
+      // the shard's deadline: at 8 s a page a long city can outlast the shard, which only checks its time between boards; the board stays a window
+      if (deadlineAt != null && now() + gapMs > deadlineAt) { why = 'time_budget'; boardStop = 'time_budget'; c.sr_city_time_budget = (c.sr_city_time_budget || 0) + 1; break; }
+      await pause(); budget--; c.sr_city_requests = (c.sr_city_requests || 0) + 1;
+      const url = srCityUrl(token, city.more, p);
+      const r = await fetchText(url);
+      const refused = REFUSED.has(r.status);
+      if (r.robots === 'disallowed' || refused || !r.status || r.status >= 400) {
+        const rec = { host: new URL(url).host, url, status: r.status ?? 0, robots: r.robots ?? null, said: said(r) };
+        (c.sr_city_refusals ??= []).length < 5 && c.sr_city_refusals.push(rec);
+        // a Disallow names a path: it ends this board's city route (every city of a board shares the path), never another employer's (rule 8)
+        if (r.robots === 'disallowed') { c.sr_city_robots = (c.sr_city_robots || 0) + 1; why = 'robots_disallowed'; boardStop = 'robots_disallowed'; }
+        else if (refused) { c.sr_city_refused = (c.sr_city_refused || 0) + 1; c.sr_city_stopped = rec; why = 'refused'; }
+        else { why = r.status === 404 || r.status === 410 ? 'route_not_found' : 'fetch_failed'; boardStop = 'board_stopped'; }
+        break;
+      }
+      if (!ownPage(r, token)) { why = 'redirected'; break; }
+      if (r.status === 200 && r.text === '') { if (p === 0) why = 'control_empty'; break; }   // the site's end marker (page 0 empty is a failed control)
+      const rows = srListRows(r.text, token);
+      if (!rows.length) { why = 'not_job_list'; break; }
+      const pageIds = rows.map(x => x.id);
+      c.sr_city_pages_read = (c.sr_city_pages_read || 0) + 1;
+      if (p === 0) {   // the control: the filter holds only if page 0 is exactly the group's own sample
+        if (pageIds.length !== city.ids.size || !pageIds.every(id => city.ids.has(id))) { why = 'control_mismatch'; break; }
+        continue;
+      }
+      if (pageIds.some(id => owner.has(id) && owner.get(id) !== city.key)) {
+        why = 'foreign_rows'; for (const id of added) owner.delete(id); added.length = 0; pages.length = 0; ids.clear(); for (const id of city.ids) ids.add(id);
+        // An earlier city that took these rows through the route took them under a filter that did not hold either: withdraw it too.
+        for (const id of pageIds) {
+          const k = owner.get(id); const prior = k != null && k !== city.key ? viaRoute.get(k) : null;
+          if (!prior || withdrawn.has(k)) continue;
+          withdrawn.add(k); for (const x of prior.added) owner.delete(x);
+          // a city counted complete becomes short now; one already counted short keeps its one count and gains the reason
+          if (prior.completed) { completed--; c.sr_cities_completed--; short('foreign_rows_withdrawn'); } else reasons.foreign_rows_withdrawn = (reasons.foreign_rows_withdrawn || 0) + 1;
+        }
+        break;
+      }
+      const fresh = pageIds.filter(id => !ids.has(id));
+      if (!fresh.length) { why = 'page_repeated'; break; }
+      pages.push({ heading: city.heading, html: r.text, key: city.key });
+      for (const id of fresh) { ids.add(id); owner.set(id, city.key); added.push(id); }
+      if (ids.size >= city.qty) break;
+    }
+    out.push(...pages);
+    const whole = ids.size >= city.qty;
+    if (pages.length) viaRoute.set(city.key, { added: [...added], completed: whole });
+    if (whole) { completed++; c.sr_cities_completed = (c.sr_cities_completed || 0) + 1; } else short(why ?? 'list_ended_short');
+  }
+  return { pages: out.filter(p => !withdrawn.has(p.key)).map(({ heading, html }) => ({ heading, html })), completed, still_short: stillShort };
 }

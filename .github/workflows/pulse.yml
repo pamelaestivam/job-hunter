@@ -54,7 +54,7 @@ jobs:
         with: { node-version-file: '.nvmrc' }
 
       - name: Pulse
-        run: node engine/scout.mjs --profile=pamela --pulse
+        run: node engine/scout.mjs --profile=pamela --pulse --run-budget-ms=720000   # 12 min: under the 15 min job timeout, so a slow read ends with a written corpus, not a killed job (re-review 2026-12-23)
 
       - name: Write the KPI scoreboard
         run: node engine/kpi.mjs --write || true

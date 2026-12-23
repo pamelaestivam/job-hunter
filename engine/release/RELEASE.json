@@ -109,7 +109,7 @@
     {
       "path": "engine/lib/board-darkness.mjs",
       "kind": "file",
-      "sha256": "8d85ed57a99c83afe964e55d3877360fba46b8cc73f3e80e56ae204c3dec375a"
+      "sha256": "26672f10c5d99f89818d012f943dc2f1cac86364735b2c9054c1125653da03ec"
     },
     {
       "path": "engine/lib/boq-posting.mjs",
@@ -209,7 +209,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "cdec505d4c73b588af01aae0c6d725f637764a4ef7c237bc5de6a1bf0d5451f9"
+      "sha256": "fe0c4fdd1c13dd7c37a43de2856384f6605379f6d8d5152140b1346af2431c11"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -324,7 +324,7 @@
     {
       "path": "engine/lib/net-client.mjs",
       "kind": "file",
-      "sha256": "1214c73bd9d8d5f4bf490eafecedfcc284ee60fd3207c05314519a2657c280d4"
+      "sha256": "7fa8c80fe2a896180f56562e770caacf952628a77ce24e015d5041f4f51eb97d"
     },
     {
       "path": "engine/lib/openings.mjs",
@@ -454,7 +454,7 @@
     {
       "path": "engine/lib/sr-careersite.mjs",
       "kind": "file",
-      "sha256": "0efcb0d823ad2c77c2f875c45d5b6ae73f53d78ba3db830529b4ecd8da62920b"
+      "sha256": "bcbb2c7d4453567eda54a7b5369dae1335cf2899afe4b19c7fbdae1d7e8bb586"
     },
     {
       "path": "engine/lib/stage.mjs",
@@ -474,7 +474,7 @@
     {
       "path": "engine/lib/sweep-stages.mjs",
       "kind": "file",
-      "sha256": "b9f7c4001b1fcaccbea4f775754e7a99c88bc7b3a5b55107ff3cae800d100a83"
+      "sha256": "2455bfdb0d2b3996c265d1243e6962967c3ee13c848fbf02645eecb72e19102f"
     },
     {
       "path": "engine/lib/term-accounting.mjs",
@@ -504,7 +504,7 @@
     {
       "path": "engine/lib/workday-pages.mjs",
       "kind": "file",
-      "sha256": "b5adbc4191e0067ade476a572e8bddc9b121a75fd4ddaae2603515e7014bf30f"
+      "sha256": "8c826139a93a43e54acb2e21a675d5d62d63a5b3865dce9aa2f3444de7820373"
     },
     {
       "path": "engine/lib/years-floor.mjs",
@@ -579,7 +579,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "1c0086bdfc97d4e9a280054820a7151affed3c535ce391d8013640530dbc095c"
+      "sha256": "9e73f573ce1c8b7c8e0544a053d024e6269c57686d99009e56ea695bdc4ab19c"
     },
     {
       "path": "engine/shortlist.mjs",
@@ -594,7 +594,7 @@
     {
       "path": "engine/vendor-canary.mjs",
       "kind": "file",
-      "sha256": "eb0a841b0981c4db58c87adfb899b9df4aeb49d04306b32b2a4ade605ddfb9cf"
+      "sha256": "65e35d550a3be3fde31f67db0e5183c4c4301486034029726ddefc3b81d51cba"
     },
     {
       "path": "engine/verify-data.mjs",
@@ -604,7 +604,7 @@
     {
       "path": "engine/verify-live.mjs",
       "kind": "file",
-      "sha256": "6309c660995e8b206cfeaa54a00c02a1cdece9fae9491daaa27685fd877559d8"
+      "sha256": "7a91f2834f5125c2f4d5256420ac9ae92c8ab37bd9c919af9856401b8ec9caa0"
     },
     {
       "path": "engine/rules/universal.md",

@@ -21,12 +21,12 @@ on:
         default: '40'
         required: false
       workday_surface:
-        description: 'Workday only: cxs (the JSON list, throttled per address), sitemap (siteMap.xml plus each page JobPosting) or auto (sitemap, and the CXS list too when the sitemap is a window)'
+        description: 'Workday only: cxs (the JSON list, throttled per address), sitemap (siteMap.xml plus each page JobPosting), auto (sitemap, and the CXS list too when the sitemap is a window) or census (scope full only: every sitemap entry becomes a posting; opt-in until its runner proof)'
         default: 'auto'
         required: false
       workday_scope:
-        description: 'Workday only: box (her in-box and US-remote location values, the default) or full (the whole board through the CXS list, outside her box too; forces the cxs surface)'
-        default: 'box'
+        description: 'Workday only: full (the default: the whole board through the CXS list; with workday_surface census, every posting of every board from its own siteMap.xml) or box (her in-box and US-remote location values)'
+        default: 'full'
         type: choice
         options: ['box', 'full']
         required: false
@@ -35,8 +35,8 @@ on:
         default: ''
         required: false
       workday_pass:
-        description: 'Workday only: all (boards with in-box inventory first, then the rest) or inbox (only boards the sweep measured with in-box postings)'
-        default: 'inbox'
+        description: 'Workday only: all (the default: every read board; scope full reads them least recently tried first, scope box puts boards with in-box inventory first) or inbox (only boards the sweep measured with in-box postings)'
+        default: 'all'
         required: false
       bodies:
         description: 'Descriptions pass: read only the boards that hold an eligible posting with no description yet, and keep the description of exactly those postings'
@@ -262,6 +262,8 @@ jobs:
           lap settled
           node engine/market.mjs build --keep | tee /tmp/enrich.log > /dev/null
           lap enriched
+          node engine/market-harvest.mjs runs-backfill --lake .market/lake.sqlite --repo "$GITHUB_REPOSITORY" || echo "::warning title=Runs ledger fill failed::provenance stays as it was; read the log"
+          lap runs_backfilled
           node engine/market-harvest.mjs check --lake .market/lake.sqlite
           lap checked
           gzip -k -f .market/lake.sqlite
