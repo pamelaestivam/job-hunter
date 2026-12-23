@@ -1872,7 +1872,8 @@ async function main() {
   // employer cannot carry the run past the workflow's timeout (review 2026-12-23); the board stays partial with the reason time_budget.
   fetchOpts.deadlineAt = FIXTURES ? null : fetchStarted + RUN_BUDGET_MS;
   // one 8 s floor and one refusal record for the SmartRecruiters careers host, shared by every career-site employer of this run (review 2026-12-23)
-  fetchOpts.srRun = srRunState();
+  // A fixture run asks no host, so it waits on no floor (the real floor made each fixture pulse 40 s slower, re-review 2026-12-23).
+  fetchOpts.srRun = srRunState(FIXTURES ? { gapMs: 0 } : {});
   const wasStarvedLastRun = new Set([
     ...(previousHealthForOrder.companies_skipped ?? []).map(x => x.company),
     ...(previousHealthForOrder.truncated ?? []),

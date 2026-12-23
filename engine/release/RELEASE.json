@@ -579,7 +579,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "9e73f573ce1c8b7c8e0544a053d024e6269c57686d99009e56ea695bdc4ab19c"
+      "sha256": "0702f513fc284e1c64a97d81fc598e419e0883b3d0e38e27aa31680f0ad37d1c"
     },
     {
       "path": "engine/shortlist.mjs",
