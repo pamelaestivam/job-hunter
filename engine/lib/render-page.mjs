@@ -124,7 +124,7 @@ export function locationsFromHeaderLines(lines) {
  * @param {object} [o]
  * @param {number} [o.timeoutMs=45000]
  * @param {object} [o.playwright]  injected module (tests)
- * @param {string} [o.userAgent]   defaults to the browser's own
+ * @param {string} [o.userAgent]   defaults to the browser's own string with the YouWork name appended (no browser identity)
  * @returns {Promise<object>} a capture (`source: 'rendered'`)
  */
 export async function renderPage(url, { timeoutMs = 45_000, playwright = null, userAgent = null, minBodyChars = 200 } = {}) {
@@ -132,7 +132,9 @@ export async function renderPage(url, { timeoutMs = 45_000, playwright = null, u
   const browser = await pw.chromium.launch();
   const diag = { failed_requests: 0, blocked_hosts: {}, http_errors: {}, expanders_clicked: 0, scrolls: 0, body_chars: 0, blocks: 0 };
   try {
-    const ctx = await browser.newContext(userAgent ? { userAgent } : {});
+    // A real browser that names itself (owners' rule, no browser identity): the same string capture.mjs and render-board.mjs use.
+    const named = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36 YouWork-JobScout/1.0 (personal-job-search)';
+    const ctx = await browser.newContext({ userAgent: userAgent ?? named });
     const page = await ctx.newPage();
     const host = u => { try { return new URL(u).host; } catch { return 'unknown'; } };
     page.on('requestfailed', r => {

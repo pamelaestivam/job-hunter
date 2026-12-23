@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -324,7 +324,7 @@
     {
       "path": "engine/lib/net-client.mjs",
       "kind": "file",
-      "sha256": "7fa8c80fe2a896180f56562e770caacf952628a77ce24e015d5041f4f51eb97d"
+      "sha256": "37ea9de46f02ac8e2c76943ddd1a02c7736985de8d59dc39ffd9a4b723a396df"
     },
     {
       "path": "engine/lib/openings.mjs",
@@ -404,7 +404,7 @@
     {
       "path": "engine/lib/render-page.mjs",
       "kind": "file",
-      "sha256": "e20bf9542c67fbd06dcb0e17c82dc10358585700a631623564e0fcc9be24692b"
+      "sha256": "cfd5f06a680f55679502a8ed6ad08c9d798b23fb962f14f8c1086c9597dd1ea1"
     },
     {
       "path": "engine/lib/rendered-feed.mjs",
@@ -604,7 +604,7 @@
     {
       "path": "engine/verify-live.mjs",
       "kind": "file",
-      "sha256": "7a91f2834f5125c2f4d5256420ac9ae92c8ab37bd9c919af9856401b8ec9caa0"
+      "sha256": "8722d2cae4a1e4a934d257ca24ac20d1d50a0a543b0b113daa071ad3cae7b59f"
     },
     {
       "path": "engine/rules/universal.md",
@@ -614,7 +614,7 @@
     {
       "path": "engine/rules/shared.md",
       "kind": "rules",
-      "sha256": "fa516f5e1ca8687ee195f4096c8d65e4852954d84c54cedf1b2cc07facec3c0c"
+      "sha256": "4e84d461f0b340bd8ad91fd14c339417e2df7c661d28fa88ea577a68305cea04"
     },
     {
       "path": "engine/release/starter/CLAUDE.md.tmpl",

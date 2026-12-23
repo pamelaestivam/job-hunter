@@ -41,6 +41,15 @@ import { USER_AGENT_CONTACT } from './paths.mjs';
  * we are" against one origin is exactly the class of split definition gate 3 exists to stop.
  */
 export const SCOUT_UA = `YouWork-JobScout/1.0 (+${USER_AGENT_CONTACT}) personal-job-search`;
+
+/**
+ * Headers from a descriptor or a caller with every identity header removed: user-agent and any sec-* header (sec-fetch-*,
+ * sec-ch-ua*), whatever the case. Owners' rule, no browser identity: a request says who it is with SCOUT_UA, and stored data may
+ * not override that (the Tesla candidate descriptor carried Chrome's user agent and sec-fetch headers until 2026-12-23).
+ */
+export function withoutIdentity(headers = {}) {
+  return Object.fromEntries(Object.entries(headers ?? {}).filter(([k]) => !/^(user-agent|sec-)/i.test(k)));
+}
 /** The short identity the small one-off list readers (YC lists, the ATS token lists) send. */
 export const LIST_READER_UA = 'youwork-scout/1.0';
 export const TIMEOUT_MS = 25_000;
