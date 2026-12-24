@@ -726,8 +726,106 @@ export function enrichFailuresByCompany(gated, { carriedKeys = null } = {}) {
  *
  * `closed` is sticky and it is silent: the role simply stops being offered to her.
  */
+/**
+ * The fetch order (gate 3: one definition, `orderForFetch`), from a memory of when each employer was last ASKED and what it answered.
+ *
+ * Found 2026-12-24 on the feed run state of 2026-12-23: 85 employers were never asked ("skipped: workday:wd5 refused earlier (run_stop)")
+ * against 22 whose own host refused. The old order put every employer with any problem last run first, by tier, so the tier 1 refusers
+ * (Adobe, Intel, Palo Alto Networks) went first every run, their refusals stopped the cluster lane, and the same employers (Fiserv,
+ * Verily, Tempus, Astreya, which answered from another address that day) were skipped again. A first fix ranked on the previous run
+ * alone, and review B (2026-12-24) simulated it: an employer cut by the budget ranks never-asked next run, so the order settles into a
+ * two-run cycle where 16 of the 49 wd5 employers are ever asked and the refusers lead every other run.
+ *
+ * So the order reads `health.employer_asked`, carried from run to run: `{ <id>: { asked_at, outcome } }`, updated only for an employer
+ * whose own system was actually requested this run (a skip changes nothing). The order is the least recently asked first (never asked
+ * is oldest), except that an employer whose own host REFUSED in the last REFUSER_REST_HOURS goes after every other, so its refusals
+ * cannot stop a cluster lane before the others are asked; after that rest it takes its turn by age again, so a refuser is never
+ * starved for good. A second-board rescue counts as a refusal of the primary. Request volume and pacing are unchanged.
+ */
+export const REFUSER_REST_HOURS = 48;
+export const ASK_OUTCOME = Object.freeze({ answered: 'answered', refused: 'refused', failed: 'failed' });
+const NOT_ASKED = /^skipped:/;
+const OWN_REFUSAL = /^rate limited|tenant_refused|cf-mitigated|challenge|HTTP 429/i;
+/** What this run's result says about the employer's own system, or null when it was not asked. */
+export function askOutcome(r) {
+  if (!r?.company || r.skipped) return null;
+  if (!r.ok) {
+    const e = String(r.error ?? '');
+    if (NOT_ASKED.test(e) && !/tenant_refused/.test(e)) return null;
+    return OWN_REFUSAL.test(e) || r.status === 429 ? ASK_OUTCOME.refused : ASK_OUTCOME.failed;
+  }
+  if (r.read_route === 'second_board') return ASK_OUTCOME.refused;
+  if (r.truncated && OWN_REFUSAL.test(String(r.truncated_reason ?? ''))) return ASK_OUTCOME.refused;
+  return ASK_OUTCOME.answered;
+}
+/** The memory for the next run: the previous one, with every employer asked this run updated. */
+export function updateAskLog(previous = {}, results = [], nowISO) {
+  const out = { ...(previous ?? {}) };
+  for (const r of results ?? []) { const o = askOutcome(r); if (o) out[r.company] = { asked_at: nowISO, outcome: o }; }
+  return out;
+}
+/** A first memory from a health file written before the memory existed: failures and skips as the previous run saw them. */
+export function askLogFromHealth(h = {}) {
+  if (h?.employer_asked) return h.employer_asked;
+  const at = h?.generated_at ?? null, out = {};
+  if (!at) return out;
+  for (const x of h?.failures ?? []) {
+    const o = askOutcome({ company: x?.company, ok: false, error: x?.error });
+    if (o) out[x.company] = { asked_at: at, outcome: o };
+  }
+  for (const x of h?.per_company ?? []) {
+    if (!x?.company || out[x.company] || x.ok === false || x.skipped) continue;
+    const o = askOutcome({ ...x, company: x.company, ok: true });
+    if (o) out[x.company] = { asked_at: at, outcome: o };
+  }
+  return out;
+}
+export function orderForFetch(companies = [], askLog = {}, nowISO = new Date().toISOString()) {
+  const now = Date.parse(nowISO);
+  const resting = id => { const e = askLog?.[id]; return e?.outcome === ASK_OUTCOME.refused && now - Date.parse(e.asked_at) < REFUSER_REST_HOURS * 36e5 ? 1 : 0; };
+  const age = id => { const t = Date.parse(askLog?.[id]?.asked_at ?? ''); return Number.isFinite(t) ? t : -Infinity; };
+  return [...companies].sort((a, b) => (resting(a.id) - resting(b.id)) || (age(a.id) - age(b.id)) || ((a.tier ?? 9) - (b.tier ?? 9)));
+}
+
+/**
+ * Early second boards (see the run's EARLY SECOND BOARDS note): `wrap(read)` returns a reader that, when `needs(c, r)` says the primary
+ * failed and a second board applies, starts `start(c, r)` at once in a side pool of at most `limit`, without making the caller wait.
+ * `has(id)` and `get(id)` give the started read to the post-pass. Errors become a failed result, never a rejection.
+ */
+export function earlySecondBoards({ limit = 3, needs, start }) {
+  const started = new Map();
+  let active = 0; const queue = [];
+  const run = fn => new Promise(resolve => {
+    const go = async () => { active++; try { resolve(await fn()); } catch (e) { resolve({ ok: false, error: String(e?.message ?? e) }); } finally { active--; queue.shift()?.(); } };
+    if (active < limit) go(); else queue.push(go);
+  });
+  return {
+    wrap: read => async c => {
+      const r = await read(c);
+      if (needs(c, r) && !started.has(c.id)) started.set(c.id, run(() => start(c, r)));
+      return r;
+    },
+    has: id => started.has(id),
+    get: id => started.get(id),
+    get size() { return started.size; },
+  };
+}
+
 export function readInFullResult(r) {
-  return !!(r && r.ok && !r.truncated && !r.skipped && !r.incremental);
+  return !!(r && r.ok && !r.truncated && !r.skipped && !r.incremental && !isSecondBoardRead(r));
+}
+
+/**
+ * A read that came from the employer's SECOND board (lib/second-board.mjs: its primary system refused and its own careers site answered)
+ * is never a read in full of the employer, and its silence never closes anything. Found 2026-12-24: the second board lists requisitions
+ * under its own addresses and reads a bounded number of pages a run, while the ledger holds them under the primary system's address. The
+ * feed run of 2026-12-21 22:45 UTC (50917553867) took the Cisco, Adobe, eBay and HPE second-board reads as complete and closed their held
+ * rows; on 2026-12-24 a page check found 23 of those still open, and the held loop below had stopped carrying them. So a second-board
+ * employer keeps its held rows (they age out by their own last confirmation, as for any partial read) and closes nothing until its
+ * primary system answers. Unknown is never read as dead.
+ */
+export function isSecondBoardRead(r) {
+  return r?.read_route === 'second_board';
 }
 
 /**
@@ -820,7 +918,8 @@ export function mergeCensus({
   const nowMs = Date.parse(generatedAt);
   const boards = new Map();
   for (const r of results ?? []) {
-    if (r?.board_complete && Array.isArray(r.board_urls)) boards.set(r.company, new Set(r.board_urls));
+    // A second board's address list is not the employer's board of record (isSecondBoardRead): never a reason to drop a held row.
+    if (r?.board_complete && Array.isArray(r.board_urls) && !isSecondBoardRead(r)) boards.set(r.company, new Set(r.board_urls));
   }
   for (const row of merged.values()) {
     const e = (employers[row.company_id] ??= blank());
@@ -937,6 +1036,7 @@ export function expiryInputs({ results = [], seen = {} } = {}) {
   let boardExpired = 0;
   for (const r of results) {
     if (readInFullResult(r)) continue;
+    if (isSecondBoardRead(r)) continue;   // its board is not the employer's board of record: it closes nothing (isSecondBoardRead)
     if (!r.ok || !r.board_complete || !Array.isArray(r.board_urls)) continue;
     const board = new Set(r.board_urls);
     okCompanies.add(r.company);
@@ -1033,6 +1133,62 @@ export function expiryInputs({ results = [], seen = {} } = {}) {
 export function lostFromFeedKey(key, entry, heldKeys, emitFeed) {
   return Boolean(emitFeed) && !entry?.closed && Boolean(entry?.filtered_out || !heldKeys.has(key));
 }
+/**
+ * The one-time repair of the second-board closures (2026-12-24, see isSecondBoardRead). From 2026-12-16, when the second board shipped,
+ * until the fix, a run that read an employer only through its second board closed every ledger entry of that employer the second site
+ * did not list, held or freshly confirmed alike (review 2026-12-24: 65 held and 89 not held in her own ledger, 294 held in the feed's).
+ *
+ * Scope, frozen so it cannot widen: the employers that HAD a second board before the fix (`SECOND_BOARD_EMPLOYERS_BEFORE_FIX`, read from
+ * the registry at a2512af5), closures inside the window, and each entry at most once (`reopened_at` is kept by recordSightings, so a later
+ * genuine closure stays closed). A genuine primary closure inside the window is reopened too; that costs a ledger entry and nothing she
+ * sees (held rows come only from the previous corpus, and every list is liveness-gated), and the next read in full closes it again, while
+ * leaving a wrong closure would lose a live role for good. Unknown is never read as dead. Returns the count per employer.
+ */
+export const SECOND_BOARD_CLOSURE_WINDOW = Object.freeze({ from: '2026-12-16T00:00:00Z', to: '2026-12-26T23:59:59Z' });
+export const SECOND_BOARD_EMPLOYERS_BEFORE_FIX = Object.freeze(['adobe', 'cisco', 'ebay', 'hpe', 'abbott', 'acrisure']);
+export function reopenSecondBoardClosures(seen, { nowISO, window = SECOND_BOARD_CLOSURE_WINDOW, employers = SECOND_BOARD_EMPLOYERS_BEFORE_FIX } = {}) {
+  const withSecond = new Set(employers);
+  const by = {};
+  for (const v of Object.values(seen ?? {})) {
+    if (!v?.closed || v.reopened_at || !withSecond.has(v.company_id)) continue;
+    if (!(v.closed_at >= window.from && v.closed_at <= window.to)) continue;
+    v.closed = false; delete v.closed_at;
+    v.reopened_at = nowISO; v.reopened_reason = 'second_board_closure_void';
+    by[v.company_id] = (by[v.company_id] ?? 0) + 1;
+  }
+  return { reopened: Object.values(by).reduce((a, b) => a + b, 0), by_company: by };
+}
+
+/**
+ * The pages a reopened entry must be READ again from, or reopening it brings nothing back: held rows come only from the previous corpus,
+ * and the second board skips every page its read log calls known. An entry reopened and not confirmed since names its page in two ways:
+ * its own stored addresses, and any read-log address on the employer's second-board origin that carries its requisition id (Phenom pages
+ * do: careers.cisco.com/global/en/job/CISCISGLOBAL2034202EXTERNALENGLOBAL/...). Ids shorter than 5 characters are not matched by substring.
+ * Self-ending: once the page is read and the requisition confirmed, `last_confirmed` passes `reopened_at` and the entry is no longer named.
+ */
+export const REOPENED_READ_DAYS = 7;
+export function reopenedPagesToRead({ seen, readLogUrls = [], companies = [], nowISO = null }) {
+  const origins = new Map((companies ?? []).filter(c => c?.second_board?.descriptor?.origin).map(c => [c.id, c.second_board.descriptor.origin]));
+  // Only this repair's reopens (Meta, ServiceNow and Rivian were reopened for another reason on 2026-08-26), and only for
+  // REOPENED_READ_DAYS: a page that is read but filtered out never gets a confirmation, and is not read again for ever (review 2026-12-24).
+  const until = Date.parse(nowISO ?? new Date().toISOString()) - REOPENED_READ_DAYS * 864e5;
+  const pending = Object.entries(seen ?? {}).filter(([, v]) => v?.reopened_reason === 'second_board_closure_void' && !v.closed
+    && !(v.last_confirmed > v.reopened_at) && Date.parse(v.reopened_at) >= until);
+  const out = new Set();
+  const byOrigin = new Map();
+  for (const u of readLogUrls) for (const o of origins.values()) if (String(u).startsWith(o)) { (byOrigin.get(o) ?? byOrigin.set(o, []).get(o)).push(u); break; }
+  for (const [k, v] of pending) {
+    for (const u of [v.source_url, v.apply_url]) if (u) out.add(u);
+    const id = k.slice(k.indexOf(':') + 1);
+    const o = origins.get(v.company_id);
+    if (!o || id.length < 5) continue;
+    // A number must not match inside a longer number (2027076 inside 20270761): no digit may touch a digit end of the id.
+    const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`${/^\d/.test(id) ? '(?<!\\d)' : ''}${esc}${/\d$/.test(id) ? '(?!\\d)' : ''}`);
+    for (const u of byOrigin.get(o) ?? []) if (re.test(u)) out.add(u);
+  }
+  return out;
+}
 export function lostFromFeedUrls({ seen, heldKeys, emitFeed }) {
   return new Set(Object.entries(seen ?? {}).filter(([k, v]) => lostFromFeedKey(k, v, heldKeys, emitFeed)).flatMap(([, v]) => [v.source_url, v.apply_url]).filter(Boolean));
 }
@@ -1110,7 +1266,8 @@ export function heldCorpus({
   const byId = new Map((results ?? []).map(r => [r.company, r]));
   const boards = new Map();
   for (const r of results ?? []) {
-    if (r?.board_complete && Array.isArray(r.board_urls)) boards.set(r.company, new Set(r.board_urls));
+    // A second board's address list is not the employer's board of record (isSecondBoardRead): never a reason to drop a held row.
+    if (r?.board_complete && Array.isArray(r.board_urls) && !isSecondBoardRead(r)) boards.set(r.company, new Set(r.board_urls));
   }
 
   const jobs = [];
@@ -1696,6 +1853,8 @@ async function main() {
   if (swept.length) console.error(`▸ swept ${swept.length} temp file(s) left by a previous run: ${swept.join(', ')}`);
 
   const seenForFetch = await loadSeen();
+  const secondBoardRepair = reopenSecondBoardClosures(seenForFetch, { nowISO: new Date().toISOString() });
+  if (secondBoardRepair.reopened) console.error(`▸ reopened ${secondBoardRepair.reopened} ledger entr(ies) a second-board read had closed (${Object.entries(secondBoardRepair.by_company).map(([k, n]) => `${k} ${n}`).join(', ')}); their pages are read again`);
   let previousRun = await loadJobs();
   // The shared sweep (--emit-feed) holds its own previous FEED forward, not a scored corpus (it has none): see feedRowsAsJobs.
   if (flag('emit-feed') && !PULSE) {
@@ -1734,14 +1893,17 @@ async function main() {
   // row for them existed anywhere (the feed held 8 Meta rows). An open entry whose key no held row carries was read and then not carried, so it is lost too.
   const lostFromFeed = lostFromFeedUrls({ seen: seenForFetch, heldKeys: new Set((previousRun.jobs ?? []).map(j => j.key).filter(Boolean)), emitFeed: flag('emit-feed') });
   const isLost = (k, v) => lostFromFeedKey(k, v, new Set((previousRun.jobs ?? []).map(j => j.key).filter(Boolean)), flag('emit-feed'));
+  // Reopened second-board closures are read again in every sweep, the shared one and hers (reopenedPagesToRead).
+  const reopenPages = reopenedPagesToRead({ seen: seenForFetch, readLogUrls: Object.keys(readLog.urls ?? {}), companies: registry.companies, nowISO });
   const knownUrls = new Set([
-    ...Object.entries(seenForFetch).filter(([k, v]) => !isLost(k, v)).flatMap(([, v]) => [v.source_url, v.apply_url]).filter(Boolean),
+    ...Object.entries(seenForFetch).filter(([k, v]) => !isLost(k, v)).flatMap(([, v]) => [v.source_url, v.apply_url]).filter(u => u && !reopenPages.has(u)),
     // A vocabulary change invalidates every decision the log encodes, so the log is not
     // consulted on the run that discovers one. updateReadLog clears it at the end of the run;
     // this is the same condition applied at the start, so the re-read happens THIS run rather
     // than one run late.
-    ...(readLog.profile_fingerprint === vocabFingerprint ? Object.keys(readLog.urls ?? {}).filter(u => !lostFromFeed.has(u)) : []),
+    ...(readLog.profile_fingerprint === vocabFingerprint ? Object.keys(readLog.urls ?? {}).filter(u => !lostFromFeed.has(u) && !reopenPages.has(u)) : []),
   ]);
+  if (reopenPages.size) console.error(`▸ ${reopenPages.size} page(s) of reopened second-board closures are read again`);
   if (lostFromFeed.size) console.error(`▸ shared sweep: ${lostFromFeed.size} page(s) were read but never carried into the feed; they are read again`);
   const vocabChanged = Boolean(readLog.profile_fingerprint) && readLog.profile_fingerprint !== vocabFingerprint;
   if (vocabChanged) {
@@ -1862,10 +2024,9 @@ async function main() {
    * and the run writes everything it has. A skipped employer never has its postings expired,
    * which is the property that makes stopping early safe.
    *
-   * The ORDER is what makes it converge rather than merely survive. Employers that were skipped
-   * or truncated on the previous run go first, so the tail the budget cut last time is the head
-   * this time; within that, tier order. Nothing can be starved run after run, and seen.json
-   * amortises the rest.
+   * The ORDER is what makes it converge rather than merely survive: the least recently ASKED employer
+   * goes first, across runs, and one whose own host refused in the last 48 hours goes last
+   * (orderForFetch, health.employer_asked). seen.json amortises the rest.
    */
   const RUN_BUDGET_MS = Number(opt('run-budget-ms', String(17 * 60 * 1000)));
   // A reader that walks many pages inside one employer (the SmartRecruiters city route, 8 s a page) stops at the run's own budget, so one
@@ -1874,16 +2035,11 @@ async function main() {
   // one 8 s floor and one refusal record for the SmartRecruiters careers host, shared by every career-site employer of this run (review 2026-12-23)
   // A fixture run asks no host, so it waits on no floor (the real floor made each fixture pulse 40 s slower, re-review 2026-12-23).
   fetchOpts.srRun = srRunState(FIXTURES ? { gapMs: 0 } : {});
-  const wasStarvedLastRun = new Set([
-    ...(previousHealthForOrder.companies_skipped ?? []).map(x => x.company),
-    ...(previousHealthForOrder.truncated ?? []),
-    ...(previousHealthForOrder.failures ?? []).map(x => x.company),
-  ]);
-  const fetchOrder = [...feedCompanies].sort((a, b) => {
-    const starved = (wasStarvedLastRun.has(b.id) ? 1 : 0) - (wasStarvedLastRun.has(a.id) ? 1 : 0);
-    if (starved) return starved;
-    return (a.tier ?? 9) - (b.tier ?? 9);
-  });
+  const askLog = askLogFromHealth(previousHealthForOrder);
+  const wasStarvedLastRun = new Set(feedCompanies.filter(c => !askLog[c.id]).map(c => c.id));
+  const fetchOrder = orderForFetch(feedCompanies, askLog, nowISO);
+  const resting = fetchOrder.filter(c => askLog[c.id]?.outcome === ASK_OUTCOME.refused && Date.parse(nowISO) - Date.parse(askLog[c.id].asked_at) < REFUSER_REST_HOURS * 36e5).map(c => c.id);
+  if (resting.length) console.error(`▸ ${resting.length} employer(s) whose own host refused in the last ${REFUSER_REST_HOURS} h go last, so their refusals do not stop a cluster before the others are asked: ${resting.slice(0, 8).join(', ')}${resting.length > 8 ? ' …' : ''}`);
   const starvedFirst = fetchOrder.filter(c => wasStarvedLastRun.has(c.id)).map(c => c.id);
   if (starvedFirst.length) {
     console.error(`▸ ${starvedFirst.length} employer(s) starved last run go first: `
@@ -1951,7 +2107,27 @@ async function main() {
   const useLanes = laneMs > 0 && fetchOrder.some(c => c.ats === 'workday' || isSrSite(c));
   // WP2: a Retry-After cooldown stored by an earlier run (data/net-cooldowns.json) is honoured before the first request, and counted.
   const cooldownsLoaded = FIXTURES ? 0 : await installStoredCooldowns(DATA_DIR, politeness).catch(() => 0);
-  let results = useLanes ? [] : await pool(fetchOrder, CONCURRENCY, readEmployer);
+  /**
+   * EARLY SECOND BOARDS (2026-12-24). The second-board pass below ran after every Workday lane, and the lanes may wait until the run's own
+   * deadline, so in the feed run of 2026-12-23 all five second boards were cut ("run budget spent before the second board was read") and
+   * recovered nothing. A second board is a different host, so nothing is gained by waiting: an employer whose primary read fails starts
+   * its second-board read at once, in a side pool of at most 3 (the post-pass's own limit), never inside the lane. The post-pass uses that
+   * result when the primary is still failed after the Workday second try, and reads the rest as before. Counted in health.second_board.started_early.
+   */
+  const earlySecond = earlySecondBoards({
+    limit: Math.min(3, CONCURRENCY),
+    needs: (c, r) => !FIXTURES && needsSecondBoard(c, r),
+    // Checked when the read actually starts (a queued read waits for a slot): never past the run budget, and the reader's own clock
+    // (max_ms, lib/jsonld-feed.mjs) is cut to the time left, so an early read cannot carry the run past its budget (review 2026-12-24).
+    start: (c, r) => {
+      const left = fetchStarted + RUN_BUDGET_MS - Date.now();
+      if (left < 30_000) return { ...r, second_board_error: 'run budget spent before the second board was read' };
+      return readSecondBoard({ c: { ...c, max_ms: Math.min(c.max_ms ?? 150_000, left - 15_000) }, primary: r, listJobs, log: m => console.error(m),
+        opts: { ...fetchOpts, knownUrls: RECRAWL.has(c.id) ? new Set() : (fetchOpts.knownUrls ?? knownUrls) } });
+    },
+  });
+  const readEmployerAndSecond = earlySecond.wrap(readEmployer);
+  let results = useLanes ? [] : await pool(fetchOrder, CONCURRENCY, readEmployerAndSecond);
   if (useLanes) {
     // the Workday lane deadline applies only when there are Workday lanes (the career-site lane alone has the run's own deadline, fetchOpts.deadlineAt)
     if (fetchOrder.some(c => c.ats === 'workday')) politeness.setDeadline(fetchStarted + laneMs);
@@ -1964,8 +2140,8 @@ async function main() {
     const out = new Array(fetchOrder.length);
     const rest = fetchOrder.filter(c => !isWd(c) && !isSrSite(c));
     const [restRes, laneRes, srRes] = await Promise.all([
-      pool(rest, CONCURRENCY, readEmployer),
-      Promise.all([...lanes.values()].map(async list => { const o = []; for (const c of list) o.push(await readEmployer(c)); return o; })),
+      pool(rest, CONCURRENCY, readEmployerAndSecond),
+      Promise.all([...lanes.values()].map(async list => { const o = []; for (const c of list) o.push(await readEmployerAndSecond(c)); return o; })),
       (async () => { const o = []; for (const c of srSites) o.push(await readEmployer(c)); return o; })(),
     ]);
     rest.forEach((c, i) => { out[byIdx.get(c.id)] = restRes[i]; });
@@ -2004,6 +2180,11 @@ async function main() {
       console.error(`▸ second board: ${idxs.length} employer(s) failed their primary read and name their own careers site`);
       const outcome = await pool(idxs, Math.min(3, CONCURRENCY), async i => {
         const c = fetchOrder[i];
+        if (earlySecond.has(c.id)) {
+          const r2 = await earlySecond.get(c.id);
+          // the early read carried the primary failure it started from; the primary is still failed here (needsSecondBoard), so it stands
+          return { i, r: r2?.ok ? r2 : { ...results[i], second_board_error: r2?.second_board_error ?? r2?.error ?? 'failed', second_board_origin: r2?.second_board_origin }, early: true };
+        }
         if (Date.now() - fetchStarted > RUN_BUDGET_MS) return { i, r: { ...results[i], second_board_error: 'run budget spent before the second board was read' } };
         const recrawl = RECRAWL.has(c.id);
         const r = await readSecondBoard({ c, primary: results[i], listJobs, log: m => console.error(m),
@@ -2014,6 +2195,9 @@ async function main() {
       const got = outcome.filter(o => o.r.ok);
       secondBoard = {
         tried: outcome.length, recovered: got.length, failed: outcome.length - got.length,
+        started_early: outcome.filter(o => o.early).length,
+        // early reads started for an employer the Workday second try then recovered are not used; counted so none is silent
+        started_early_unused: Math.max(0, earlySecond.size - outcome.filter(o => o.early).length),
         postings: got.reduce((n, o) => n + (o.r.jobs?.length ?? 0), 0),
         by_company: outcome.map(o => ({ company: fetchOrder[o.i].id, ok: Boolean(o.r.ok), postings: o.r.jobs?.length ?? 0, error: o.r.ok ? null : (o.r.second_board_error ?? o.r.error ?? null) })),
       };
@@ -2052,6 +2236,8 @@ async function main() {
   // wrong, previously indistinguishable from a company that genuinely has no openings.
   const health = {
     generated_at: nowISO,
+    // When each employer was last asked and what it answered: the fetch order's memory across runs (orderForFetch).
+    employer_asked: updateAskLog(askLog, results, nowISO),
     ...(BOX_MODE !== 'normal' ? { box: BOX_MODE } : {}),
     ...(feedInput ? { feed_input: feedInput } : {}),
     /**
@@ -2097,6 +2283,7 @@ async function main() {
     companies_terminal: registry.companies.filter(c => c.terminal).length,
     ...(secondPass ? { second_pass: secondPass } : {}),
     ...(secondBoard ? { second_board: secondBoard } : {}),
+    ...(secondBoardRepair.reopened || reopenPages.size ? { second_board_closures_reopened: { ...secondBoardRepair, pages_to_read: reopenPages.size } } : {}),
     ...(workdayRetry ? { workday_retry: workdayRetry } : {}),
     // ONE outage at a host is one line here, not N employer failures (plan 94 action 1). Judged after the second pass, so it names
     // only what is STILL failing. Held rows are the protection: a failed employer expires nothing (okCompanies) and keeps its rows.
