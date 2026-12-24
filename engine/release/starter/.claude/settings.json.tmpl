@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared with everyone who opens this repository, so it only pre-approves this toolkit's own search and reading commands. Anything that sends something out asks first. Personal choices belong in .claude/settings.local.json.",
+  "$comment": "Shared with everyone who opens this repository. It pre-approves this toolkit's own search and reading commands, and engine/save.mjs, which sends only to this private repository. Anything else that sends something out asks first. Personal choices belong in .claude/settings.local.json.",
   "permissions": {
     "allow": [
       "Bash(node engine/intake-status.mjs:*)",
@@ -24,7 +24,24 @@
       "Bash(node engine/release/smoke.mjs:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
-      "Bash(git log:*)"
+      "Bash(git log:*)",
+      "Bash(node engine/today.mjs:*)",
+      "Bash(node engine/customize.mjs:*)",
+      "Bash(node engine/interview.mjs:*)",
+      "Bash(node engine/save.mjs:*)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/engine/today.mjs\" --open",
+            "timeout": 30
+          }
+        ]
+      }
     ]
   }
 }

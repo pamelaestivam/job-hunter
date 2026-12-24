@@ -32,7 +32,8 @@ import { dataPath } from './lib/store.mjs';
 import { fileURLToPath } from 'node:url';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { loadCoreRegistry } from './lib/registry.mjs';
-import { loadData } from './lib/loaders.mjs';
+import { hasWorkflow, pullCommand, route } from './lib/routes.mjs';
+import { loadData, loadDataOr } from './lib/loaders.mjs';
 import { profilePath, CLIENT_DIR_REL } from './lib/paths.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -357,8 +358,9 @@ async function main() {
     console.log(renderLayers(h.completeness));
     return;
   }
+  const health = await loadDataOr('health', null);
+  if (!health) { console.error(`No sweep to report on yet. ${route('scout.yml', 'Trigger the scout workflow first.', `Run ${pullCommand()} first.`)}`); process.exitCode = 2; return; }
   const registry = await loadCoreRegistry();
-  const health = await loadData('health');
   const corpus = await loadData('jobs');
   let probes = null;
   try { probes = JSON.parse(await readFile(dataPath('probes', 'latest.json'), 'utf8')); } catch { /* none yet */ }
@@ -430,7 +432,7 @@ async function main() {
     for (const b of blind) {
       console.log(`  t${b.tier ?? '?'} ${b.id.padEnd(20)} ${b.status.padEnd(12)} ${b.detail}`);
     }
-    console.log('  Fix: add an entry to engine/registry/candidates.json with the employer\'s '
+    if (hasWorkflow('probe.yml')) console.log('  Fix: add an entry to engine/registry/candidates.json with the employer\'s '
       + 'careers_url, then run probe.yml.');
   }
 }

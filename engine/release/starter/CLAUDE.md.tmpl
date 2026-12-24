@@ -16,10 +16,16 @@ The people and what each may decide are in `youwork.json` `people`. Either owner
 - Commute box: engine/profile/{{PROFILE}}.box.json (empty until intake).
 - Tracks, in priority order: engine/profile/{{PROFILE}}.json (one example track until intake).
 
+Change either by name, checked before it is written: `node engine/customize.mjs`. The language to talk in, the list size, the days before a
+follow-up and the resume's length and font are settings there too; a session follows them without being told.
+
 ## 3. Resume preferences
 
 Resume module: {{RESUME_MODULE}} (youwork.json `modules.resume`). The shared resume guidance in engine/rules/shared.md is the default; write any preference that differs here, and it wins for this client.
 
 ## 4. Client rules
+
+**Saving.** Everything the candidate says, and every file a session writes, reaches the main copy before the session ends:
+`node engine/save.mjs "<what changed>"`. If it reports that something is not in the main copy, the candidate is told in plain words.
 
 None yet. Each rule the client sets goes here with its date and the words they used.

@@ -21,7 +21,9 @@ import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { feedFileFor, FEED_REGIONS } from './lib/feed.mjs';
-import { RUNNER_REPO } from './lib/paths.mjs';
+import { LAYOUT, RUNNER_REPO } from './lib/paths.mjs';
+import { preference } from './lib/settings.mjs';
+import { townsNamed } from './intake-status.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -50,9 +52,9 @@ export function plan({ regions = ['bay-area'], profile = null, repo = RUNNER_REP
   return steps;
 }
 
-/** Parse --region (a name or "all") into the list of regions. */
-export function regionsFrom(arg) {
-  if (!arg) return ['bay-area'];
+/** Parse --region (a name or "all") into the list of regions. With no --region: the normal search, plus remote when the client asked for it (setting search_remote). */
+export function regionsFrom(arg, { remote = false } = {}) {
+  if (!arg) return remote ? ['bay-area', 'remote'] : ['bay-area'];
   if (arg === 'all') return [...FEED_REGIONS];
   return arg.split(',').map(s => s.trim()).filter(Boolean);
 }
@@ -88,12 +90,14 @@ const spawnRun = (argv, env) => {
 export async function main(argv = process.argv.slice(2)) {
   const arg = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
   let steps;
-  try { steps = plan({ regions: regionsFrom(arg('--region')), profile: arg('--profile') ?? null, repo: arg('--repo') ?? RUNNER_REPO, fromDir: arg('--from-dir') ? resolve(arg('--from-dir')) : null }); }
+  try { steps = plan({ regions: regionsFrom(arg('--region'), { remote: preference(LAYOUT, 'search_remote') }), profile: arg('--profile') ?? null, repo: arg('--repo') ?? RUNNER_REPO, fromDir: arg('--from-dir') ? resolve(arg('--from-dir')) : null }); }
   catch (e) { console.error(`pull: ${e.message}`); return 2; }
   if (argv.includes('--dry-run')) {
     for (const s of steps) console.log(`${s.region}: node ${s.pull.argv.join(' ')}  then  ${Object.entries(s.score.env).map(([k, v]) => `${k}=${v}`).join(' ')} node ${s.score.argv.join(' ')}`);
     return 0;
   }
+  const towns = townsNamed();
+  if (towns && !towns.length) { console.error('Nothing was downloaded: no town is set yet, so every role would be left out. Name the towns first: node engine/customize.mjs add towns "<town>, <town>"'); return 1; }
   const results = execute(steps, { run: spawnRun });
   for (const r of results) console.log(`pull: ${r.region}: feed ${r.pull === 0 ? 'installed' : 'FAILED (' + r.pull + ')'}, search ${r.score === null ? 'not run' : r.score === 0 ? 'ok' : 'FAILED (' + r.score + ')'}`);
   return results.every(r => r.ok) ? 0 : 1;

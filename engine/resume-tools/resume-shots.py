@@ -36,6 +36,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import resume_style as S  # noqa: E402
 from pdf_rules import page_count, page_rules  # noqa: E402
 
 DEFAULT_DPI = 144   # 2 pixels per point: the 1.0pt Drive rule is exactly 2 pixels at any position
@@ -99,8 +100,8 @@ def main(argv):
     pages = sorted(out.glob("page-*.png"))
     for p in pages:
         print(p)
-    if len(pages) != 2:
-        print(f"expected 2 pages, got {len(pages)}: fix the layout before showing it", file=sys.stderr)
+    if len(pages) != S.PAGES:
+        print(f"expected {S.PAGES} page(s), got {len(pages)}: fix the layout before showing it", file=sys.stderr)
         return 1
 
     # The picture must agree with the document: every rule the PDF draws the same width must be drawn

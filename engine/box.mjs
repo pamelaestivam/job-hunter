@@ -33,7 +33,7 @@ import { isPreciseEnoughToFilter, formatPostedDate } from './lib/posted.mjs';
 import { stripEmDashes } from './lib/house-style.mjs';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { loadCoreRegistry } from './lib/registry.mjs';
-import { loadData } from './lib/loaders.mjs';
+import { loadData, loadDataOr } from './lib/loaders.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { route, pullCommand } from './lib/routes.mjs';
 import { PROFILE_ID } from './lib/paths.mjs';
@@ -112,7 +112,8 @@ export async function main(argv = process.argv.slice(2)) {
     const eq = argv.find(a => a.startsWith(`--${n}=`));
     return eq ? eq.slice(n.length + 3) : d;
   };
-  const inventory = await loadData('boxInventory', { dir: DATA });
+  const inventory = await loadDataOr('boxInventory', null, DATA);
+  if (!inventory) { console.error(`No list yet. ${route('scout.yml', 'Trigger the scout workflow first.', `Run ${pullCommand()} first.`)}`); return 2; }
   const registry = await loadCoreRegistry();
   const tierOf = Object.fromEntries(registry.companies.map(c => [c.id, c.tier]));
 

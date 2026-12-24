@@ -34,6 +34,8 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { profileBoxPath } from './paths.mjs';
+import { NON_CA_US_STATE, NON_US_COUNTRY, normalize } from './place-words.mjs';
+export { normalize };
 
 /**
  * THE BOX ITSELF IS DATA (docs/33, second client, 2026-12-11). The four place lists live in the profile's box file,
@@ -55,8 +57,16 @@ function loadBox(file) {
     return Object.freeze(out);
   };
   const box = { in_box: flat('in_box'), campus_or_district: flat('campus_or_district'), out_of_box: flat('out_of_box'), extension: flat('extension') };
-  if (!box.in_box.length) throw new Error(`${file}: an empty in_box would put every posting out of the box`);
   return Object.freeze(box);
+}
+
+/**
+ * A box with no towns refuses the first QUESTION about a place, not the import. A new client's workspace has no towns until intake, and
+ * until 2026-12-24 the throw at import took down every command that loads the store with it: the opening line of the first session, and
+ * the settings command that would have added the first town. No posting is ever sorted by an empty box: every sorter starts here.
+ */
+function requireTowns() {
+  if (!BOX.in_box.length) throw new Error(`${BOX_FILE}: an empty in_box would put every posting out of the box; name the towns first`);
 }
 
 /** Cities and place-names inside the box. Lowercase, no punctuation. */
@@ -175,73 +185,7 @@ const REGION_PHRASES = [
  *
  * Matched after a comma, which is how every ATS writes "City, ST" and "City, Country".
  */
-const NON_CA_US_STATE = [
-  // US states other than California, full names
-  'alabama', 'alaska', 'arizona', 'arkansas', 'colorado', 'connecticut', 'delaware',
-  'florida', 'georgia', 'hawaii', 'idaho', 'illinois', 'indiana', 'iowa', 'kansas',
-  'kentucky', 'louisiana', 'maine', 'maryland', 'massachusetts', 'michigan', 'minnesota',
-  'mississippi', 'missouri', 'montana', 'nebraska', 'nevada', 'new hampshire',
-  'new jersey', 'new mexico', 'new york', 'north carolina', 'north dakota', 'ohio',
-  'oklahoma', 'oregon', 'pennsylvania', 'rhode island', 'south carolina', 'south dakota',
-  'tennessee', 'texas', 'utah', 'vermont', 'virginia', 'washington', 'west virginia',
-  'wisconsin', 'wyoming', 'district of columbia',
-  // …and their postal codes, only ever after a comma so "or"/"in"/"me" cannot collide
-  'al', 'ak', 'az', 'ar', 'co', 'ct', 'de', 'fl', 'ga', 'hi', 'id', 'il', 'in', 'ia',
-  'ks', 'ky', 'la', 'me', 'md', 'ma', 'mi', 'mn', 'ms', 'mo', 'mt', 'ne', 'nv', 'nh',
-  'nj', 'nm', 'ny', 'nc', 'nd', 'oh', 'ok', 'or', 'pa', 'ri', 'sc', 'sd', 'tn', 'tx',
-  'ut', 'vt', 'va', 'wa', 'wv', 'wi', 'wy', 'dc',
-];
-
-/**
- * Country names and codes. Split out of the state list on purpose.
- *
- * Both halves revoke an in-box homonym, so `NON_CA_QUALIFIER` below still concatenates them.
- * But only the STATE half is evidence that a posting is in the United States, and rule 5 in
- * `classifyLocation` turns on exactly that distinction: a fragment reading "sgp" must not be
- * read as carrying a US marker merely because we recognise the token.
- */
-const NON_US_COUNTRY = [
-  // Countries that host a homonym of an in-box city
-  'costa rica', 'mexico', 'philippines', 'india', 'canada', 'brazil', 'argentina',
-  'united kingdom', 'ireland', 'germany', 'france', 'spain', 'portugal', 'netherlands',
-  'poland', 'romania', 'japan', 'china', 'singapore', 'australia', 'new zealand',
-  /**
-   * Added 2026-08-24. `colombia` was absent from the NAME list while its ISO code `col` was
-   * present, so "Palo Alto, Colombia" classified IN BOX while listing "colombia" in its own
-   * rejected array. Palo Alto is a real municipality in Colombia, which is exactly the homonym
-   * this list exists to catch, and the same is true of every name below: each is a country
-   * whose ISO code we already recognised but whose spelled-out name we did not.
-   */
-  'colombia', 'chile', 'peru', 'ecuador', 'venezuela', 'uruguay', 'paraguay', 'bolivia',
-  'panama', 'guatemala', 'honduras', 'el salvador', 'nicaragua', 'dominican republic',
-  'puerto rico', 'cuba', 'jamaica', 'italy', 'greece', 'turkey', 'israel', 'egypt',
-  'south africa', 'nigeria', 'kenya', 'morocco', 'sweden', 'norway', 'denmark', 'finland',
-  'switzerland', 'austria', 'belgium', 'czechia', 'czech republic', 'hungary', 'bulgaria',
-  'serbia', 'croatia', 'slovakia', 'slovenia', 'lithuania', 'latvia', 'estonia', 'ukraine',
-  'russia', 'kazakhstan', 'pakistan', 'bangladesh', 'sri lanka', 'nepal', 'myanmar',
-  'thailand', 'vietnam', 'malaysia', 'indonesia', 'south korea', 'taiwan', 'hong kong',
-  'saudi arabia', 'united arab emirates', 'qatar', 'kuwait', 'bahrain', 'oman', 'jordan',
-  'lebanon', 'tunisia', 'ghana', 'tanzania', 'zimbabwe', 'botswana', 'luxembourg', 'malta',
-  // ISO 3166-1 alpha-3, which is how Workday and Eightfold write the country segment.
-  //
-  // Measured 2026-08-19: "mumbai, maharashtra, ind", "milan, lombardy, ita", "heredia,
-  // heredia, cri", "the hague, south holland, nld" and "riyadh, sau" all fell through to
-  // AMBIGUOUS, because the list above carries the country NAME and these feeds send the
-  // CODE. Recognising the code is structure rather than another lap of city-name guessing:
-  // one table closes the whole formatting convention at once. `usa` is deliberately absent,
-  // because a US posting still has to be gated on its city and VAGUE_TOKENS already owns it.
-  'afg', 'alb', 'dza', 'arg', 'arm', 'aus', 'aut', 'aze', 'bhr', 'bgd', 'blr', 'bel',
-  'bol', 'bih', 'bwa', 'bra', 'bgr', 'khm', 'cmr', 'can', 'chl', 'chn', 'col', 'cri',
-  'hrv', 'cub', 'cyp', 'cze', 'dnk', 'dom', 'ecu', 'egy', 'slv', 'est', 'eth', 'fin',
-  'fra', 'geo', 'deu', 'gha', 'grc', 'gtm', 'hnd', 'hkg', 'hun', 'isl', 'ind', 'idn',
-  'irn', 'irq', 'irl', 'isr', 'ita', 'jam', 'jpn', 'jor', 'kaz', 'ken', 'kor', 'kwt',
-  'lva', 'lbn', 'lby', 'ltu', 'lux', 'mys', 'mlt', 'mex', 'mda', 'mar', 'mmr', 'npl',
-  'nld', 'nzl', 'nga', 'nor', 'omn', 'pak', 'pan', 'pry', 'per', 'phl', 'pol', 'prt',
-  'qat', 'rou', 'rus', 'sau', 'srb', 'sgp', 'svk', 'svn', 'zaf', 'esp', 'lka', 'swe',
-  'che', 'twn', 'tza', 'tha', 'tun', 'tur', 'ukr', 'are', 'gbr', 'ury', 'uzb', 'ven',
-  'vnm', 'zwe',
-];
-
+/* The lists themselves are engine/lib/place-words.mjs: states and countries kept apart on purpose, the reason is written there. */
 /** Everything that revokes an in-box homonym: a wrong state or a foreign country alike. */
 const NON_CA_QUALIFIER = [...NON_CA_US_STATE, ...NON_US_COUNTRY];
 
@@ -331,17 +275,6 @@ export const VERDICT = {
   OUT_OF_BOX: 'out_of_box',
   AMBIGUOUS: 'ambiguous',
 };
-
-/** Strip accents, punctuation and collapse whitespace so matching is stable. */
-export function normalize(s) {
-  return String(s ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s,\/|;&+()-]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 /** Split a composite location string into candidate place fragments. */
 export function splitLocations(raw) {
@@ -543,6 +476,7 @@ export function normalizeBoardLocation(raw) {
 }
 
 export function classifyLocation(rawLocation) {
+  requireTowns();
   const parts = (Array.isArray(rawLocation) ? rawLocation : [rawLocation]).map(spanishSanJose);
   const joined = parts.filter(Boolean).join(' | ');
   const fragments = splitLocations(joined);
@@ -742,6 +676,7 @@ export function isRecognisedPlace(raw) {
  * expression, which is how the two silently diverged the moment `inferred` was added.
  */
 export function placeMayBeInBox(raw) {
+  requireTowns();
   // A URL slug cannot say whether a posting is remote, so the remote box never drops on one.
   if (REMOTE) return true;
   const r = classifyLocation(raw);
@@ -749,6 +684,7 @@ export function placeMayBeInBox(raw) {
 }
 
 export function companyHasInBoxSite(company) {
+  requireTowns();
   // Every employer in the remote registry qualifies, whatever offices it has.
   if (REMOTE) return true;
   if (!company?.sites?.length) return true; // unknown → fetch and let the job-level gate decide
@@ -824,6 +760,7 @@ const ENCLOSING_REGION = [
 const FACET_WILDCARD = new Set(['all', 'any', 'various', 'multiple', 'statewide', 'other']);
 
 export function enclosesCommuteBox(label) {
+  requireTowns();
   const n = normalize(label);
   if (!n) return null;
   // Exact match only. A substring test would accept "Baja California" and "Cambridge,
@@ -878,6 +815,7 @@ const REQUIRED_OFFICE = [
 ];
 
 export function mandatoryOfficeOutOfBox(description) {
+  requireTowns();
   const text = String(description ?? '');
   if (!text) return null;
   for (const re of REQUIRED_OFFICE) {

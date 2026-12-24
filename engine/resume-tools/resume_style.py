@@ -25,7 +25,34 @@ rather than the browser's, because the .docx is the layout of record and the HTM
 translation of it.
 """
 
-FONT = "Arial"
+import json as _json
+import os as _os
+
+_ROOT = _os.environ.get("YOUWORK_ROOT") or _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.realpath(__file__))))
+
+
+def _preference(name, default, allowed):
+    """A resume setting of this client (youwork.json `preferences`, engine/lib/settings.mjs), or the default."""
+    try:
+        with open(_os.path.join(_ROOT, "youwork.json"), encoding="utf8") as fh:
+            value = _json.load(fh).get("preferences", {}).get(name, default)
+    except FileNotFoundError:
+        return default
+    if value not in allowed:
+        raise ValueError(f"youwork.json preferences.{name} is {value!r}; it must be one of {allowed}")
+    return value
+
+
+# The names each font has inside a PDF Google Docs exports. A font belongs here only when the local layout check can reproduce its
+# width (the metric-compatible family LibreOffice uses in its place), or a page break seen here is not the one the reader gets.
+PDF_FONTS = {
+    "Arial": r"Arial(MT|-BoldMT|-ItalicMT|-BoldItalicMT)?$",
+    "Calibri": r"Calibri(-Bold|-Italic|-BoldItalic)?$",
+    "Times New Roman": r"TimesNewRomanPS(MT|-BoldMT|-ItalicMT|-BoldItalicMT)$",
+}
+FONT = _preference("resume_font", "Arial", list(PDF_FONTS))
+# How long a resume is. Two pages unless the client chose one; every check reads this number.
+PAGES = _preference("resume_pages", 2, [1, 2])
 # ARIAL by rule, 2026-10-07. Calibri was the layout of
 # record until then. It is also the face Google Docs' HTML importer falls back to, so the
 # HTML delivery path, the RTF path and the .docx now all agree on the typeface.

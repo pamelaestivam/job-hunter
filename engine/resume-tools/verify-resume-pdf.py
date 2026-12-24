@@ -10,10 +10,10 @@ hand on 2026-10-23, which passes every check here. A check that has not been sho
 good file and fail a known bad one proves nothing (CLAUDE.md section 3 rule 9, "the lesson").
 
 Checks, each reported as PASS or FAIL with the value seen:
-  pages        exactly 2
+  pages        exactly the client's resume length (two unless they chose one, resume_style.PAGES)
   producer     the Info dictionary names the Google Docs renderer, and holds only Title and Producer
                (no Author, Creator, dates or XMP: no AI or local-tool fingerprint)
-  fonts        Arial faces only (regular, bold, italic)
+  fonts        faces of the client's resume font only (Arial unless they chose another, resume_style.FONT)
   words        the word sequence equals resume.txt exactly, after removing the invisible U+200B Google Docs
                writes after each bullet glyph and the bullet glyph itself
   em dash      none (her hard rule)
@@ -25,10 +25,14 @@ Exit 0 only if every check passes.
 import base64
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import resume_style as S  # noqa: E402
 
 ZW = chr(0x200B)  # the invisible space Google Docs writes after each bullet glyph
 EM = chr(0x2014)  # her hard rule: never in a resume; built here so this file carries none
@@ -76,7 +80,7 @@ def main(argv):
     kv = dict(l.split(":", 1) for l in info.splitlines() if ":" in l)
     kv = {k.strip(): v.strip() for k, v in kv.items()}
     pages = int(kv.get("Pages", "0"))
-    check("pages", pages == 2, pages)
+    check("pages", pages == S.PAGES, pages)
 
     producer = kv.get("Producer", "")
     extra = sorted(k for k in kv if k in ("Author", "Creator", "CreationDate", "ModDate", "Subject", "Keywords"))
@@ -84,7 +88,7 @@ def main(argv):
 
     fonts = run("pdffonts", str(pdf)).splitlines()[2:]
     names = sorted({re.sub(r"^[A-Z]{6}\+", "", l.split()[0]) for l in fonts if l.strip()})
-    check("fonts", bool(names) and all(re.match(r"Arial(MT|-BoldMT|-ItalicMT|-BoldItalicMT)?$", n) for n in names), names)
+    check("fonts", bool(names) and all(re.match(S.PDF_FONTS[S.FONT], n) for n in names), names)
 
     full = run("pdftotext", str(pdf), "-")
     got, want = words(full), words(expected)
@@ -95,6 +99,13 @@ def main(argv):
         detail = f"differs at word {i}: pdf {got[i:i+6]} vs text {want[i:i+6]} ({len(got)} vs {len(want)} words)"
     check("words", same, detail)
     check("em dash", EM not in full, "none" if EM not in full else "found")
+
+    if S.PAGES == 1:
+        md5 = hashlib.md5(raw).hexdigest()
+        print(f"\nbytes {len(raw)}  md5 {md5}" + (f"  doc_modified_at {opts['doc-modified']}" if "doc-modified" in opts else ""))
+        ok = all(results)
+        print("ALL CHECKS PASS" if ok else "AT LEAST ONE CHECK FAILED")
+        return 0 if ok else 1
 
     p1 = [l for l in run("pdftotext", "-f", "1", "-l", "1", "-layout", str(pdf), "-").splitlines() if l.strip()]
     p2 = [l for l in run("pdftotext", "-f", "2", "-l", "2", "-layout", str(pdf), "-").splitlines() if l.strip()]

@@ -16,8 +16,11 @@ import { FRESH_HOURS } from './liveness.mjs';
 import { BOX_MODE } from './geo.mjs';
 import { variantLabel } from './language-seat.mjs';
 import { LANES } from './lanes.mjs';
+import { OWNERS_VIEW } from './service.mjs';
 
 const TRACK_EMOJI = LANES.emoji;
+/** How many new roles the opening section names: a screen, not a wall (139 lines on a client's first list, 2026-12-24). */
+export const NEW_SHOWN = 30;
 
 /** A language-gated seat says which variant of the language it names, so the reader sees at once whether it is the one they speak natively. */
 function languageVariantTag(f) {
@@ -201,7 +204,7 @@ function withBoxBanner(text) {
     + `commute box. It exists for a search the candidate asked to extend.**\n\n${text}`;
 }
 
-export function renderDigest({ jobs, ambiguous, rescued = [], manual, health, profile, seenStats, generatedAt, previousKeys, market, provenance = null, freshKnown = true }) {
+export function renderDigest({ jobs, ambiguous, rescued = [], manual, health, profile, seenStats, generatedAt, previousKeys, market, provenance = null, freshKnown = true, service = OWNERS_VIEW }) {
   const T = profile.thresholds;
   const date = generatedAt.slice(0, 10);
 
@@ -254,7 +257,8 @@ export function renderDigest({ jobs, ambiguous, rescued = [], manual, health, pr
   // stamp and the digest read exactly like any other day's, so the one reader who most needs
   // to know a score may not survive the next run had no way to tell. A score is advice about
   // where to spend an afternoon; advice from a rule that is not in master should say so.
-  if (provenance?.experimental) {
+  // A client's session always works on a branch, so there the stamp says nothing and only frightens (lib/service.mjs).
+  if (provenance?.experimental && service.owners) {
     out.push(`> **Scored with an experimental ruleset** (branch \`${provenance.branch ?? 'unknown'}\`). `
       + 'These scores may reflect a rule that is not, or is no longer, in the main line. '
       + 'The ranking is still built from real live requisitions; only the ORDER is provisional.');
@@ -279,7 +283,7 @@ export function renderDigest({ jobs, ambiguous, rescued = [], manual, health, pr
   const ambiguousSentence = held
     ? `${health.ambiguous} more didn't say where the desk is: the ${held} that clear your review bar are held below${ambiguousUnderBar ? `, and ${ambiguousUnderBar} scored under it` : ''}.`
     : `${health.ambiguous} more didn't say where the desk is and none of them cleared your review bar.`;
-  out.push(`**Hidden from you on purpose:** ${health.out_of_box} roles outside the commute box or remote-only, ${health.fatal} disqualified (engineering reqs, clearance, quota-carrying sales). ${ambiguousSentence}`);
+  out.push(`**Hidden from you on purpose:** ${health.out_of_box} roles outside the commute box or remote-only, ${health.fatal} disqualified (${service.owners ? 'engineering reqs, clearance, quota-carrying sales' : 'by the rules you set'}). ${ambiguousSentence}`);
   out.push('');
   if (grouped.collapsed) {
     out.push(`*${grouped.groups} card${grouped.groups === 1 ? '' : 's'} below stand${grouped.groups === 1 ? 's' : ''} for more than one requisition: `
@@ -303,8 +307,14 @@ export function renderDigest({ jobs, ambiguous, rescued = [], manual, health, pr
     + `${stretched.length ? ', `F` lower fit at a top employer' : ''}`
     + `${belowBar.length ? ', `E` in your box but under the referral bar' : ''}`
     + `${inFlight.length ? ', `W` already yours, you are working on it' : ''}).`);
-  out.push('> Each one you pick gets a tailored resume in your Drive folder and a filled-in');
-  out.push('> application kit ready for the company\'s own form. Say `no` to any and the next');
+  if (service.tailored) {
+    out.push('> Each one you pick gets a tailored resume in your Drive folder and a filled-in');
+    out.push('> application kit ready for the company\'s own form. Say `no` to any and the next');
+  } else {
+    out.push('> Each one you pick gets a filled-in application kit ready for the company\'s own form.');
+    out.push('> You apply with the resume you have; a tailored one starts when `/start` has finished the');
+    out.push('> resume part. Say `no` to any, with the reason, and the next');
+  }
   out.push('> batch gets sharper.');
   out.push('');
 
@@ -355,7 +365,9 @@ export function renderDigest({ jobs, ambiguous, rescued = [], manual, health, pr
     out.push('');
     out.push('*Applying in the first 72 hours is the single cheapest advantage in this whole process.*');
     out.push('');
-    out.push(fresh.map(j => `- \`${j.pick_id}\` **${j.title}**, ${j.company}, ${city(j)} (${j.fit.score})`).join('\n'));
+    const lead = fresh.slice(0, NEW_SHOWN);
+    out.push(lead.map(j => `- \`${j.pick_id}\` **${j.title}**, ${j.company}, ${city(j)} (${j.fit.score})`).join('\n'));
+    if (fresh.length > lead.length) out.push('', `*and ${fresh.length - lead.length} more new ones, each in its place in the lists below.*`);
     out.push('');
   }
 
@@ -523,7 +535,7 @@ export function renderDigest({ jobs, ambiguous, rescued = [], manual, health, pr
   out.push(`| Postings fetched | ${health.jobs_fetched} |`);
   out.push(`| Inside the commute box | ${health.in_box} |`);
   out.push(`| Dropped: out of box | ${health.out_of_box} |`);
-  out.push(`| Dropped: disqualified (engineering, clearance, sales…) | ${health.fatal} |`);
+  out.push(`| Dropped: disqualified (${service.owners ? 'engineering, clearance, sales…' : 'by the rules you set'}) | ${health.fatal} |`);
   out.push(`| Held for review: location unclear | ${health.ambiguous} |`);
   out.push(`| Brand new requisitions this run | ${seenStats.brandNew} |`);
   out.push(`| Reqs that closed since last run | ${seenStats.closed} |`);

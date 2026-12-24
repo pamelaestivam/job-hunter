@@ -32,7 +32,10 @@ import sys
 import tempfile
 import zipfile
 
-MAX_PAGES = 2
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import resume_style as S  # noqa: E402
+
+MAX_PAGES = S.PAGES  # two unless the client chose one (engine/lib/settings.mjs resume_pages)
 MAX_SUMMARY_LINES = 4
 
 # The one section that is a container rather than an atomic block.

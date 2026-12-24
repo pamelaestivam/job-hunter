@@ -74,7 +74,7 @@ own CLAUDE.md, except attestation, which is universal.
 - Roles in strict reverse-chronological order, newest first, on every track and every tailored version
   (`assertReverseChronological` in `engine/lib/resume-assemble.mjs` refuses an out-of-order build).
 - The resume is never shaped by an application form: one resume per track, and forms differ only in what is typed into them.
-- At most two pages; no block straddles a page break; the layout is checked by the layout tool before delivery.
+- At most two pages, or the length the client chose (`resume_pages` in `node engine/customize.mjs`); no block straddles a page break; the layout is checked by the layout tool before delivery.
 - The top of the resume: a short tagline the role and the evidence earn, a summary in prose with no date ranges, and at least
   three groups of core skills, the last one specific to the role.
 - Deliver the resume where the candidate can edit it (by default a Google Doc in the client's Drive folder); a local build file
@@ -122,6 +122,8 @@ Read `docs/17-the-delivery-gate.md` before starting work, when the client has it
 
 ## 10. Session hygiene
 
+- In a client's workspace, everything said and written is saved to the main copy before the session ends, with `node engine/save.mjs`; the
+  candidate hears "saved" or, in plain words, what is not saved yet and why.
 - Every reply that touches the repository ends with one line of branch status (which branch, pushed or not, merged or not),
   taken from a real git check in that turn.
 - Push the work until it is delivered; do not stop between steps that were already approved. A reply ends when the thing is

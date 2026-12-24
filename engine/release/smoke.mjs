@@ -46,6 +46,16 @@ export async function smoke(root = process.env.YOUWORK_ROOT ? resolve(process.en
     const v = geo.classifyLocation('Remote');
     return `box file loads; "Remote" reads ${v?.verdict ?? JSON.stringify(v)}`;
   }, /empty in_box/);
+  await check('settings', async () => {
+    const { PREFERENCES, preference, SETTINGS } = await import('../lib/settings.mjs');
+    const layout = JSON.parse(readFileSync(join(root, 'youwork.json'), 'utf8'));
+    for (const k of Object.keys(layout.preferences ?? {})) if (!PREFERENCES[k]) throw new Error(`youwork.json preferences.${k} is not a setting; node engine/customize.mjs lists them`);
+    for (const [k, p] of Object.entries(PREFERENCES)) {
+      let v; try { v = p.parse(String(preference(layout, k))); } catch (e) { throw new Error(`${k}: ${e.message}`); }
+      if (v !== preference(layout, k)) throw new Error(`${k} is stored as ${JSON.stringify(preference(layout, k))}; set it with node engine/customize.mjs`);
+    }
+    return `${Object.keys(SETTINGS).length} setting(s), all readable`;
+  });
   await check('rules imports', () => {
     const f = join(root, 'CLAUDE.md');
     if (!existsSync(f)) throw new Error('no CLAUDE.md');
