@@ -317,7 +317,7 @@ function pathOf(loc) {
  */
 export function selectJobUrls(entries, {
   urlPattern, since = null, known = new Set(), cap = 300, titleFilter = null, hasHistory = true,
-  placeFilter = null, priority = new Set(), laneWatch = null, trackWatch = null,
+  placeFilter = null, priority = new Set(), laneWatch = null, trackWatch = null, mustRead = new Set(),
 } = {}) {
   const re = urlPattern ? new RegExp(urlPattern) : null;
   const matchesPattern = re ? urlMatcher(re, urlPattern) : null;
@@ -414,7 +414,12 @@ export function selectJobUrls(entries, {
   // someone hunting for a de-duplication bug that does not exist.
   let skippedKnown = 0;
   let skippedUnchanged = 0;
+  // A page the caller MUST read again (scout.mjs reopenedPagesToRead: a requisition a second-board read had closed by mistake) is read
+  // whatever the read log or the date window says: it is unchanged on the board, and that is exactly why the window would skip it
+  // (measured 2026-12-24, feed run 51502743204: Cisco 604 known and 679 unchanged, 0 read). It still passes the pattern, title and place filters.
+  let mustReadKept = 0;
   const fresh = boxed.filter(e => {
+    if (mustRead.has(e.loc)) { mustReadKept++; return true; }
     if (known.has(e.loc)) { skippedKnown++; return false; }
     // No lastmod means we cannot tell, so we must look. Treating "unknown" as "unchanged"
     // would silently freeze an employer whose sitemap omits the field.
@@ -457,6 +462,9 @@ export function selectJobUrls(entries, {
    * are eligible, the same cap binds, and an employer with no census rows behaves as before.
    */
   fresh.sort((a, b) => {
+    const ma = mustRead.has(a.loc) ? 1 : 0;
+    const mb = mustRead.has(b.loc) ? 1 : 0;
+    if (ma !== mb) return mb - ma;
     const pa = priority.has(a.loc) ? 1 : 0;
     const pb = priority.has(b.loc) ? 1 : 0;
     if (pa !== pb) return pb - pa;
@@ -465,6 +473,7 @@ export function selectJobUrls(entries, {
 
   const selected = fresh.slice(0, cap);
   const prioritised = selected.filter(e => priority.has(e.loc)).length;
+  const mustReadSelected = selected.filter(e => mustRead.has(e.loc)).length;
   return {
     selected,
     /**
@@ -484,6 +493,7 @@ export function selectJobUrls(entries, {
      */
     board: patternShaped.map(e => e.loc),
     prioritised,
+    must_read: mustReadKept, must_read_selected: mustReadSelected,
     slug_dropped: slugDropped,
     slug_dropped_sample: slugDroppedSample,
     slug_dropped_lane: slugDroppedLaneCount,

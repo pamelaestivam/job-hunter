@@ -1,5 +1,5 @@
 {
-  "version": "0.2.1",
+  "version": "0.2.2",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -259,7 +259,7 @@
     {
       "path": "engine/lib/jsonld-feed.mjs",
       "kind": "file",
-      "sha256": "dfd3f3fc1d7aea3b1a98ccde5ac4a74b6a4b440e96e093255ba41f542ee221bf"
+      "sha256": "4c0f6740fb3f3dd4895db296f9a44874a09b5449aced2b54d0fecae26bfb6396"
     },
     {
       "path": "engine/lib/kpi-trend.mjs",
@@ -449,7 +449,7 @@
     {
       "path": "engine/lib/sitemap.mjs",
       "kind": "file",
-      "sha256": "048afc38a75768c7af3212144d7dbb5971d83654d7d51fbfc685791e260c1799"
+      "sha256": "7df2cf00861c57f21fc54c64d02a285882f8a0d7e450d2181e24aee133ae2ff1"
     },
     {
       "path": "engine/lib/sr-careersite.mjs",
@@ -579,7 +579,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "ac8153eefc3fc9c45dfb0b32708d8a6ceec47bcbd28bb1250d5618ec49fa8c32"
+      "sha256": "387611e6b44954680ce63b77fd12804b09ff09b822144062f295edfb94c5eaf0"
     },
     {
       "path": "engine/shortlist.mjs",
