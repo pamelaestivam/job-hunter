@@ -84,6 +84,8 @@ export const MAX_REFUSALS_PACED_INTERMITTENT = 12;
  * slow, cool or stop the lane the other tenants of the cluster are using.
  */
 export const TENANT_STOP_REFUSALS = 2;
+/** The lane of Workday's shared host (familyOf `workday:wdN:site`): one host for every employer of the cluster, spaced in every phase. */
+export const SHARED_FAMILY = /^workday:wd\d+:site$/;
 
 export function createScheduler({ now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   let deadlineAt = null;
@@ -94,6 +96,7 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
     if (!h) hosts.set(k, (h = { family: familyOf(host), surface, host, refused: 0, answered: 0, consec: 0, stopped: false, skipped: 0 }));
     return h;
   };
+  const hostNext = new Map();   // shared Workday host family -> the earliest time its NEXT request may go, whatever the surface
   const fam = new Map();   // `${family}|${surface}` -> { consec, refused, answered, skipped, stopped, until, said }
   const slot = (family, surface) => {
     const k = `${family}|${surface}`;
@@ -123,6 +126,11 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
       if (deadlineAt == null && s.until > now()) return { ok: false, why: 'cooldown' };
       return { ok: true };
     },
+    /** True when this employer's own address has answered at least once in this run (its tenant record, not its cluster). */
+    answeredOwn(urlOrHost, surface = 'search') {
+      const host = /^https?:/.test(String(urlOrHost)) ? hostOfUrl(urlOrHost) : String(urlOrHost);
+      return hostSlot(host, surface).answered > 0;
+    },
     /** True while a lane has never been refused in this run: a healthy cluster keeps its employers' full budgets. */
     healthy(urlOrHost, surface = 'search') {
       const host = /^https?:/.test(String(urlOrHost)) ? hostOfUrl(urlOrHost) : String(urlOrHost);
@@ -136,14 +144,28 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
       const host = /^https?:/.test(String(urlOrHost)) ? hostOfUrl(urlOrHost) : String(urlOrHost);
       const s = slot(familyOf(host), surface);
       { const hs = hostSlot(host, surface); if (hs.stopped) { hs.skipped++; s.skipped++; return { ok: false, why: 'tenant_refused', family: s.family }; } }
-      if (deadlineAt == null) return this.admit(urlOrHost, surface);
-      if (s.until > now() && s.probe && !s.probing) { s.probing = true; return { ok: true, family: s.family, probe: true }; }
+      // THE SHARED WORKDAY HOST IS ALWAYS SPACED, PER HOST (2026-12-24, feed run 51629748902). Without a deadline nothing here waited, so after the
+      // fetch phase (job descriptions, held-row fill) wd1.myworkdaysite.com was asked for many employers at once: 2481 answers in a run whose
+      // paced phase can send about 440 an hour. One host serves every employer of the cluster there, so it gets one request per gap (8 s floor)
+      // on every surface (search and page share one clock, `hostNext`) and in every phase. Without a deadline an early request is not sent
+      // (counted, why 'spacing') rather than waited for, so no other employer's fetch is held up; the check comes before admit's probe grant,
+      // so a skip never leaves a probe half taken (second review 2026-12-24).
+      const sharedLane = SHARED_FAMILY.test(s.family);
+      if (deadlineAt == null) {
+        if (sharedLane && now() < Math.max(s.nextAt, hostNext.get(s.family) ?? 0)) { s.skipped++; return { ok: false, why: 'spacing', family: s.family }; }
+        const adm = this.admit(urlOrHost, surface);
+        if (adm.ok && sharedLane) { s.nextAt = now() + Math.max(s.gap, GAP_FLOOR_MS); hostNext.set(s.family, s.nextAt); }
+        return adm;
+      }
+      // A probe is spaced like any request: the next one waits a full gap after it (second review 2026-12-24).
+      if (s.until > now() && s.probe && !s.probing) { s.probing = true; s.nextAt = Math.max(s.nextAt, now() + Math.max(s.gap, GAP_FLOOR_MS)); if (sharedLane) hostNext.set(s.family, Math.max(hostNext.get(s.family) ?? 0, s.nextAt)); return { ok: true, family: s.family, probe: true }; }
       if (s.stopped) { s.skipped++; return { ok: false, why: 'run_stop', family: s.family }; }
-      const at = Math.max(now(), s.until, s.nextAt);
+      const at = Math.max(now(), s.until, s.nextAt, sharedLane ? (hostNext.get(s.family) ?? 0) : 0);
       if (at + 1000 > deadlineAt) { s.skipped++; return { ok: false, why: 'time_budget', family: s.family }; }
       // Every lane starts at GAP_START_MS and narrows toward GAP_FLOOR_MS as it is answered. A 1.2 s start was tried on 2026-12-14 (scout run 49185168855)
       // and wd501 and wd503, which answered fully at 12 s, were refused at once; wd12 and wd108 narrow to 8 s by themselves.
       s.nextAt = at + s.gap;
+      if (sharedLane) hostNext.set(s.family, s.nextAt);
       const wait = at - now();
       if (wait > 0) { s.waited_ms += wait; await sleep(wait); }
       return { ok: true, family: s.family };

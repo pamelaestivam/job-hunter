@@ -49,7 +49,7 @@ jobs:
             state: state-extended.tar.gz
             file: postings-extended.json.gz
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
     env:
       YOUWORK_BOX: ${{ matrix.box }}
       YOUWORK_DATA_DIR: ${{ matrix.box != '' && format('{0}/{1}', github.workspace, matrix.dir) || '' }}
@@ -78,7 +78,9 @@ jobs:
       - name: Read every employer and write the feed
         # The feed admits every title, so far more postings need their full description read than in any one client's search.
         # The budgets are raised to match (a public runner may run for hours at no cost); what was still left is printed below.
-        run: node engine/scout.mjs --emit-feed --feed-region=${{ matrix.region }} --run-budget-ms 3600000 --enrich-budget-ms 3600000
+        # The fetch budget is two hours (2026-12-24, feed run 51629748902): the Workday lanes on the shared host answered every request at the
+        # 8 s floor and ran out of time before 27 employers (health failures "(time_budget)"), so the binding limit there is time, not refusal.
+        run: node engine/scout.mjs --emit-feed --feed-region=${{ matrix.region }} --run-budget-ms 7200000 --enrich-budget-ms 3600000
 
       - name: Publish the feed and the ledger to the release feed-latest
         env:
