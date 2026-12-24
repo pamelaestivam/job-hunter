@@ -28,6 +28,7 @@
  *      candidates, and which of those still need a runner to fetch their page?
  */
 
+import { hasWorkflow, route, pullCommand, verifyCommand } from './lib/routes.mjs';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,7 +83,7 @@ export function reportFor(corpusId, { dataRoot = DATA_DIR, nowMs = Date.now(), n
       // verify-live.yml reads picks from the NORMAL corpus only; the other two corpora verify
       // themselves when their own scout runs, so for them the remedy is the scout dispatch.
       dispatch: corpusId === 'normal' && pickIds.length
-        ? `verify-live.yml, input picks = ${pickIds.join(',')}`
+        ? route('verify-live.yml', `verify-live.yml, input picks = ${pickIds.join(',')}`, verifyCommand(pickIds))
         : (pickIds.length ? `${c.refresh.workflow} (it fetch-verifies the corpus itself)` : null),
     },
     ...report,
@@ -105,21 +106,21 @@ export function render(reports, { summary = false } = {}) {
     out.push(`== ${r.label} (${r.dir}/) ==`);
     if (r.status === 'missing') {
       out.push(`  NOT AVAILABLE: ${r.freshness.why}`);
-      out.push(`  refresh: dispatch ${r.refresh.workflow} (about ${r.refresh.minutes} minutes)`);
+      out.push(`  refresh: ${route(r.refresh.workflow, `dispatch ${r.refresh.workflow} (about ${r.refresh.minutes} minutes)`, pullCommand(r.corpus))}`);
       out.push('');
       continue;
     }
     out.push(`  sweep: ${r.freshness.generated_at} (${r.freshness.age_hours}h ago) ${r.status === 'fresh' ? 'FRESH' : 'STALE: DO NOT SHOW THIS TABLE'}  [ceiling ${MAX_AGE_HOURS}h]${r.produced_by_commit ? `  commit ${String(r.produced_by_commit).slice(0, 9)}` : ''}`);
     if (r.status === 'stale') {
       out.push(`  ${r.freshness.why}`);
-      out.push(`  refresh: dispatch ${r.refresh.workflow} (about ${r.refresh.minutes} minutes${r.refresh.public_runner ? `; also runs from ${RUNNER_REPO} if this repository is out of Actions minutes` : '; private repository only, so a failure in under 5 seconds with no steps means the minutes are spent'}). Then: ${r.refresh.then}.`);
+      out.push(!hasWorkflow(r.refresh.workflow) ? `  refresh: ${pullCommand(r.corpus)}` : `  refresh: dispatch ${r.refresh.workflow} (about ${r.refresh.minutes} minutes${r.refresh.public_runner ? `; also runs from ${RUNNER_REPO} if this repository is out of Actions minutes` : '; private repository only, so a failure in under 5 seconds with no steps means the minutes are spent'}). Then: ${r.refresh.then}.`);
     }
     const c = r.coverage;
     out.push(`  coverage: ${c.employers_answered ?? '?'} of ${c.employers_in_registry ?? '?'} employers answered; failed ${c.employers_failed ?? '?'}, cut short ${c.employers_truncated ?? '?'}, skipped ${c.employers_skipped ?? '?'}${c.employers_unread_by_design != null ? `, unread by design ${c.employers_unread_by_design}` : ''}`);
     out.push(`  carried: ${c.rows_carried_from_earlier_sweeps} of ${c.rows_total} rows were NOT re-listed by the latest sweep${c.carried_by_employer.length ? ` (most at: ${c.carried_by_employer.slice(0, 6).map(x => `${x.employer} ${x.rows}`).join(', ')})` : ''}`);
     const ids = r.verify.pick_ids;
     const shownIds = ids.length > 24 ? `${ids.slice(0, 24).join(',')} ... (${ids.length - 24} more: node engine/top20-pool.mjs --corpus ${r.corpus} --verify-picks)` : ids.join(',');
-    out.push(`  pages: ${r.verify.pool_rows_needing_a_page_fetch} candidate row(s) have no live page fetch inside ${r.verify.row_window_hours}h${r.verify.dispatch ? (r.corpus === 'normal' ? `; dispatch verify-live.yml, input picks = ${shownIds}` : `; dispatch ${r.refresh.workflow} (it fetch-verifies the corpus itself)`) : ''}`);
+    out.push(`  pages: ${r.verify.pool_rows_needing_a_page_fetch} candidate row(s) have no live page fetch inside ${r.verify.row_window_hours}h${r.verify.dispatch ? (r.corpus === 'normal' ? route('verify-live.yml', `; dispatch verify-live.yml, input picks = ${shownIds}`, `; fetch them from this session: ${verifyCommand(ids)}`) : route(r.refresh.workflow, `; dispatch ${r.refresh.workflow} (it fetch-verifies the corpus itself)`, `; fetch them from this session: YOUWORK_DATA_DIR=${r.dir} ${verifyCommand(ids)}`)) : ''}`);
     out.push('  tables (eligible / shown / candidates):');
     for (const cut of CUTS) {
       const t = r.cuts[cut];

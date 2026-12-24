@@ -15,12 +15,12 @@
  * record, and `verify-data.mjs` could not check a shape nobody had committed to.
  *
  * More to the point, nothing ever READ the ledger back. Measured 2026-08-23: 26 tracked
- * roles, 21 not started, zero submitted, and one finished Waymo kit sitting untouched
+ * roles, 21 not started, zero submitted, and one finished kit sitting untouched
  * since 2026-08-08 while ranking top of the list five runs running. The engine had no way
  * to notice, because noticing was nobody's job.
  *
  * This is that job. `status` is the feedback loop the CTO brief says is missing; `stalled`
- * is the alarm that would have fired on day three of the Waymo kit.
+ * is the alarm that would have fired on day three of that kit.
  *
  * What it will NOT do, ever: submit anything. Gate 5 is absolute, and this file only
  * records what a human already did.

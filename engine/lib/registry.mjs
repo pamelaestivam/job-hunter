@@ -167,16 +167,21 @@ export async function loadRemoteOnlyRows(path = REMOTE_ONLY_REGISTRY_PATH) {
  * an employer is either in the box or only in the extension, and two rows would be read twice.
  */
 export async function loadRegistry({ corePath = CORE_REGISTRY_PATH, extendedPath = EXTENDED_REGISTRY_PATH, box = BOX_MODE } = {}) {
-  const core = checked(JSON.parse(await readFile(corePath, 'utf8')), corePath);
+  const core = await readRegistryFile(corePath).catch(e => {
+    // A new client has no employer list until its first download; say that, not a file system error.
+    if (e?.code === 'ENOENT') throw Object.assign(new Error(`no employer list yet (${corePath}); it arrives with the first job download: NODE_USE_ENV_PROXY=1 node engine/pull.mjs`), { code: 'ENOENT' });
+    throw e;
+  });
+  // A client that scores the shared feed holds companies.json only: an absent extra list is an empty one, a broken one still throws.
+  const load = async (path, dflt) => { try { return JSON.parse(await readFile(path, 'utf8')); } catch (e) { if (e?.code === 'ENOENT') return dflt; throw e; } };
   if (box === 'remote') {
-    const load = async (path, dflt) => { try { return JSON.parse(await readFile(path, 'utf8')); } catch (e) { if (e?.code === 'ENOENT') return dflt; throw e; } };
-    return remoteRegistry(core, checked(JSON.parse(await readFile(extendedPath, 'utf8')), extendedPath), {
+    return remoteRegistry(core, checked(await load(extendedPath, { companies: [] }), extendedPath), {
       evidence: await load(REMOTE_EVIDENCE_PATH, {}), notable: await load(NOTABLE_LISTS_PATH, {}), remoteOnly: await load(REMOTE_ONLY_REGISTRY_PATH, { companies: [] }),
     });
   }
   if (box !== 'extended') return core;
 
-  const extra = checked(JSON.parse(await readFile(extendedPath, 'utf8')), extendedPath);
+  const extra = checked(await load(extendedPath, { companies: [] }), extendedPath);
   const have = new Set(core.companies.map(c => c.id));
   const added = [];
   for (const c of extra.companies ?? []) {

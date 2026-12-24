@@ -76,13 +76,32 @@ function numbersIn(text) {
   return out;
 }
 
+/** The size word after a figure, as a multiplier: "$12M", "$12 million" and "12,000,000" are the same amount. */
+const SCALE = { k: 1e3, thousand: 1e3, m: 1e6, mm: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9 };
+const scaleOf = word => SCALE[String(word ?? '').toLowerCase()] ?? 1;
+
+/**
+ * Every amount of MONEY a text states, with its size word applied: "$12M" and "a 12 million dollar budget" -> 12000000. A figure with
+ * no dollar sign or word beside it is not money: "250,000 impressions" must not attest "$250k in sales".
+ */
+function amountsIn(text) {
+  const out = new Set();
+  for (const m of String(text).matchAll(/(\$\s?)?(\d[\d,]*(?:\.\d+)?)[\s-]?(k|mm?|bn?|thousand|million|billion)?\b([\s-]?(?:dollars?|usd)\b)?/gi)) {
+    if (!m[1] && !m[4]) continue;
+    out.add(Math.round(Number(m[2].replace(/,/g, '')) * scaleOf(m[3])));
+  }
+  return out;
+}
+
 async function buildLedger(bank) {
   const allowed = new Set();
+  const amounts = new Set();
 
   // Every number that appears anywhere in the attested evidence.
   for (const [k, v] of Object.entries(bank.evidence_bank ?? {})) {
     if (k === 'never_claim' || k.startsWith('$')) continue;
     for (const n of numbersIn(v)) allowed.add(n);
+    for (const n of amountsIn(v)) amounts.add(n);
   }
   // Real employment and education dates contribute their YEAR only. Adding the whole
   // date string let "2018-12" quietly whitelist the number 12, which is exactly the
@@ -99,7 +118,7 @@ async function buildLedger(bank) {
   const employers = new Set((bank.work_history ?? []).map(w => normName(w.company)));
   const schools = new Set((bank.education ?? []).map(e => normName(e.school)));
 
-  return { allowed, employers, schools, never: bank.evidence_bank?.never_claim ?? [] };
+  return { allowed, amounts, employers, schools, never: bank.evidence_bank?.never_claim ?? [] };
 }
 
 /* ──────────────────────────────────────────────────────────────── the checks */
@@ -109,13 +128,15 @@ async function buildLedger(bank) {
 // this file exists to catch, and they were on the free list.
 const HARMLESS = new Set(['1', '2', '3', '4', '5', '0', '10', '100', '24', '7', '2026', '2025']);
 /** A figure carrying %, x or $ is making a claim, whatever its digits. */
-const claimShaped = raw => /[%x]|\$/i.test(raw);
+const claimShaped = raw => /[%x]|percent|\$/i.test(raw);
 
 function checkNumbers(text, ledger, employerFigures) {
   const problems = [];
   // Only figures that read as a claim: a percentage, a dollar amount, a multiplier,
   // a thousands-separated count, or "N+ years".
-  const re = /(\$\s?[\d,]+(?:\.\d+)?[kKmM]?|\d[\d,]*\s?%|\d[\d,]*x\b|\d{1,3}(?:,\d{3})+|\b\d+\+?\s*(?:years?|yrs?|months?)\b)/g;
+  // A percentage may be written out and may carry a decimal (2026-12-24: "73 percent" passed unread, and an attested "4.5%" was
+  // read as "5%" and refused), and a dollar amount carries its size word, because $12 million and $12 billion are different claims.
+  const re = /(\$\s?[\d,]+(?:\.\d+)?(?:[\s-]?(?:[Tt]housand|[Mm]illion|[Bb]illion|THOUSAND|MILLION|BILLION|[Mm][Mm]|[Bb][Nn]|[kKmMbB])\b)?|\d[\d,]*(?:\.\d+)?\s?(?:%|[Pp]ercent\b)|\d[\d,]*(?:\.\d+)?x\b|\d{1,3}(?:,\d{3})+|\b\d+\+?\s*(?:years?|yrs?|months?)\b)/g;
   let m;
   while ((m = re.exec(text)) !== null) {
     const raw = m[1];
@@ -130,7 +151,7 @@ function checkNumbers(text, ledger, employerFigures) {
     // inflated multipliers are precisely what the header names as the failure mode: a
     // plausible number that reads correctly and cannot be defended in the room.
     if (claimShaped(raw)) {
-      const unit = /%/.test(raw) ? '%' : /x$/i.test(raw.trim()) ? 'x' : '$';
+      const unit = /%|percent/i.test(raw) ? '%' : /x$/i.test(raw.trim()) ? 'x' : '$';
       // A figure on a line that explicitly labels itself as the EMPLOYER's posted
       // compensation is theirs, not a claim she is making. Her resume records carry
       // "| Comp (posted) | **$116,000 to $167,000** + 15% bonus target |" straight from
@@ -144,11 +165,18 @@ function checkNumbers(text, ledger, employerFigures) {
       // Requires an explicit POSTED marker, not merely comp vocabulary. "salary range"
       // alone let "My salary range expectation is $250,000" exempt itself, her own
       // number, wearing the employer's exemption.
+      // "100 percent on site" says where the work is done, not what anyone achieved. Exactly 100, and only when the place ends the
+      // phrase: "cut cost 45% remote" and "100% remote adoption" are claims.
+      if (unit === '%' && bare === '100' && /^\s*(?:on[- ]?site|in[- ]person|in[- ](?:the[- ])?office|remote)(?=\s*(?:[.,;:)|]|$)|\s+(?:in|at|with|and|from|for|or)\b)/i.test(text.slice(m.index + raw.length, m.index + raw.length + 40))) continue;
       if (/\bposted\b|\bHQ band\b|\bpay (range|scale)\b/i.test(line)) continue;
       if (unit === '$') {
         // Employer-published figures stay exempt; her own dollar claims must be attested.
-        if (employerFigures.has(bare) || ledger.allowed.has(bare)) continue;
-      } else if (ledger.allowed.has(`${bare}${unit}`)) {
+        if (employerFigures.has(bare)) continue;
+        const size = raw.match(/([a-z]+)$/i)?.[1];
+        if (ledger.allowed.has(bare) && (!size || ledger.amounts.has(Math.round(Number(bare) * scaleOf(size))))) continue;
+        // Attested in full and shortened on the page: "3,000,000" in the evidence, "$3M" on the resume.
+        if (size && ledger.amounts.has(Math.round(Number(bare) * scaleOf(size)))) continue;
+      } else if (ledger.allowed.has(`${bare}${unit}`) || (unit === '%' && ledger.allowed.has(`${bare}percent`))) {
         continue;
       }
       problems.push({ kind: 'number', token: raw.trim(), why: `this figure is not in the attested evidence bank (a "${unit}" claim must be attested with its unit, not just its digits)` });
@@ -224,7 +252,7 @@ const NOT_A_COMPANY = new Set([
   //
   // `shipped-resumes-are-not-gated` records that the resumes which actually reach an employer
   // are .docx files nothing attests. Building the resume pipeline meant pointing this checker
-  // at those bytes for the first time, and the ALREADY-SHIPPED Agora resume failed on exactly
+  // at those bytes for the first time, and one ALREADY-SHIPPED resume failed on exactly
   // two tokens, both of them prose:
   //
   //   "Technical Products for Global Markets"                 (her tagline, a capability list)

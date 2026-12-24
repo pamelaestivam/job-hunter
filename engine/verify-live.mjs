@@ -411,8 +411,11 @@ export function selectRows(jobs, liveness, args, { nowISO = null, reviewBar = 41
     return { rows, missing: args.picks.filter(id => !find(id)) };
   }
   if (args.keys?.length) {
-    const want = new Set(args.keys);
-    return { rows: all.filter(j => want.has(j.key) || want.has(j.pick_id)), missing: [] };
+    // A key matches exactly; a code matches by its number, as in --picks above. A key that matches nothing is named, never dropped,
+    // and is not read as a code: "acme:123" must not answer with requisition 123 of another employer.
+    const byKey = new Map(all.map(j => [j.key, j]));
+    const find = id => byKey.get(id) ?? (/^[A-Z]?\d+$/i.test(id) ? byPick.get(id.toUpperCase()) ?? resolvePick(all, id) : null);
+    return { rows: [...new Set(args.keys.map(find).filter(Boolean))], missing: args.keys.filter(id => !find(id)) };
   }
   if (args.company) return { rows: all.filter(j => j.company_id === args.company), missing: [] };
   if (args.band) return { rows: all.filter(j => (j.fit?.score ?? 0) >= reviewBar), missing: [] };
@@ -473,7 +476,7 @@ export async function main(argv = process.argv.slice(2)) {
 
   const args = {
     picks: opt('picks') ? (await readJsonFileExact(opt('picks'))).map(p => p.id ?? p) : null,
-    keys: opt('keys') ? opt('keys').split(',').filter(Boolean) : null,
+    keys: opt('keys') ? opt('keys').split(',').map(k => k.trim()).filter(Boolean) : null,
     company: opt('company') || null,
     band: flag('band'),
     stale: flag('stale'),

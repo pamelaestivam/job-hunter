@@ -47,6 +47,7 @@ import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { loadCoreRegistry, isMergedRow } from './lib/registry.mjs';
 import { loadDataOr, readJsonFile as readJson } from './lib/loaders.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
+import { route, pullCommand } from './lib/routes.mjs';
 import { profilePath } from './lib/paths.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -129,7 +130,7 @@ export async function main() {
   if (!inventory) {
     console.error('No data/box-inventory.json yet. It is written by a full `scout` run (not a');
     console.error('pulse, which is additive and would replace the census with an hourly slice).');
-    console.error('Trigger scout.yml on the runner, then read this again.');
+    console.error(`${route('scout.yml', 'Trigger scout.yml on the runner', `Run ${pullCommand()}`)}, then read this again.`);
     return 2;
   }
 

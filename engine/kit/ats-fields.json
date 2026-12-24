@@ -1,0 +1,187 @@
+{
+  "$comment": [
+    "What each ATS actually asks, in the order it asks it, mapped to answer-bank keys.",
+    "",
+    "This is the map a session follows while the candidate has the application form open. It exists",
+    "because the friction in applying is not writing the resume, it is the twenty-five",
+    "small fields and the four screening questions, re-answered from scratch every time,",
+    "forty times.",
+    "",
+    "`gotchas` are the things that actually waste the candidate's time: Workday's mandatory account",
+    "creation, Ashby's location autocomplete that rejects typed text, Lever's single",
+    "name field, Greenhouse's resume parser silently overwriting what you typed.",
+    "",
+    "Selectors are given as a hint for a browser-driving assistant, not as a promise , ",
+    "ATS markup changes. Fall back to matching the visible label text, which is stable."
+  ],
+  "version": 1,
+
+  "greenhouse": {
+    "detect": ["boards.greenhouse.io", "job-boards.greenhouse.io", "greenhouse.io/embed"],
+    "typical_time_minutes": 6,
+    "fill_order": [
+      "Upload the resume FIRST. Greenhouse's parser will overwrite name/email/phone if you type them before uploading.",
+      "Correct the parsed identity fields.",
+      "Paste links.",
+      "Answer the screening questions.",
+      "EEO block last, it is voluntary and never gates submit."
+    ],
+    "fields": [
+      { "label": "First Name", "selector": "#first_name", "answer": "identity.first_name", "required": true },
+      { "label": "Last Name", "selector": "#last_name", "answer": "identity.last_name", "required": true },
+      { "label": "Email", "selector": "#email", "answer": "identity.email", "required": true },
+      { "label": "Phone", "selector": "#phone", "answer": "identity.phone", "required": true },
+      { "label": "Resume/CV", "selector": "input[type=file][id*=resume]", "answer": "__RESUME_FILE__", "required": true, "kind": "file" },
+      { "label": "Cover Letter", "selector": "input[type=file][id*=cover]", "answer": "__COVER_NOTE__", "required": false, "kind": "file_or_text" },
+      { "label": "LinkedIn Profile", "match": ["linkedin"], "answer": "links.linkedin" },
+      { "label": "Website / Portfolio", "match": ["website", "portfolio", "personal site"], "answer": "links.portfolio", "skip_if_null": true },
+      { "label": "Location (City)", "match": ["location", "current location", "city"], "answer": "identity.location_line" },
+      { "label": "Are you legally authorized to work in the United States?", "match": ["legally authorized", "authorized to work", "work authorization"], "answer": "authorization.authorized_to_work_us" },
+      { "label": "Will you now or in the future require sponsorship?", "match": ["sponsorship", "visa"], "answer": "authorization.require_sponsorship_future" },
+      { "label": "How did you hear about this job?", "match": ["how did you hear", "referral source"], "answer": "standard_answers.how_did_you_hear" },
+      { "label": "Desired salary", "match": ["salary", "compensation expectation", "expected comp"], "answer": "compensation.deflection_text", "numeric_fallback": "compensation.numeric_fallback_by_band" },
+      { "label": "Are you willing to work onsite?", "match": ["onsite", "on-site", "in office", "hybrid"], "answer": "logistics.onsite_preference" },
+      { "label": "Gender", "match": ["gender"], "answer": "eeo.gender", "voluntary": true },
+      { "label": "Race / Ethnicity", "match": ["race", "ethnicity"], "answer": "eeo.race_ethnicity", "voluntary": true },
+      { "label": "Veteran Status", "match": ["veteran"], "answer": "eeo.veteran_status", "voluntary": true },
+      { "label": "Disability Status", "match": ["disability"], "answer": "eeo.disability_status", "voluntary": true }
+    ],
+    "gotchas": [
+      "The resume parser overwrites typed fields, always upload first.",
+      "Custom screening questions vary per company and are NOT in this list. They are generated per job into the kit's `screening` section.",
+      "Cover letter is usually optional. Include one only when the cover-letter rubric says it earns its place."
+    ]
+  },
+
+  "lever": {
+    "detect": ["jobs.lever.co", "hire.lever.co"],
+    "typical_time_minutes": 5,
+    "fill_order": [
+      "Upload resume, Lever's parser is gentler but still prefills.",
+      "Full name is ONE field, not two.",
+      "Fill the URL block.",
+      "Additional information is a free textarea, this is where a short high-signal note goes if one is warranted."
+    ],
+    "fields": [
+      { "label": "Full name", "selector": "input[name=name]", "answer": "identity.full_name_computed", "required": true },
+      { "label": "Email", "selector": "input[name=email]", "answer": "identity.email", "required": true },
+      { "label": "Phone", "selector": "input[name=phone]", "answer": "identity.phone" },
+      { "label": "Current company", "selector": "input[name=org]", "answer": "logistics.current_company_computed" },
+      { "label": "LinkedIn URL", "selector": "input[name='urls[LinkedIn]']", "answer": "links.linkedin" },
+      { "label": "Portfolio URL", "selector": "input[name='urls[Portfolio]']", "answer": "links.portfolio", "skip_if_null": true },
+      { "label": "GitHub URL", "selector": "input[name='urls[GitHub]']", "answer": "links.github", "skip_if_null": true },
+      { "label": "Resume", "selector": "input[name=resume]", "answer": "__RESUME_FILE__", "kind": "file", "required": true },
+      { "label": "Additional information", "selector": "textarea[name=comments]", "answer": "__COVER_NOTE__" },
+      { "label": "Work authorization", "match": ["authorized", "sponsorship"], "answer": "authorization.authorized_to_work_us" }
+    ],
+    "gotchas": [
+      "Single `name` field, concatenate first and last.",
+      "`org` means current employer. A candidate who is between roles uses the most recent one, not blank, and never invents a current one."
+    ]
+  },
+
+  "ashby": {
+    "detect": ["jobs.ashbyhq.com", "ashbyhq.com/embed"],
+    "typical_time_minutes": 5,
+    "fill_order": [
+      "If the form has a Location autocomplete, type the candidate's city (identity.city) and pick the full city, state, country option from the dropdown, for example San Jose, California, United States. Typed-but-unselected text silently fails validation. Some employers' Ashby forms have no such field, so leave it alone when the form has none.",
+      "A field that lists only state names ('Where do you plan to reside and work from after the training period?') takes the candidate's home state (identity.state_full) picked from the list, for example California.",
+      "Read the posting's survey forms as well as its application form: Ashby's public ApiJobPosting returns both `applicationForm` and `surveyForms`, and some employers carry an optional Diversity Survey of six questions (age band, gender identity, transgender, sexual orientation, ethnicity, communities). Answer each from the packet's EEO table and the table of approved answers, and write the survey into the kit's form notes so the packet does not say the form has no EEO block.",
+      "Then resume, then the rest."
+    ],
+    "fields": [
+      { "label": "Name", "selector": "input[name=_systemfield_name]", "answer": "identity.full_name_computed", "required": true },
+      { "label": "Email", "selector": "input[name=_systemfield_email]", "answer": "identity.email", "required": true },
+      { "label": "Phone", "selector": "input[name=_systemfield_phone]", "answer": "identity.phone" },
+      { "label": "Location", "selector": "input[name*=location]", "answer": "identity.location_line", "kind": "autocomplete" },
+      { "label": "Resume", "selector": "input[type=file]", "answer": "__RESUME_FILE__", "kind": "file", "required": true },
+      { "label": "LinkedIn", "match": ["linkedin"], "answer": "links.linkedin" },
+      { "label": "Website", "match": ["website", "portfolio"], "answer": "links.portfolio", "skip_if_null": true },
+      { "label": "Work authorization", "match": ["authorized", "sponsorship"], "answer": "authorization.authorized_to_work_us" }
+    ],
+    "gotchas": [
+      "When the form has a location autocomplete, always select from the dropdown: typed-but-unselected text silently fails validation.",
+      "Ashby often shows the compensation band on the posting, check it before answering any salary question."
+    ]
+  },
+
+  "smartrecruiters": {
+    "detect": ["jobs.smartrecruiters.com", "careers.smartrecruiters.com"],
+    "typical_time_minutes": 7,
+    "fill_order": ["Resume upload prefills most of the form.", "Correct the parsed fields.", "Answer screening questions."],
+    "fields": [
+      { "label": "First name", "answer": "identity.first_name", "required": true },
+      { "label": "Last name", "answer": "identity.last_name", "required": true },
+      { "label": "Email", "answer": "identity.email", "required": true },
+      { "label": "Phone", "answer": "identity.phone" },
+      { "label": "Location", "answer": "identity.location_line" },
+      { "label": "Resume", "answer": "__RESUME_FILE__", "kind": "file", "required": true },
+      { "label": "LinkedIn", "match": ["linkedin"], "answer": "links.linkedin" },
+      { "label": "Work authorization", "match": ["authorized", "sponsorship"], "answer": "authorization.authorized_to_work_us" }
+    ],
+    "gotchas": ["Consent checkbox for data processing is required and easy to miss at the bottom."]
+  },
+
+  "workday": {
+    "detect": ["myworkdayjobs.com", "wd1.", "wd5.", "wd3.", "wd12."],
+    "typical_time_minutes": 22,
+    "note": "The long one. Many large employers are on Workday, so this is where most of the time goes and where the kit pays for itself most.",
+    "fill_order": [
+      "ACCOUNT FIRST. Workday requires a per-company account. Use the candidate's standard email; the candidate stores the password in their own password manager under the company name. Reusing one account across companies is not possible, each tenant is separate.",
+      "Upload resume on 'My Experience'. Workday's parser fills work history and education, badly. Expect to correct it.",
+      "Verify every parsed work-history entry against the structured list in the kit, Workday routinely mangles dates and merges roles.",
+      "Application questions (work auth, sponsorship, previous employment).",
+      "Voluntary disclosures (EEO + a separate self-identify disability form).",
+      "Review page, Workday does NOT autosave reliably past this point."
+    ],
+    "fields": [
+      { "label": "Email (account)", "answer": "identity.email", "required": true },
+      { "label": "Password", "answer": "__PASSWORD_MANAGER__", "required": true },
+      { "label": "How did you hear about us?", "match": ["how did you hear"], "answer": "standard_answers.how_did_you_hear", "required": true },
+      { "label": "Legal first name", "answer": "identity.first_name", "required": true },
+      { "label": "Legal last name", "answer": "identity.last_name", "required": true },
+      { "label": "Address line 1", "answer": "identity.street_address", "required": true, "note": "Workday usually hard-requires a street address. This is the one form where city/state alone will not pass." },
+      { "label": "City", "answer": "identity.city", "required": true },
+      { "label": "State", "answer": "identity.state_full", "required": true },
+      { "label": "Postal code", "answer": "identity.postal_code", "required": true },
+      { "label": "Phone device type", "answer": "$literal:Mobile", "required": true },
+      { "label": "Phone number", "answer": "identity.phone", "required": true },
+      { "label": "Resume", "answer": "__RESUME_FILE__", "kind": "file", "required": true },
+      { "label": "Work experience (repeating)", "answer": "work_history", "kind": "repeating" },
+      { "label": "Education (repeating)", "answer": "education", "kind": "repeating" },
+      { "label": "Languages (repeating)", "answer": "languages", "kind": "repeating", "note": "Worth filling here, a second or third language is a differentiator and Workday makes it searchable by recruiters." },
+      { "label": "Websites", "answer": "links", "kind": "repeating" },
+      { "label": "Are you legally authorized to work in the country of employment?", "match": ["legally authorized"], "answer": "authorization.authorized_to_work_us" },
+      { "label": "Will you now or in the future require sponsorship?", "match": ["sponsorship"], "answer": "authorization.require_sponsorship_future" },
+      { "label": "Have you previously worked for this company?", "match": ["previously worked", "former employee"], "answer": "standard_answers.worked_here_before" },
+      { "label": "Gender", "answer": "eeo.gender", "voluntary": true },
+      { "label": "Race/Ethnicity", "answer": "eeo.race_ethnicity", "voluntary": true },
+      { "label": "Veteran status", "answer": "eeo.veteran_status", "voluntary": true },
+      { "label": "Disability (Form CC-305)", "answer": "eeo.disability_status", "voluntary": true, "note": "This is a separate page with its own signature/date fields." }
+    ],
+    "gotchas": [
+      "REPEATING-GROUP LOSS (guest applyManually flow): Work Experience and Education entries are silently dropped on page navigation. Entries from a prior visit detach; the first entry is fragile. Read engine/guides/workday-apply-manually.md before filling. Recipe: one clean visit, build every entry back to back with real keystrokes, one forward pass to Review, never Back, verify on the Review page itself.",
+      "The guest applyManually draft does NOT survive between sittings and times out in ~30 minutes. Do the whole application in one session, straight to submit, and say so to the candidate before starting.",
+      "The applyManually flow has no resume parser (the account-based apply does). Repeating fields are typed by hand in one clean pass.",
+      "Per-company account creation is unavoidable and is the single biggest time sink. Doing four Workday applications in one sitting is far cheaper than four sittings.",
+      "The resume parser mangles non-US date formats and non-US school names, always verify education and work history against the kit.",
+      "Workday sessions time out. If a form has been open more than ~30 minutes, save and re-enter.",
+      "Some tenants require the street address; the kit flags this so nobody is surprised mid-form."
+    ]
+  },
+
+  "eightfold": {
+    "detect": ["explore.jobs.", "eightfold.ai"],
+    "typical_time_minutes": 8,
+    "fill_order": ["Resume upload drives most of it.", "Verify parsed fields.", "Screening questions."],
+    "fields": [
+      { "label": "Full name", "answer": "identity.full_name_computed", "required": true },
+      { "label": "Email", "answer": "identity.email", "required": true },
+      { "label": "Phone", "answer": "identity.phone" },
+      { "label": "Resume", "answer": "__RESUME_FILE__", "kind": "file", "required": true },
+      { "label": "LinkedIn", "match": ["linkedin"], "answer": "links.linkedin" },
+      { "label": "Location", "answer": "identity.location_line" }
+    ],
+    "gotchas": ["Screening questions here can be essay-like, expect two or three real written answers, which the kit generates per job."]
+  }
+}

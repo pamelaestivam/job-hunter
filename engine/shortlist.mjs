@@ -34,6 +34,7 @@ import './lib/geo.mjs';   // side effect: an extended-box process without its ow
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 import { loadDataSync } from './lib/loaders.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
+import { route, pullCommand, verifyCommand } from './lib/routes.mjs';
 // The corpus to emit from. Honours YOUWORK_DATA_DIR exactly as store.mjs does, which is how an
 // extended-box list is built from data/extended/ (YOUWORK_BOX=extended YOUWORK_DATA_DIR=data/extended).
 // Unset, it is the committed data/ and nothing about the default changes. Importing geo.mjs for its
@@ -138,9 +139,9 @@ export function main(args = process.argv.slice(2)) {
   if (uncheckedRows.length && !allowUnverified) {
     console.error(`${uncheckedRows.length} of these requisition(s) have no fresh liveness check, so nothing knows they are still open:\n`);
     for (const { p, j, v } of uncheckedRows) console.error(`  ${v.state.padEnd(10)} ${p.id}  ${j.company} ${j.title}  (${v.why})`);
-    console.error(`\nVerify them first, which takes about a minute on a runner:`);
-    console.error(`  Actions -> verify-live -> Run workflow, picks = ${picks.map(p => p.id).join(',')}`);
-    console.error(`  or: node engine/verify-live.mjs --keys ${uncheckedRows.map(x => x.j.key).join(',')}`);
+    console.error(route('verify-live.yml',
+      `\nVerify them first, which takes about a minute on a runner:\n  Actions -> verify-live -> Run workflow, picks = ${picks.map(p => p.id).join(',')}\n  or: node engine/verify-live.mjs --keys ${uncheckedRows.map(x => x.j.key).join(',')}`,
+      `\nVerify them first, from this session:\n  ${verifyCommand(uncheckedRows.map(x => x.j.key))}`));
     console.error(`\nA verdict is good for ${FRESH_HOURS}h. Pass --allow-unverified to emit anyway, and say so when you send it.`);
     return 1;
   }
@@ -166,10 +167,10 @@ export function main(args = process.argv.slice(2)) {
   const allowStaleCorpus = args.includes('--allow-stale-corpus');
   if (!corpusClock.ok && !allowStaleCorpus) {
     console.error(`REFUSED: the corpus behind this list is not fresh. ${corpusClock.why}.`);
-    console.error(`Nothing is shown from a sweep older than ${MAX_AGE_HOURS}h. Refresh it on a runner first:`);
-    console.error(`  normal box   -> scout.yml (about 2 minutes), then verify-live.yml for these picks`);
-    console.error(`  extended box -> extended-scout.yml (about 20 minutes)`);
-    console.error(`  remote box   -> remote-scout.yml (about 15 minutes)`);
+    console.error(`Nothing is shown from a sweep older than ${MAX_AGE_HOURS}h. Refresh it first:`);
+    console.error(route('scout.yml',
+      '  normal box   -> scout.yml (about 2 minutes), then verify-live.yml for these picks\n  extended box -> extended-scout.yml (about 20 minutes)\n  remote box   -> remote-scout.yml (about 15 minutes)',
+      `  ${pullCommand(jobs.box ?? 'normal')}   (about a minute; it downloads the shared feed and scores it here)`));
     console.error('Pass --allow-stale-corpus only to re-print an old run on purpose; the table is then stamped STALE.');
     return 1;
   }

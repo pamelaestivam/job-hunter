@@ -1,0 +1,107 @@
+{
+  "$comment": "A filled answer bank for a made-up person, showing the shape of every block. Never copy a value from here into a real one.",
+  "candidate": "example",
+  "updated": "2026-01-01",
+  "identity": {
+    "first_name": "Jordan",
+    "last_name": "Example",
+    "preferred_name": "Jordan",
+    "email": "jordan@example.com",
+    "phone": "(555) 010-0100",
+    "city": "Springfield",
+    "state": "CA",
+    "state_full": "California",
+    "postal_code": "00000",
+    "country": "United States",
+    "location_line": "Springfield, CA",
+    "street_address": "1 Example Street"
+  },
+  "links": {
+    "linkedin": "https://www.linkedin.com/in/jordan-example",
+    "portfolio": null,
+    "github": null
+  },
+  "authorization": {
+    "authorized_to_work_us": "Yes",
+    "require_sponsorship_now": "No",
+    "require_sponsorship_future": "No"
+  },
+  "logistics": {
+    "willing_to_relocate": "No",
+    "onsite_preference": "Hybrid or on site",
+    "start_availability": "Two weeks after an offer",
+    "notice_period": "2 weeks",
+    "employment_type": "Full-time",
+    "currently_employed": "Yes"
+  },
+  "compensation": {
+    "strategy": "deflect",
+    "deflection_text": "I am flexible and would like to understand the full scope and package first."
+  },
+  "eeo": {
+    "gender": "Decline to answer",
+    "race_ethnicity": "Decline to answer",
+    "veteran_status": "Decline to answer",
+    "disability_status": "Decline to answer"
+  },
+  "education": [
+    {
+      "school": "Springfield State University",
+      "degree": "Associate of Arts",
+      "field": "Geography",
+      "start": "2012-08",
+      "end": "2014-05",
+      "location": "Springfield, CA"
+    }
+  ],
+  "work_history": [
+    {
+      "company": "Example Logistics",
+      "title": "Warehouse Shift Lead",
+      "start": "2021-03",
+      "end": null,
+      "location": "Springfield, CA",
+      "current": true
+    },
+    {
+      "company": "Example Books",
+      "title": "Inventory Coordinator",
+      "start": "2014-07",
+      "end": "2021-02",
+      "location": "Springfield, CA",
+      "current": false
+    }
+  ],
+  "languages": [
+    {
+      "language": "English",
+      "level": "Native"
+    },
+    {
+      "language": "Spanish",
+      "level": "Professional"
+    }
+  ],
+  "approved_texts": {},
+  "standard_answers": {
+    "how_did_you_hear": "Company careers page",
+    "worked_here_before": "No",
+    "over_18": "Yes",
+    "non_compete": "No"
+  },
+  "positioning": {
+    "voice_sample": "I like a floor where everybody knows what happens next."
+  },
+  "evidence_bank": {
+    "$comment": "One entry per fact, in plain sentences, with the number, what it is compared with, the period, and which part was theirs.",
+    "logistics_counts": "At Example Logistics, picking errors fell from 4.5 percent to 2 percent between 2022 and 2023, from the weekly error log. Moved the fastest items to the front racks and checked every tenth order; the layout change was theirs. Confirmed by the candidate 2026-01-01.",
+    "logistics_dock": "At Example Logistics, runs the dock for about 12 million dollars of stock a year since 2021; writes the handover note each shift. Confirmed by the candidate 2026-01-01.",
+    "books_reporting": "At Example Books, 2014 to 2021, counted about 10,000 items across 3 shops every week and replaced the paper sheet with a shared spreadsheet in 2019. Confirmed by the candidate 2026-01-01.",
+    "tools": "Works daily with barcode scanners and spreadsheets; forklift certified. Confirmed by the candidate 2026-01-01.",
+    "never_claim": [
+      "ran the whole warehouse (they led one shift of it)"
+    ]
+  },
+  "learned_answers": [],
+  "form_rules": {}
+}

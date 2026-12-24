@@ -91,7 +91,7 @@ async function main() {
   console.log('');
   if (needsWork.length) {
     console.log('For each row above, render the .docx (unchanged pipeline), then:');
-    console.log('  create   → create_file into the Resume Claude Dev folder, record the new file_id.');
+    console.log('  create   → create_file into the Drive folder of data/config.json (drive.folder_id), record the new file_id.');
     console.log('  replace  → create_file the NEW content FIRST, confirm it, THEN trash_file the');
     console.log('             previousFileId this row names. Never trash before the replacement');
     console.log('             exists. A crash between the two must never leave the candidate with no resume.');

@@ -1,0 +1,23 @@
+# Tools and editors
+node_modules/
+.DS_Store
+__pycache__/
+*.pyc
+.claude/worktrees/
+.claude/settings.local.json
+
+# The shared feed: downloaded again by every engine/pull.mjs, about 27 MB each time. Never commit it.
+data/feed/
+data/*/feed/
+
+# Private answers kept out of git, and secrets
+engine/kit/answers.local.json
+*.token
+*.secret
+.env
+.env.*
+
+# Resumes are delivered to the candidate's own Drive folder; a file built here is only a step on the way.
+applications/**/*.docx
+applications/**/*.pdf
+applications/**/*.png

@@ -1,0 +1,30 @@
+{
+  "$comment": "Shared with everyone who opens this repository, so it only pre-approves this toolkit's own search and reading commands. Anything that sends something out asks first. Personal choices belong in .claude/settings.local.json.",
+  "permissions": {
+    "allow": [
+      "Bash(node engine/intake-status.mjs:*)",
+      "Bash(node engine/pull.mjs:*)",
+      "Bash(node engine/top20-pool.mjs:*)",
+      "Bash(node engine/shortlist.mjs:*)",
+      "Bash(node engine/box.mjs:*)",
+      "Bash(node engine/coverage.mjs:*)",
+      "Bash(node engine/kpi.mjs:*)",
+      "Bash(node engine/verify-data.mjs:*)",
+      "Bash(node engine/verify-live.mjs:*)",
+      "Bash(node engine/ingest.mjs:*)",
+      "Bash(node engine/kit.mjs:*)",
+      "Bash(node engine/attest.mjs:*)",
+      "Bash(node engine/resume.mjs:*)",
+      "Bash(node engine/resume-delivery-status.mjs:*)",
+      "Bash(node engine/rerender.mjs:*)",
+      "Bash(node engine/apply.mjs:*)",
+      "Bash(NODE_USE_ENV_PROXY=1 node engine/pull.mjs:*)",
+      "Bash(NODE_USE_ENV_PROXY=1 node engine/verify-live.mjs:*)",
+      "Bash(NODE_USE_ENV_PROXY=1 node engine/ingest.mjs:*)",
+      "Bash(node engine/release/smoke.mjs:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
+    ]
+  }
+}

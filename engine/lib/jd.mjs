@@ -227,7 +227,7 @@ function isHeading(line) {
 export function classify(line) {
   // A list whose source merges minimum and preferred lines (an employer's structured data does)
   // is filed under its own bucket and NEVER as required: the heading carries the literal word
-  // UNSPLIT, written by `lib/page-capture.mjs`. See Meta U22, 2026-10-24, where the merged list
+  // UNSPLIT, written by `lib/page-capture.mjs`. Measured 2026-10-24: one merged list
   // was read as twelve minimums and was in fact five minimums and ten preferred.
   if (/\bUNSPLIT\b/.test(line)) return 'unsplit';
   // A section the capture knows is NOT a requirement list (about, pay, a team blurb): it closes

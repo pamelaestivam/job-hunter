@@ -19,7 +19,9 @@
  *   4. the rules a client session loads (engine/release/rules/universal.md and shared.md, written in roles and holding no
  *      client's stories) ship as engine/rules/ and pass gates 1 and 2 like any file; a test maps every rule title of the
  *      universal and shared layers of CLAUDE.md to them (sources.json), so a new rule cannot silently miss the toolkit;
- *   5. the client starter (engine/release/starter/) ships as blank templates: it holds placeholders, never a value.
+ *   5. what a client session can run (commands, agents, skills) ships into .claude/ from engine/release/claude/sources.json, which
+ *      names every file of this repository's .claude/ as same, neutral or not shipped with the reason (a test holds it);
+ *   6. the client starter (engine/release/starter/) ships as blank templates: it holds placeholders, never a value.
  *
  * Counters on both sides: listed, shipped, refused, scan hits, generated.
  */
@@ -36,6 +38,8 @@ const DASH = String.fromCharCode(0x2014);
 export const MANIFEST = 'engine/release/manifest.json';
 export const STARTER_DIR = 'engine/release/starter';
 export const RULES_DIR = 'engine/release/rules';
+export const SESSION_DIR = 'engine/release/claude';
+export const SESSION_TYPES = ['commands', 'agents', 'skills'];
 
 export const readManifest = (root = ROOT) => JSON.parse(readFileSync(join(root, MANIFEST), 'utf8'));
 
@@ -75,16 +79,18 @@ export function toolkitTerms(root = ROOT, layout = LAYOUT, bank = readBank(root,
 
 const PICK_LETTERS = ['A', 'B', 'C', 'D', 'E', 'W'];
 const COMMON_WORD = /^(?:the|first|global|united|american|national|international|general|metal|events?|services?|group|solutions?)$/i;
-const PICK_CODE = /\b[A-EW]\d{3,5}\b/;
+const PICK_CODE = /\b[A-EWU]\d{2,5}\b/;
+/** A line of a comment about the client's own work, which is where an employer's name says where they applied. */
+const OWN_WORK = /\b(?:kits?|resumes?|cover letters?|interview(?:s|ed)?|applied to)\b/i;
 
 /**
- * In code an employer's name is ordinary (an adapter reads that employer); beside a pick code it is a story of where the client
- * applied. Returns the employers named on a line that also holds a pick-code-shaped token.
+ * In code an employer's name is ordinary (an adapter reads that employer); beside a pick code, or a word for the
+ * client's own work (kit, resume, interview), it is a story of where the client applied. Returns the employers named on such a line.
  */
 export function applicationStories(text, employers) {
   const out = [];
   String(text).split('\n').forEach((ln, i) => {
-    if (!PICK_CODE.test(ln)) return;
+    if (!PICK_CODE.test(ln) && !OWN_WORK.test(ln)) return;
     const low = ln.toLowerCase();
     for (const e of employers) if (new RegExp(`(^|[^a-z0-9])${e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`).test(low)) out.push(`line ${i + 1}: ${e}`);
   });
@@ -111,8 +117,32 @@ function walk(dir, root) {
   });
 }
 
+/**
+ * What a client session can run: [{ from, to }] for every command, agent and skill that ships (engine/release/claude/sources.json).
+ * `same` ships the owners' own file, `neutral` the version in engine/release/claude/, and `toolkit_only` entries come from there too.
+ */
+export function sessionFiles(root = ROOT, sources = JSON.parse(readFileSync(join(root, SESSION_DIR, 'sources.json'), 'utf8'))) {
+  const out = [];
+  const add = (type, name, base) => {
+    const dir = join(base, type);
+    if (type !== 'skills') { out.push({ from: `${dir}/${name}.md`, to: `.claude/${type}/${name}.md` }); return; }
+    const files = walk(join(root, dir, name), root);
+    // A skill named here with no folder is reported by the caller as a missing file, never skipped in silence.
+    if (!files.length) out.push({ from: `${dir}/${name}/SKILL.md`, to: `.claude/${type}/${name}/SKILL.md` });
+    for (const f of files) out.push({ from: f, to: `.claude/${type}/${relative(dir, f)}` });
+  };
+  for (const type of SESSION_TYPES) {
+    for (const [name, how] of Object.entries(sources[type] ?? {})) {
+      if (how === 'same') add(type, name, '.claude');
+      else if (how === 'neutral') add(type, name, SESSION_DIR);
+    }
+  }
+  for (const key of Object.keys(sources.toolkit_only ?? {})) { const [type, name] = key.split('/'); add(type, name, SESSION_DIR); }
+  return out;
+}
+
 /** Build the release in memory. Returns { files: [{path, content}], counters, problems }. Writes nothing. */
-export function buildToolkit({ root = ROOT, layout = LAYOUT, bank = null, manifest = null, extra = [] } = {}) {
+export function buildToolkit({ root = ROOT, layout = LAYOUT, bank = null, manifest = null, extra = [], session = true } = {}) {
   const man = manifest ?? readManifest(root);
   const theBank = bank ?? readBank(root, layout);
   const terms = toolkitTerms(root, layout, theBank);
@@ -127,10 +157,14 @@ export function buildToolkit({ root = ROOT, layout = LAYOUT, bank = null, manife
     // A product name that contains an employer's name ("Google Doc") is not that employer; the manifest lists such phrases.
     // `allow` is an extra file's own list of exact public strings (the shared runner repository's name, which is public by
     // definition); they are removed before the scan and nothing else is.
-    const prose = /\.md$/.test(path);
+    // A Python tool here is mostly prose: no adapter lives in one, so an employer's name in it is a story (review 2026-12-24: seven
+    // comments named resumes she had sent, and passed as code).
+    const prose = /\.(?:md|py)$/.test(path);
     const base = allow.reduce((t, ph) => t.split(ph).join(''), content);
-    const text = prose ? (man.prose_allow ?? []).reduce((t, ph) => t.replace(new RegExp(ph, 'gi'), ''), base) : base;
-    const hits = [...scanForLeaks(text, prose ? proseTerms : terms), ...(prose ? [] : applicationStories(text, employers).map(() => 'an employer beside a pick code'))];
+    const phrased = (man.prose_allow ?? []).reduce((t, ph) => t.replace(new RegExp(ph, 'gi'), ''), base);
+    // In a Python layout tool `meta` is the line under a role; the employer is always written "Meta".
+    const text = !prose ? base : path.endsWith('.py') ? phrased.replace(/meta|META/g, '') : phrased;
+    const hits = [...scanForLeaks(text, prose ? proseTerms : terms), ...(prose ? [] : applicationStories(phrased, employers).map(() => 'an employer beside a pick code or in a line about her own work'))];
     if (hits.length) { counters.refused++; counters.scan_hits += hits.length; problems.push(`${path}: ${hits.length} protected string(s), from: ${[...new Set(hits)].join(', ')}`); return false; }
     if (content.includes(DASH)) { counters.refused++; problems.push(`${path}: an em dash (the rule is universal)`); return false; }
     files.push({ path, content, kind });
@@ -156,6 +190,11 @@ export function buildToolkit({ root = ROOT, layout = LAYOUT, bank = null, manife
     const src = join(root, RULES_DIR, `${layer}.md`);
     if (!existsSync(src)) { counters.refused++; problems.push(`${RULES_DIR}/${layer}.md: missing`); continue; }
     if (gate(`engine/rules/${layer}.md`, readFileSync(src, 'utf8'), 'rules')) counters.generated++;
+  }
+  // What a client session can run. `session: false` is the shared feed workspace, where nobody runs a candidate's session.
+  if (session) for (const { from, to } of sessionFiles(root)) {
+    if (!existsSync(join(root, from))) { counters.refused++; problems.push(`${from}: named in ${SESSION_DIR}/sources.json and does not exist`); continue; }
+    if (gate(to, readFileSync(join(root, from), 'utf8'), 'session')) counters.generated++;
   }
   // The blank starter a new client is created from.
   for (const path of walk(join(root, STARTER_DIR), root)) {
@@ -183,7 +222,8 @@ export function main(argv = process.argv.slice(2), root = ROOT) {
     const bankX = readBank(root, LAYOUT), codeTerms = toolkitTerms(root, LAYOUT, bankX), mdTerms = toolkitTerms(root, LAYOUT, bankX, { prose: true });
     for (const f of r.problems.map(p => p.split(':')[0])) {
       const abs = join(root, f);
-      const src = f.startsWith('engine/rules/') ? join(root, RULES_DIR, f.slice('engine/rules/'.length)) : abs;
+      const ses = f.startsWith('.claude/') ? sessionFiles(root).find(x => x.to === f)?.from : null;
+      const src = ses ? join(root, ses) : f.startsWith('engine/rules/') ? join(root, RULES_DIR, f.slice('engine/rules/'.length)) : abs;
       const text = existsSync(src) ? readFileSync(src, 'utf8') : '';
       const terms = /\.md$/.test(f) ? mdTerms : codeTerms;
       text.split('\n').forEach((ln, i) => {

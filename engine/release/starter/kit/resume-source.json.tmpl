@@ -2,10 +2,57 @@
   "$comment": "The content of record for the client's resume, used only when youwork.json modules.resume is true. Empty until intake.",
   "candidate": "{{PROFILE}}",
   "updated": "{{TODAY}}",
-  "header": {},
+  "header": {
+    "name": "",
+    "name_size": 20,
+    "tagline_size": 11,
+    "contact_size": 10,
+    "taglines": {},
+    "contact": [
+      {
+        "bank": "identity.location_line"
+      },
+      {
+        "bank": "identity.phone"
+      },
+      {
+        "bank": "identity.email"
+      },
+      {
+        "bank": "links.linkedin",
+        "transform": "url_display"
+      }
+    ],
+    "contact_separator": " · "
+  },
   "summaries": {},
   "core_skills": {},
   "blocks": [],
   "standing_sections": [],
-  "track_rules": {}
+  "track_rules": {},
+  "standing_sections_v2": {
+    "education": {
+      "heading": "EDUCATION",
+      "lines": []
+    },
+    "continuing_education": {
+      "heading": "CONTINUING EDUCATION",
+      "lines": []
+    },
+    "certifications": {
+      "heading": "CERTIFICATIONS",
+      "items": [],
+      "lines_default": [],
+      "item_separator": "  |  "
+    },
+    "languages": {
+      "heading": "LANGUAGES",
+      "lines": []
+    }
+  },
+  "gates": {
+    "$comment": "unbacked_nouns: words postings use that this record does not back; a tagline or skills heading may not borrow one. tagline_needs_language_demand: words the tagline may carry only when the posting asks for the languages.",
+    "unbacked_nouns": [],
+    "tagline_needs_language_demand": []
+  }
 }

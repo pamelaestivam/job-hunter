@@ -580,6 +580,8 @@ export function assemble({ source, bank, tailor = {}, variant }) {
   for (const key of standingKeys) {
     const sec = standing?.[key];
     if (!sec) continue;
+    // A section the client has nothing for (no short courses, no certificate) prints no heading over an empty space.
+    if (!(tailor[`${key}_lines`] ?? (sec.items ? sec.lines_default : sec.lines) ?? []).length) continue;
     ops.push({ op: 'heading', text: sec.heading });
     if (sec.items) {
       for (const runs of certificationLines(sec, tailor)) para(runs);
@@ -672,7 +674,7 @@ export function repeatedPhrases(text, { n = 3, min = 3 } = {}) {
  * Sections that should not, or rarely, change, per the coach (2026-09-11): "there are some
  * sections which should not (or rarely) change such as the Languages and the Certifications."
  * An override is not FORBIDDEN, because "rarely" is not "never" and a genuine reordering
- * reason exists (the Google Ads Social case `certificationLines`'s own comment records), but it
+ * reason exists (the case `certificationLines`'s own comment records), but it
  * is not a routine tailoring lever either: it needs a named reason, the same "not a silent
  * override" shape `apply_exception` and `bullet_rewrite_why` already use, in
  * `tailor.locked_section_why[key]`.
@@ -693,8 +695,8 @@ function checkLockedSectionOverride(key, tailor) {
 /**
  * Certifications, built from items rather than from finished strings.
  *
- * The shipped Google Ads Social resume puts Google Analytics 4 ahead of the AWS certificate on
- * the SAME line, because the reader is Google. With the section stored as finished strings that
+ * One shipped resume puts one certificate ahead of another on the SAME line, because of who
+ * reads it. With the section stored as finished strings that
  * tailoring cannot be expressed at all, and the migration would have quietly lost a capability
  * the bespoke Python script had. Items plus a line layout make it one overlay field.
  *
@@ -740,7 +742,7 @@ export function plainText(ops) {
  * prints for a rendered `.docx`.
  *
  * This is the whole fidelity proof (docs/16 CDR-4, docs/15 build step 4). The golden fixture is
- * generated FROM THE SHIPPED Agora `.docx` by that script, not from this assembler, so a test
+ * generated FROM A SHIPPED `.docx` by that script, not from this assembler, so a test
  * comparing the two strings is asking the only question worth asking: does the new pipeline
  * reproduce the resume that actually reached her Drive folder. A golden generated from the
  * assembler would agree with the assembler and prove nothing at all.

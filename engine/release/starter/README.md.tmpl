@@ -2,8 +2,20 @@
 
 Created from toolkit {{TOOLKIT_VERSION}} on {{TODAY}}. This repository is private and holds this client's data only.
 
-Setup:
+**Start here:** open this repository in Claude Code and type `/start`. It asks what an application needs, about 45 minutes in all,
+and it can stop and pick up at any point. `/status` says where things stand after that.
 
-1. `node engine/release/smoke.mjs` checks that the layout, profile, box and rules load.
-2. `node engine/test/run.mjs` is not shipped yet; the smoke check is the gate until it is.
-3. To update the toolkit, unpack a newer release over engine/ and run `node engine/release/migrate.mjs`.
+| Type | To |
+|---|---|
+| `/start` | set up, or fill in whatever is still blank |
+| `/top20`, `/roles`, `/box` | see the best open roles, today's short list, or everything in reach |
+| `/jd <link>`, `/pick <code>` | prepare an application, from a link or from a list |
+| `/fill`, `/paste` | work through the application form; the candidate always clicks Next and Submit |
+| `/log`, `/status` | record what happened, and see the whole search at a glance |
+
+Upkeep:
+
+- `node engine/intake-status.mjs` lists what is still blank and what it stops.
+- `NODE_USE_ENV_PROXY=1 node engine/pull.mjs` refreshes the jobs (once a day is enough; it downloads the shared feed and scores it here).
+- `node engine/release/smoke.mjs` checks that the workspace loads.
+- To update the toolkit, unpack a newer release over `engine/` and `.claude/`, then run `node engine/release/migrate.mjs` and the smoke check.
