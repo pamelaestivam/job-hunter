@@ -1,5 +1,5 @@
 {
-  "version": "0.5.2",
+  "version": "0.5.3",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -269,7 +269,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "170c0defb648456c9a07b0159b3328cfdd37fab32f3e62ac198334659e7628b1"
+      "sha256": "ac47fb9e766c5fc4c976b5fac57f8f546b9ccc47f59e64e13a8487a1903a6140"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -979,7 +979,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "beb15aff6b762560b8c61805f035da0959b488a1143172d84fa285358aac1015"
+      "sha256": "070575d2090d99cb6f5144b2245648f65cba0e6eaf647c58de7915c01c39d627"
     },
     {
       "path": "engine/registry/extended-companies.json",
