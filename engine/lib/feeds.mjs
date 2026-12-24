@@ -1338,6 +1338,7 @@ const workday = {
         break;
       }
       ledger.start(term);
+      const termPaths = new Set();   // this term's own paths, to see a repeated page (below)
       for (let offset = 0; offset < MAX_OFFSET; offset += 20) {
         const r = await req(url, {
           method: 'POST',
@@ -1416,6 +1417,13 @@ const workday = {
         // After the loop so `seen` has grown: rows no earlier page or term had contributed.
         ledger.page(page.length, seen.size - seenBefore);
         if (page.length < 20) break;
+        // A FULL page that holds nothing new for THIS term is Workday repeating the last page: when a result set is an exact multiple of
+        // 20, the next offset returns the same postings again (measured 2026-12-24 on salesforce.wd12, offsets 0, 20 and 40 each returned the
+        // same 20 with total 20). The term is complete. Before this the reader paged on to the cap, sent about 17 requests that returned
+        // nothing new, and reported the employer partial (feed run 51629748902: salesforce 20 of 20, analogdevices 60 of 60).
+        const newToTerm = page.filter(j => j.externalPath && !termPaths.has(j.externalPath)).length;
+        for (const j of page) if (j.externalPath) termPaths.add(j.externalPath);
+        if (newToTerm === 0) { ledger.end('repeated_page'); break; }
         // A full page at the offset cap means there is more we are choosing not to read.
         if (offset + 20 >= MAX_OFFSET) { truncated = true; cappedTerms.push(term); ledger.end('offset_cap'); }
       }

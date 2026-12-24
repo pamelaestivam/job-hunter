@@ -7230,7 +7230,8 @@
           "940562459a6f018b5bc6993bc300d41c"
         ],
         "granularity": "city"
-      }
+      },
+      "max_offset_scoped": 800
     },
     {
       "id": "simaai",
