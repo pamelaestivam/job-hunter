@@ -603,6 +603,13 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
   // A host that refuses (HTTP 429, or a 403 challenge) is not asked again at the same speed: the page loop used to go on at full speed after the
   // first 429 (Uber: 94 of 400 pages refused on 2026-12-13). The scheduler cools the host, and a host that keeps refusing is left for the next run.
   let refusalStop = null;
+  // A host that answers NOTHING (connection reset, a captcha 403 the scheduler does not count as a refusal) is not asked page after page:
+  // after FAIL_STOP failures in a row with no answer at all in this run, reading stops and the rest waits for the next run (second review
+  // 2026-12-24: pages the shared sweep must read again could otherwise be retried hundreds of times a run on AMD and Rivian).
+  const FAIL_STOP = 5;
+  let failStreak = 0;
+  let answeredAny = false;
+  let failStop = false;
   // Two shape reports is plenty; they are verbose and every page of a board has the same shape.
   let shapesReported = 0;
   // Short-bodied pages described so far this run (bodyDepthProbe); three is enough to see the shape.
@@ -640,8 +647,12 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
         });
       }
       if (failures.length < 5) failures.push(`${e.loc} → ${r.error ?? `HTTP ${r.status}`}`);
+      failStreak++;
+      if (!answeredAny && failStreak >= FAIL_STOP) { failStop = true; break; }
       continue;
     }
+    failStreak = 0;
+    answeredAny = true;
     /**
      * READ, whatever the gates downstream decide about it. See `updateReadLog` in store.mjs.
      *
@@ -763,7 +774,7 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
   // truncation. Three is the smallest count that can be a wall; half is where it dominates.
   const examinedAll = detail.read + detail.refused + detail.unparsed + detail.closed;
   const massClosed = detail.closed >= MASS_CLOSED_MIN && detail.closed * 2 >= examinedAll;
-  const truncated = sel.capped > 0 || failed > 0 || blocked > 0 || ranOutOfTime || massClosed || refusalStop != null;
+  const truncated = sel.capped > 0 || failed > 0 || blocked > 0 || ranOutOfTime || massClosed || refusalStop != null || failStop;
   const reasons = [];
   if (massClosed) {
     reasons.push(`${detail.closed} of ${examinedAll} requisition page(s) answered 404 or 410; that many at once says `
@@ -778,6 +789,7 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
     reasons.push(`the host asked us to slow down and kept refusing (${refusalStop}); reading stopped after ${jobs.length} posting(s) of ${sel.selected.length} selected, `
       + 'and the rest are picked up next run at a gentler pace. Never read harder (docs/41)');
   }
+  if (failStop) reasons.push(`the first ${FAIL_STOP} requisition pages failed with no answer at all, so reading stopped after ${FAIL_STOP} requests; the rest are read next run`);
   if (blocked) reasons.push(`${blocked} requisition page(s) declined by robots.txt, and those stay unread by design`);
   if (sel.capped) reasons.push(`${sel.capped} changed requisition(s) past the per-run cap of ${cap}, raise max_pages_per_run`);
   // Named, counted and sampled, exactly like the title prefilter. A geo filter that runs before

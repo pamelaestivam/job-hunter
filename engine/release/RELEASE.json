@@ -1,5 +1,5 @@
 {
-  "version": "0.5.3",
+  "version": "0.5.4",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -269,7 +269,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "ac47fb9e766c5fc4c976b5fac57f8f546b9ccc47f59e64e13a8487a1903a6140"
+      "sha256": "9457353e682baaf6ccd81835e5c25f9fcc531c15bff502fb319920f1e891b272"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -339,7 +339,7 @@
     {
       "path": "engine/lib/jsonld-feed.mjs",
       "kind": "file",
-      "sha256": "4c0f6740fb3f3dd4895db296f9a44874a09b5449aced2b54d0fecae26bfb6396"
+      "sha256": "d4900bfb1ada008d377eb32d492522e795013fde8308faab8297fda8483b6817"
     },
     {
       "path": "engine/lib/kpi-trend.mjs",
@@ -814,7 +814,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "917c2b00a92a2dcb56cbb68655d5ac206c97b5fc665b85305a5449a1bf55f4bc"
+      "sha256": "a9f8e84d4881a980b83ba92c9f45e63c3a2db65311aab4ee4d82e3ca720790d1"
     },
     {
       "path": "engine/shortlist.mjs",

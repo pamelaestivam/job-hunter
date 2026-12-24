@@ -1423,7 +1423,14 @@ const workday = {
         // nothing new, and reported the employer partial (feed run 51629748902: salesforce 20 of 20, analogdevices 60 of 60).
         const newToTerm = page.filter(j => j.externalPath && !termPaths.has(j.externalPath)).length;
         for (const j of page) if (j.externalPath) termPaths.add(j.externalPath);
-        if (newToTerm === 0) { ledger.end('repeated_page'); break; }
+        if (newToTerm === 0) {
+          // Complete only when the server's own total for this term says so; a repeat while the total is still larger (a board that shifted,
+          // an unstable order) is a cut, and a cut never authorises closing what was not seen (second review 2026-12-24).
+          const termTotal = Number(r.data?.total);
+          if (Number.isFinite(termTotal) && termTotal > 0 && offset + 20 < termTotal) { truncated = true; cappedTerms.push(term); ledger.end('repeated_page_short_of_total'); }
+          else ledger.end('repeated_page');
+          break;
+        }
         // A full page at the offset cap means there is more we are choosing not to read.
         if (offset + 20 >= MAX_OFFSET) { truncated = true; cappedTerms.push(term); ledger.end('offset_cap'); }
       }
