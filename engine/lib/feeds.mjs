@@ -36,7 +36,7 @@ import { feedIndex, readFeed } from './feed.mjs';
 
 // The identity, timeout, retry constants and the Retry-After reader live in lib/net-client.mjs (plan 94 action 9). They are
 // re-exported here so every existing import of them from this file keeps resolving.
-import { scheduler, familyOf } from './politeness.mjs';
+import { scheduler, familyOf, workdaySharedApiUrl, workdaySharedLaneKey } from './politeness.mjs';
 import { planPageReads, sitemapComplete, MIN_PAGES_AFTER_CLOCK } from './workday-incremental.mjs';
 import { parseSitemap as parseWorkdaySitemap, slugText, candidatesFromSitemap, workdayPathKey, titleFromTail } from './workday-pages.mjs';
 import { SCOUT_UA, RETRY_AFTER_CAP_MS, WALK_WAIT_BUDGET_MS, retryAfterMs, requestJson, makeTextFetcher, robotsGate, gatedFetchText } from './net-client.mjs';
@@ -92,6 +92,19 @@ export function employerElapsedMs(now, startedAt, laneWaitMs = 0) {
   return Math.max(0, now - startedAt - Math.max(0, laneWaitMs));
 }
 
+/** Requests sent to Workday's shared domain this run, for health. */
+export const WORKDAY_SHARED_HOST = { asked: 0, answered: 0, after_refusal: 0, robots_declined: 0, not_sent: 0 };
+/** The route is the sweep's: scout.mjs switches it on. Diagnostic tools (boards, coverage, probe-candidates, verify-employer) leave it off, so
+ *  what they record about an employer's own address was said by that address. */
+let sharedRouteOn = false;
+export function setWorkdaySharedRoute(on) { sharedRouteOn = on === true; }
+/** The Workday search transport; tests replace it because the suite runs tests at once and a replaced globalThis.fetch is shared by all of them. */
+let workdayTransport = requestJson;
+export function setWorkdayTransportForTest(fn) { workdayTransport = fn ?? requestJson; }
+/** The robots question for the shared host; a test replaces it to prove a Disallow there is final. */
+let sharedRobots = url => checkRobots(url);
+export function setSharedRobotsForTest(fn) { sharedRobots = fn ?? (url => checkRobots(url)); }
+
 /** Fetch with timeout, retry and honest error surfacing. */
 async function req(url, { method = 'GET', body, headers = {}, waitSink = null } = {}) {
   const FIXTURES = fixtures();
@@ -141,12 +154,46 @@ async function req(url, { method = 'GET', body, headers = {}, waitSink = null } 
   // The politeness scheduler (lib/politeness.mjs): a cluster that refused is not asked again this run, and a refusal is not retried.
   const family = familyOf(url);
   if (family.startsWith('workday:')) {
-    const paceStart = Date.now();
-    const adm = await scheduler.pace(url, 'search');
-    if (waitSink) waitSink.ms += Date.now() - paceStart;   // the lane's own cooldown is not the employer's time (see the Workday adapter's budget check)
-    if (!adm.ok) return { ok: false, status: 0, error: `skipped: ${adm.family} refused earlier (${adm.why}), not asked again`, transient: true, skipped_for_cooldown: true };
-    const r = await requestJson(url, { method, body, headers, noRetry429: true });
-    scheduler.note(url, 'search', r.ok ? 200 : r.status, r.retry_after_sec ?? null, r.refusal ?? null);
+    // `key` is what the scheduler sees: the URL itself, or for the shared host a key with this employer's own tenant record (politeness.mjs).
+    const paced = async (u, key = u) => {
+      const paceStart = Date.now();
+      const adm = await scheduler.pace(key, 'search');
+      if (waitSink) waitSink.ms += Date.now() - paceStart;   // the lane's own cooldown is not the employer's time (see the Workday adapter's budget check)
+      if (!adm.ok) return { ok: false, status: 0, error: `skipped: ${adm.family} refused earlier (${adm.why}), not asked again`, transient: true, skipped_for_cooldown: true };
+      const r = await workdayTransport(u, { method, body, headers, noRetry429: true });
+      scheduler.note(key, 'search', r.ok ? 200 : r.status, r.retry_after_sec ?? null, r.refusal ?? null);
+      return r;
+    };
+    // A tenant whose cluster refused in this run is asked on Workday's shared domain (politeness.mjs workdaySharedApiUrl), and a refused tenant
+    // request is asked there once. Counted in WORKDAY_SHARED_HOST.
+    // The shared host has its own robots.txt (rule 8): a Disallow there means it is never asked. Measured 2026-12-24, wd1, wd3, wd5 and wd103
+    // answer robots.txt with HTTP 422, which the gate reads as `unknown`, and `unknown` is not a refusal (net-client.mjs robotsDeclined).
+    // The shared host is asked at most once per request, and only its ANSWER is used: anything else it says (a refusal, a skip, a 404,
+    // a robots Disallow) falls back to what the employer's own address said, so a tenant that works is never judged by the shared host
+    // and a walled tenant still reports its own refusal (adversarial review 2026-12-24).
+    let sharedTried = false;
+    const viaShared = async () => {
+      if (sharedTried) return null;
+      sharedTried = true;
+      if ((await sharedRobots(shared)).verdict === 'disallowed') { WORKDAY_SHARED_HOST.robots_declined++; return null; }
+      const r = await paced(shared, sharedKey);
+      if (r.skipped_for_cooldown) { WORKDAY_SHARED_HOST.not_sent++; return null; }
+      WORKDAY_SHARED_HOST.asked++;
+      if (r.ok) { WORKDAY_SHARED_HOST.answered++; return r; }
+      return null;
+    };
+    // Used only while the shared host's lane has had no refusal in this run, so no employer ever waits on a cooling shared lane and the
+    // shared host is never asked harder than it answers (second review, 2026-12-24).
+    const shared = sharedRouteOn ? workdaySharedApiUrl(url) : null;
+    const sharedKey = shared ? workdaySharedLaneKey(shared, url) : null;
+    if (shared && !scheduler.healthy(sharedKey, 'search')) sharedTried = true;
+    if (shared && !scheduler.healthy(url, 'search')) { const s = await viaShared(); if (s) return s; }
+    const r = await paced(url);
+    // Measured 2026-12-24: the challenge arrives as HTTP 429 (net-client.mjs keeps the refusal headers on that branch only).
+    if (shared && r.status === 429) {
+      const s = await viaShared();
+      if (s) { WORKDAY_SHARED_HOST.after_refusal++; return s; }
+    }
     return r;
   }
   return requestJson(url, { method, body, headers });

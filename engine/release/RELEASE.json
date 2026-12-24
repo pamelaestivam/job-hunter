@@ -1,5 +1,5 @@
 {
-  "version": "0.5.0",
+  "version": "0.5.1",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -269,7 +269,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "ebb71d79753f6dc024cb093114489913b6ee62f797706093406784094639e454"
+      "sha256": "014c59d3ec7f90dd0891c4a564b1b9a957906df946e8d5779dfb210050dac131"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -434,7 +434,7 @@
     {
       "path": "engine/lib/politeness.mjs",
       "kind": "file",
-      "sha256": "21d2a5b8c9c24536b91aab95c406d6fcaca2dab48ac0bd616b832891e732a4e3"
+      "sha256": "0a9dac907439d499deb60a82e793e1411b679a0546caae44c186f8dcc41f611c"
     },
     {
       "path": "engine/lib/posted.mjs",
@@ -814,7 +814,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "03a3650838140efbe79f24e440cb217aa7270c06a0d4acf486436a8a41f08ab0"
+      "sha256": "c28386f5df664264de19e560d07580e339c5aa3ce36d05d389ebcb09b442f1c3"
     },
     {
       "path": "engine/shortlist.mjs",

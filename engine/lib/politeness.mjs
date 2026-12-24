@@ -33,6 +33,26 @@ export function familyOf(host) {
   const sh = h.match(/^(wd\d+)\.myworkdaysite\.com$/);
   return sh ? `workday:${sh[1]}:site` : h;
 }
+/**
+ * Workday's shared domain for a tenant's search interface (2026-12-24). The same career site answers at `tenant.wdN.myworkdayjobs.com` and at
+ * `wdN.myworkdaysite.com`, with the same requisition numbers. Measured that day, one request each: amat (wd1), hp (wd5), sec (wd3) and accenture
+ * (wd103) answered 200 on the shared host while their tenant hosts answered 429 with a Cloudflare challenge. Paced in its own Workday lane
+ * (familyOf gives `workday:wdN:site`). Returns null for any URL that is not a tenant search-interface call.
+ */
+export function workdaySharedApiUrl(url) {
+  let u; try { u = new URL(String(url)); } catch { return null; }
+  const m = u.host.toLowerCase().match(/^[a-z0-9_-]+\.(wd\d+)\.myworkdayjobs\.com$/);
+  if (!m || !u.pathname.startsWith('/wday/cxs/')) return null;
+  return `https://${m[1]}.myworkdaysite.com${u.pathname}${u.search}`;
+}
+/**
+ * The scheduler key for a request rerouted to the shared domain: `wd1.myworkdaysite.com/amat.wd1.myworkdayjobs.com`. Its lane is the shared host's
+ * (familyOf reads the part before the slash), so the 8-second pacing is shared with Santa Clara University's own board on that host; its TENANT
+ * record is its own, so refusals for one employer never wall another employer or Santa Clara University (second review, 2026-12-24).
+ */
+export function workdaySharedLaneKey(sharedUrl, tenantUrl) {
+  return `${hostOfUrl(sharedUrl)}/${hostOfUrl(tenantUrl)}`;
+}
 const hostOfUrl = url => { try { return new URL(String(url)).host; } catch { return String(url ?? ''); } };
 
 /**
