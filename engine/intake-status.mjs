@@ -25,6 +25,7 @@ export function readIntake() {
     profile: json(profilePath()) ?? {},
     box: json(profileBoxPath()) ?? {},
     resumeOn: LAYOUT.modules?.resume !== false,
+    look: LAYOUT.preferences?.resume_template ?? null,
   });
 }
 
@@ -43,6 +44,7 @@ export function render(s) {
   ];
   for (const p of s.parts) {
     if (p.confirm?.length) L.push(`CONFIRM  ${p.label}. Drafted before the candidate was asked: ${p.confirm.join('; ')}.`);
+    if (p.choose) L.push(`CHOOSE   ${p.choose}.`);
     if (!p.missing.length) { if (!p.confirm?.length) L.push(`done     ${p.label}${p.id === 'evidence' ? ` (${s.facts} written down)` : ''}`); continue; }
     L.push(`MISSING  ${p.label}. It stops: ${p.stops}.`);
     for (const m of p.missing) L.push(`           ${m.label} (${m.field})`);

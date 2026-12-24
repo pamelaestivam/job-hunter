@@ -33,7 +33,10 @@ export function readToday({ nowISO = new Date().toISOString(), checkGit = true, 
 export function renderOpening({ state, work, layout }, name) {
   const language = preference(layout, 'conversation_language');
   const L = [`This is the job search workspace of ${name}. Where it stands now:`, '', renderToday(state), ''];
-  L.push(`Greet ${name.split(/\s+/)[0]} in ${language}${language === 'English' ? '' : ' and keep to it (anything an employer reads stays in the language of the posting)'}, say in one or two sentences where things stand and offer the first item. If they ask for something else, do that.`);
+  const first = n => n.split(/\s+/)[0];
+  const coach = (layout?.people ?? []).find(p => p.role === 'coach')?.name;
+  if (coach) L.push(`${first(name)} or ${first(coach)}, the coach, may be the one here, and either decides with the same authority. If it is not plain who it is, greet both and ask; write down who confirmed what.`);
+  L.push(`Greet ${coach ? 'them' : first(name)} in ${language}${language === 'English' ? '' : ' and keep to it (anything an employer reads stays in the language of the posting)'}, say in one or two sentences where things stand and offer the first item. If they ask for something else, do that.`);
   const mine = work?.branches.find(b => b.branch === work.here)?.files.length ?? 0;
   if (work?.local.length || mine) L.push(`Before anything else, save what is already in this session: ${[work.local.length ? `${work.local.length} file(s) changed here and not saved` : '', mine ? `${mine} file(s) on this branch that never reached the main copy` : ''].filter(Boolean).join(', ')}. node engine/save.mjs "<what changed>" does both.`);
   if (work && !work.checked) L.push(`Could not check for work left by an earlier session: ${work.why}. Say so if something they told you before seems to be missing.`);

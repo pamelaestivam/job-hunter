@@ -5,6 +5,7 @@
  *   node engine/resume.mjs applications/2026-08-18-acme-growth-marketing-manager
  *   node engine/resume.mjs <dir> --variant=eval-analyst    override the kit's choice
  *   node engine/resume.mjs <dir> --check                   assemble and attest, write nothing
+ *   node engine/resume.mjs <dir> --base=<resume id>        the base resume, for no job in particular, checked the same way
  *
  * Writes, into the application directory:
  *
@@ -33,7 +34,7 @@
  * than about a text file lying next to it.
  */
 
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -72,7 +73,12 @@ export async function main(argv = process.argv.slice(2)) {
     loadBank(),
   ]);
 
-  const job = await readJsonIf(join(appDir, 'job.json'), null);
+  const base = opt('base');
+  if (base && existsSync(join(appDir, 'job.json'))) {
+    console.error(`${dir} is an application; build the base resume in a folder of its own.`);
+    return 2;
+  }
+  const job = base ? { key: null, company: null, title: null, apply_url: null } : await readJsonIf(join(appDir, 'job.json'), null);
   if (!job) {
     console.error(`${dir} has no job.json. Build the kit first: node engine/kit.mjs --inbox <key>`);
     return 1;
@@ -82,7 +88,7 @@ export async function main(argv = process.argv.slice(2)) {
   // never blocks getting a correct, if untailored, resume out the door.
   const tailor = await readJsonIf(join(appDir, 'tailor.json'), {});
 
-  const variant = opt('variant') ?? tailor.variant ?? job.fit?.resume_variant;
+  const variant = base ?? opt('variant') ?? tailor.variant ?? job.fit?.resume_variant;
   if (!variant) {
     console.error('No resume variant. The kit normally sets job.fit.resume_variant; pass --variant= to override.');
     return 1;
@@ -163,6 +169,7 @@ export async function main(argv = process.argv.slice(2)) {
     ops: built.ops,
   };
 
+  await mkdir(appDir, { recursive: true });
   await writeFile(join(appDir, 'resume.json'), stripEmDashes(JSON.stringify(payload, null, 2) + '\n'));
   await writeFile(join(appDir, 'resume.txt'), stripEmDashes(built.plainText));
   await writeFile(join(appDir, 'resume.runs'), stripEmDashes(built.runsDump));

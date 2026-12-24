@@ -41,6 +41,8 @@
  * and still goes to an employer.
  */
 
+import { openProposal } from './proposals.mjs';
+
 /** Colour names the renderer maps. Kept as names so the source never encodes RGB. */
 export const COLORS = ['navy', 'grey', 'darkgrey'];
 
@@ -157,6 +159,8 @@ export function selectBullets(block, variant, tailor, bank) {
         `bullet "${b.id}" claims evidence key "${b.evidence}", which is not in answer-bank evidence_bank`,
         { bullet: b.id, evidence: b.evidence });
     }
+    const open = openProposal(b.variants) ?? openProposal(bank.evidence_bank[b.evidence]);
+    if (open) throw new AssemblyError(`bullet "${b.id}" is still a proposal ("${open}"): nobody has confirmed the wording or the number`, { bullet: b.id });
   }
 
   return chosen;
@@ -634,9 +638,14 @@ export function assemble({ source, bank, tailor = {}, variant }) {
     }
   }
 
+  // The whole page, whatever a word came from: a summary, a skill, a title, a date.
+  const text = plainText(ops);
+  const left = openProposal(text);
+  if (left) throw new AssemblyError(`the page still holds a proposal or a blank ("${left}"): nobody has confirmed it`, { found: left });
+
   return {
     ops,
-    plainText: plainText(ops),
+    plainText: text,
     runsDump: runsDump(ops),
     layout,
     used: { ...used, evidence: [...used.evidence] },

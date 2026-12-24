@@ -81,6 +81,12 @@ own CLAUDE.md, except attestation, which is universal.
   is not the deliverable.
 - Every time a resume is created or changed, show one picture per page, rendered from the delivered copy, and look at them
   before saying the layout is fine.
+- Software reads it before a person does, one requirement at a time. Every resume passes the screening check (`node engine/resume-screen.mjs`, read by the `resume-screener`
+  agent, which sees only the posting and the page) before it is shown: each minimum requirement the record supports is proved by a sentence inside a job. Never by
+  hidden text, a note to the software, copied posting sentences or a word that is not true.
+- The session proposes first. For every job it offers what a top candidate in that seat would have done, with the numbers left open, and the candidate or the coach
+  agrees, corrects or drops it (`engine/guides/top-candidate.md`). An unconfirmed proposal is never used.
+- The look is theirs: match the layout they bring, or choose one with them in the template rounds (`engine/guides/resume-look.md`).
 - With every resume, list what was left off and what was a close call, each with where it is attested and why it stayed off,
   so the team judges it. Anything you would recommend adding that clearly helps is added before delivery. A request to add
   something is a change request: change, re-show, and wait for a separate go-ahead.

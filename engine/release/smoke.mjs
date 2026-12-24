@@ -51,6 +51,7 @@ export async function smoke(root = process.env.YOUWORK_ROOT ? resolve(process.en
     const layout = JSON.parse(readFileSync(join(root, 'youwork.json'), 'utf8'));
     for (const k of Object.keys(layout.preferences ?? {})) if (!PREFERENCES[k]) throw new Error(`youwork.json preferences.${k} is not a setting; node engine/customize.mjs lists them`);
     for (const [k, p] of Object.entries(PREFERENCES)) {
+      if (p.default === null && preference(layout, k) === null) continue;   // not chosen yet, which is an answer
       let v; try { v = p.parse(String(preference(layout, k))); } catch (e) { throw new Error(`${k}: ${e.message}`); }
       if (v !== preference(layout, k)) throw new Error(`${k} is stored as ${JSON.stringify(preference(layout, k))}; set it with node engine/customize.mjs`);
     }

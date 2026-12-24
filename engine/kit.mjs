@@ -469,6 +469,9 @@ export function renderTailorBrief({ job, bank, now = new Date().toISOString() })
   L.push(`Load it with the evidence *this* req names, in the req's own vocabulary. Use`);
   L.push('`resume-rubric` and `skills-based-screening` for the page, `impact-quantification` before');
   L.push('any number goes on it, and `voice-and-tone` so it still sounds like the candidate.');
+  L.push('');
+  L.push('**Software reads it first, one requirement at a time.** Every minimum requirement the evidence below supports is shown inside a job, as something');
+  L.push('done, never only in the skills list. After `engine/resume.mjs`, `node engine/resume-screen.mjs <this folder>` runs that reading; deliver when it says ready, or that the page is as strong as the record allows.');
   // The coaching lines per resume variant: the client's own (tailor-notes.json in its kit folder) when it has them, else the
   // toolkit's generic ones. Moved out of this file on 2026-12-12; client 1's brief prints the same words as before.
   // The lines for this seat's own resume variant; a variant with no lines of its own uses the client's `fallback_variant`.

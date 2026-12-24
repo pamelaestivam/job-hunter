@@ -78,6 +78,11 @@ export async function main(argv = process.argv.slice(2)) {
     if (bad.length) { console.error(`Not changed: ${bad.join('; ')}.`); return 1; }
   }
   console.log(`${id}\n  before: ${r.before}\n  after:  ${r.after}`);
+  // One choice can set another (a look starts with its own font and colour): never without saying so.
+  if (file === 'layout') {
+    const a = state.layout.preferences ?? {}, b = r.state.layout.preferences ?? {};
+    for (const k of Object.keys(b)) if (k !== id && a[k] !== b[k]) console.log(`${k}, which comes with it\n  before: ${a[k] ?? 'not set'}\n  after:  ${b[k]}`);
+  }
   if (file === 'profile') {
     const jobs = loadDataOrSync('jobs', { jobs: [] }).jobs ?? [];
     if (jobs.length) {

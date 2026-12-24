@@ -75,7 +75,7 @@ def emit(builder, ops):
     lines = []
     prev = None
 
-    for op in ops:
+    for i, op in enumerate(ops):
         kind = op.get("op")
         first_under_heading = prev == "heading"
         prev = kind
@@ -97,18 +97,19 @@ def emit(builder, ops):
 
         elif kind == "para":
             p = builder.para(
-                space_after=op.get("space_after", 3),
-                space_before=op.get("space_before", 0),
+                space_after=op.get("space_after", S.BODY_AFTER_PT),
+                space_before=op.get("space_before", S.BODY_BEFORE_PT),
                 keep_next=bool(op.get("keep_next")),
                 justify=bool(op.get("justify")),
                 indent=op.get("indent"),
+                center=S.centered(i),
             )
             for r in op["runs"]:
                 builder.run(
                     p, r["text"],
                     bold=bool(r.get("bold")),
                     italic=bool(r.get("italic")),
-                    size=r.get("size", 11),
+                    size=S.header_size(i, r.get("size", S.BODY_PT)),
                     color=COLORS.get(r.get("color")),
                 )
             lines.append("".join(r["text"] for r in op["runs"]))
@@ -221,7 +222,7 @@ def main(argv):
             return 1
     with open(os.path.join(os.path.dirname(payload_path), "layout.json"), "w", encoding="utf-8") as fh:
         json.dump({"margins_in": {"top": chosen[0], "right": chosen[1], "bottom": chosen[2], "left": chosen[3]},
-                   "font": S.FONT, "fit": bool(fit)}, fh, indent=2)
+                   "font": S.FONT, "template": S.TEMPLATE, "accent": S.ACCENT, "fit": bool(fit)}, fh, indent=2)
         fh.write("\n")
     print(f"\nNext: python3 engine/resume-tools/check-resume-layout.py {out}")
     print("Then build it as a native Google Doc in the client's Drive folder (data/config.json -> drive).")

@@ -38,6 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { KIT_FILES, kitRelPath, kitPath, APPLICATIONS_DIR_REL } from './lib/paths.mjs';
 import { readFileSync } from 'node:fs';
+import { proposalProblems, unconfirmed } from './lib/proposals.mjs';
 
 /**
  * The client's own claim rules (`claim-rules.json` in the client's kit folder): the claims its evidence bank rules out, the
@@ -94,6 +95,9 @@ function amountsIn(text) {
 }
 
 async function buildLedger(bank) {
+  // A statement the session proposed and nobody confirmed is not evidence, whatever number it holds.
+  const open = unconfirmed(bank);
+  if (open.length) throw new Error(`the evidence bank holds ${open.length} statement(s) nobody has confirmed: ${open.map(x => `${x.key} ("${x.found}")`).join(', ')}. Confirm the wording and the number with the candidate, or take it out.`);
   const allowed = new Set();
   const amounts = new Set();
 
@@ -481,6 +485,11 @@ async function checkFile(path, ledger) {
   let targetCompany = null;
   let targetTitle = null;
   const employerFigures = new Set();
+  // resume.json is checked where it is built (lib/resume-assemble.mjs); its raw form is lists inside lists.
+  const raw = await readFile(path, 'utf8');
+  let proposals = [];
+  if (/\.(?:md|txt)$/i.test(path)) proposals = proposalProblems(raw);
+  else if (!path.endsWith('resume.json')) { try { proposals = proposalProblems(JSON.parse(raw)); } catch { /* readArtifact speaks for a damaged file */ } }
   const dir = dirname(path);
   if (existsSync(join(dir, 'job.json'))) {
     try {
@@ -508,6 +517,7 @@ async function checkFile(path, ledger) {
     } catch { /* ignore */ }
   }
   return [
+    ...proposals,
     ...checkNumbers(text, ledger, employerFigures),
     ...checkEmployers(text, ledger, targetCompany, targetTitle),
     ...checkForbidden(text, ledger, targetTitle),
@@ -536,6 +546,7 @@ export async function main(argv = process.argv.slice(2)) {
     for await (const c of process.stdin) chunks.push(c);
     const text = Buffer.concat(chunks).toString('utf8');
     const problems = [
+      ...proposalProblems(text),
       ...checkNumbers(text, ledger, new Set()),
       ...checkEmployers(text, ledger, opt('company')),
       ...checkForbidden(text, ledger),
@@ -576,6 +587,7 @@ export async function main(argv = process.argv.slice(2)) {
                            // that subtree structurally rather than skipping resume.json
                            // whole, so the actual assembled resume in that file still gets
                            // checked.
+          'screen.json', 'screen-own.json',   // the screening reading: the employer's requirements, quoted line by line
           'drive.json',    // Drive bookkeeping (lib/drive-delivery.mjs): a file id, an upload
                            // timestamp, and a Doc title that is the EMPLOYER's own job title
                            // echoed back per the naming convention, the same reasoning
@@ -637,6 +649,7 @@ export async function main(argv = process.argv.slice(2)) {
 export async function attestText(text, { targetCompany = null, targetTitle = null, employerFigures = new Set() } = {}) {
   const ledger = await buildLedger(await loadBank());
   return [
+    ...proposalProblems(text),
     ...checkNumbers(text, ledger, employerFigures),
     ...checkEmployers(text, ledger, targetCompany, targetTitle),
     ...checkForbidden(text, ledger, targetTitle),
