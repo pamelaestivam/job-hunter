@@ -1575,6 +1575,11 @@ export function previousFeedBodies(path) {
   }
 }
 
+/** Whether this process reads Workday's shared domain: only the shared feed's bay-area job (see the call in the fetch phase). */
+export function sharedWorkdayRouteFor(args) {
+  if (!args.includes('--emit-feed')) return false;
+  return (args.find(a => a.startsWith('--feed-region='))?.split('=')[1] ?? 'bay-area') === 'bay-area';
+}
 export const ENRICH_PER_COMPANY = Number(process.env.ENRICH_PER_COMPANY || 3);
 
 /* ──────────────────────────────────────────────────── enrichment scheduling */
@@ -2134,7 +2139,11 @@ async function main() {
   let results = useLanes ? [] : await pool(fetchOrder, CONCURRENCY, readEmployerAndSecond);
   if (useLanes) {
     // the Workday lane deadline applies only when there are Workday lanes (the career-site lane alone has the run's own deadline, fetchOpts.deadlineAt)
-    setWorkdaySharedRoute(true);   // the shared Workday domain route is the sweep's (lib/feeds.mjs req; owner approval 2026-12-24)
+    // The shared Workday domain route (lib/feeds.mjs req; owner approval 2026-12-24) is on in ONE process only: the shared feed's bay-area job.
+    // The feed runs three jobs at once, each with its own scheduler, and the shared host serves every walled employer of the cluster, so
+    // routing all three would ask that host up to three times per gap (second review 2026-12-24). The other jobs and the clients' own
+    // sweeps read the employer's own address, as before the route.
+    setWorkdaySharedRoute(sharedWorkdayRouteFor(process.argv));
     if (fetchOrder.some(c => c.ats === 'workday')) politeness.setDeadline(fetchStarted + laneMs);
     const isWd = c => c.ats === 'workday';
     const lanes = new Map();

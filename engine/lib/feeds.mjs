@@ -159,7 +159,8 @@ async function req(url, { method = 'GET', body, headers = {}, waitSink = null } 
       const paceStart = Date.now();
       const adm = await scheduler.pace(key, 'search');
       if (waitSink) waitSink.ms += Date.now() - paceStart;   // the lane's own cooldown is not the employer's time (see the Workday adapter's budget check)
-      if (!adm.ok) return { ok: false, status: 0, error: `skipped: ${adm.family} refused earlier (${adm.why}), not asked again`, transient: true, skipped_for_cooldown: true };
+      // A request spaced out on the shared host is not a refusal and says so (second review 2026-12-24).
+      if (!adm.ok) return { ok: false, status: 0, error: adm.why === 'spacing' ? `skipped: ${adm.family} spaced (one request per gap on that host), not sent` : `skipped: ${adm.family} refused earlier (${adm.why}), not asked again`, transient: true, skipped_for_cooldown: true, ...(adm.why === 'spacing' ? { spaced: true } : {}) };
       const r = await workdayTransport(u, { method, body, headers, noRetry429: true });
       scheduler.note(key, 'search', r.ok ? 200 : r.status, r.retry_after_sec ?? null, r.refusal ?? null);
       return r;
@@ -177,7 +178,7 @@ async function req(url, { method = 'GET', body, headers = {}, waitSink = null } 
       sharedTried = true;
       if ((await sharedRobots(shared)).verdict === 'disallowed') { WORKDAY_SHARED_HOST.robots_declined++; return null; }
       const r = await paced(shared, sharedKey);
-      if (r.skipped_for_cooldown) { WORKDAY_SHARED_HOST.not_sent++; return null; }
+      if (r.skipped_for_cooldown) { WORKDAY_SHARED_HOST.not_sent++; return r.spaced ? r : null; }
       WORKDAY_SHARED_HOST.asked++;
       if (r.ok) { WORKDAY_SHARED_HOST.answered++; return r; }
       return null;
@@ -187,12 +188,15 @@ async function req(url, { method = 'GET', body, headers = {}, waitSink = null } 
     const shared = sharedRouteOn ? workdaySharedApiUrl(url) : null;
     const sharedKey = shared ? workdaySharedLaneKey(shared, url) : null;
     if (shared && !scheduler.healthy(sharedKey, 'search')) sharedTried = true;
-    if (shared && !scheduler.healthy(url, 'search')) { const s = await viaShared(); if (s) return s; }
+    // When the employer's own lane already refused, a request spaced out on the shared host is NOT sent to the employer's own address instead:
+    // that would add refused requests the route exists to avoid (second review 2026-12-24). It ends as not sent, and the caller keeps what it has.
+    // An employer whose own address already answered in this run is still asked there (it works); one that never answered is not.
+    if (shared && !scheduler.healthy(url, 'search')) { const s = await viaShared(); if (s?.ok || (s?.spaced && !scheduler.answeredOwn(url, 'search'))) return s; }
     const r = await paced(url);
     // Measured 2026-12-24: the challenge arrives as HTTP 429 (net-client.mjs keeps the refusal headers on that branch only).
     if (shared && r.status === 429) {
       const s = await viaShared();
-      if (s) { WORKDAY_SHARED_HOST.after_refusal++; return s; }
+      if (s?.ok) { WORKDAY_SHARED_HOST.after_refusal++; return s; }   // a spaced skip keeps the employer's own refusal
     }
     return r;
   }
