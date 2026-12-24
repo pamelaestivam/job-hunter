@@ -1,5 +1,5 @@
 {
-  "version": "0.5.4",
+  "version": "0.5.5",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -249,7 +249,7 @@
     {
       "path": "engine/lib/enrich-breaker.mjs",
       "kind": "file",
-      "sha256": "70cde9ddc9517e0f5b577632267a48c0d13ee898b5e6d95e132d1bf241e351a3"
+      "sha256": "f4fee44c683d9ced53b035e47041fc8b0221c89cdce5c4663ad0c17c4b1e7aec"
     },
     {
       "path": "engine/lib/entrypoint.mjs",
@@ -579,7 +579,7 @@
     {
       "path": "engine/lib/sweep-stages.mjs",
       "kind": "file",
-      "sha256": "2455bfdb0d2b3996c265d1243e6962967c3ee13c848fbf02645eecb72e19102f"
+      "sha256": "9c58425bc6c4a15ed5b2b7ef4a489c58151336242c9b7d24657f3caee6922617"
     },
     {
       "path": "engine/lib/term-accounting.mjs",

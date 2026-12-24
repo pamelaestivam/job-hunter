@@ -183,6 +183,7 @@ export async function enrichStage(gated, {
   byId, previousRun, extraBodies = null, PULSE, CONCURRENCY, ENRICH_BUDGET_MS, ENRICH_RETRY_BUDGET_MS, ENRICH_PER_COMPANY,
   enrichJob, jobKey, pool, interleaveByCompany, makeCompanyLimiter, noteEnrichTiming, slowestEnrichers,
   bodyCoverageByCompany, enrichFailuresByCompany, createEnrichBreaker, carryHeldBodies, log = console.error,
+  RETRY_GAP_MS = 8000, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)),
 }) {
   const health = {};
   const enrichStarted = Date.now();
@@ -203,7 +204,17 @@ export async function enrichStage(gated, {
   const pulseCarried = PULSE ? new Set((previousRun.jobs ?? []).map(j => j.key)) : null;
   let pulseEnrichSkipped = 0;
   const breaker = createEnrichBreaker();
-  await pool(interleaveByCompany(gated), CONCURRENCY, (j) => companyLimit(j.company_id, async () => {
+  /**
+   * Rows that have NO description from any earlier run are asked for first (2026-12-24). Every row is fetched again each run, and a row
+   * that already has a body keeps it if this run cannot read the page (carryHeldBodies), so when time or an employer's patience runs out
+   * it must run out on those, not on a row that would otherwise ship with nothing. Measured on feed run 51629748902: 18 of her rows sat
+   * in the Bay Area feed with no description, six of them NVIDIA, PayPal and Qualcomm rows refused in a burst. Order only: every row is
+   * still asked for, and within each group the order is the one the caller gave.
+   */
+  const needsBody = j => !prevBodyByKey.has(jobKey(j)) && String(j.description ?? '').length < 200;
+  const bodilessFirst = rows => [...rows.filter(needsBody), ...rows.filter(j => !needsBody(j))];
+  { const n = gated.filter(needsBody).length; if (n) log(`▸ enrichment: ${n} of ${gated.length} role(s) with no description from any earlier run are asked for first`); }
+  await pool(interleaveByCompany(bodilessFirst(gated)), CONCURRENCY, (j) => companyLimit(j.company_id, async () => {
     if (Date.now() - enrichStarted > ENRICH_BUDGET_MS) {
       enrichSkipped++;
       // The budget ran out before this role's detail page was asked for; carryHeldBodies below keeps its previous body.
@@ -228,10 +239,17 @@ export async function enrichStage(gated, {
    * try per row, in order, and an employer that refuses a retry again is left alone: hammering it is how a
    * block window got longer than it needed to be. Bounded by its own budget so it can never cost the run.
    */
-  const retryStarted = Date.now();
-  for (const j of breaker.retryList()) {
-    if (Date.now() - retryStarted > ENRICH_RETRY_BUDGET_MS || breaker.gaveUp(j.company_id)) continue;
+  // Bodiless rows first, interleaved across employers, and one employer is asked again no sooner than RETRY_GAP_MS after its last retry
+  // (the owners' 8 seconds per host): the retry follows a refusal, so asking at full speed is how it is refused again.
+  const retryStarted = now();
+  const lastRetryAt = new Map();
+  for (const j of interleaveByCompany(bodilessFirst(breaker.retryList()))) {
+    if (now() - retryStarted > ENRICH_RETRY_BUDGET_MS || breaker.gaveUp(j.company_id)) continue;
     await breaker.waitClear(j.company_id);
+    const wait = (lastRetryAt.get(j.company_id) ?? -Infinity) + RETRY_GAP_MS - now();
+    if (wait > 0) await sleep(wait);
+    if (now() - retryStarted > ENRICH_RETRY_BUDGET_MS) continue;   // the waits above can spend the budget too
+    lastRetryAt.set(j.company_id, now());
     delete j.enrich_failed; delete j.enrich_error;
     await enrichJob(byId[j.company_id], j);
     breaker.settle(j.company_id, j, !j.enrich_failed);
@@ -249,6 +267,8 @@ export async function enrichStage(gated, {
     health.body_not_refreshed_by_company = heldBodies.by_company;
     log(`▸ ${heldBodies.carried} role(s) kept their previous full body because this run could not read the detail page`);
   }
+  const softReport = breaker.softReport?.() ?? {};
+  if (Object.keys(softReport).length) log(`▸ detail pages refused with 403 by a route that answered this run, retried once: ${Object.entries(softReport).map(([id, c]) => `${id} ${c.recovered} of ${c.refused} recovered, ${c.still_failed} refused again, ${c.not_retried} not retried`).join('; ')}`);
   const breakerReport = breaker.report();
   if (Object.keys(breakerReport).length) health.enrich_throttled = breakerReport;
   if (pulseCarried) {
