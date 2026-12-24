@@ -26,7 +26,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { netStats } from './lib/net-client.mjs';
-import { listJobs, enrichJob, enrichWouldFetch, feedMode } from './lib/feeds.mjs';
+import { listJobs, enrichJob, enrichWouldFetch, feedMode, WORKDAY_SHARED_HOST, setWorkdaySharedRoute } from './lib/feeds.mjs';
 import { closeRenderer } from './lib/render-board.mjs';
 import { settleRemoteCountry } from './lib/remote-body.mjs';
 import { classifyLocation, VERDICT, companyHasInBoxSite, placeMayBeInBox, mandatoryOfficeOutOfBox, BOX_MODE, scopingIsLocationEvidence } from './lib/geo.mjs';
@@ -2134,6 +2134,7 @@ async function main() {
   let results = useLanes ? [] : await pool(fetchOrder, CONCURRENCY, readEmployerAndSecond);
   if (useLanes) {
     // the Workday lane deadline applies only when there are Workday lanes (the career-site lane alone has the run's own deadline, fetchOpts.deadlineAt)
+    setWorkdaySharedRoute(true);   // the shared Workday domain route is the sweep's (lib/feeds.mjs req; owner approval 2026-12-24)
     if (fetchOrder.some(c => c.ats === 'workday')) politeness.setDeadline(fetchStarted + laneMs);
     const isWd = c => c.ats === 'workday';
     const lanes = new Map();
@@ -2444,6 +2445,7 @@ async function main() {
 
   if (HEALTH_ONLY) {
     health.politeness = politeness.counters();   // the refusal records (docs/41) belong in the probe's own output
+    health.workday_shared_host = { ...WORKDAY_SHARED_HOST };
     console.log(JSON.stringify(health, null, 2));
     if (!DRY) await saveHealth(health);
     return;
@@ -3035,6 +3037,7 @@ async function main() {
   // went through the client.
   health.net = netStats();
   health.politeness = politeness.counters();
+  health.workday_shared_host = { ...WORKDAY_SHARED_HOST };   // requests sent to Workday's shared domain (lib/feeds.mjs req)
   health.cooldowns_loaded = cooldownsLoaded;
   health.workday_pages = rollupWorkdayPages(results, fetchOpts.workdayPageClock.spentMs());   // the WP3 contract in one object (docs/36 section 6)
   // Written only when it is TRUE of this corpus: a pulse carries the previous run's rows verbatim and they predate provenance, so it must not claim it.
