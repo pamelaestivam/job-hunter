@@ -101,7 +101,7 @@ def main(argv):
     for p in pages:
         print(p)
     if len(pages) != S.PAGES:
-        print(f"expected {S.PAGES} page(s), got {len(pages)}: fix the layout before showing it", file=sys.stderr)
+        print(f"expected {S.PAGES} page(s), got {len(pages)}{S.LENGTH_HINT}. Fix the layout before showing it", file=sys.stderr)
         return 1
 
     # The picture must agree with the document: every rule the PDF draws the same width must be drawn

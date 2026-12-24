@@ -21,17 +21,18 @@ export const VERDICTS = Object.freeze({
   thin: 'on the page, but only named in a list, or without what was done',
   in_record: 'true and confirmed, and not on the page: add it',
   gap: 'nothing in the record supports it',
+  not_asked: 'only for a list the tool pieced together out of running text: this line is not something they require (say what it is in the note)',
 });
 export const MAX_ROUNDS = 3;
 
 const norm = s => String(s ?? '').normalize('NFKC').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
 const bare = s => norm(s).replace(/^[\s\u2022*\-\u00b7]+/, '').replace(/[.;,:]+$/, '');
 
-/** What the posting asks for, each line once: { required, preferred, structured }. */
+/** What the posting asks for, each line once: { required, preferred, structured, unsure }. `unsure`: the list was pieced together, or a line about years or a degree was left out of it. */
 export function asks(description) {
   const q = qualifications(description ?? '');
   const once = l => [...new Map(l.map(x => [bare(x), x])).values()];
-  return { required: once(q.required), preferred: once(q.preferred), structured: q.structured && !q.required_missing && !q.unsplit.length };
+  return { required: once(q.required), preferred: once(q.preferred), structured: q.structured && !q.required_missing && !q.unsplit.length, unsure: q.recovered || q.dropped_prose.length > 0 };
 }
 
 /**
@@ -146,7 +147,8 @@ export const blankScreen = (description, sha) => {
   const row = kind => ask => ({ ask, kind, verdict: null, quote: '', evidence: '', note: '' });
   return {
     $comment: `One row per line of the posting. verdict: ${Object.entries(VERDICTS).map(([k, v]) => `${k} (${v})`).join('; ')}. quote: the words on the page, exactly, for met and thin. evidence: the entry of the evidence bank, for in_record, and for thin when the record can make it stronger.`
-      + (a.structured ? '' : ' THIS POSTING HAS NO CLEAN LIST OF REQUIREMENTS: read all of it and add a row for each thing it requires, in its own words.'),
+      + (a.structured ? '' : ' THIS POSTING HAS NO CLEAN LIST OF REQUIREMENTS: read all of it and add a row for each thing it requires, in its own words.')
+      + (a.structured && a.unsure ? ' THE LIST WAS PIECED TOGETHER FROM THE TEXT: read the posting once, give a row that is not one the verdict not_asked, and add a row for any requirement that is missing.' : ''),
     resume_sha256: sha, round: 1, requirements: [...a.required.map(row('required')), ...a.preferred.map(row('preferred'))],
   };
 };
@@ -162,7 +164,12 @@ export function checkScreen(screen, { description, text, ops = null, bank = {}, 
   if (sha && screen?.resume_sha256 !== sha) errors.push('this reading is of an earlier version of the resume; read the new one');
   const seen = new Set(rows.map(r => bare(r.ask)));
   for (const x of [...a.required, ...a.preferred]) if (!seen.has(bare(x))) errors.push(`not answered: "${x}"`);
-  const required = rows.filter(r => r.kind === 'required');
+  // A pieced-together list can hold a line about the company. Setting one aside needs a reason, and only such a list allows it.
+  for (const r of rows.filter(x => x.verdict === 'not_asked')) {
+    if (!a.unsure) errors.push(`the posting lists this plainly, so it cannot be set aside: "${String(r.ask).slice(0, 110)}"`);
+    else if (norm(r.note).length < 8) errors.push(`not_asked needs a note that says what the line is: "${String(r.ask).slice(0, 110)}"`);
+  }
+  const required = rows.filter(r => r.kind === 'required' && r.verdict !== 'not_asked');
   if (!required.length) errors.push('no required line was read; a posting always has some, so read it whole');
   for (const r of a.required) { const row = rows.find(x => bare(x.ask) === bare(r)); if (row && row.kind !== 'required') errors.push(`the posting requires this, and the reading calls it ${row.kind}: "${r}"`); }
   const sec = sections(text);
@@ -180,6 +187,7 @@ export function checkScreen(screen, { description, text, ops = null, bank = {}, 
     const name = `"${String(r.ask).slice(0, 110)}"`;
     if (!post.includes(bare(r.ask))) errors.push(`the posting does not say ${name}`);
     if (!(r.verdict in VERDICTS)) { errors.push(`no verdict for ${name}`); continue; }
+    if (r.verdict === 'not_asked') continue;
     const keys = String(r.evidence ?? '').split(/\s*,\s*/).filter(Boolean);
     const wrong = keys.filter(k => !Object.hasOwn(bank.evidence_bank ?? {}, k) || k === 'never_claim' || k.startsWith('$'));
     if (wrong.length) errors.push(`${name}: there is no entry called ${wrong.join(', ')}`);

@@ -14,7 +14,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { isEntrypoint, runAsCommand } from '../lib/entrypoint.mjs';
-import { RUNNER_REPO } from '../lib/paths.mjs';
+import { GITHUB_OWNER, RUNNER_REPO } from '../lib/paths.mjs';
 
 export const PUBLIC_REPO = RUNNER_REPO;
 export const WORKFLOWS = { 'ci-test': 'ci-test.yml', scout: 'scout.yml', 'remote-scout': 'remote-scout.yml', 'extended-scout': 'extended-scout.yml', pulse: 'pulse.yml', 'verify-live': 'verify-live.yml', 'board-sweep': 'board-sweep.yml' };
@@ -42,7 +42,11 @@ export function buildRequest(argv) {
   return { repo: PUBLIC_REPO, file, body: { ref: 'main', inputs } };
 }
 
+/** A workspace may start runs only in a runner its own owner holds: a client reads the shared feed and starts nothing there. */
+export const ownsRunner = (owner, repo) => String(repo).split('/')[0].toLowerCase() === String(owner).toLowerCase();
+
 export function main(argv) {
+  if (!ownsRunner(GITHUB_OWNER, PUBLIC_REPO)) { console.error('This search has no runner of its own. Get today\'s list with: node engine/pull.mjs'); return 2; }
   const req = buildRequest(argv);
   const path = `repos/${req.repo}/actions/workflows/${req.file}/dispatches`;
   if (argv.includes('--dry-run')) { console.log(`POST ${path} ${JSON.stringify(req.body)}`); return 0; }

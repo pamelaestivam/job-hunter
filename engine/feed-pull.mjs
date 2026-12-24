@@ -6,7 +6,7 @@
  *   YOUWORK_FEED=data/feed/postings.json.gz node engine/scout.mjs
  *
  * The feed is the release asset postings.json.gz on the release "feed-latest" of the shared runner repository (youwork.json
- * github.runner_repo, or --repo). It is public: no key is sent and none is needed. The file is checked with the same reader the
+ * github.feed_repo, or runner_repo when it names none, or --repo). It is public: no key is sent and none is needed. The file is checked with the same reader the
  * search uses (lib/feed.mjs readFeed) before it replaces the one on disk, so a half download or a wrong version never lands.
  *
  * The employer list travels in the feed: every employer it lists is merged into this repository's engine/registry/companies.json
@@ -23,7 +23,7 @@ import { CORE_REGISTRY_PATH, loadCoreRegistry } from './lib/registry.mjs';
 import { readFile } from 'node:fs/promises';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { netFetch } from './lib/net-client.mjs';
-import { RUNNER_REPO, profilePath } from './lib/paths.mjs';
+import { FEED_REPO, profilePath } from './lib/paths.mjs';
 import { DATA_DIR } from './lib/store.mjs';
 import { installSharedVerdicts } from './lib/liveness-store.mjs';
 import { gunzipSync } from 'node:zlib';
@@ -39,7 +39,7 @@ export function describe(doc, now = Date.now()) {
 
 export async function main(argv = process.argv.slice(2)) {
   const arg = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
-  const repo = arg('--repo') ?? RUNNER_REPO;
+  const repo = arg('--repo') ?? FEED_REPO;
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo ?? '')) { console.error(`feed-pull: "${repo}" is not owner/name; pass --repo`); return 2; }
   const region = arg('--region') ?? null;
   if (region && !FEED_REGIONS.includes(region)) { console.error(`feed-pull: "${region}" is not a feed region (${FEED_REGIONS.join(', ')})`); return 2; }

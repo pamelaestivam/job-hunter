@@ -80,7 +80,7 @@ def main(argv):
     kv = dict(l.split(":", 1) for l in info.splitlines() if ":" in l)
     kv = {k.strip(): v.strip() for k, v in kv.items()}
     pages = int(kv.get("Pages", "0"))
-    check("pages", pages == S.PAGES, pages)
+    check("pages", pages == S.PAGES, pages if pages == S.PAGES else f"{pages}, and the setting is {S.PAGES}{S.LENGTH_HINT}")
 
     producer = kv.get("Producer", "")
     extra = sorted(k for k in kv if k in ("Author", "Creator", "CreationDate", "ModDate", "Subject", "Keywords"))
@@ -100,7 +100,7 @@ def main(argv):
     check("words", same, detail)
     check("em dash", EM not in full, "none" if EM not in full else "found")
 
-    if S.PAGES == 1:
+    if pages < 2:  # nothing to read on a second page: a one-page length, or a page count that already failed above
         md5 = hashlib.md5(raw).hexdigest()
         print(f"\nbytes {len(raw)}  md5 {md5}" + (f"  doc_modified_at {opts['doc-modified']}" if "doc-modified" in opts else ""))
         ok = all(results)

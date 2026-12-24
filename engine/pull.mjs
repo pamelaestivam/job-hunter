@@ -21,7 +21,7 @@ import { cpSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { feedFileFor, FEED_REGIONS } from './lib/feed.mjs';
-import { LAYOUT, RUNNER_REPO } from './lib/paths.mjs';
+import { FEED_REPO, LAYOUT } from './lib/paths.mjs';
 import { preference } from './lib/settings.mjs';
 import { townsNamed } from './intake-status.mjs';
 
@@ -35,7 +35,7 @@ export const REGION_SETUP = Object.freeze({
 });
 
 /** Pure: the steps for the chosen regions. */
-export function plan({ regions = ['bay-area'], profile = null, repo = RUNNER_REPO, root = ROOT, fromDir = null } = {}) {
+export function plan({ regions = ['bay-area'], profile = null, repo = FEED_REPO, root = ROOT, fromDir = null } = {}) {
   const steps = [];
   for (const region of regions) {
     if (!FEED_REGIONS.includes(region)) throw new Error(`"${region}" is not a feed region (${FEED_REGIONS.join(', ')})`);
@@ -90,7 +90,7 @@ const spawnRun = (argv, env) => {
 export async function main(argv = process.argv.slice(2)) {
   const arg = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
   let steps;
-  try { steps = plan({ regions: regionsFrom(arg('--region'), { remote: preference(LAYOUT, 'search_remote') }), profile: arg('--profile') ?? null, repo: arg('--repo') ?? RUNNER_REPO, fromDir: arg('--from-dir') ? resolve(arg('--from-dir')) : null }); }
+  try { steps = plan({ regions: regionsFrom(arg('--region'), { remote: preference(LAYOUT, 'search_remote') }), profile: arg('--profile') ?? null, repo: arg('--repo') ?? FEED_REPO, fromDir: arg('--from-dir') ? resolve(arg('--from-dir')) : null }); }
   catch (e) { console.error(`pull: ${e.message}`); return 2; }
   if (argv.includes('--dry-run')) {
     for (const s of steps) console.log(`${s.region}: node ${s.pull.argv.join(' ')}  then  ${Object.entries(s.score.env).map(([k, v]) => `${k}=${v}`).join(' ')} node ${s.score.argv.join(' ')}`);

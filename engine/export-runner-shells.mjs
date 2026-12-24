@@ -41,6 +41,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const SHELLS = ['scout.yml', 'pulse.yml', 'verify-live.yml', 'probe-candidates.yml', 'discover.yml', 'remote-scout.yml', 'extended-scout.yml', 'capture.yml', 'board-sweep.yml', 'harvest.yml', 'ci-test.yml', 'verify-market.yml'];
 /** Files that exist only for the public repository, and the path each takes there. */
 export const PUBLIC_ONLY = { 'ci/public-runner/keepalive.yml': '.github/workflows/keepalive.yml', 'ci/public-runner/README.md': 'README.md' };
+/** What the owners' runner carries once it is a repository of its own (youwork.json names a feed_repo that is not the runner_repo). */
+export const RUNNER_ONLY = { 'ci/public-runner/keepalive.yml': '.github/workflows/keepalive.yml', 'ci/public-runner/README.runner.md': 'README.md' };
+/** Is the runner still the same repository as the feed? Then it carries the feed's README. */
+export const publicOnlyFor = layout => (layout?.github?.feed_repo && layout.github.feed_repo !== layout.github.runner_repo ? RUNNER_ONLY : PUBLIC_ONLY);
 
 /** Remove full-line comments and the blank-line runs they leave behind. */
 export function stripComments(text) {
@@ -132,7 +136,7 @@ export function strangerTriggers(yaml) {
   return [...new Set(workflowEvents(yaml).filter(e => !ALLOWED_EVENTS.includes(e)))];
 }
 
-export function buildExport({ root = ROOT, bank = null, layout = LAYOUT, shells = SHELLS, publicOnly = PUBLIC_ONLY } = {}) {
+export function buildExport({ root = ROOT, bank = null, layout = LAYOUT, shells = SHELLS, publicOnly = publicOnlyFor(layout) } = {}) {
   // The runner repository's owner is in its public address, so a name part found there is not protected in its files.
   const terms = leakTerms(bank ?? readBank(root, layout), layout, { publicAddress: layout.github?.runner_repo?.split('/')[0] ?? '' });
   const counters = { considered: 0, exported: 0, refused: 0, scan_hits: 0 };

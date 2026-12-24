@@ -23,6 +23,7 @@
  * ranking exactly where ranking matters most, among the roles worth applying to.
  */
 
+import { withoutBenefits } from './benefits-text.mjs';
 import { sameEmployer } from './employer-name.mjs';
 import { extractCompBand, compVerdict } from './comp.mjs';
 import { languageSeatFor, variantLabel, clientLanguages } from './language-seat.mjs';
@@ -580,8 +581,11 @@ export function scoreJob(j, profile, company, firstSeen, nowISO) {
     if (never || credentials.fatal) { penalty.fatal = true; penalty.fatalReasons.push(...why); }
   }
   const level = levelScore(titleLower, bodyLower, profile);
-  const edge = bonusScore(all, profile.differentiators, 20);
-  const delight = bonusScore(all, profile.delight_signals, 8);
+  // The words of the work, with the health plan taken out: "healthcare" beside "dental and vision" is not the industry.
+  const work = withoutBenefits(all);
+  const workBody = withoutBenefits(bodyLower);
+  const edge = bonusScore(work, profile.differentiators, 20);
+  const delight = bonusScore(work, profile.delight_signals, 8);
   const comp = companyScore(company);
   // Threaded from scout so the whole run shares one clock: fetching, sighting, scoring,
   // digest naming and persistence all agreed except scoring, which read the wall clock
@@ -631,7 +635,7 @@ export function scoreJob(j, profile, company, firstSeen, nowISO) {
       ? (seat.where === 'title' ? { pts: 30, hit: `${variantLabel(seat.variant, track.requires_language, profile)} named in the title`, band: 'exact' }
         : { pts: 0, hit: null, band: 'none' })
       : titleScore(titleLower, track);
-    const b = bodyScore(bodyLower, track);
+    const b = bodyScore(workBody, track);
     // A role whose title names no track at all is noise, however many keywords it sprays.
     const titleGate = t.pts === 0 ? 0.35 : 1;
     // Gated on the title too. A track the req's title does not name at all should not

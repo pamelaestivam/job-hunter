@@ -67,6 +67,7 @@ function readLayout(root) {
   for (const k of ['owner', 'private_repo', 'runner_repo']) {
     if (typeof raw.github[k] !== 'string' || !raw.github[k]) throw new Error(`${file}: github.${k} must be a non-empty string`);
   }
+  if (raw.github.feed_repo !== undefined && !/^[\w.-]+\/[\w.-]+$/.test(raw.github.feed_repo)) throw new Error(`${file}: github.feed_repo must be owner/name`);
   if (!/^[a-z0-9][a-z0-9_-]*$/i.test(raw.profile)) throw new Error(`${file}: profile "${raw.profile}" is not a plain id`);
   const styleKey = settingKeys(raw).find(k => STYLE_KEY.test(k));
   if (styleKey) throw new Error(`${file}: "${styleKey}" looks like a writing-style setting. The no-em-dash rule is the same for every client, repository and artifact (owners, 2026-12-11) and is not a setting; remove the key`);
@@ -144,6 +145,12 @@ export function profileRelPath(id = PROFILE_ID) {
 export const GITHUB_OWNER = LAYOUT.github.owner;
 export const PRIVATE_REPO = LAYOUT.github.private_repo;
 export const RUNNER_REPO = LAYOUT.github.runner_repo;
+/**
+ * The public repository that publishes the shared postings feed. It is the runner repository unless the layout names its own
+ * (`github.feed_repo`, 2026-12-24): people outside the owners may be given a role on the feed repository, and nobody but the owners
+ * may ever have one on a repository that stores a key to a private one, so the two must be able to be different.
+ */
+export const FEED_REPO = LAYOUT.github.feed_repo ?? RUNNER_REPO;
 
 /** The contact address the sweep's user agent carries to employer servers. */
 export const USER_AGENT_CONTACT = LAYOUT.user_agent_contact;
