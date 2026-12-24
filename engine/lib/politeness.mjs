@@ -26,7 +26,12 @@ export const COOLDOWN_CAP_SEC = 86400;
 export function familyOf(host) {
   const h = String(host ?? '').toLowerCase().replace(/^https?:\/\//, '').split('/')[0].split(':')[0];
   const m = h.match(/\.(wd\d+)\.myworkday(?:jobs|site)\.com$/);
-  return m ? `workday:${m[1]}` : h;
+  if (m) return `workday:${m[1]}`;
+  // A site on Workday's shared domain (`wd1.myworkdaysite.com/recruiting/<tenant>/<site>`, Santa Clara University in the registry) is a Workday lane
+  // of its own. It used to fall through to the bare host, which is not a `workday:` family, so feeds.mjs req() sent its requests unpaced (feed run
+  // 51502743204, 2026-12-24: 242 requests to that host, 95 server errors, no lane record).
+  const sh = h.match(/^(wd\d+)\.myworkdaysite\.com$/);
+  return sh ? `workday:${sh[1]}:site` : h;
 }
 const hostOfUrl = url => { try { return new URL(String(url)).host; } catch { return String(url ?? ''); } };
 
