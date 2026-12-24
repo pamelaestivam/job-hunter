@@ -41,7 +41,7 @@ import { createHash } from 'node:crypto';
 import { assemble, AssemblyError } from './lib/resume-assemble.mjs';
 import { attestText, loadBank, numbersIn } from './attest.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
-import { KIT_FILES, kitRelPath, CLIENT_DIR_REL } from './lib/paths.mjs';
+import { KIT_FILES, kitRelPath } from './lib/paths.mjs';
 import { stripEmDashes } from './lib/house-style.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -172,7 +172,7 @@ export async function main(argv = process.argv.slice(2)) {
   console.log(`  ${rel}/resume.json  ·  ${built.ops.length} ops  ·  ${built.used.bullets.length} bullets  ·  evidence: ${built.used.evidence.join(', ')}`);
   if (payload.tailor.exception) console.log(`  exception applied: ${payload.tailor.exception}`);
   console.log(`  sha256 ${hash}`);
-  console.log(`\nNext: python3 ${CLIENT_DIR_REL}/tools/render-resume.py ${rel}`);
+  console.log(`\nNext: python3 engine/resume-tools/render-resume.py ${rel} --fit`);
   return 0;
 }
 

@@ -5,7 +5,7 @@
  * ---------------
  * The engine reads ~18,500 postings a run and scores them well. Then nothing happens.
  * Measured 2026-08-23, and it is the finding that opens `44-cto-brief.md`: of 26 tracked
- * roles, 21 are "not started" and NONE has been submitted through the engine. A13 Waymo
+ * roles, 21 are "not started" and NONE has been submitted through the engine. The top role
  * has had a finished, attested kit since 2026-08-08 and has been top-ranked for five
  * consecutive runs. Sixteen days. Nothing in the system noticed, because nothing in the
  * system was looking.

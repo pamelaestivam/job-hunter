@@ -6,7 +6,7 @@
  * Every resume she reads goes to a Google Doc in her Drive folder (CLAUDE.md section 4,
  * her own stated rule: she has no Microsoft Office, so a .docx handed to her in chat is
  * read-only and useless). Until now, delivering that Doc was a session doing live API
- * calls with no record kept anywhere: on 2026-08-19 a session found the Google PM I resume
+ * calls with no record kept anywhere: on 2026-08-19 a session found one resume
  * in Drive was the WRONG track (built before `product-management` existed), and only
  * noticed by chance, because nothing compared what was live in Drive against what the repo
  * currently says the resume should be.

@@ -1,25 +1,25 @@
 {
-  "version": "0.2.2",
+  "version": "0.3.0",
   "files": [
     {
       "path": "engine/apply.mjs",
       "kind": "file",
-      "sha256": "8320daa93858e4c42531a5ec63b502b73faa1335505a207e5458977da7a15c7d"
+      "sha256": "47f476a94ea90536cd413f0ade34b054f0db79708499b771038a915402a2cea8"
     },
     {
       "path": "engine/attest.mjs",
       "kind": "file",
-      "sha256": "53916aa7d3a1e6a102504586c3f9b47d7e58f7657da9f7d42697249c5ef5ba8b"
+      "sha256": "d02e1e8843d7e81b60bf53f28b36288b932269a85f155ff8a49891211cf51551"
     },
     {
       "path": "engine/box.mjs",
       "kind": "file",
-      "sha256": "a78a5244ad6e6fb08ffa36d5dc282b10e6ee7946079f65ea65cf7e3a3c495ba7"
+      "sha256": "cdb34bd47486e7d4f64df9d3a1357e6dfb76914346c51c6af61c4e2394971130"
     },
     {
       "path": "engine/census.mjs",
       "kind": "file",
-      "sha256": "af1f9b227f2f38137a05129ce3cd6d685d16a0f9ec94c8b45e6e8f14b2e8bc79"
+      "sha256": "77400b14a64326c6b8e697957534643a14dce219de0c00a5bc314ed44c54f6f2"
     },
     {
       "path": "engine/ci/dispatch-public.mjs",
@@ -67,19 +67,49 @@
       "sha256": "0d05df8e817c2f844c2f7b867fbc9d48bebddd19a65b74c31ac9917c070cd876"
     },
     {
+      "path": "engine/guides/answer-bank.example.json",
+      "kind": "file",
+      "sha256": "6ec69196ccc3bb4a19dde3e4ecf7fe7f2a7572b3ebacc227e5f873da2b217989"
+    },
+    {
+      "path": "engine/guides/resume-source.example.json",
+      "kind": "file",
+      "sha256": "47eaaff679c710d24d40383db1af52acb310af1fe857ab83a14e4cb9812f4921"
+    },
+    {
+      "path": "engine/guides/resume-source.md",
+      "kind": "file",
+      "sha256": "8407131091065733b311a4b22e8a8443c3ce4c8f456f0855e3b3143c00bc829a"
+    },
+    {
+      "path": "engine/guides/workday-apply-manually.md",
+      "kind": "file",
+      "sha256": "35c13d74fa0554f6dfe64c624bf9d4481da40f9e0a60907f6ad030784f4b7d23"
+    },
+    {
       "path": "engine/ingest.mjs",
       "kind": "file",
-      "sha256": "0335ecf02211c1403154e00b5139804c3192a6c62ef1faec689651abfecae209"
+      "sha256": "1847fedf8464c5238f36d3c2efe9617b9d67222b7543e46769e7ab83fbdf3e9f"
+    },
+    {
+      "path": "engine/intake-status.mjs",
+      "kind": "file",
+      "sha256": "1c6b23128fba1d5013af2da882a3f903c26fce2fac3421c596bdc759f060a578"
     },
     {
       "path": "engine/kit.mjs",
       "kind": "file",
-      "sha256": "7ca3b134d0b4372279c5b32fb8ed3ebedd86731a810a633ad5742c087e5bd5ce"
+      "sha256": "aad46d9b5fb4763a90cfc1c8ec8d7262ba168355214380854cf721210add4e60"
+    },
+    {
+      "path": "engine/kit/ats-fields.json",
+      "kind": "file",
+      "sha256": "bc05fef298984d5a5d73f5a7f38ccc3e8d24e043791aef480c26c5670c89f956"
     },
     {
       "path": "engine/kpi.mjs",
       "kind": "file",
-      "sha256": "04fa1c33fe7eb6dd9464c0eb7d8e64e81761bbae19c583fb3799c93b30714330"
+      "sha256": "f03b5e5236dcade4524e47d326303988922a5a2fa53d4942051c210bde3aafbd"
     },
     {
       "path": "engine/lib/ancestry.mjs",
@@ -174,7 +204,7 @@
     {
       "path": "engine/lib/drive-delivery.mjs",
       "kind": "file",
-      "sha256": "d33e5724336ef1d9f5b5cdda96344d3e5cc549e05dd218dc14f37eef042f4c7f"
+      "sha256": "fd667b1693e8b9ce85537a32ce048dbcc7a399403013a23b8963bc8ca04f3efb"
     },
     {
       "path": "engine/lib/employer-state.mjs",
@@ -252,9 +282,14 @@
       "sha256": "94559ef2f8d34748e4530bec145152abe9177252f503f8a7e63031a9a121b2ae"
     },
     {
+      "path": "engine/lib/intake-status.mjs",
+      "kind": "file",
+      "sha256": "1520d13f431141d15ac90beb8c04e91783ada9dd1c812d10864b34b61718901b"
+    },
+    {
       "path": "engine/lib/jd.mjs",
       "kind": "file",
-      "sha256": "09067ea47649ac567878bff33faffb686dfa4ba065f505392576f3f4f4ea3fcb"
+      "sha256": "e2728e18d7faa90e72e36c3c47bcba57e4b67ef9ab37d72e812495688efcb3b7"
     },
     {
       "path": "engine/lib/jsonld-feed.mjs",
@@ -269,7 +304,7 @@
     {
       "path": "engine/lib/kpi.mjs",
       "kind": "file",
-      "sha256": "0326327aff1f6c1bc9b424635263f32b3307bdbdda67c42cdf462ad691f129d1"
+      "sha256": "80778cf8f685e99135c0eeb82be1380f979f6086cf4b94244e3ab9719608c33a"
     },
     {
       "path": "engine/lib/lane.mjs",
@@ -339,7 +374,7 @@
     {
       "path": "engine/lib/outcomes.mjs",
       "kind": "file",
-      "sha256": "f13b0ea585e66e7dc9bf62e8c4291b088ea7c5124d2566ec7b132e00373bdf5a"
+      "sha256": "121145fdc4a312f43d99a0abcd58f157588953021096ece4f81db02e3e727641"
     },
     {
       "path": "engine/lib/page-capture.mjs",
@@ -384,7 +419,7 @@
     {
       "path": "engine/lib/registry.mjs",
       "kind": "file",
-      "sha256": "70c950caa27343fe279b0ec4ec3445c2832415c8c497927de487be404f9d2798"
+      "sha256": "12db46aac8066c37b6d4fbb251b4155a8d596c515b6afa57bb39b54c304f312c"
     },
     {
       "path": "engine/lib/remote-body.mjs",
@@ -414,12 +449,17 @@
     {
       "path": "engine/lib/resume-assemble.mjs",
       "kind": "file",
-      "sha256": "922c63da2138c64e5b4b587353776f1162695302bcbbd66be21cc199b0de918c"
+      "sha256": "8a50a7552a6d046abfd1602d2c9962dc0e9ce9d3c489db8fbad7cb04d66eaf35"
     },
     {
       "path": "engine/lib/robots.mjs",
       "kind": "file",
       "sha256": "eac34e0a3c2fb8361f9240351a5bc0e07006e0c28e61641d3fd293a8f3fea4fc"
+    },
+    {
+      "path": "engine/lib/routes.mjs",
+      "kind": "file",
+      "sha256": "959878c780f035fa57bb37d9e3dc54235c67115391d246fdbc7153b8117e3cdc"
     },
     {
       "path": "engine/lib/rules.mjs",
@@ -519,7 +559,7 @@
     {
       "path": "engine/package-toolkit.mjs",
       "kind": "file",
-      "sha256": "d57283122aced56064b7782589e86e730b3240a1ba89b0dd78d5f4fae3875e5d"
+      "sha256": "fd26c8f31e66968c2c80dd0d7483978c19ab2e3d5be39ce5b22bc4e31018defd"
     },
     {
       "path": "engine/package.json",
@@ -547,6 +587,11 @@
       "sha256": "4edafe34f42753bedb1bcf0511145b8dbda8b04b606af54b33bb85e7e6b1765a"
     },
     {
+      "path": "engine/release/migrations/0003-application-files.mjs",
+      "kind": "file",
+      "sha256": "cb772ecf4c94892acc127706f556f83de72f7b95ae5e479ad757bdaec385f270"
+    },
+    {
       "path": "engine/release/new-client.mjs",
       "kind": "file",
       "sha256": "56b1e5dbaf1c0b9f1cf84c80f0cbc9662687ad6324498416764f58767854c18f"
@@ -554,7 +599,7 @@
     {
       "path": "engine/release/smoke.mjs",
       "kind": "file",
-      "sha256": "995b094713df8528de9d4013c349cac779da5654372328df30d6034be8fcba17"
+      "sha256": "0e45a7c1e4695b90491f9a68e0d97360a87032d3e77c9bc6b5e92e483a230fd2"
     },
     {
       "path": "engine/rerender.mjs",
@@ -564,12 +609,87 @@
     {
       "path": "engine/resume-delivery-status.mjs",
       "kind": "file",
-      "sha256": "771702f8b2412c358c3b793c3da6786c57489bb6a062de87a163f230744cace6"
+      "sha256": "9559cd70c7dcfd69e4c2b98387a4d1c8a9726a528fca34d67cbd625d7bcd02da"
+    },
+    {
+      "path": "engine/resume-tools/DELIVERY.md",
+      "kind": "file",
+      "sha256": "9b75c534a9fd9698b4139c4ada423a0c3e761999bb6f8095ff7f758d4092035d"
+    },
+    {
+      "path": "engine/resume-tools/check-resume-layout.py",
+      "kind": "file",
+      "sha256": "29ff0bbee36beedfcb1433398ed1fb42cbc063e4087a34d71fb7dcc89d447130"
+    },
+    {
+      "path": "engine/resume-tools/docs-fixup.py",
+      "kind": "file",
+      "sha256": "d151f0af96da57e231c1fb3e8e87c07a34a4b056088bd8eedc324433ff19ad4d"
+    },
+    {
+      "path": "engine/resume-tools/docx-runs.py",
+      "kind": "file",
+      "sha256": "57d1aa6b6fca5a2632b1d2f5dbc39a498e2b485b2c32e7dec7ad41477e889f08"
+    },
+    {
+      "path": "engine/resume-tools/ops-to-docs-requests.py",
+      "kind": "file",
+      "sha256": "1eb893e70de04fab266ab52b6d670d5611bf81bb5358aaced94b5222595ee96e"
+    },
+    {
+      "path": "engine/resume-tools/pdf_rules.py",
+      "kind": "file",
+      "sha256": "55f48f6a6aab2e1826cfcea05c433d03cba1095bbd7aadbd293e0f762cb67c70"
+    },
+    {
+      "path": "engine/resume-tools/render-resume.py",
+      "kind": "file",
+      "sha256": "8f9ca33dff040e00f3ff716871bb8e530c5e514b3f25eb72ad7e20ba0bbd7631"
+    },
+    {
+      "path": "engine/resume-tools/resume-preflight.py",
+      "kind": "file",
+      "sha256": "78ad59c5fb193385638abd7b05b245d787afb44f37ce2663e0f517b8d47839ee"
+    },
+    {
+      "path": "engine/resume-tools/resume-shots.py",
+      "kind": "file",
+      "sha256": "4a5370df5fd58682c8bfd49bd26209d0387e7912520f9cc57c0dd8a41dd7593d"
+    },
+    {
+      "path": "engine/resume-tools/resume_layout.py",
+      "kind": "file",
+      "sha256": "b9ed492c805800d13178c4a634512a26ad8f92b7dcbeb02a68722df522b1cf4d"
+    },
+    {
+      "path": "engine/resume-tools/resume_style.py",
+      "kind": "file",
+      "sha256": "3d9f85cb17ba057cbfea2390636327f1451f9002cdbd3ef414305bee702e67dd"
+    },
+    {
+      "path": "engine/resume-tools/verify-drive-delivery.py",
+      "kind": "file",
+      "sha256": "a24497dafcb8009445947ed924429ce973c54427fe34af65f7592cd5c7e5e318"
+    },
+    {
+      "path": "engine/resume-tools/verify-drive-formatting.py",
+      "kind": "file",
+      "sha256": "aa0edf0e8fae178719a495cdf1ab93c78257b4f67b5d0df0bfcaf0c6b332c6e7"
+    },
+    {
+      "path": "engine/resume-tools/verify-drive-rules.py",
+      "kind": "file",
+      "sha256": "f6eb4599986bf6697c8b5d37c2f1b40cf63d6e6c1c4977fcbf640534434ba3d1"
+    },
+    {
+      "path": "engine/resume-tools/verify-resume-pdf.py",
+      "kind": "file",
+      "sha256": "8187d7ee8ba0559bc9e88ec32dae6a978d670c0a016f13329cb79abd06bacfc8"
     },
     {
       "path": "engine/resume.mjs",
       "kind": "file",
-      "sha256": "8afbf36228c74eb5c0a6d57af2e85d1fbdcc23daea2f910f48416eadf63cc909"
+      "sha256": "c2ed6a6784cd60433ab69bfcf2829643e8c79ddf1c3c27ce4efb18ef4d1a09b3"
     },
     {
       "path": "engine/rules-layers.mjs",
@@ -584,12 +704,12 @@
     {
       "path": "engine/shortlist.mjs",
       "kind": "file",
-      "sha256": "7ceec0cc380e041224210392edb0a13da9d24a1f6de2cb18e5bd678e4e635f8a"
+      "sha256": "88a1eb4c7ca536f3d2ed2e54ce0e913fc01edbe4d42baa75ba1ec8873732e446"
     },
     {
       "path": "engine/top20-pool.mjs",
       "kind": "file",
-      "sha256": "ca30451dd4c2230bbf7b2e7c4b48166bcd09f85d13c6d4245a7c30668bafd518"
+      "sha256": "932a7388b7dcb91b159b28634a557afaa041bfc325efadc9ce0bff8f9dcc5531"
     },
     {
       "path": "engine/vendor-canary.mjs",
@@ -604,17 +724,27 @@
     {
       "path": "engine/verify-live.mjs",
       "kind": "file",
-      "sha256": "8722d2cae4a1e4a934d257ca24ac20d1d50a0a543b0b113daa071ad3cae7b59f"
+      "sha256": "8f77c7a07061cb8b821964828e519c1c9be943c814a9901c5bdcb7050cf464bc"
     },
     {
       "path": "engine/rules/universal.md",
       "kind": "rules",
-      "sha256": "d5787e01e00fd4aabc16f9146b45007453345e14f6f33efa4f169b19f7f5f706"
+      "sha256": "45226d8deb89a0e0d8f78df55bb597dd8e791ff2e036451252b3ed8b1db57589"
     },
     {
       "path": "engine/rules/shared.md",
       "kind": "rules",
       "sha256": "4e84d461f0b340bd8ad91fd14c339417e2df7c661d28fa88ea577a68305cea04"
+    },
+    {
+      "path": "engine/release/starter/.claude/settings.json.tmpl",
+      "kind": "starter",
+      "sha256": "455a5c0b76dc20355baa95d6f06911241badc59ee72a19b4398b26375a1afc2b"
+    },
+    {
+      "path": "engine/release/starter/.gitignore.tmpl",
+      "kind": "starter",
+      "sha256": "0f11022444473333f10fc41a0ab9f51ff99b367a134634b86c92f133bdd2244b"
     },
     {
       "path": "engine/release/starter/CLAUDE.md.tmpl",
@@ -624,7 +754,7 @@
     {
       "path": "engine/release/starter/README.md.tmpl",
       "kind": "starter",
-      "sha256": "afff6ef27a6bb911585f9d5870564326d5e5e5f256938e3ca7307515aa389285"
+      "sha256": "fd8074d370d4110b934e8e0d4dca5388a770cddead2c7c386d523a3028534c84"
     },
     {
       "path": "engine/release/starter/client/COACH-LOG.md.tmpl",
@@ -634,7 +764,12 @@
     {
       "path": "engine/release/starter/client/HANDOFF.md.tmpl",
       "kind": "starter",
-      "sha256": "d6fc6f785f2eefe9492896f13743919bdef35a1a131f10176c3b08720fd35cb7"
+      "sha256": "9b70ef63ae6774687147a0d968779d48019af2ae09c4a7e53af2fb4a298295ac"
+    },
+    {
+      "path": "engine/release/starter/data/config.json.tmpl",
+      "kind": "starter",
+      "sha256": "a8e583463be72f41cfcfa8c96a16e1f86bafd98993bb53591042cc65ee12c148"
     },
     {
       "path": "engine/release/starter/kit/answer-bank.json.tmpl",
@@ -649,7 +784,7 @@
     {
       "path": "engine/release/starter/kit/resume-source.json.tmpl",
       "kind": "starter",
-      "sha256": "b4598bd3c754844f84db3ef667de8de970402e9c6b58e4c5fd96d3dc0f9a7ebd"
+      "sha256": "65aac21989e474c31312b3d5092c7d1e2c39a591bc05533db173f97125832c75"
     },
     {
       "path": "engine/release/starter/kit/tailor-notes.json.tmpl",

@@ -1,0 +1,266 @@
+{
+  "$comment": "A filled resume source for a made-up person: engine/guides/resume-source.md explains each part. The toolkit's own test builds a resume from it.",
+  "candidate": "example",
+  "updated": "2026-01-01",
+  "header": {
+    "name": "JORDAN EXAMPLE",
+    "name_size": 20,
+    "tagline_size": 11,
+    "contact_size": 10,
+    "taglines": {
+      "example-track": "Inventory · Shift Planning · Safety"
+    },
+    "contact": [
+      {
+        "bank": "identity.location_line"
+      },
+      {
+        "bank": "identity.phone"
+      },
+      {
+        "bank": "identity.email"
+      },
+      {
+        "bank": "links.linkedin",
+        "transform": "url_display"
+      }
+    ],
+    "contact_separator": " · "
+  },
+  "summaries": {
+    "example-track": [
+      [
+        "Warehouse shift lead",
+        true
+      ],
+      [
+        " who keeps a busy floor calm: plans the day, works with the transport desk, and trains new starters. Known for accurate counts.",
+        false
+      ]
+    ]
+  },
+  "core_skills": {
+    "example-track": [
+      {
+        "id": "inventory",
+        "themes": [
+          "stock"
+        ],
+        "parts": [
+          [
+            "Inventory",
+            true
+          ],
+          [
+            " · Cycle counts · Receiving · Returns",
+            false
+          ]
+        ]
+      },
+      {
+        "id": "floor",
+        "themes": [
+          "floor"
+        ],
+        "parts": [
+          [
+            "Shift planning",
+            true
+          ],
+          [
+            " · Rotas · Dock schedule · Handover notes",
+            false
+          ]
+        ]
+      },
+      {
+        "id": "systems",
+        "themes": [
+          "tools"
+        ],
+        "parts": [
+          [
+            "Systems",
+            true
+          ],
+          [
+            " · Barcode scanners · Spreadsheets · Forklift (certified)",
+            false
+          ]
+        ]
+      }
+    ]
+  },
+  "blocks": [
+    {
+      "id": "logistics",
+      "work_history_ref": 0,
+      "display": {
+        "company": "Example Logistics",
+        "title": "Warehouse Shift Lead",
+        "meta": "Springfield, CA · Mar 2021 – Present"
+      },
+      "tracks": {
+        "example-track": {
+          "include": true,
+          "order": 1,
+          "bullets_default": 2,
+          "bullets_max": 2
+        }
+      },
+      "bullets": [
+        {
+          "id": "logistics-counts",
+          "tracks": [
+            "example-track"
+          ],
+          "rank": 1,
+          "themes": [],
+          "evidence": "logistics_counts",
+          "attested": {
+            "by": "candidate",
+            "on": "2026-01-01",
+            "source": "intake"
+          },
+          "variants": {
+            "default": [
+              [
+                "Cut picking errors from 4.5 percent to 2 percent",
+                true
+              ],
+              [
+                " by moving the fastest items to the front racks and checking every tenth order.",
+                false
+              ]
+            ]
+          }
+        },
+        {
+          "id": "logistics-dock",
+          "tracks": [
+            "example-track"
+          ],
+          "rank": 2,
+          "themes": [],
+          "evidence": "logistics_dock",
+          "attested": {
+            "by": "candidate",
+            "on": "2026-01-01",
+            "source": "intake"
+          },
+          "variants": {
+            "default": [
+              [
+                "Ran the dock for $12 million of stock a year",
+                true
+              ],
+              [
+                ", with a written handover at the end of each shift.",
+                false
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "books",
+      "work_history_ref": 1,
+      "display": {
+        "company": "Example Books",
+        "title": "Inventory Coordinator",
+        "meta": "Springfield, CA · Jul 2014 – Feb 2021"
+      },
+      "tracks": {
+        "example-track": {
+          "include": true,
+          "order": 2,
+          "bullets_default": 1,
+          "bullets_max": 1
+        }
+      },
+      "bullets": [
+        {
+          "id": "books-reporting",
+          "tracks": [
+            "example-track"
+          ],
+          "rank": 1,
+          "themes": [],
+          "evidence": "books_reporting",
+          "attested": {
+            "by": "candidate",
+            "on": "2026-01-01",
+            "source": "intake"
+          },
+          "variants": {
+            "default": [
+              [
+                "Counted stock for 3 shops every week",
+                true
+              ],
+              [
+                " and replaced the paper sheet with a shared spreadsheet.",
+                false
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "track_rules": {
+    "example-track": {
+      "experience_heading": "PROFESSIONAL EXPERIENCE",
+      "block_order": [
+        "logistics",
+        "books"
+      ]
+    }
+  },
+  "standing_sections": [],
+  "standing_sections_v2": {
+    "education": {
+      "heading": "EDUCATION",
+      "lines": [
+        [
+          [
+            "Springfield State University",
+            true
+          ],
+          [
+            " · Associate of Arts, Geography, 2014",
+            false
+          ]
+        ]
+      ]
+    },
+    "continuing_education": {
+      "heading": "CONTINUING EDUCATION",
+      "lines": []
+    },
+    "certifications": {
+      "heading": "CERTIFICATIONS",
+      "items": [],
+      "lines_default": [],
+      "item_separator": "  |  "
+    },
+    "languages": {
+      "heading": "LANGUAGES",
+      "lines": [
+        [
+          [
+            "English (native) · Spanish (professional)",
+            false
+          ]
+        ]
+      ]
+    }
+  },
+  "gates": {
+    "unbacked_nouns": [
+      "six sigma"
+    ],
+    "tagline_needs_language_demand": []
+  }
+}

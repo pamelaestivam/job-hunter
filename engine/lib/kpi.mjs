@@ -156,7 +156,7 @@ export function buildKpis({ jobs, pipeline = {}, health = {}, kitDirs = [], debt
      *
      * `action !== 'skip'` read a kit with NO RESUME AT ALL as delivered and healthy, since
      * `planDelivery` returned `skip` both for "Drive already holds this exact content" and for
-     * "tailoring has not run". Measured 2026-09-07: the Waymo kit had been `kit_ready` for 29
+     * "tailoring has not run". Measured 2026-09-07: one kit had been `kit_ready` for 29
      * days holding no resume.json, no resume.txt and no drive.json, and this KPI counted it
      * green while the stall banner told her the resume was written and waiting in Drive.
      *
@@ -171,7 +171,7 @@ export function buildKpis({ jobs, pipeline = {}, health = {}, kitDirs = [], debt
       label: 'Resumes in Drive that do not match the current kit',
       definition: 'kits whose local resume.txt content differs from what drive.json records as delivered (or was never delivered at all)',
       value: stale.length, unit: 'kits', target: 0, direction: 'down',
-      note: 'Found once by luck (2026-08-19, the wrong-track Google resume). This is the check that replaces luck. `node engine/resume-delivery-status.mjs` names each one and what to do.',
+      note: 'Found once by luck (2026-08-19, a resume from the wrong track). This is the check that replaces luck. `node engine/resume-delivery-status.mjs` names each one and what to do.',
     }));
     const untailored = deliveryRows.filter(r => r.action === 'untailored');
     out.push(kpi({

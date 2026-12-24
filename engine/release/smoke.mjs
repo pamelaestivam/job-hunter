@@ -7,7 +7,8 @@
  * Checks, each reported by name with what it read: the layout is valid (engine/lib/paths.mjs refuses a bad one), the profile
  * and its commute box parse, every @import in CLAUDE.md exists, every shipped file still matches RELEASE.json (a changed
  * toolkit file is overwritten by the next update, so client changes belong outside engine/), the claim rules load, and the
- * scorer scores a made-up posting to a number. No network.
+ * scorer scores a made-up posting to a number, and every part an application goes through (link reader, kit, resume builder)
+ * loads and works on the shipped example. No network, nothing written.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -79,6 +80,41 @@ export async function smoke(root = process.env.YOUWORK_ROOT ? resolve(process.en
     if (typeof n !== 'number' || Number.isNaN(n)) throw new Error(`scoreJob returned ${JSON.stringify(s)?.slice(0, 120)}`);
     return `a made-up posting scores ${n}`;
   });
+  // Until 2026-12-24 the checks above all passed in a workspace where building a kit and reading a link both crashed on a missing
+  // file, because nothing here opened them. These four load every part an application goes through, and write nothing.
+  await check('link reader', async () => {
+    const { loadRegistry, loadExtendedRegistry } = await import('../lib/registry.mjs');
+    await import('../ingest.mjs');
+    const n = (await loadRegistry()).companies.length;
+    await loadExtendedRegistry({ companies: [] });
+    if (!n) throw new Error('the employer list is empty');
+    return `${n} employer(s) known`;
+  }, /empty in_box|no employer list yet/);
+  const example = f => JSON.parse(readFileSync(join(root, 'engine/guides', f), 'utf8'));
+  await check('application kit', async () => {
+    const { resolveAnswer } = await import('../kit.mjs');
+    const maps = JSON.parse(readFileSync(join(root, 'engine/kit/ats-fields.json'), 'utf8'));
+    const bank = example('answer-bank.example.json');
+    const systems = Object.values(maps).filter(x => Array.isArray(x?.fields));
+    if (!systems.length) throw new Error('no application form is mapped');
+    const name = resolveAnswer(bank, 'identity.full_name_computed');
+    if (name !== `${bank.identity.first_name} ${bank.identity.last_name}`) throw new Error(`the example name resolves to ${JSON.stringify(name)}`);
+    return `${systems.length} application system(s) mapped`;
+  }, /empty in_box/);
+  await check('resume builder', async () => {
+    const { assemble } = await import('../lib/resume-assemble.mjs');
+    const r = assemble({ source: example('resume-source.example.json'), bank: example('answer-bank.example.json'), tailor: {}, variant: 'example-track' });
+    const missing = ['render-resume.py', 'check-resume-layout.py', 'ops-to-docs-requests.py'].filter(f => !existsSync(join(root, 'engine/resume-tools', f)));
+    if (missing.length) throw new Error(`the document tools are missing: ${missing.join(', ')}`);
+    return `the example resume assembles, ${r.used.bullets.length} bullet(s)`;
+  });
+  await check('intake', async () => {
+    const { readIntake } = await import('../intake-status.mjs');
+    const s = readIntake();
+    const open = s.parts.filter(p => p.missing.length);
+    if (open.length) throw new Error(`still blank: ${open.map(p => p.label.toLowerCase()).join('; ')}`);
+    return 'nothing is blank';
+  }, /still blank/);
   return results;
 }
 

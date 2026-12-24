@@ -34,7 +34,10 @@ import { stripEmDashes, stripEmDashesDeep } from './lib/house-style.mjs';
 import { learnedEntries, learnedAsText } from './lib/learned-answers.mjs';
 import { variantLabel, languageName, clientLanguages } from './lib/language-seat.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
-import { KIT_FILES, kitRelPath, kitPath, CLIENT_DIR_REL, APPLICATIONS_DIR_REL, roleName } from './lib/paths.mjs';
+import { KIT_FILES, kitRelPath, kitPath, CLIENT_DIR_REL, APPLICATIONS_DIR_REL, HARK_DIR_REL, LAYOUT, roleName } from './lib/paths.mjs';
+import { kitWarnings } from './lib/intake-status.mjs';
+import { readIntake } from './intake-status.mjs';
+import { route, pullCommand, verifyCommand } from './lib/routes.mjs';
 /** Names come from the team in youwork.json; the code names roles, never people. */
 const CAND = roleName('candidate'), COACH = roleName('coach');
 /** The client's own tailoring-brief lines (kit folder `tailor-notes.json`), or {} when it has none. */
@@ -105,10 +108,10 @@ export function briefStops(job, quals, nowISO) {
   }
   const len = String(job.description ?? '').length;
   if (len < 1500 || !quals?.structured) {
-    out.push(`**The description may be only a summary** (${len} characters${quals?.structured ? '' : ', no qualification list parsed'}). Before writing, get the full posting: \`node engine/ingest.mjs <link> --force\` (the runner's ingest.yml if blocked here; the trail it prints names the next route). Never tailor against a bar nobody has read.`);
+    out.push(`**The description may be only a summary** (${len} characters${quals?.structured ? '' : ', no qualification list parsed'}). Before writing, get the full posting: \`node engine/ingest.mjs <link> --force\` (${route('ingest.yml', 'the runner\'s ingest.yml if blocked here; the trail it prints names the next route', 'add \`--render\` to read it in a browser; the trail it prints names the next route')}). Never tailor against a bar nobody has read.`);
   }
-  // THE REQUIREMENT LIST MUST HAVE BEEN SPLIT BY THE PAGE (the coach, 2026-10-24, Meta U22). A list that
-  // exists only as one merged block in the employer's structured data is not a bar: on Meta it held
+  // THE REQUIREMENT LIST MUST HAVE BEEN SPLIT BY THE PAGE (the coach, 2026-10-24). A list that
+  // exists only as one merged block in the employer's structured data is not a bar: one such block held
   // five minimum and ten preferred lines and was read as twelve minimums.
   const rq = job.provenance ? (job.provenance.requirements ?? requirementsVerdict({ description: job.description, structuredFields: job.provenance.structured_fields })) : null;
   // Every unverified kind stops the brief except `none_found`, which the thin-posting stop below already
@@ -123,7 +126,7 @@ export function briefStops(job, quals, nowISO) {
   const lv = job.liveness;
   const ageH = lv?.checked_at ? (Date.parse(nowISO) - Date.parse(lv.checked_at)) / 3.6e6 : Infinity;
   if (lv?.state !== 'live' || !(ageH <= 36)) {
-    out.push(`**Not confirmed open in the last 36 hours** (${lv?.state ?? 'never checked'}${lv?.checked_at ? `, checked ${lv.checked_at}` : ''}${cap && !cap.closed_notice && (cap.status_controls ?? []).some(c => /apply/i.test(c)) ? `; a ${cap.source} of the page at ${cap.captured_at ?? 'an unrecorded time'} showed "${(cap.status_controls ?? []).find(c => /apply/i.test(c))}" and no closed notice, which is evidence, not a verdict` : ''}). Run \`verify-live.yml\` with this pick before the resume reaches the candidate (CLAUDE.md section 3, item 9).`);
+    out.push(`**Not confirmed open in the last 36 hours** (${lv?.state ?? 'never checked'}${lv?.checked_at ? `, checked ${lv.checked_at}` : ''}${cap && !cap.closed_notice && (cap.status_controls ?? []).some(c => /apply/i.test(c)) ? `; a ${cap.source} of the page at ${cap.captured_at ?? 'an unrecorded time'} showed "${(cap.status_controls ?? []).find(c => /apply/i.test(c))}" and no closed notice, which is evidence, not a verdict` : ''}). Run ${route('verify-live.yml', '\`verify-live.yml\` with this pick', `\`${verifyCommand(job.pick_id ?? job.key)}\``)} before the resume reaches the candidate (CLAUDE.md section 3, item 9).`);
   }
   return out;
 }
@@ -148,20 +151,26 @@ export function isGuidanceValue(value) {
 }
 
 /** Resolve an answer-bank path, including the two computed values. */
-function resolveAnswer(bank, path) {
+export function resolveAnswer(bank, path) {
   // A literal answer. ats-fields.json had no way to express one, so the Workday field
   // whose answer is simply "Mobile" was resolved as a bank path, came back undefined, and
   // the kit told her to leave a REQUIRED field blank on the longest form she fills.
   if (typeof path === 'string' && path.startsWith('$literal:')) return path.slice('$literal:'.length);
-  if (path === 'identity.full_name_computed') return `${bank.identity.first_name} ${bank.identity.last_name}`;
+  // A blank bank (a client before intake) answers null, never the words "undefined undefined" in a form field.
+  if (path === 'identity.full_name_computed') return [bank.identity?.first_name, bank.identity?.last_name].filter(Boolean).join(' ') || null;
   if (path === 'logistics.current_company_computed') {
     const latest = bank.work_history?.[0];
+    // Someone still in the job is there now; the "currently searching" wording is for a job that ended.
+    if (latest?.current === true) return latest.company;
     return latest ? `${latest.company} (most recent, currently searching full-time)` : null;
   }
   return get(bank, path);
 }
 
-function renderKit({ job, ats, atsMap, bank, answers }) {
+/** Does the candidate send the resume they already have? True when tailored resumes are off, or the resume source is not ready. */
+const ownResume = intake => !!intake && (LAYOUT.modules.resume === false || !intake.can_tailor);
+
+export function renderKit({ job, ats, atsMap, bank, answers, intake = null }) {
   const f = job.fit;
   const L = [];
   // `level.notes` is an array of {text, adverse} objects, so joining it rendered
@@ -182,12 +191,16 @@ function renderKit({ job, ats, atsMap, bank, answers }) {
   L.push(`|---|---|`);
   L.push(`| Fit score | **${f.score}** / 100 |`);
   L.push(`| Track | ${f.track_label} |`);
-  L.push(`| Resume to use | \`${f.resume_variant}\` |`);
+  L.push(ownResume(intake)
+    ? `| Resume to use | the one the candidate already has (${LAYOUT.modules.resume ? 'the tailored one is not set up yet' : 'tailored resumes are off for this client'}) |`
+    : `| Resume to use | \`${f.resume_variant}\` |`);
   L.push(`| ATS | ${ats ?? 'unknown, read the form and adapt'} |`);
   L.push(`| Realistic time | ~${atsMap?.typical_time_minutes ?? '?'} min with this kit |`);
   if (job.first_seen) L.push(`| First seen | ${job.first_seen.slice(0, 10)} |`);
   if (job.compensation) L.push(`| Posted comp | ${job.compensation} |`);
   L.push('');
+
+  if (intake) for (const l of kitWarnings(intake)) L.push(l);
 
   L.push('## Why this one');
   L.push('');
@@ -215,7 +228,7 @@ function renderKit({ job, ats, atsMap, bank, answers }) {
   L.push('| Field | What to put |');
   L.push('|---|---|');
   for (const a of answers.fields) {
-    const v = a.value == null ? '*(leave blank)*'
+    const v = a.value == null ? (a.needs_you ? '**ask the candidate** (not in the answer bank yet)' : '*(leave blank)*')
       : a.kind === 'file' ? `**${a.value}**`
       : a.kind === 'repeating' ? '*(see the structured block below)*'
       : String(a.value).length > 90 ? String(a.value).slice(0, 90) + '…'
@@ -238,11 +251,11 @@ function renderKit({ job, ats, atsMap, bank, answers }) {
     L.push('');
     L.push('| Company | Title | From | To | Location |');
     L.push('|---|---|---|---|---|');
-    for (const w of bank.work_history) L.push(`| ${w.company} | ${w.title} | ${w.start} | ${w.end} | ${w.location} |`);
+    for (const w of bank.work_history ?? []) L.push(`| ${w.company} | ${w.title} | ${w.start} | ${w.end} | ${w.location} |`);
     L.push('');
     L.push('| School | Credential | From | To |');
     L.push('|---|---|---|---|');
-    for (const e of bank.education) L.push(`| ${e.school} | ${e.degree}, ${e.field} | ${e.start} | ${e.end} |`);
+    for (const e of bank.education ?? []) L.push(`| ${e.school} | ${e.degree}, ${e.field} | ${e.start} | ${e.end} |`);
     L.push('');
   }
 
@@ -280,16 +293,19 @@ function renderKit({ job, ats, atsMap, bank, answers }) {
 
   L.push('## Compensation, if the form forces it');
   L.push('');
-  L.push(`- **Say this:** ${bank.compensation.deflection_text}`);
+  L.push(`- **Say this:** ${bank.compensation?.deflection_text ?? '*(not in the answer bank yet; see the top of this file)*'}`);
   L.push(`- **If a number is hard-required:** use the midpoint for this req's band${compBand ? ` (this posting reads as: ${compBand})` : ''}, never your floor, never a figure you would be unhappy with.`);
   L.push('');
 
   L.push('## Before you hit submit');
   L.push('');
-  L.push('- [ ] The resume attached is the **`' + f.resume_variant + '`** variant, not the other one');
+  L.push(ownResume(intake) ? '- [ ] The resume attached is the candidate\'s current one' : '- [ ] The resume attached is the **`' + f.resume_variant + '`** variant, not the other one');
   for (const l of note('submit_checklist')) L.push(l);
   L.push('- [ ] Every number in the application appears in `evidence_bank`');
-  L.push('- [ ] Nothing was advanced or submitted without a clear go-ahead in chat from you or ' + COACH + ' (this system\'s own tools never click Next or Submit; only Hark may, after that go-ahead)');
+  // The words follow the client's own set-up: a second approver only when the team has a coach, the Hark agent only where it is used.
+  const approver = LAYOUT.people.some(p => p.role === 'coach') ? 'you or ' + COACH : 'you';
+  const hark = existsSync(join(ROOT, HARK_DIR_REL));
+  L.push('- [ ] Nothing was advanced or submitted without a clear go-ahead in chat from ' + approver + ' (this system\'s own tools never click Next or Submit' + (hark ? '; only Hark may, after that go-ahead)' : ')'));
   L.push('');
   L.push(`---`);
   L.push(`*Kit generated ${new Date().toISOString()} · job key \`${job.key}\` · pick \`${job.pick_id}\`*`);
@@ -526,14 +542,17 @@ export async function main(argv = process.argv.slice(2)) {
    *
    * See docs/16 D1 for why these live outside `data/jobs.json` and must stay outside it.
    */
-  const inboxWanted = opt('inbox', '') || (argv.includes('--inbox') ? '*' : '');
+  // `--inbox=<key>`, `--inbox <key>` (a key holds a colon), or a bare `--inbox` with the U codes beside it. Until 2026-12-24 the
+  // spaced form, which is the one every command prints, matched nothing.
+  const spaced = argv[argv.indexOf('--inbox') + 1];
+  const inboxWanted = opt('inbox', '') || (argv.includes('--inbox') ? (/^[^-].*:/.test(spaced ?? '') ? spaced : '*') : '');
   const inboxRecords = inboxWanted ? await loadInbox() : [];
   const inboxJobs = inboxRecords.map(r => ({ ...r.job, provenance: r.provenance }));
 
   const jobs = payload.jobs ?? [];
   if (!jobs.length && !inboxJobs.length) {
     console.error('No jobs in data/jobs.json and nothing in data/inbox/.');
-    console.error('Run the scout workflow (Actions → scout → Run workflow), or feed a link: node engine/ingest.mjs <url>');
+    console.error(`${route('scout.yml', 'Run the scout workflow (Actions → scout → Run workflow)', `Refresh the list with ${pullCommand()}`)}, or feed a link: node engine/ingest.mjs <url>`);
     return 1;
   }
 
@@ -562,7 +581,8 @@ export async function main(argv = process.argv.slice(2)) {
    * The number is unique across the corpus by construction (assignPickIds retires a number
    * for as long as the ledger remembers it), so matching on it cannot be ambiguous.
    */
-  const picks = argv.filter(a => /^[A-Z]?\d+$/i.test(a)).map(s => s.toUpperCase());
+  // "A1, A4" arrives as "A1," and "A4": a comma is a separator, never part of a code.
+  const picks = argv.filter(a => !a.startsWith('-')).flatMap(a => a.split(',')).map(a => a.trim()).filter(a => /^[A-Z]?\d+$/i.test(a)).map(s => s.toUpperCase());
   const isInboxCode = c => /^U\d+$/.test(c);
   const fromInbox = inboxWanted === '*'
     ? inboxJobs.filter(j => picks.some(c => isInboxCode(c) && c === j.pick_id))
@@ -637,6 +657,8 @@ export async function main(argv = process.argv.slice(2)) {
   }
   let live = selected.filter(j => !seenLedger[j.key]?.closed);
 
+  // What the answer bank still lacks (lib/intake-status.mjs), printed at the top of each kit. A blank never stops the build.
+  const intake = readIntake();
   const pipeline = await loadPipeline();
   const nowISO = new Date().toISOString();
   const today = nowISO.slice(0, 10);
@@ -722,7 +744,7 @@ export async function main(argv = process.argv.slice(2)) {
       // shape as a real answer, one copy-paste away from being submitted to an employer
       // as a cover letter. Flag them so /fill and /paste refuse to paste them.
       let placeholder = false;
-      if (fld.answer === '__RESUME_FILE__') { value = `resume-${job.fit.resume_variant}-${slug(job.company)}.pdf`; placeholder = 'upload this file'; }
+      if (fld.answer === '__RESUME_FILE__') { value = ownResume(intake) ? 'the resume the candidate already has' : `resume-${job.fit.resume_variant}-${slug(job.company)}.pdf`; placeholder = 'upload this file'; }
       else if (fld.answer === '__COVER_NOTE__') { value = '(see the screening section of KIT.md)'; placeholder = 'write from the kit, never paste this literally'; }
       else if (fld.answer === '__PASSWORD_MANAGER__') { value = '(generate and store under the company name)'; placeholder = 'generate at the form'; }
       else if (['work_history', 'education', 'languages', 'links'].includes(fld.answer)) value = bank[fld.answer];
@@ -776,7 +798,7 @@ export async function main(argv = process.argv.slice(2)) {
     // kit carried between 4 and 19 em dashes. See lib/house-style.mjs.
     await writeFile(join(dir, 'job.json'), JSON.stringify(stripEmDashesDeep(job), null, 2) + '\n');
     await writeFile(join(dir, 'answers.json'), JSON.stringify(stripEmDashesDeep(answers), null, 2) + '\n');
-    await writeFile(join(dir, 'KIT.md'), stripEmDashes(renderKit({ job, ats, atsMap, bank, answers })));
+    await writeFile(join(dir, 'KIT.md'), stripEmDashes(renderKit({ job, ats, atsMap, bank, answers, intake })));
     await writeFile(join(dir, 'TAILOR.md'), stripEmDashes(renderTailorBrief({ job, bank })));
 
     advance(pipeline, job.key, 'kit_ready', {
@@ -807,7 +829,11 @@ export async function main(argv = process.argv.slice(2)) {
   await savePipeline(pipeline);
   const total = built.reduce((s, b) => s + (b.minutes ?? 10), 0);
   console.log(`\n${built.length} kit${built.length === 1 ? '' : 's'} ready · ~${total} min of form-filling, down from ~${built.length * 40}`);
-  console.log('Next: the application-writer agent fills TAILOR.md, attest.mjs verifies it, then it lands in Drive.');
+  const blanks = kitWarnings(intake).filter(l => l.startsWith('- '));
+  if (blanks.length) console.log(`⚠ ${blanks.length} group(s) of form answers are still blank; each KIT.md lists them at the top (node engine/intake-status.mjs).`);
+  console.log(intake.can_tailor || LAYOUT.modules?.resume === undefined
+    ? 'Next: the application-writer agent fills TAILOR.md, attest.mjs verifies it, then it lands in Drive.'
+    : 'Next: apply with the resume the candidate already has; a tailored one starts when `node engine/intake-status.mjs` says the resume source is ready.');
   return 0;
 }
 
