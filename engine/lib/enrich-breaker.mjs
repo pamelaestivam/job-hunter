@@ -30,10 +30,22 @@ export function throttleStatus(job) {
   return n && THROTTLE_STATUS.has(n) ? n : null;
 }
 
+/**
+ * A 403 from an employer whose detail route already answered in this run (2026-12-24: NVIDIA, PayPal and Qualcomm answered 200 on most
+ * detail requests and 403 on 121, 19 and 66; two refused NVIDIA rows answered 200 when asked once, 9 s apart). It is NOT a throttle: it
+ * never pauses the employer and never enters report() (which decides who the held-body fill skips). The row only gets one retry in the
+ * end-of-stage pass, spaced and bodiless rows first (second review 2026-12-24: pausing on it deferred most of NVIDIA unasked).
+ */
+export function softRefusal(job, { answeredBefore = false } = {}) {
+  if (!job?.enrich_failed || !answeredBefore) return false;
+  return /HTTP 403\b/.test(job.enrich_error ?? '');
+}
+
 export function createEnrichBreaker({ threshold = 3, basePauseMs = 15_000, maxPauseMs = 60_000, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   const state = new Map();   // id -> { consecutive, pausedUntil, pauses, throttled, successes, retried }
   const refused = [];        // jobs refused for a throttle reason, in the order they were refused
-  const get = id => state.get(id) ?? state.set(id, { consecutive: 0, pausedUntil: 0, pauses: 0, throttled: 0, deferred: 0, successes: 0, recovered: 0, gave_up: 0 }).get(id);
+  const soft = [];           // jobs refused with a 403 by a route that answered this run (softRefusal): one retry, no pause
+  const get = id => state.get(id) ?? state.set(id, { consecutive: 0, pausedUntil: 0, pauses: 0, throttled: 0, deferred: 0, successes: 0, recovered: 0, gave_up: 0, soft: 0, fail_streak: 0, soft_recovered: 0, soft_failed: 0 }).get(id);
   return {
     isPaused(id) { return get(id).pausedUntil > now(); },
     defer(id, job) {
@@ -47,7 +59,12 @@ export function createEnrichBreaker({ threshold = 3, basePauseMs = 15_000, maxPa
     record(id, job) {
       const s = get(id);
       const status = throttleStatus(job);
-      if (status == null) { s.consecutive = 0; if (!job?.enrich_failed) s.successes++; return; }
+      if (status == null) {
+        s.consecutive = 0;
+        if (!job?.enrich_failed) s.successes++;
+        else if (softRefusal(job, { answeredBefore: s.successes > 0 })) { soft.push(job); s.soft++; }
+        return;
+      }
       s.throttled++;
       s.consecutive++;
       refused.push(job);
@@ -57,13 +74,24 @@ export function createEnrichBreaker({ threshold = 3, basePauseMs = 15_000, maxPa
         s.consecutive = 0;
       }
     },
-    retryList() { return refused.slice(); },
-    /** Mark a retried row's outcome. A row that is refused again ends the retries for its employer. */
+    retryList() { return [...refused, ...soft]; },
+    /**
+     * Mark a retried row's outcome. Three refused retries in a row end the retries for that employer (second review 2026-12-24: ending
+     * on the first refusal meant one unlucky retry among many good ones stopped them all).
+     */
     settle(id, job, ok) {
       const s = get(id);
-      if (ok) { s.recovered++; } else { s.gave_up++; }
+      const isSoft = soft.includes(job);
+      if (ok) { s.fail_streak = 0; if (isSoft) s.soft_recovered++; else s.recovered++; }
+      else { s.fail_streak++; if (isSoft) s.soft_failed++; else s.gave_up++; }
     },
-    gaveUp(id) { return get(id).gave_up > 0; },
+    gaveUp(id) { return get(id).fail_streak >= 3; },
+    /** The soft refusals (softRefusal) and what their retry did, per employer. Kept out of report() on purpose. */
+    softReport() {
+      const out = {};
+      for (const [id, s] of state) if (s.soft) out[id] = { refused: s.soft, recovered: s.soft_recovered, still_failed: s.soft_failed, not_retried: s.soft - s.soft_recovered - s.soft_failed };
+      return out;
+    },
     report() {
       const out = {};
       for (const [id, s] of state) if (s.throttled || s.pauses) out[id] = { throttled: s.throttled, deferred: s.deferred, pauses: s.pauses, recovered: s.recovered, still_failed: s.gave_up, ok: s.successes };
