@@ -48,7 +48,7 @@ function readOrphanKits(pipeline) {
   const root = join(REPO, APPLICATIONS_DIR_REL);
   let dirs;
   try {
-    dirs = readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name);
+    dirs = readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory() && d.name !== 'base').map(d => d.name);   // applications/base is the base resume, for no job
   } catch { return []; }
   const keyOf = d => {
     try { return JSON.parse(readFileSync(join(root, d, 'job.json'), 'utf8')).key ?? null; } catch { return null; }

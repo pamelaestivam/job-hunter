@@ -63,8 +63,8 @@ def verdict(gap_pt, rgb, max_gap):
     problems = []
     if gap_pt > max_gap:
         problems.append(f"rule is {gap_pt:.1f}pt below the heading (limit {max_gap}pt)")
-    if rgb is None or any(abs(a - b) > 40 for a, b in zip(rgb, NAVY)):
-        problems.append(f"rule colour is {tuple(rgb) if rgb else 'unknown'}, not navy {NAVY}")
+    if rgb is None or any(abs(a - b) > 12 for a, b in zip(rgb, NAVY)):
+        problems.append(f"rule colour is {tuple(rgb) if rgb else 'unknown'}, not {S.ACCENT} {NAVY}")
     return problems
 
 

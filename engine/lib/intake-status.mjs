@@ -6,6 +6,8 @@
  * "undefined undefined" for the candidate's name, and a resume build stopped at the first missing section with no list of the
  * rest (found 2026-12-24, preparing the second client). Pure: the callers read the files.
  */
+import { unconfirmed } from './proposals.mjs';
+
 const blank = v => v == null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
 const at = (o, path) => path.split('.').reduce((x, k) => (x == null ? x : x[k]), o);
 
@@ -59,7 +61,7 @@ export const resumesOf = profile => [...new Set((profile?.tracks ?? []).filter(t
  * Every part of intake: { parts: [{ id, label, missing: [{field, label}], stops }], can_search, can_apply, can_tailor }.
  * `stops` says in plain words what cannot be done while the part is blank.
  */
-export function intakeStatus({ bank = {}, source = null, profile = {}, box = {}, resumeOn = true } = {}) {
+export function intakeStatus({ bank = {}, source = null, profile = {}, box = {}, resumeOn = true, look = null } = {}) {
   const parts = [];
   const add = (id, label, missing, stops) => parts.push({ id, label, missing, stops });
   const realTracks = (profile.tracks ?? []).filter(t => t.id !== 'example-track');
@@ -84,8 +86,13 @@ export function intakeStatus({ bank = {}, source = null, profile = {}, box = {},
     ...(blank(bank.education) ? [{ field: 'education', label: 'their schools and degrees' }] : []),
   ], 'the long forms that ask for every job');
   const facts = evidenceCount(bank);
-  add('evidence', 'Results they can defend', facts ? [] : [{ field: 'evidence_bank', label: 'two or three results from each recent job, with numbers' }], 'answers to custom questions, and a tailored resume');
+  add('evidence', 'Results they can defend', [
+    ...(facts ? [] : [{ field: 'evidence_bank', label: 'two or three results from each recent job, with numbers' }]),
+    ...unconfirmed(bank).map(x => ({ field: `evidence_bank.${x.key}`, label: `the statement "${x.key}" is still a proposal (${x.found}); confirm it or take it out` })),
+  ], 'answers to custom questions, and a tailored resume');
   if (resumeOn) add('resume', 'Resume source', resumeSourceGaps(source, resumesOf(profile)), 'a tailored resume (they can apply with their own meanwhile)');
+  // Not a blank: resumes are drawn in the standard look until one is chosen, so nothing waits for it.
+  if (resumeOn && !look) parts.at(-1).choose = 'the look of the resume: the layout they bring, or one from the template rounds (resumes use the standard look until then)';
   const ok = id => !(parts.find(p => p.id === id)?.missing.length);
   return {
     parts, facts,

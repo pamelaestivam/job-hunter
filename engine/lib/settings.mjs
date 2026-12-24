@@ -14,6 +14,19 @@ import { employerNames, sameEmployer } from './employer-name.mjs';
 /** Fonts whose width the local layout check can reproduce, so a page break seen here is the one the delivered document has. */
 export const RESUME_FONTS = Object.freeze(['Arial', 'Calibri', 'Times New Roman']);
 
+/**
+ * The looks a client chooses between when they bring no layout of their own, and what each starts with. The geometry of each is in
+ * engine/resume-tools/resume_style.py (TEMPLATES, ACCENTS); a test holds the names equal. All are one column of plain text: a second
+ * column, a table, an icon or a photograph is where the systems that read resumes lose words.
+ */
+export const RESUME_TEMPLATES = Object.freeze({
+  classic: { font: 'Arial', accent: 'navy', what: 'name on the left, navy headings; the plain, safe one' },
+  executive: { font: 'Times New Roman', accent: 'black', what: 'centred name, serif, black; formal, for large and traditional employers' },
+  modern: { font: 'Calibri', accent: 'teal', what: 'large name, softer type, stronger lines; for technology and growth companies' },
+  compact: { font: 'Arial', accent: 'slate', what: 'smaller type and tighter spacing; when a long record has to stay within the page limit' },
+});
+export const RESUME_ACCENTS = Object.freeze(['navy', 'black', 'teal', 'burgundy', 'forest', 'slate']);
+
 const words = v => (Array.isArray(v) ? v : String(v ?? '').split(',')).map(x => String(x).trim()).filter(Boolean);
 const lower = v => words(v).map(x => x.toLowerCase());
 const fail = m => { throw new Error(m); };
@@ -31,6 +44,9 @@ export const PREFERENCES = Object.freeze({
   search_remote: { default: false, parse: yesNo },
   resume_pages: { default: 2, parse: v => int(v, 1, 2) },
   resume_font: { default: 'Arial', parse: v => oneOf(v, RESUME_FONTS) },
+  // null: they have not chosen a look yet. Resumes are drawn in `classic` meanwhile, and intake offers the rounds.
+  resume_template: { default: null, parse: v => oneOf(v, Object.keys(RESUME_TEMPLATES)) },
+  resume_accent: { default: 'navy', parse: v => oneOf(v, RESUME_ACCENTS) },
 });
 
 export const preference = (layout, id) => layout?.preferences?.[id] ?? PREFERENCES[id].default;
@@ -76,11 +92,38 @@ export const SETTINGS = Object.freeze({
     search_remote: ['also search fully remote roles, in a table of their own', true],
     resume_pages: ['how long a resume is, in pages (1 or 2)'],
     resume_font: ['the resume font'],
+    resume_template: ['the look of the resume; choosing one also sets the font and colour it starts with'],
+    resume_accent: ['the colour of the resume headings'],
   }).map(([id, [what, refresh]]) => [id, {
-    what, refresh: Boolean(refresh), file: 'layout', choices: id === 'resume_font' ? RESUME_FONTS : null,
-    get: s => preference(s.layout, id),
-    set: (s, v) => ({ ...s, layout: { ...s.layout, preferences: { ...(s.layout.preferences ?? {}), [id]: PREFERENCES[id].parse(v) } } }),
+    what, refresh: Boolean(refresh), file: 'layout', choices: { resume_font: RESUME_FONTS, resume_template: Object.keys(RESUME_TEMPLATES), resume_accent: RESUME_ACCENTS }[id] ?? null,
+    get: s => preference(s.layout, id) ?? 'not chosen yet (classic is used)',
+    set: (s, v) => {
+      const value = PREFERENCES[id].parse(v);
+      const look = id === 'resume_template' && value !== preference(s.layout, id) ? { resume_font: RESUME_TEMPLATES[value].font, resume_accent: RESUME_TEMPLATES[value].accent } : {};
+      return { ...s, layout: { ...s.layout, preferences: { ...(s.layout.preferences ?? {}), [id]: value, ...look } } };
+    },
   }])),
+  coach: {
+    what: 'who helps you and can run a session with the same authority as you (their access to the repository is given by its owner)', file: 'layout',
+    get: s => (s.layout.people ?? []).find(p => p.role === 'coach')?.name ?? 'nobody',
+    set: (s, v) => {
+      const name = String(v).trim().replace(/\s+/g, ' ');
+      const people = s.layout.people ?? [];
+      const others = people.filter(p => p.role !== 'coach');
+      const old = people.find(p => p.role === 'coach');
+      if (/^(?:none|nobody|no one)$/i.test(name)) {
+        if (old && !others.some(p => p.ledger_approver)) fail('nobody would be left to approve a change to the work list');
+        if (old?.default_payer) fail(`${old.name} is the one whose account is used by default; that has to move first`);
+        return { ...s, layout: { ...s.layout, people: others } };
+      }
+      if (!/^\p{L}[\p{L}\p{M} .'\u2019-]{0,60}$/u.test(name) || /^(?:my|our|his|her|their|the)\s/i.test(name)) fail('give the name of one person, as they write it');
+      if (others.some(p => p.name.toLowerCase() === name.toLowerCase())) fail(`${name} is already in this workspace as the ${others.find(p => p.name.toLowerCase() === name.toLowerCase()).role ?? 'owner'}`);
+      const base = name.split(' ')[0].normalize('NFKD').replace(/[^A-Za-z0-9]/g, '').toLowerCase() || 'coach';
+      const taken = new Set([...others.map(p => p.id), 'cto']);
+      const id = taken.has(base) ? 'coach' : base;
+      return { ...s, layout: { ...s.layout, people: [...others, old ? { ...old, id, name } : { id, name, role: 'coach', ledger_approver: true }] } };
+    },
+  },
   credentials: {
     what: 'licences and certificates held; a role that requires one you do not hold is left out',
     file: 'profile', choices: ['none', ...Object.keys(CREDENTIALS)],

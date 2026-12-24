@@ -88,7 +88,7 @@ class ResumeBuilder:
     # ------------------------------------------------------------ primitives
 
     def para(self, space_after=BODY_AFTER, space_before=S.BODY_BEFORE_PT, keep_next=False,
-             justify=False, indent=None):
+             justify=False, indent=None, center=False):
         p = self.doc.add_paragraph()
         pf = p.paragraph_format
         pf.space_after = Pt(space_after)
@@ -98,6 +98,8 @@ class ResumeBuilder:
         pf.keep_with_next = keep_next    # glue it to whatever follows
         if justify:
             p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        if center:
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         if indent is not None:
             pf.left_indent = Inches(indent)
         return p

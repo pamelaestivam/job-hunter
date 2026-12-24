@@ -112,7 +112,7 @@ def _run(text, bold=False, italic=False, size=None, color=None):
 
 def _para(kind, runs, before, after, **extra):
     p = {"kind": kind, "runs": runs, "before": before, "after": after, "keep_next": False,
-         "justify": False, "indent": None}
+         "justify": False, "center": False, "indent": None}
     p.update(extra)
     p["text"] = "".join(r["text"] for r in runs)
     return p
@@ -121,7 +121,7 @@ def _para(kind, runs, before, after, **extra):
 def model(ops):
     """Mirror of render-resume.py's emit(): one entry per paragraph the .docx would hold."""
     paras, prev = [], None
-    for op in ops:
+    for i, op in enumerate(ops):
         kind = op.get("op")
         first_under_heading = prev == "heading"
         prev = kind
@@ -139,12 +139,12 @@ def model(ops):
                                S.BULLET_BEFORE_PT, S.BULLET_AFTER_PT))
         elif kind == "para":
             runs = [_run(r["text"], bold=r.get("bold"), italic=r.get("italic"),
-                         size=r.get("size", S.BODY_PT), color=COLORS.get(r.get("color")))
+                         size=S.header_size(i, r.get("size", S.BODY_PT)), color=COLORS.get(r.get("color")))
                     for r in op["runs"]]
             paras.append(_para("para", runs, op.get("space_before", S.BODY_BEFORE_PT),
                                op.get("space_after", S.BODY_AFTER_PT),
                                keep_next=bool(op.get("keep_next")), justify=bool(op.get("justify")),
-                               indent=op.get("indent")))
+                               center=S.centered(i), indent=op.get("indent")))
         else:
             raise SystemExit(f"ops-to-docs-requests.py does not know the op {kind!r}; "
                              f"teach this file (and render-resume.py, ops-to-html.py) to draw it.")
@@ -235,6 +235,9 @@ def build(paras, layout, tab_id=FIRST_TAB_ID):
         ps, fields = {"spaceAbove": _pt(p["before"]), "spaceBelow": _pt(p["after"])}, ["spaceAbove", "spaceBelow"]
         if p["justify"]:
             ps["alignment"] = "JUSTIFIED"
+            fields.append("alignment")
+        elif p["center"]:
+            ps["alignment"] = "CENTER"
             fields.append("alignment")
         if p["indent"]:
             ps["indentStart"] = _pt(round(p["indent"] * 72, 4))
@@ -371,6 +374,8 @@ def verify_detail(doc, paras, layout):
             bad(f"{label}: line spacing {ps.get('lineSpacing')}, expected {S.LINE_SPACING * 100}", i)
         if mp["justify"] != (ps.get("alignment") == "JUSTIFIED"):
             bad(f"{label}: justification does not match the ops", i)
+        if mp["center"] != (ps.get("alignment") == "CENTER"):
+            bad(f"{label}: {'not centred' if mp['center'] else 'centred'}, which is not the chosen look", i)
         if mp["kind"] == "bullet" and "bullet" not in p:
             bad(f"{label}: bullet missing", i, "bullet-missing")
         elif mp["kind"] != "bullet" and "bullet" in p:
@@ -384,7 +389,7 @@ def verify_detail(doc, paras, layout):
             bb = ps.get("borderBottom") or {}
             if (_hex(bb.get("color")) != S.NAVY.upper() or abs(_mag(bb.get("width")) - S.RULE_PT) > 0.05
                     or abs(_mag(bb.get("padding")) - S.RULE_SPACE_PT) > 0.05):
-                bad(f"{label}: heading rule is {bb or 'missing'}, expected navy {S.RULE_PT}pt padding {S.RULE_SPACE_PT}pt", i)
+                bad(f"{label}: heading rule is {bb or 'missing'}, expected {S.ACCENT} {S.RULE_PT}pt padding {S.RULE_SPACE_PT}pt", i)
             if not ps.get("keepWithNext"):
                 bad(f"{label}: heading does not keep with next", i)
         if mp["kind"] != "heading" and _mag((ps.get("borderBottom") or {}).get("width")) > 0:
