@@ -1190,6 +1190,32 @@ export function reopenedPagesToRead({ seen, readLogUrls = [], companies = [], no
   }
   return out;
 }
+/** The pages a sweep reads whatever the read log or the date window says: reopened closures, and in the shared sweep pages lost from the feed. */
+export function mustReadPages({ reopenPages = new Set(), lostFromFeed = new Set(), emitFeed = false } = {}) {
+  return emitFeed ? new Set([...reopenPages, ...lostFromFeed]) : reopenPages;
+}
+
+/**
+ * Pages lost from the shared feed that are read again ONCE per loss (second review 2026-12-24). A page is chosen only if the read log
+ * holds it (it answered before) and that read is no later than the day the loss was recorded (`filtered_at`, else `last_seen`). A
+ * re-read moves its read-log date past the loss, so a page that is read and again not carried is not read every run for ever; a page
+ * that never answered is not in the read log and is not retried this way.
+ */
+export function lostPagesToReadOnce({ seen, heldKeys, readLogUrls = {}, emitFeed }) {
+  const out = new Set();
+  if (!emitFeed) return out;
+  for (const [k, v] of Object.entries(seen ?? {})) {
+    if (!lostFromFeedKey(k, v, heldKeys, true)) continue;
+    const loss = String(v.filtered_at ?? v.last_seen ?? '').slice(0, 10);
+    if (!loss) continue;
+    for (const u of [v.source_url, v.apply_url]) {
+      const d = u ? readLogUrls[u] : null;
+      if (d && String(d).slice(0, 10) <= loss) out.add(u);
+    }
+  }
+  return out;
+}
+
 export function lostFromFeedUrls({ seen, heldKeys, emitFeed }) {
   return new Set(Object.entries(seen ?? {}).filter(([k, v]) => lostFromFeedKey(k, v, heldKeys, emitFeed)).flatMap(([, v]) => [v.source_url, v.apply_url]).filter(Boolean));
 }
@@ -1952,7 +1978,12 @@ async function main() {
   const noBodyKeys = new Set((previousRun.jobs ?? []).filter(j => j?.key && String(j.description ?? '').length < MIN_BODY).map(j => j.key));
   const fetchOpts = {
     // Pages of reopened second-board closures: read whatever the read log or the date window says (lib/sitemap.mjs mustRead).
-    mustReadUrls: reopenPages,
+    // In the shared sweep, so are pages that were read and never carried into the feed: they were taken out of the known set so they
+    // would be read again, but the date window still skipped them as unchanged, so they never were (measured 2026-12-24 on feed run
+    // 51629748902's state: 1,231 such pages qualify once, careers.cisco.com 176 and careers.hpe.com 106, covering 14 of her 25
+    // missing Cisco and HPE rows). Once per loss: lostPagesToReadOnce.
+    mustReadUrls: mustReadPages({ reopenPages, emitFeed: flag('emit-feed'),
+      lostFromFeed: lostPagesToReadOnce({ seen: seenForFetch, heldKeys: new Set((previousRun.jobs ?? []).map(j => j.key).filter(Boolean)), readLogUrls: readLog.urls ?? {}, emitFeed: flag('emit-feed') }) }),
     // The run's clock, so an adapter that has to compute a date from a relative phrase
     // ("Posted 5 Days Ago") uses the same instant as sighting, scoring, naming and
     // persistence. Every other stage already shares nowISO; the feed adapters did not.
