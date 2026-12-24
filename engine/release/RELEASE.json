@@ -1,5 +1,5 @@
 {
-  "version": "0.4.0",
+  "version": "0.4.1",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -424,7 +424,7 @@
     {
       "path": "engine/lib/politeness.mjs",
       "kind": "file",
-      "sha256": "4855f2a5c6b088d76d9942621dd59bb979cf34e46a31c7c5e826e581886a7563"
+      "sha256": "21d2a5b8c9c24536b91aab95c406d6fcaca2dab48ac0bd616b832891e732a4e3"
     },
     {
       "path": "engine/lib/posted.mjs",
