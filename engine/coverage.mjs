@@ -348,6 +348,22 @@ function md(rows, summary, generatedAt) {
   return out.join('\n') + '\n';
 }
 
+/** What was read and what was not, in words a session can say to the person looking for work. Every employer is in exactly one line. */
+export function plainCoverage(rows, generatedAt = null) {
+  const names = l => l.map(r => r.name ?? r.id).sort((a, b) => a.localeCompare(b)).join(', ');
+  const dark = rows.filter(r => ['dark', 'unreachable'].includes(r.status));
+  const part = rows.filter(r => ['partial', 'detail_blocked'].includes(r.status));
+  // An answer with nothing in it is not a reading: a board that was not asked, or one that says it is healthy and lists no job at all.
+  const empty = rows.filter(r => !dark.includes(r) && !part.includes(r) && (['not-fetched', 'skipped'].includes(r.status) || (r.status === 'silent' && /dark board|\b0 postings\b/.test(r.detail ?? ''))));
+  const whole = rows.length - dark.length - part.length - empty.length;
+  const withRoles = rows.filter(r => r.scored > 0);
+  const L = [`${rows.length} employers in this search${generatedAt ? `, list of ${String(generatedAt).slice(0, 10)}` : ''}: ${whole} read in full, ${part.length} in part, ${dark.length} not readable this time${empty.length ? `, ${empty.length} with no job at all` : ''}. ${withRoles.length} of them have a role in your towns that fits your titles.`];
+  if (dark.length) L.push(`Not readable this time, so a role there would be missing from the list: ${names(dark)}.`);
+  if (empty.length) L.push(`No job came back at all, which can mean none is open or that the page was not really read: ${names(empty)}.`);
+  if (part.length) L.push(`Read only in part, so a role there may be missing: ${names(part)}.`);
+  return L;
+}
+
 async function main() {
   if (flag('layers')) {
     // The completeness dial (docs/36 section 5.5): the six layers, from the last run's health.json.
@@ -391,6 +407,9 @@ async function main() {
     for (const k of orphan) console.log(`  NO CONSUMER NAMED: ${k}   (add it to FIELD_CONSUMERS in engine/lib/employer-state.mjs)`);
     return;
   }
+
+  // A client's session quotes this to the candidate, and the owners' table (tiers, probes, budgets) means nothing there. --table prints it.
+  if (!hasWorkflow('probe.yml') && !flag('table')) { for (const l of plainCoverage(rows, corpus.generated_at ?? health.generated_at)) console.log(l); return; }
 
   for (const [t, b] of Object.entries(summary).sort()) {
     console.log(`tier ${t}: ${b.contributing}/${b.total} contributing, ${b.roles} roles `

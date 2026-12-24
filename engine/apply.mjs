@@ -33,6 +33,15 @@ import { loadPipeline, savePipeline, loadJobs, loadLiveness, advance, noteOnly, 
 import { outcomeReport, stalledKits, orphanKits, MIN_SAMPLE, staleKitsToIgnore } from './lib/outcomes.mjs';
 import { isEntrypoint, runAsCommand, ExitCode, catchExit } from './lib/entrypoint.mjs';
 import { APPLICATIONS_DIR_REL, roleName } from './lib/paths.mjs';
+
+/**
+ * The words people use for a state. The command names one application and one word, so there is no sentence to misread here (the email
+ * reader, lib/email-parse.mjs, has that problem and keeps its own shorter list). Silence is not a word: nothing maps "ghosted".
+ */
+export const STATE_WORDS = Object.freeze({
+  sent: 'applied', submitted: 'applied', replied: 'responded', 'heard back': 'responded', screen: 'interviewing', 'phone screen': 'interviewing', 'recruiter screen': 'interviewing',
+  interview: 'interviewing', rejected: 'closed', rejection: 'closed', declined: 'closed', withdrawn: 'closed', withdrew: 'closed', skip: 'ignored', skipped: 'ignored',
+});
 /** Names come from the team in youwork.json; the code names roles, never people. */
 const CAND = roleName('candidate'), COACH = roleName('coach');
 
@@ -297,14 +306,15 @@ async function run(argv) {
   const now = new Date().toISOString();
 
   if (cmd === 'log') {
-    const [, who, state] = positional;
+    const [, who, said] = positional;
+    const state = STATE_WORDS[String(said ?? '').toLowerCase().trim()] ?? said;
     if (!who || !state) {
       console.error('usage: node engine/apply.mjs log <pick-id|key|company> <state> [--reason "..."] [--stage ...] [--note "..."]');
       console.error(`states: ${PIPELINE_STATES.join(', ')}`);
       return 2;
     }
     if (!PIPELINE_STATES.includes(state)) {
-      console.error(`unknown state "${state}". Expected one of: ${PIPELINE_STATES.join(', ')}`);
+      console.error(`unknown state "${said}". Expected one of: ${PIPELINE_STATES.join(', ')} (or a plain word: ${Object.keys(STATE_WORDS).join(', ')})`);
       return 2;
     }
     const jobs = await loadJobs().catch(() => ({ jobs: [] }));
@@ -315,6 +325,9 @@ async function run(argv) {
     // from the corpus. Without company, title, track and resume_variant, the new row would
     // be invisible to every per-dimension breakdown the feedback loop is built on.
     const meta = fromCorpus ? seedFromJob(fromCorpus) : {};
+    // The word that was said, kept beside the state: "withdrawn" and "rejected" both end an application, and only one is the employer's answer.
+    if (String(said ?? '').toLowerCase().trim() !== state) meta.said = String(said).toLowerCase().trim();
+    else if (pipeline[key]?.said) meta.said = undefined;
     const reason = flag('reason');
     const stage = flag('stage');
     const note = flag('note');
@@ -343,6 +356,8 @@ async function run(argv) {
     // A note on an application already in this state is not a transition: leave its state clock alone.
     const noted = !fromCorpus && noteOnly(pipeline, key, state, meta.debriefs?.[meta.debriefs.length - 1]);
     if (!noted) advance(pipeline, key, state, meta, now);
+    // A correction with a note ("rejected", then "withdrawn, with a note") keeps the state and still changes the word.
+    else if ('said' in meta) pipeline[key].said = meta.said;
     await savePipeline(pipeline);
     const e = pipeline[key];
     console.log(`${e.company ?? key}, ${e.title ?? ''}`.trimEnd());

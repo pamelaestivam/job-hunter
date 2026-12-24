@@ -107,8 +107,15 @@ export function briefStops(job, quals, nowISO) {
     out.push(`**The posting lists Remote alongside an in-box office** ("${locs.slice(0, 100)}"). Read the body and say which this seat is. A remote seat with no in-box office is outside the commute box (CLAUDE.md section 3, gate 1), whatever the location list says.`);
   }
   const len = String(job.description ?? '').length;
-  if (len < 1500 || !quals?.structured) {
+  if (len >= 2500 && !quals?.structured) {
+    // A long posting whose list could not be recognised is not a summary: the bar is in the text, and somebody has to read it.
+    out.push(`**No requirement list was recognised in this posting** (${len} characters, so the text is probably all here). Read \`job.json\` → \`description\` from start to end and write the minimum requirements down yourself before anything else. If it is cut short, get the page again: \`node engine/ingest.mjs <link> --force\`. Never tailor against a bar nobody has read.`);
+  } else if (len < 1500 || !quals?.structured) {
     out.push(`**The description may be only a summary** (${len} characters${quals?.structured ? '' : ', no qualification list parsed'}). Before writing, get the full posting: \`node engine/ingest.mjs <link> --force\` (${route('ingest.yml', 'the runner\'s ingest.yml if blocked here; the trail it prints names the next route', 'add \`--render\` to read it in a browser; the trail it prints names the next route')}). Never tailor against a bar nobody has read.`);
+  }
+  if (quals?.recovered) {
+    // Read out of running text, or from under a loosely worded heading: useful, and not proof that it is whole or that every line is a minimum.
+    out.push('**The requirement list below was pieced together** (the posting writes its bar as running text or under an informal heading). Read `job.json` → `description` once, strike any line that is not a requirement, and add any that is missing, before writing.');
   }
   // THE REQUIREMENT LIST MUST HAVE BEEN SPLIT BY THE PAGE (the coach, 2026-10-24). A list that
   // exists only as one merged block in the employer's structured data is not a bar: one such block held
@@ -251,11 +258,11 @@ export function renderKit({ job, ats, atsMap, bank, answers, intake = null }) {
     L.push('');
     L.push('| Company | Title | From | To | Location |');
     L.push('|---|---|---|---|---|');
-    for (const w of bank.work_history ?? []) L.push(`| ${w.company} | ${w.title} | ${w.start} | ${w.end} | ${w.location} |`);
+    for (const w of bank.work_history ?? []) L.push(`| ${w.company} | ${w.title} | ${w.start ?? ''} | ${w.end ?? (w.current ? 'Present (tick "I currently work here")' : '**ask the candidate**')} | ${w.location ?? ''} |`);
     L.push('');
     L.push('| School | Credential | From | To |');
     L.push('|---|---|---|---|');
-    for (const e of bank.education ?? []) L.push(`| ${e.school} | ${e.degree}, ${e.field} | ${e.start} | ${e.end} |`);
+    for (const e of bank.education ?? []) L.push(`| ${e.school} | ${[e.degree, e.field].filter(Boolean).join(', ')} | ${e.start ?? ''} | ${e.end ?? ''} |`);
     L.push('');
   }
 
@@ -264,8 +271,8 @@ export function renderKit({ job, ats, atsMap, bank, answers, intake = null }) {
   L.push('> **`[agent: application-writer]`** Fill this section against the job description in');
   L.push('> `job.json`. Rules: every claim must trace to `evidence_bank` in the answer bank, in the candidate\'s');
   L.push('> voice, under 120 words per answer, no invented numbers. Anything in `never_claim` is');
-  L.push('> off-limits. If the JD asks something the candidate\'s history genuinely does not cover, say so');
-  L.push('> honestly and pivot to the nearest real evidence, do not manufacture it.');
+  L.push('> off-limits. Where the posting asks for something the candidate\'s history does not cover, answer with the nearest');
+  L.push('> real evidence. Never write what they lack, and never make it up: if nothing true fits, ask the candidate.');
   L.push('');
   L.push('- [ ] **Why this company?**, ');
   L.push('- [ ] **Why this role?**, ');
@@ -456,7 +463,7 @@ export function renderTailorBrief({ job, bank, now = new Date().toISOString() })
       ? `- Wants ${b.level.years_required}–${b.level.years_top} years`
       : `- Wants ${b.level.years_required}+ years`);
   }
-  if (b.edge.hits.length) L.push(`- **Asks for things the candidate rarely gets to use:** ${b.edge.hits.join('; ')}`);
+  if (b.edge.hits.length) L.push(`- **Asks for strengths few applicants bring:** ${b.edge.hits.join('; ')}`);
   if (b.body.hits.length) L.push(`- Rubric keyword hits (a ranking signal, *not* a tailoring checklist): ${b.body.hits.join(', ')}`);
   if (b.delight.hits.length) L.push(`- Perks worth noting in the screen: ${b.delight.hits.join('; ')}`);
   if (f.comp_band) L.push(`- Posted band: $${f.comp_band.min.toLocaleString()}–$${f.comp_band.max.toLocaleString()}`);

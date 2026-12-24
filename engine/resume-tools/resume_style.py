@@ -60,6 +60,7 @@ PDF_FONTS = {
 FONT = _preference("resume_font", "Arial", list(PDF_FONTS))
 # How long a resume is. Two pages unless the client chose one; every check reads this number.
 PAGES = _preference("resume_pages", 2, [1, 2])
+LENGTH_HINT = " (if one page is what they want: node engine/customize.mjs set resume_pages 1)" if PAGES == 2 else " (if two pages are what they want: node engine/customize.mjs set resume_pages 2)"
 
 # THE LOOKS a client chooses between when they bring no layout of their own (engine/resume-tools/resume-templates.py draws the rounds).
 # All are one column of real text with the same sections in the same order, because that is what an applicant system reads without

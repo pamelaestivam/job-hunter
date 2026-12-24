@@ -19,12 +19,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          for wf in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows?per_page=100" --jq '.workflows[] | select(.state != "disabled_manually") | .path | select(startswith(".github/workflows/")) | sub(".*/"; "")'); do
+            gh workflow enable "$wf" || true
+          done
           date -u '+%Y-%m-%dT%H:%M:%SZ' > .heartbeat
           git config user.name "keepalive"
           git config user.email "keepalive@users.noreply.github.com"
           git add .heartbeat
           git commit -m "keepalive"
-          git push
-          for wf in scout.yml pulse.yml verify-live.yml keepalive.yml; do
-            gh workflow enable "$wf" || true
-          done
+          git push || echo "::warning::the heartbeat was not pushed (main takes pull requests only); the schedules were turned back on above"

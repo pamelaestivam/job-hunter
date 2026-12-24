@@ -67,6 +67,7 @@ const COMBINED_DUTIES = /\b(?:job|role|position)\s+description\b/i;
 const PREFERRED = new RegExp([
   '\\bpreferred\\b', '\\bnice[- ]to[- ]haves?\\b', '\\bbonus points\\b', '\\bdesired\\b',
   '\\beven better\\b', '\\ba plus\\b', `\\bideally you\\b`, '\\bwe prefer\\b',
+  '\\bideal candidates? (?:will |would |may )?also\\b',
   '\\bstand out\\b', '\\bgood to have\\b', '\\bwould be great\\b',
   // Every one of these says optional in a word REQUIRED does not know, and each is a real
   // heading in the corpus sitting over a bare `qualifications` / `experience` noun, so
@@ -81,6 +82,7 @@ const PREFERRED = new RegExp([
   // (servicenow "Helpful Experience" and "What Sets Great Candidates Apart", rubrik "It is helpful,
   // but not required to have", and the synthetic "Great to have"). A bare "Bonus" counts only on
   // its own line: "Salary and Bonus" is a compensation heading.
+  '^what we value\\s*:?\\s*$', '\\bwe would like you to (?:have|possess)\\b', '\\bwould be (?:nice|awesome|amazing)\\b',
   '\\bgreat to have\\b', '\\bsets? (?:you|great candidates|candidates) apart\\b', '\\bhelpful\\b',
   '\\bnot required\\b', '\\badvantag(?:e|eous)\\b', '\\bmay also have\\b', '^\\s*bonus\\s*:?\\s*$',
 ].join('|'), 'i');
@@ -100,6 +102,33 @@ const REQUIRED = new RegExp([
   // "Minimum" / "Basic" / "Required" on a line of their own are how a page labels the list.
   '^\\s*(?:minimum|basic|required)(?:\\s+(?:experience|requirements?))?\\s*:?\\s*$',
 ].join('|'), 'i');
+
+/**
+ * Headings counted on 2026-12-24 over 501 finance and 2,736 product and marketing postings: 115 and 663 of them had a stated bar and no
+ * required list, because the page names it in one of these ways instead. They are looser words than the ones above, so a list opened by
+ * one of them is reported as `recovered`: the brief shows it AND says to check it against the posting.
+ */
+const REQUIRED_LOOSE = new RegExp([
+  `\\b(?:what|here${APOS}?s what|skills?) (?:you|we)(?:${APOS}?ll| will)? need\\b(?! to know)`, `^you${APOS}?ll need\\b`, '\\bto be an? .{3,60} you need\\b',
+  '\\bwhat you (?:should|must|will|need to) have\\b', '\\bwe expect you to have\\b', '\\bwhat we (?:look for|require)\\b',
+  '\\b(?:a )?(?:great|good|strong) fit\\b', '\\b(?:might|may|could) be a fit\\b', `\\byou(?: (?:might|may|will|would)|${APOS}(?:ll|d))? thrive\\b`,
+  '\\byou should apply if\\b', '\\bis right for (?:me|you)\\b', '\\bideal candidates?\\b(?!.{0,60}\\b(?:will be|will\\s*:|works?|is an?)\\b)(?!.{0,60}\\bwill\\s*:)', '\\bour ideal\\b', '^ideal background\\b', '\\bright candidate\\b.{0,40}\\b(?:will|has|have|brings)\\b', '\\bcore skill ?sets?\\b',
+  '\\bgreat candidate looks like\\b', '\\b(?:seeking|want) (?:a candidate|someone) who\\b', '\\bessential (?:criteria|skills)\\b', '^your (?:background|toolkit|skills)\\b',
+  `\\bskills you${APOS}?ll\\b`, '\\bexcited about you because\\b', '\\bexperience would help\\b', `\\bwhat you${APOS}?ve done\\b`, '\\bat a minimum\\b',
+  '^you\\s*:?\\s*$', '^you should\\s*:?\\s*$',
+].join('|'), 'i');
+
+/**
+ * Words that head a requirement list on some pages and a sub-part of one on others ("Experience", "Education"). They open the
+ * required list only when no list is open, so an "Experience" line inside a preferred list never moves what follows it.
+ */
+const REQUIRED_IF_CLOSED = /^\s*(?:work )?(?:experience|education|skills|academic credentials|core competencies)(?: ?(?:&|and|\/|,) ?(?:experience|education|certifications?|skills|knowledge))?\s*:?\s*$/i;
+
+/**
+ * "You'll thrive here if", "You might be a great fit if": the whole list on some pages (OpenAI, Druva), a few lines about character
+ * under a real list on others (Airwallex, CoreWeave). It is the stated bar only when the page has not stated one above it.
+ */
+const FIT_HEADING = /\bthrive\b|\b(?:great|good|strong) fit\b|\bbe a fit\b|\bright for (?:me|you)\b|\bexcited about you\b|\bshould apply if\b/i;
 
 const RESPONSIBILITY = new RegExp([
   // `responsibilit` was a prefix stem inside \b…\b and could never match. Inflected now.
@@ -131,7 +160,9 @@ const SECTION_END = new RegExp([
   '\\baccommodations?\\b', '\\bprivacy\\b', '\\bperks\\b',
   // Benefit and logistics sections that followed a list and were filed under it (measured:
   // 53 corpus postings carry "What we offer", 124 benefit bullets landed in required or preferred).
-  '\\bwhat we offer\\b', "\\bwhat(?:'|\u2019)?s in it for you\\b", '^\\s*locations?\\s*:?\\s*$',
+  '\\bwhat success looks like\\b', `\\bhow you${APOS}?ll make an impact\\b`, '\\bwhat makes this (?:opportunity|role|job)\\b', '\\bwho we are\\b', '\\bwhat you(?: will|\u2019ll|\'ll)? (?:have|get|enjoy) at\\b',
+  '\\bcareer opportunity\\b', '^\\s*logistics\\s*:?\\s*$', '\\b(?:core|company) values\\b', '\\bwhat you (?:get|receive)\\b',
+  '\\bwhat we offer\\b', '\\bwhat \\w+ can offer\\b', '\\bpaid time off\\b', "\\bwhat(?:'|\u2019)?s in it for you\\b", '^\\s*locations?\\s*:?\\s*$',
   // The HP / Applied Materials career-level competency ladder. These are graded boilerplate
   // describing the LEVEL, not qualifications this employer is asking a candidate to have,
   // and each appears 14-15 times across the corpus, the same block, verbatim, per req.
@@ -180,7 +211,7 @@ function isTaxonomyItem(s) {
  * posting in the committed corpus loses a genuine line.
  */
 /** A degree ladder or a years-of-experience bar, written as prose rather than a bullet. */
-const DEGREE_OR_YEARS = /\b(?:\d+\s*\+?\s*(?:-|–|to)?\s*\d*\s*years?\b|bachelor|master|doctorate|phd|b\.?s\.?\b|m\.?s\.?\b|mba|degree)\b/i;
+const DEGREE_OR_YEARS = /\b(?:\d{1,3}\s{0,4}\+?\s{0,4}(?:-|–|to)?\s{0,4}\d{0,3}\s{0,4}\+?\s{0,4}years?\b|(?:one|two|three|four|five|six|seven|eight|nine|ten) (?:\(\d+\)\s?\+? ?)?years?\b|bachelor|master(?:(?:'|’)?s\b| degree| of\b)|doctorate|phd|b\.?s\.?\b|m\.?s\.?\b|mba|degree(?! of\b))/i;
 
 const TAXONOMY_RUN = 5;
 function stripTaxonomy(items) {
@@ -208,6 +239,9 @@ function isHeading(line) {
   // which contains "a plus", and turned Apple's requirement "BS degree ...; MBA is considered a plus."
   // into a heading that swallowed the real preferred list (caught by the corpus diff, 2026-10-24).
   if (line.length <= 140 && !BULLET.test(line) && LIST_HEADING_OPENER.test(line)) return true;
+  // "How do I know if the role is right for me?", "To be an analyst here you need...": a question or a trailing-off line is a
+  // heading when its words are one of the known ones.
+  if (line.length <= 110 && !BULLET.test(line) && /(?:\?|\.\.\.|\u2026)\s*$/.test(line) && classify(line)) return true;
   if (line.length > MAX_HEADING) return false;
   return !/[.!?]\s*$/.test(line);
 }
@@ -236,16 +270,94 @@ export function classify(line) {
   if (COMBINED_DUTIES.test(line)) return 'responsibilities';
   if (PREFERRED.test(line)) return 'preferred';
   if (REQUIRED.test(line)) return 'required';
+  if (REQUIRED_LOOSE.test(line) && !SECTION_END.test(line)) return 'required';
   if (RESPONSIBILITY.test(line)) return 'responsibilities';
   if (SECTION_END.test(line)) return 'end';
   return null;
+}
+
+/* ───────────────────────────────────────────── text that arrived without its line breaks */
+
+/** Headings that are safe to recognise in the MIDDLE of a line: a phrase people write only as a heading, in heading capitals. */
+const INLINE_HEADING = new RegExp('(?:^|\\s)((?:' + [
+  '(?:Minimum|Basic|Required|Preferred|Desired|Additional|Key|Job|Position)? ?(?:Qualifications|Requirements)', 'Preferred (?:Attributes|Skills|Experience)', 'Nice[- ]to[- ]Haves?', 'Desired Skills(?: (?:&|and) Experience)?',
+  'The Qualifications We (?:Need|Would Like) You to Possess', `What (?:You|We)(?:${APOS}ll| Will)? (?:Need|Bring|Look For|Require)`, `Here${APOS}s What You Need`, 'Who You Are', 'About You',
+  '(?:Key |Core |Job )?(?:Responsibilities|Duties)', `What You(?:${APOS}ll| Will) Do`, 'The Role', 'Bonus Points', 'Benefits', 'Compensation', 'Equal Opportunity Employer', 'Physical (?:Demands|Requirements)', 'What Success Looks Like', 'How to Apply', 'Our Benefits', 'What We Offer',
+].join('|') + '):?)(?=\\s+["\u201c]?[A-Z0-9\u2022])', 'g');
+/** The same words are ordinary prose when a small word leads into them ("meets the Minimum Requirements"). */
+const LEADS_IN = /(?:\b(?:the|of|for|our|these|those|all|any|and|or|with|to|in|a|an|other|meets?|following|your)|[,(])\s*$/i;
+const LONG_LINE = 900;
+/** A shorter paragraph that holds both lists ("Basic Qualifications: ... Preferred Qualifications: ...") is opened too, or the second list reads as part of the first. */
+const BOTH_LISTS = /(?:Minimum|Basic|Required) (?:Qualifications|Requirements)\b.{10,}\bPreferred (?:Qualifications|Requirements)\b/;
+
+/**
+ * Put the line breaks back around headings in a line too long to be a line. Some boards send a whole posting as one paragraph,
+ * and then no heading can be seen. A line of ordinary length is left alone.
+ */
+function openUp(text) {
+  return text.split('\n').map(line => {
+    // "You: Have 8+ years ..." and "Qualifications: 5 years ...": the heading and its paragraph on one line.
+    const m = line.match(/^\s*([A-Z][A-Za-z'\u2019 ]{2,40}):\s+(\S.{120,})$/);
+    if (m && !BULLET.test(line) && ['required', 'preferred'].includes(classify(m[1]))) return `${m[1]}:\n${m[2]}`;
+    if (line.length < LONG_LINE && !BOTH_LISTS.test(line)) return line;
+    return line.replace(INLINE_HEADING, (whole, h, at) => (LEADS_IN.test(line.slice(Math.max(0, at - 14), at + 1)) ? whole : `\n${h.replace(/:$/, '')}:\n`));
+  }).join('\n');
+}
+
+/** How a requirement begins. A new one starts at one of these when it follows a lower-case word, a closing bracket or a full stop. */
+const OPENS_ITEM = '(?:\\d+\\s*\\+?\\s*(?:(?:-|\u2013|to)\\s*\\d+\\s*\\+?\\s*)?years?\\b|(?:Bachelor|Master|Doctorate|MBA\\b|CPA\\b|CMA\\b|CFA\\b|B\\.?A\\.?\\b|B\\.?S\\.?\\b|Degree|Certif|Licens)|'
+  + '(?:Experience|Experienced|Demonstrated|Proven|Strong|Excellent|Exceptional|Outstanding|Ability|Able|Knowledge|Proficien\\w*|Familiarity|Understanding|Minimum|Advanced|Hands-on|Track record|Working knowledge|'
+  + 'Comfort\\w*|Fluen\\w*|Background|Detail|Highly|Willing\\w*|Prior|Previous|Solid|Deep|Effective|High|Must|Openness|Collaborative|Leadership|Analytical|Expertise|Extensive|Self-|Skilled|Superior|Established|Record|Results|Capacity|Aptitude|'
+  + 'Intermediate|Expert|You)\\b)';
+const JOINS_ON = '(?<!\\b(?:or|and|with|least|of|a|an|the|in|for|to|as|by|plus|over|than|minimum|both|is|are|have|has|your|our|their|strong|related|equivalent|relevant|professional|additional|other|from|such|requires?|Requires|requiring|possess(?:es)?|e\\.g\\.,?))';
+const ITEM_BREAK = new RegExp(`(?<=[a-z0-9%)\\]])${JOINS_ON} (?=${OPENS_ITEM})|(?<=[.;!?][)"\u201d]?) (?=["\u201c]?[A-Z0-9])`, 'g');
+/** Where a run-on list stops being about the candidate: pay, benefits, the company, the law. Only words that are about the employer:
+ *  "privacy", "benefits" and "compensation" are also what a compliance lead or a finance manager is asked to know. */
+const RUN_ON_ENDS = /\bequal (?:opportunity|employment)\b|\bbenefits? (?:package|include|program|may|are)\b|\bcomprehensive benefits\b|^(?:benefits|compensation|salary)\b|\b(?:compensation|salary|pay) (?:range|for this|package)\b|\bbase (?:pay|salary)\b|\bannual salary\b|\$\s?\d{2,3}(?:,\d{3}|\.\d\d\b|k\b)|\bwe offer\b|^about\b|\bprivacy (?:policy|notice|statement)\b|\baccommodation|\ball qualified applicants\b|\bfounded in\b|\bour (?:mission|culture|values) \b|\bjoin us\b|\bvisa sponsorship\b|\bfrom time to time\b|\bphysical demands\b/i;
+/** Site furniture that is never something they ask for: a link, an unread entity, posting metadata. */
+const FURNITURE = /^https?:\/\/\S+$|^&#?\w+;|^(?:employer|type|location|schedule|hours|job id|req(?:uisition)? id|department)\s*:/i;
+/** A whole sentence that invites people to apply. The words at the end of a real requirement ("5+ years ...; career changers are encouraged to apply") are not one. */
+const INVITATION = /^(?:if|we|even|don(?:'|\u2019)t|you|please|all|candidates|applicants|the preferred|studies|research)\b.*\bencouraged? (?:you |everyone |candidates |anyone )?to (?:still )?apply\b/i;
+const furniture = l => (FURNITURE.test(l) || INVITATION.test(l)) && !DEGREE_OR_YEARS.test(l.slice(0, 400));
+const STARTS_ITEM = new RegExp(`^["\u201c]?${OPENS_ITEM}`);
+/** A bullet or a part that is only the name of an optional list ("Nice to Have", "Bonus Points"): it switches the list. */
+const PREFERRED_LABEL = /^(?:nice[- ]to[- ]haves?|bonus(?: points| skills| qualifications)?|preferred(?: qualifications?| skills| experience)?(?: ?\/ ?\w+)?|desired(?: skills| qualifications?)?|even better)\s*[:.!]?$/i;
+const ABBREVIATION = /(?:\b(?:e\.g|i\.e|etc|vs|inc|sr|jr|u\.s|b\.a|b\.s|m\.s|m\.a|b|m|ph\.d)\.)$/i;
+
+/**
+ * The statements of a paragraph that is really a list, as { items, optional, lost, ended }. `ended`: it ran into pay, benefits or the
+ * company. `optional`: what followed a preferred label inside the paragraph. `lost`: what looked like a requirement and was not kept, so
+ * the brief can say the list is short. A paragraph most of whose statements do not read like requirements is prose, and gives nothing.
+ */
+function splitRunOn(paragraph) {
+  const parts = [];
+  for (const p of paragraph.split(ITEM_BREAK).map(x => x.trim()).filter(Boolean)) {
+    if (parts.length && ABBREVIATION.test(parts.at(-1))) parts[parts.length - 1] += ` ${p}`; else parts.push(p);
+  }
+  const out = { items: [], optional: [], lost: [], ended: false };
+  const asks = p => STARTS_ITEM.test(p) || DEGREE_OR_YEARS.test(p.slice(0, 400));
+  let into = out.items;
+  for (const [i, part] of parts.entries()) {
+    const p = part.replace(/[;,]$/, '');
+    if (PREFERRED_LABEL.test(p)) { into = out.optional; continue; }
+    // A sentence about the role or the company, in the middle of what they ask for, is not something they ask for.
+    if (/^(?:The|In this|As an?|You(?:'ll|\u2019ll| will)|We(?:'re|\u2019re)?|Our|This|If|To|Don(?:'|\u2019)t|At [A-Z]\w+,)\s/.test(p) || furniture(p)) { if (DEGREE_OR_YEARS.test(p.slice(0, 400)) && !RUN_ON_ENDS.test(p)) out.lost.push(p); continue; }
+    if (RUN_ON_ENDS.test(p) && !STARTS_ITEM.test(p)) { out.ended = true; out.lost.push(...parts.slice(i).filter(x => (STARTS_ITEM.test(x) || DEGREE_OR_YEARS.test(x.slice(0, 400))) && !RUN_ON_ENDS.test(x))); break; }
+    if (p.length < 8 || /^requires?$/i.test(p)) continue;
+    if (p.length > 1500) out.lost.push(p); else into.push(p);
+  }
+  const all = [...out.items, ...out.optional];
+  if (!all.length || all.filter(asks).length * 2 < all.length) return { items: [], optional: [], lost: all.filter(asks), ended: out.ended };
+  return out;
 }
 
 /**
  * Split a description into the employer's own stated requirements.
  *
  * @returns {{required: string[], preferred: string[], responsibilities: string[],
- *            structured: boolean, required_missing: boolean}}
+ *            structured: boolean, required_missing: boolean, recovered: boolean}}
+ *   `recovered: true` means the required list was read out of running text or from under a loosely worded heading. It is worth
+ *   showing and it is not proof: the caller must say to check it against the posting.
  *   `structured: false` means no qualification headings were found and the caller must say
  *   so rather than present an empty list as "this job asks for nothing".
  *   `required_missing: true` means a preferred list was found and a required one was not, 
@@ -328,11 +440,14 @@ export function parseRecall(jobs) {
 export function qualifications(text) {
   const out = {
     required: [], preferred: [], responsibilities: [], unsplit: [],
-    structured: false, required_missing: false, dropped_prose: [],
+    structured: false, required_missing: false, recovered: false, dropped_prose: [],
   };
   if (!text) return out;
 
-  const lines = String(text).split('\n').map(l => l.trim());
+  const opened = openUp(String(text));
+  // Asterisks around a heading are markup ("*Required:").
+  const lines = opened.split('\n').map(l => l.trim().replace(/^\*+(?=[A-Z][^*]{2,60}:\s*\**$)/, '').replace(/:\s*\*+$/, ':'));
+  if (opened !== String(text)) out.recovered = true;
   let bucket = null;
   // Per open section: how many bulleted items it produced, and its unbulleted lines. A section
   // with NO bullets at all is a plain-line list, not lead-in prose. Measured 2026-10-07: Apple
@@ -342,6 +457,8 @@ export function qualifications(text) {
   // unbulleted lines stay what they were (lead-ins, with degree/years lines counted as dropped).
   let sectionBullets = 0;
   let sectionPlain = [];
+  let sectionStart = 0;
+  let sectionCut = [];
   const flush = () => {
     if (bucket && sectionBullets === 0 && sectionPlain.length >= 2) {
       for (const l of sectionPlain) {
@@ -352,6 +469,7 @@ export function qualifications(text) {
         // Pay-transparency boilerplate follows the last list on many postings with no heading
         // between them, so it would otherwise land on her checklist as a requirement.
         if (/\$\s?\d|\bsalary\b|\bbase pay\b|compensation (?:range|for this)|pay range/i.test(l)) continue;
+        if ((RUN_ON_ENDS.test(l) && !STARTS_ITEM.test(l)) || furniture(l)) continue;
         // Recruiting-system tags and application-window notices are not requirements either.
         if (/^#\w|application deadline|accept applications/i.test(l) || /\?$/.test(l)) continue;
         // Posting metadata written as "Key: value" (TikTok: "Employer: TT Commerce ...").
@@ -361,24 +479,78 @@ export function qualifications(text) {
         if (k >= 0) out.dropped_prose.splice(k, 1);
       }
     }
+    if (bucket) for (const l of sectionCut) if (l.length >= 8 && l.length <= 400 && !out[bucket].includes(l) && !furniture(l) && !RUN_ON_ENDS.test(l) && !/\bbonus, equity\b/i.test(l)) out[bucket].push(l);
+    sectionCut = [];
+    // A section that is one run-on paragraph (Meta, and every page whose list was flattened on the way here) is split into the
+    // statements it holds. Only when nothing else came out of it, so a page that already reads is read exactly as before.
+    if ((bucket === 'required' || bucket === 'preferred') && sectionBullets === 0 && out[bucket].length === sectionStart) {
+      for (const l of sectionPlain) {
+        const run = splitRunOn(l);
+        out[bucket].push(...run.items);
+        out.preferred.push(...run.optional);
+        if (run.items.length && bucket === 'required') out.recovered = true;
+        const k = out.dropped_prose.indexOf(l);
+        if (run.items.length && k >= 0) out.dropped_prose.splice(k, 1);
+        out.dropped_prose.push(...run.lost);
+        if (run.ended) break;
+      }
+    }
+    sectionStart = 0;
     sectionBullets = 0;
     sectionPlain = [];
   };
 
-  for (const line of lines) {
+  // Numbered labels: a numbered line whose next line is a bullet of another kind.
+  const full = lines.filter(Boolean);
+  const labels = new Set(full.filter((l, i) => /^\d{1,2}[.)]\s/.test(l) && /^[\u2022\u00b7\u25aa\u25cf*-]/.test(full[i + 1] ?? '')));
+  let glyph = false;
+  // A "You should apply if" list ABOVE the page's real "Minimum requirements": character, not the bar, once the real one is read.
+  let fit = null, strongAfterFit = false, sectionStrong = false;
+  const closeSection = () => {
+    const from = sectionStart, was = bucket;
+    flush();
+    if (was !== 'required') return;
+    if (fit && fit.end === null) fit.end = out.required.length;
+    else if (fit && sectionStrong && out.required.length > from) strongAfterFit = true;
+  };
+  // Does the list under the heading at `at` state years or a degree? Then it is a bar, however friendly its heading.
+  const statesABar = at => {
+    for (let k = at + 1; k < lines.length; k++) {
+      if (lines[k] && !BULLET.test(lines[k]) && isHeading(lines[k])) return false;
+      if (DEGREE_OR_YEARS.test(lines[k].slice(0, 400))) return true;
+    }
+    return false;
+  };
+  for (const [i, line] of lines.entries()) {
     if (!line) continue;
     // An empty list item is not a section break. Two of these sit inside a KLA
     // qualification list and were closing it, dropping every bullet that followed.
-    if (EMPTY_BULLET.test(line)) continue;
+    // A glyph alone on its line whose text is on the NEXT line is a bullet that was cut in two (OKX): the text is its item.
+    if (EMPTY_BULLET.test(line)) { glyph = true; continue; }
 
+    const cut = bucket && glyph && !BULLET.test(line) && !/:\s*$/.test(line) && !classify(line);
+    glyph = false;
+    // "1. Financial Planning & Forecasting" over its own bullets is a label for them, not a requirement.
+    if (/^\d{1,2}[.)]\s/.test(line) && bucket !== 'responsibilities' && labels.has(line) && !DEGREE_OR_YEARS.test(line) && line.length <= 70) continue;
     const bulleted = BULLET.test(line);
+    if (cut) { sectionCut.push(line); sectionPlain.push(line); continue; }
     if (!bulleted && isHeading(line)) {
-      const kind = classify(line);
-      if (kind === 'end') { flush(); bucket = null; continue; }
-      if (kind) { flush(); bucket = kind; continue; }
+      // "Work Experience:" inside an open list is a part of that list.
+      if (bucket && bucket !== 'responsibilities' && !classify(line) && REQUIRED_IF_CLOSED.test(line)) continue;
+      const kind = classify(line) ?? (!bucket || bucket === 'responsibilities' ? (REQUIRED_IF_CLOSED.test(line) ? 'required' : null) : null);
+      if (kind === 'end') { closeSection(); bucket = null; continue; }
+      if (kind) {
+        closeSection();
+        bucket = kind === 'required' && FIT_HEADING.test(line) && !/\b(?:need|if you have|must)\b/i.test(line) && out.required.length && !statesABar(i) ? 'preferred' : kind;
+        sectionStrong = bucket === 'required' && REQUIRED.test(line);
+        if (bucket === 'required' && !sectionStrong) out.recovered = true;
+        if (bucket === 'required' && !fit && FIT_HEADING.test(line) && !statesABar(i)) fit = { start: out.required.length, end: null };
+        sectionStart = out[bucket]?.length ?? 0;
+        continue;
+      }
       // Unknown heading: close only if it announces itself as one. A bare short line in
       // the middle of a bullet run is a stray, not a new section.
-      if (/:\s*$/.test(line)) { flush(); bucket = null; continue; }
+      if (/:\s*$/.test(line)) { closeSection(); bucket = null; continue; }
       // A short, period-less line inside a section that has no bullets is a list item that
       // merely LOOKS like a heading ("Experience managing external vendor or workforce
       // partners at scale"), so it joins the plain lines rather than vanishing.
@@ -410,12 +582,16 @@ export function qualifications(text) {
       continue;
     }
 
-    const item = line.replace(BULLET, '').trim();
+    const item = line.replace(BULLET, '').replace(BULLET, '').trim();
+    if (bucket === 'required' && PREFERRED_LABEL.test(item)) { closeSection(); bucket = 'preferred'; sectionStart = out.preferred.length; continue; }
+    // Bulleted text is somebody's list: only a bare link, an unread entity or an invitation to apply is dropped ("Location: 3 days in the office" is a condition).
+    if (/^https?:\/\/\S+$|^&#?\w+;/.test(item) || (INVITATION.test(item) && furniture(item))) continue;
     sectionBullets++;
     if (item.length < 8 || item.length > 400) continue;
     out[bucket].push(item);
   }
-  flush();
+  closeSection();
+  if (fit && strongAfterFit) out.preferred.push(...out.required.splice(fit.start, fit.end - fit.start));
 
   out.required = stripTaxonomy(out.required);
   out.preferred = stripTaxonomy(out.preferred);
@@ -426,13 +602,18 @@ export function qualifications(text) {
   // degree ("... is a plus", "... but not required"). A mixed item such as "Bachelor's degree
   // required. A CS major is a plus" stays required: dropping a real requirement is the worse error.
   // Measured on the committed corpus 2026-10-24: 103 postings carried such lines in `required`.
-  const PREF_PREFIX = /^\(?\s*(?:nice[- ]to[- ]have|preferred(?:,? but not required)?|bonus|optional)\s*\)?\s*[:\-\u2013)]/i;
+  const PREF_PREFIX = /^\(?\s*(?:nice[- ]to[- ]have|preferred(?:,? but not required| qualifications?| experience| skills)?|bonus(?: points)?|optional)\s*\)?\s*[:\-\u2013)]/i;
   const PREF_SUFFIX = /\b(?:is|are|would be)\s+(?:also\s+)?(?:a\s+)?(?:plus|bonus|nice[- ]to[- ]have|advantage)\b\.?$|\bbut\s+not\s+(?:required|necessary)\b\.?$|\b(?:strongly\s+)?preferred\.?$/i;
   const isPrefItem = i => PREF_PREFIX.test(i) || (PREF_SUFFIX.test(i) && !DEGREE_OR_YEARS.test(i) && !/[.;]\s+\S/.test(i));
-  out.preferred.push(...out.required.filter(isPrefItem));
-  out.required = out.required.filter(i => !isPrefItem(i));
+  const LONE_CREDENTIAL = /^(?:an? )?(?:MBA|CPA|CMA|CFA|advanced degree|master's(?: degree)?)\b[^.;]{0,70}\b(?:preferred|a plus)\.?$/i;
+  const asked = out.preferred.filter(i => /\brequired\.?$/i.test(i) && !/\b(?:not|no|none|as|if|when|where)\b[^.;]*\brequired\.?$|\bpreferred\b/i.test(i));
+  const optional = i => isPrefItem(i) || LONE_CREDENTIAL.test(i);
+  out.preferred = out.preferred.filter(i => !asked.includes(i)).concat(out.required.filter(optional));
+  // And the mirror of it: a line that says it is required, in a list headed "Desired Skills & Experience", is required.
+  out.required = out.required.filter(i => !optional(i)).concat(asked);
 
   out.structured = out.required.length > 0 || out.preferred.length > 0;
+  out.recovered = out.recovered && out.required.length > 0;
   out.required_missing = out.preferred.length > 0 && out.required.length === 0;
   return out;
 }
