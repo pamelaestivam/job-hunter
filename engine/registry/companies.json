@@ -396,6 +396,20 @@
           "e62cc4173be310016a9c44e3270b0000"
         ],
         "granularity": "city"
+      },
+      "second_board": {
+        "kind": "jsonld",
+        "descriptor": {
+          "origin": "https://jobs.paloaltonetworks.com",
+          "sitemaps": [
+            "https://jobs.paloaltonetworks.com/en/sitemap.xml"
+          ],
+          "url_pattern": "/en/job/",
+          "slug_prefilter": true,
+          "max_pages_per_run": 600,
+          "max_sitemaps": 12,
+          "location_filter": "client_side"
+        }
       }
     },
     {
@@ -1981,6 +1995,21 @@
           "ec3d210e4240442e99a28fa70419aec5"
         ],
         "granularity": "region"
+      },
+      "second_board": {
+        "kind": "jsonld",
+        "descriptor": {
+          "origin": "https://careers.equinix.com",
+          "sitemaps": [
+            "https://careers.equinix.com/sitemap-cdf8df9e-en.xml",
+            "https://careers.equinix.com/sitemap-cdf8df9e-de.xml"
+          ],
+          "url_pattern": "/job/JR-\\d+",
+          "slug_prefilter": true,
+          "max_pages_per_run": 400,
+          "max_sitemaps": 2,
+          "location_filter": "client_side"
+        }
       }
     },
     {
@@ -4423,6 +4452,20 @@
           "3c054de002a210019762c882e30b0000"
         ],
         "granularity": "city"
+      },
+      "second_board": {
+        "kind": "jsonld",
+        "descriptor": {
+          "origin": "https://jobs.greystar.com",
+          "sitemaps": [
+            "https://jobs.greystar.com/sitemap.xml"
+          ],
+          "url_pattern": "/job/[^/]+/[^/]+/35302/\\d+",
+          "slug_prefilter": true,
+          "max_pages_per_run": 600,
+          "max_sitemaps": 1,
+          "location_filter": "client_side"
+        }
       }
     },
     {
@@ -4448,6 +4491,20 @@
           "cf8242a538bd1001c2e1315225fe0000"
         ],
         "granularity": "city"
+      },
+      "second_board": {
+        "kind": "jsonld",
+        "descriptor": {
+          "origin": "https://jobs.bd.com",
+          "sitemaps": [
+            "https://jobs.bd.com/en/sitemap.xml"
+          ],
+          "url_pattern": "/en/job/",
+          "slug_prefilter": true,
+          "max_pages_per_run": 600,
+          "max_sitemaps": 12,
+          "location_filter": "client_side"
+        }
       }
     },
     {
@@ -4783,6 +4840,20 @@
           "2acf2f683f7d01e135d6b06b385487ec"
         ],
         "granularity": "city"
+      },
+      "second_board": {
+        "kind": "jsonld",
+        "descriptor": {
+          "origin": "https://careers.fiserv.com",
+          "sitemaps": [
+            "https://careers.fiserv.com/us/en/sitemap.xml"
+          ],
+          "url_pattern": "/us/en/job/",
+          "slug_prefilter": true,
+          "max_pages_per_run": 600,
+          "max_sitemaps": 1,
+          "location_filter": "client_side"
+        }
       }
     },
     {

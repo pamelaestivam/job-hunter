@@ -579,7 +579,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "ed51a78fa9f239a786ace1995b0cf2587b4e22626fd74e47e54a91745730272d"
+      "sha256": "ac8153eefc3fc9c45dfb0b32708d8a6ceec47bcbd28bb1250d5618ec49fa8c32"
     },
     {
       "path": "engine/shortlist.mjs",
@@ -724,7 +724,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "6c0e6bf92480fe2cdf02841a8dd30d914f0fb13f12e6c7810916a6cf84c1c67a"
+      "sha256": "23c774e792f08e7f81f005d20f69b08337d3cdd461def0fb3749e00c2942e450"
     },
     {
       "path": "engine/registry/extended-companies.json",
