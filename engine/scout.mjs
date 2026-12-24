@@ -1853,7 +1853,7 @@ async function main() {
   if (swept.length) console.error(`▸ swept ${swept.length} temp file(s) left by a previous run: ${swept.join(', ')}`);
 
   const seenForFetch = await loadSeen();
-  const secondBoardRepair = reopenSecondBoardClosures(seenForFetch, { nowISO: new Date().toISOString() });
+  const secondBoardRepair = reopenSecondBoardClosures(seenForFetch, { nowISO });   // the run's clock, so a page confirmed this run is not pending
   if (secondBoardRepair.reopened) console.error(`▸ reopened ${secondBoardRepair.reopened} ledger entr(ies) a second-board read had closed (${Object.entries(secondBoardRepair.by_company).map(([k, n]) => `${k} ${n}`).join(', ')}); their pages are read again`);
   let previousRun = await loadJobs();
   // The shared sweep (--emit-feed) holds its own previous FEED forward, not a scored corpus (it has none): see feedRowsAsJobs.
@@ -1944,6 +1944,8 @@ async function main() {
   const universeSweep = (await readJsonFile(join(DATA_DIR, 'universe', 'board-sweep.json'), null))?.results ?? {};
   const noBodyKeys = new Set((previousRun.jobs ?? []).filter(j => j?.key && String(j.description ?? '').length < MIN_BODY).map(j => j.key));
   const fetchOpts = {
+    // Pages of reopened second-board closures: read whatever the read log or the date window says (lib/sitemap.mjs mustRead).
+    mustReadUrls: reopenPages,
     // The run's clock, so an adapter that has to compute a date from a relative phrase
     // ("Posted 5 Days Ago") uses the same instant as sighting, scoring, naming and
     // persistence. Every other stage already shares nowISO; the feed adapters did not.

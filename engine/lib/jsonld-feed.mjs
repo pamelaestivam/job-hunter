@@ -495,6 +495,8 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
     // The URLs the cumulative census already confirms are inside her commute box. They are read
     // before anything else, because on a recovery run they are the whole point. See sitemap.mjs.
     priority: opts.priorityUrls ?? new Set(),
+    // Pages that must be read again whatever the window says (scout.mjs reopenedPagesToRead).
+    mustRead: opts.mustReadUrls ?? new Set(),
   });
 
   // The url_pattern matched NOTHING, while the sitemap plainly had entries. That is a wrong
@@ -550,6 +552,7 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
         place_dropped: sel.place_dropped ?? 0,
         skipped_known: sel.skipped_known ?? 0,
         skipped_unchanged: sel.skipped_unchanged ?? 0,
+        must_read: sel.must_read ?? 0,
       },
       slug_dropped_lane: sel.slug_dropped_lane ?? 0,
       slug_dropped_lane_sample: sel.slug_dropped_lane_sample ?? [],
@@ -827,6 +830,7 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
     urls_known: sel.shaped,
     urls_fetched: sel.selected.length,
     urls_prioritised: sel.prioritised ?? 0,
+    urls_must_read: sel.must_read_selected ?? 0,
     read_urls: readUrls,
     slug_dropped: sel.slug_dropped ?? 0,
     slug_dropped_lane: sel.slug_dropped_lane ?? 0,
