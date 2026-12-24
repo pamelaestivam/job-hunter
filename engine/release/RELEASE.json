@@ -1,5 +1,5 @@
 {
-  "version": "0.6.0",
+  "version": "0.6.1",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -284,7 +284,7 @@
     {
       "path": "engine/lib/geo.mjs",
       "kind": "file",
-      "sha256": "63606b751ca57b3853739d5ed34fde36906269ad62f37952d9fe03723c21604b"
+      "sha256": "b9aaf48b25fd609ba397a1d3ab1bf760728d0d926ad78f3edff328d312068728"
     },
     {
       "path": "engine/lib/employer-name.mjs",
@@ -389,12 +389,12 @@
     {
       "path": "engine/lib/liveness-store.mjs",
       "kind": "file",
-      "sha256": "2643b840a97d2e5bd9a1af0d3f90074b67fc043353a04f11007d5d0e33c8fe55"
+      "sha256": "40a018f03cca885941b7a506d03ae73fdafc201f8da344938caa7838bfb86f62"
     },
     {
       "path": "engine/lib/liveness.mjs",
       "kind": "file",
-      "sha256": "4d60ab1d07be16f619392b8915595d6b1e3b434b5f73b68894a82aca18551896"
+      "sha256": "e5ef9f2dcdb814575f569508e86c4a9521df6038890c08bcb1c602ca437741fe"
     },
     {
       "path": "engine/lib/loaders.mjs",
@@ -847,6 +847,11 @@
       "sha256": "30b176f1148c3bab6b93afe12698b5a8785ab30d298cc60636459b0622f2b47e"
     },
     {
+      "path": "engine/liveness-rebase.mjs",
+      "kind": "file",
+      "sha256": "e814e7eafb18975866a284ab90c3f5c760c0b088dd521a510090be2398de9a4e"
+    },
+    {
       "path": "engine/verify-live.mjs",
       "kind": "file",
       "sha256": "8f77c7a07061cb8b821964828e519c1c9be943c814a9901c5bdcb7050cf464bc"
@@ -984,7 +989,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "070575d2090d99cb6f5144b2245648f65cba0e6eaf647c58de7915c01c39d627"
+      "sha256": "7bff3a92ef01cf3b6789d20beb1f3698358a98e40513d079f9ac3312545bff3f"
     },
     {
       "path": "engine/registry/extended-companies.json",

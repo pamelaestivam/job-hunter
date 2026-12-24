@@ -84,7 +84,14 @@
         "param": "locations",
         "values": [
           "711bab74a75d1001f4f82908e21a0000",
-          "1cf8ea09530d1001f4c77fd260d60000"
+          "1cf8ea09530d1001f4c77fd260d60000",
+          "0696c83bbe641001f4f970eee8a00000",
+          "2ad3a2cf32881001f4dfb0eeed360000",
+          "662e524adea41001f4dcfea85ecf0000",
+          "026fa05becb01001f50ec27154020000",
+          "711bab74a75d1001f4ff16b70ac00000",
+          "202bf7dfec311001f4d7f15088fe0000",
+          "4f0d32a779431001f4f7d1448cb50000"
         ],
         "granularity": "city"
       },
@@ -284,7 +291,13 @@
           "829c22c14cac100131fbab6c8b8a0000",
           "ce6e66f7beb51000e15f8d456cec0000",
           "91cdeab459e11001cec7f6357c830000",
-          "47385449f64a017d4c903202dc2b5657"
+          "47385449f64a017d4c903202dc2b5657",
+          "e69f9781661b102191a25176a41bb80f",
+          "5f462dd30fd30160840ae1116e363efd",
+          "acac3e510b1701d7c561eed8dd2b9b61",
+          "bb84e32ded880145afe5d2d0dd2b5c62",
+          "98cbd30d374e10330b0e8a3409dc6d8c",
+          "ce6e66f7beb51000e15fb6b3feee0000"
         ],
         "granularity": "city+enclosing-state"
       },
@@ -322,7 +335,8 @@
         "values": [
           "092b5fae35ea103937177f80adeb7f1f",
           "b8b934041f1710a36c7d5f74cb2b8324",
-          "2a204116f85f0193baeeb7e2796b85c8"
+          "2a204116f85f0193baeeb7e2796b85c8",
+          "ac281c4e5ca401ac22de4737f50155b5"
         ],
         "granularity": "site"
       },
@@ -393,7 +407,8 @@
         "param": "locations",
         "values": [
           "e62cc4173be310016a9c250bfb2c0000",
-          "e62cc4173be310016a9c44e3270b0000"
+          "e62cc4173be310016a9c44e3270b0000",
+          "5aa443c785ff10455f193da2b8333a6e"
         ],
         "granularity": "city"
       },
@@ -477,7 +492,8 @@
       "location_facets": {
         "param": "locations",
         "values": [
-          "afa12aeb23d946148e9eff5462879b4e"
+          "afa12aeb23d946148e9eff5462879b4e",
+          "def7cbc76963017c21239eeca1014e9e"
         ],
         "granularity": "city"
       },
@@ -4449,7 +4465,17 @@
           "e12af7d4ee01012b4b92c60ff9005698",
           "0df9660fe1ac10001fed7509d02b0000",
           "bd6761bc7f3d1000f9ac67bb75780000",
-          "3c054de002a210019762c882e30b0000"
+          "3c054de002a210019762c882e30b0000",
+          "6e5f62e9de0b013177e96d7e7575700f",
+          "6e5f62e9de0b01f41fc065897575ce1a",
+          "56a2aa7d37510133953121d4b301f7aa",
+          "6e5f62e9de0b01f6e88bc48775752519",
+          "56a2aa7d375101aa05f59ce5b301f5b7",
+          "a292789318271001911e353ce4150000",
+          "e71b67c744151001e575fe457f920000",
+          "6e5f62e9de0b0111abd2677575756a06",
+          "56a2aa7d3751010cbdbb82d7b30191ad",
+          "6e5f62e9de0b0163a61b898475759c15"
         ],
         "granularity": "city"
       },
@@ -4608,7 +4634,8 @@
           "13a0897a1ccc1039063b9fa26327eb5f",
           "13a0897a1ccc1039068aa1ef73e4fdd5",
           "598df5ab97e5013ed92e4ff59283fb99",
-          "13a0897a1ccc1039063bae9f93a0ec90"
+          "13a0897a1ccc1039063bae9f93a0ec90",
+          "7515393a5084013b400f84077655669c"
         ],
         "granularity": "city"
       }
@@ -4727,7 +4754,8 @@
         "param": "locations",
         "values": [
           "2b424d5482a91001693370931e770000",
-          "2b424d5482a910016933562a6ff90000"
+          "2b424d5482a910016933562a6ff90000",
+          "2b424d5482a9100169344982fc2c0000"
         ],
         "granularity": "city"
       }
@@ -5032,7 +5060,11 @@
           "ec747ea916840100b79738faa5940000",
           "0db79ad659d91000bc8e8e8c670b0000",
           "2c6f42536e7a10010eb09c21f0b20000",
-          "c8b18fb928af1000b7bc97d6aba60000"
+          "c8b18fb928af1000b7bc97d6aba60000",
+          "5d255c1ee4ce1000bdcf5123013b0000",
+          "db6f1e66d9db0136dc0a3a9e37309a81",
+          "db6f1e66d9db01e2dac9ad9e37301782",
+          "97c85c345cc11001f63e0bc06a2f0000"
         ],
         "granularity": "city"
       }
@@ -5054,7 +5086,8 @@
         "values": [
           "a3a7231ee389014d2d46dcd95d0824aa",
           "e8a0503b54d710011531aa3ca50c0000",
-          "a3a7231ee38901cb1bef71eb5d0838aa"
+          "a3a7231ee38901cb1bef71eb5d0838aa",
+          "0296ef60fc7d01014ef81865b9480000"
         ],
         "granularity": "city"
       }
@@ -5338,7 +5371,8 @@
           "c38dd28885e4010169e195c4cea40000",
           "c38dd28885e4010169e4ee6aa0a10000",
           "d3fe893e81ef01016aa6c893ae820000",
-          "c38dd28885e4010169e1cad85f120000"
+          "c38dd28885e4010169e1cad85f120000",
+          "c38dd28885e4010169e5eb742d970000"
         ],
         "granularity": "city"
       }
@@ -5367,7 +5401,8 @@
           "8aa69d275b48013ede7351a807542b0e",
           "8aa69d275b4801b235297da90754570f",
           "8aa69d275b48017a9a5da9a90754840f",
-          "8aa69d275b48010362d911ab0754ec10"
+          "8aa69d275b48010362d911ab0754ec10",
+          "9228ce749259100107e66ddc4f5f0000"
         ],
         "granularity": "city"
       }
@@ -5522,7 +5557,8 @@
           "2271fdf7eb85013c692dbc7c6c01105f",
           "2271fdf7eb8501ce94ddc27c6c01155f",
           "2271fdf7eb85016c7bf9937c6c01f25e",
-          "2271fdf7eb8501ad0629687e6c015560"
+          "2271fdf7eb8501ad0629687e6c015560",
+          "0dda043196671000b4cca8fbce980000"
         ],
         "granularity": "city"
       }
@@ -5562,7 +5598,8 @@
         "values": [
           "def6fe28d9a210a6f5145a4040619c80",
           "f67b95d5b75d103331ec3351c39962fa",
-          "6a80e5db313d01f36ebd29476c012875"
+          "6a80e5db313d01f36ebd29476c012875",
+          "da72f04170c70101b955181a6d310000"
         ],
         "granularity": "city"
       }
@@ -5611,7 +5648,7 @@
         "values": [
           "c56592baef9c1001b74eafc4b1220000",
           "c56592baef9c1001b733c92808660000",
-          "c56592baef9c1001b725a0f954cc0000"
+          "c56592baef9c1001b729dede4ee80000"
         ],
         "granularity": "city"
       }
@@ -5770,7 +5807,8 @@
       "location_facets": {
         "param": "locations",
         "values": [
-          "e9616bc5f40b10389c2cfb22f511a656"
+          "e9616bc5f40b10389c2cfb22f511a656",
+          "48db5d22e4411000b48432aeb8a10000"
         ],
         "granularity": "city"
       }
@@ -7188,7 +7226,8 @@
       "location_facets": {
         "param": "locations",
         "values": [
-          "1038e944b1101012453aeffdcf990000"
+          "1038e944b1101012453aeffdcf990000",
+          "d4d9da73f0261001d443ecf6e12a0000"
         ],
         "granularity": "city"
       }
@@ -8044,7 +8083,10 @@
           "83f76798575a0152353ee10086050b52",
           "83f76798575a01f7a159910086050152",
           "83f76798575a01084a1d00ed85053b4f",
-          "83f76798575a019ebf38d9ec8505364f"
+          "83f76798575a019ebf38d9ec8505364f",
+          "83f76798575a01c49dffa6718605165b",
+          "83f76798575a01d726b34d8285056842",
+          "6d6402a368351001ecff7e86f7190000"
         ],
         "granularity": "city"
       }
@@ -8073,7 +8115,8 @@
         "param": "locations",
         "values": [
           "05461e819e071000236c44f6456b0000",
-          "05461e819e071000236a2a7390be0000"
+          "05461e819e071000236a2a7390be0000",
+          "05461e819e071000236eb2f09e4b0000"
         ],
         "granularity": "city"
       }
@@ -8261,7 +8304,9 @@
         "values": [
           "96e1c7562f2310011467e8b052d30000",
           "00cd45040f0a1000b9b1b5aac5c00000",
-          "83663415f95a1001f69107497f820000"
+          "83663415f95a1001f69107497f820000",
+          "1999bbe43b74100167f098766d570000",
+          "bccc5d1d81bd10011711771664910000"
         ],
         "granularity": "city"
       }
@@ -8313,7 +8358,8 @@
           "9bc156e629eb10017037a38d3c080000",
           "9bc156e629eb100170356c8d55450000",
           "9bc156e629eb100170395ecf46340000",
-          "244f77f74f5c100962318a26de5c0000"
+          "244f77f74f5c100962318a26de5c0000",
+          "44d918a1dbf710020f5de1c8e6740000"
         ],
         "granularity": "city"
       }
