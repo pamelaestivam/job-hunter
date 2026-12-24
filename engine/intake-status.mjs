@@ -28,6 +28,11 @@ export function readIntake() {
   });
 }
 
+/** The towns the commute box names; null when the file is missing or damaged, which is not the same as naming none. */
+export function townsNamed() {
+  try { return json(profileBoxPath())?.in_box?.flatMap(g => g.places ?? []) ?? null; } catch { return null; }
+}
+
 export function render(s) {
   const yes = (b, y, n) => (b ? `yes, ${y}` : `not yet, ${n}`);
   const L = [

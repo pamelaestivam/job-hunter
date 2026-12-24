@@ -8352,6 +8352,240 @@
         ],
         "granularity": "city"
       }
+    },
+    {
+      "id": "personalisinc",
+      "name": "Personalis, Inc",
+      "ats": "greenhouse",
+      "sites": [
+        "Fremont, CA"
+      ],
+      "token": "personalisinc"
+    },
+    {
+      "id": "sutterhealth",
+      "name": "Sutter Health",
+      "ats": "httpjson",
+      "sites": [
+        "Santa Clara, CA",
+        "Palo Alto, CA",
+        "Mountain View, CA",
+        "Fremont, CA"
+      ],
+      "descriptor": {
+        "prelude": [
+          {
+            "url": "https://jobs.sutterhealth.org/us/en/search-results",
+            "method": "GET",
+            "accept_html": true,
+            "cookies_only": true,
+            "optional": true
+          },
+          {
+            "url": "https://jobs.sutterhealth.org/us/en/search-results",
+            "method": "GET",
+            "accept_html": true,
+            "extract_html": "csrfToken",
+            "extract_cookie": "ph_csrf",
+            "header": "x-csrf-token",
+            "optional": true
+          }
+        ],
+        "endpoint": {
+          "url": "https://jobs.sutterhealth.org/widgets",
+          "method": "POST",
+          "headers": {
+            "accept": "*/*",
+            "content-type": "application/json",
+            "origin": "https://jobs.sutterhealth.org",
+            "referer": "https://jobs.sutterhealth.org/us/en/search-results"
+          },
+          "body": {
+            "lang": "en_us",
+            "deviceType": "desktop",
+            "country": "us",
+            "pageName": "search-results",
+            "ddoKey": "refineSearch",
+            "sortBy": "",
+            "subsearch": "",
+            "from": "{offset}",
+            "jobs": true,
+            "counts": true,
+            "all_fields": [
+              "category",
+              "country",
+              "state",
+              "city",
+              "type"
+            ],
+            "size": "{size}",
+            "keywords": "{term}",
+            "global": true,
+            "selected_fields": {},
+            "locationData": {}
+          }
+        },
+        "pagination": {
+          "type": "offset",
+          "start": 0,
+          "size": 100,
+          "max_offset": 300
+        },
+        "map": {
+          "root": "refineSearch.data.jobs",
+          "total": "refineSearch.data.totalHits",
+          "ats_id": [
+            "jobId",
+            "id"
+          ],
+          "title": [
+            "title",
+            "jobTitle"
+          ],
+          "location": [
+            "cityState",
+            "location",
+            "city"
+          ],
+          "posted_at": [
+            "postedDate",
+            "dateCreated",
+            "createdAt"
+          ],
+          "description": [
+            "description",
+            "descriptionTeaser"
+          ],
+          "apply_url": [
+            "applyUrl",
+            "jobUrl"
+          ]
+        }
+      }
+    },
+    {
+      "id": "siemenshealthineers",
+      "name": "Siemens Healthineers",
+      "ats": "httpjson",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "descriptor": {
+        "prelude": [
+          {
+            "url": "https://careers.siemens-healthineers.com/us/en/search-results",
+            "method": "GET",
+            "accept_html": true,
+            "cookies_only": true,
+            "optional": true
+          },
+          {
+            "url": "https://careers.siemens-healthineers.com/us/en/search-results",
+            "method": "GET",
+            "accept_html": true,
+            "extract_html": "csrfToken",
+            "extract_cookie": "ph_csrf",
+            "header": "x-csrf-token",
+            "optional": true
+          }
+        ],
+        "endpoint": {
+          "url": "https://careers.siemens-healthineers.com/widgets",
+          "method": "POST",
+          "headers": {
+            "accept": "*/*",
+            "content-type": "application/json",
+            "origin": "https://careers.siemens-healthineers.com",
+            "referer": "https://careers.siemens-healthineers.com/us/en/search-results"
+          },
+          "body": {
+            "lang": "en_us",
+            "deviceType": "desktop",
+            "country": "us",
+            "pageName": "search-results",
+            "ddoKey": "refineSearch",
+            "sortBy": "",
+            "subsearch": "",
+            "from": "{offset}",
+            "jobs": true,
+            "counts": true,
+            "all_fields": [
+              "category",
+              "country",
+              "state",
+              "city",
+              "type"
+            ],
+            "size": "{size}",
+            "keywords": "{term}",
+            "global": true,
+            "selected_fields": {},
+            "locationData": {}
+          }
+        },
+        "pagination": {
+          "type": "offset",
+          "start": 0,
+          "size": 100,
+          "max_offset": 300
+        },
+        "map": {
+          "root": "refineSearch.data.jobs",
+          "total": "refineSearch.data.totalHits",
+          "ats_id": [
+            "jobId",
+            "id"
+          ],
+          "title": [
+            "title",
+            "jobTitle"
+          ],
+          "location": [
+            "cityState",
+            "location",
+            "city"
+          ],
+          "posted_at": [
+            "postedDate",
+            "dateCreated",
+            "createdAt"
+          ],
+          "description": [
+            "description",
+            "descriptionTeaser"
+          ],
+          "apply_url": [
+            "applyUrl",
+            "jobUrl"
+          ]
+        },
+        "detail": {
+          "url": "https://careers.siemens-healthineers.com/widgets",
+          "method": "POST",
+          "headers": {
+            "accept": "*/*",
+            "content-type": "application/json",
+            "origin": "https://careers.siemens-healthineers.com",
+            "referer": "https://careers.siemens-healthineers.com/us/en/search-results"
+          },
+          "body": {
+            "lang": "en_us",
+            "deviceType": "desktop",
+            "country": "us",
+            "pageName": "job-detail",
+            "ddoKey": "jobDetail",
+            "jobId": "{ats_id}",
+            "pageType": "jobDetail"
+          },
+          "root": "jobDetail.data.job",
+          "description": [
+            "description"
+          ],
+          "location": [
+            "cityState"
+          ]
+        }
+      }
     }
   ]
 }

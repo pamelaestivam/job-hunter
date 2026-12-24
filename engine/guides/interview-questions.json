@@ -1,0 +1,591 @@
+{
+  "$comment": "General interview questions, by kind of role. Nothing here is about any person: the answers come from the candidate. `core` ones are asked first; `wants_number` ones need a result with a number; `shape` is the order of a good answer, never a script. Read by engine/interview.mjs.",
+  "version": 1,
+  "questions": [
+    {
+      "id": "about-you",
+      "set": "general",
+      "core": true,
+      "wants_number": true,
+      "ask": "Tell me about yourself.",
+      "listens_for": "a clear line from past work to this job, at the right level, in under two minutes",
+      "shape": "what you do now and its size; one result you are proud of; why this role is the next step",
+      "seconds": [
+        45,
+        100
+      ]
+    },
+    {
+      "id": "why-role",
+      "set": "general",
+      "core": true,
+      "wants_number": false,
+      "ask": "Why this role, and why now?",
+      "listens_for": "a reason that belongs to this job and would not fit another one",
+      "shape": "the part of the job you have already done; the part you want more of; one thing in the posting that made you apply",
+      "seconds": [
+        30,
+        80
+      ]
+    },
+    {
+      "id": "why-us",
+      "set": "general",
+      "core": true,
+      "wants_number": false,
+      "ask": "Why this company?",
+      "listens_for": "something checked, not something flattering",
+      "shape": "one fact about the business and what it means for this team; how your work connects to it",
+      "seconds": [
+        30,
+        80
+      ]
+    },
+    {
+      "id": "why-leaving",
+      "set": "general",
+      "core": true,
+      "wants_number": false,
+      "ask": "Why are you leaving your current job?",
+      "listens_for": "calm, forward-looking, no complaint",
+      "shape": "what you learned there; what you want that it cannot give; stop",
+      "seconds": [
+        20,
+        60
+      ]
+    },
+    {
+      "id": "proud-result",
+      "set": "general",
+      "core": true,
+      "wants_number": true,
+      "ask": "What result are you most proud of?",
+      "listens_for": "a real outcome and your own part in it",
+      "shape": "the situation in one line; what you decided and did; the number before and after; what stayed in place",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "mistake",
+      "set": "general",
+      "core": true,
+      "wants_number": false,
+      "ask": "Tell me about a mistake you made at work.",
+      "listens_for": "ownership and a change that lasted",
+      "shape": "what happened, plainly; how you found it and who you told; the fix; what you do differently now",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "disagreement",
+      "set": "general",
+      "core": true,
+      "wants_number": false,
+      "ask": "Tell me about a time you disagreed with your manager or a partner.",
+      "listens_for": "can hold a position and still work together",
+      "shape": "the two positions, fairly; what evidence you brought; the decision; how you carried it out",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "deadline",
+      "set": "general",
+      "core": false,
+      "wants_number": false,
+      "ask": "Tell me about a time you had too much to do and one deadline.",
+      "listens_for": "choices, not heroics",
+      "shape": "what was at stake; what you cut or moved and who you told; what arrived on time",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "influence",
+      "set": "general",
+      "core": false,
+      "wants_number": true,
+      "ask": "Tell me about a time you changed the mind of someone who did not report to you.",
+      "listens_for": "listening before arguing",
+      "shape": "who and what they cared about; what you showed them; what they did differently",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "unclear",
+      "set": "general",
+      "core": false,
+      "wants_number": false,
+      "ask": "Tell me about a time the request was unclear.",
+      "listens_for": "asks the right question first",
+      "shape": "the vague request; the question that made it clear; the first small version; what it became",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "feedback",
+      "set": "general",
+      "core": false,
+      "wants_number": false,
+      "ask": "What feedback have you had, and what did you do with it?",
+      "listens_for": "specific and acted on",
+      "shape": "the words you were given; what you changed; how you know it worked",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "learn-fast",
+      "set": "general",
+      "core": false,
+      "wants_number": true,
+      "ask": "Tell me about something you had to learn quickly.",
+      "listens_for": "a method, not talent",
+      "shape": "what and why it was urgent; how you learned; how soon you used it for real",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "pay",
+      "set": "general",
+      "core": true,
+      "wants_number": false,
+      "ask": "What are your pay expectations?",
+      "listens_for": "in range, without giving a number first",
+      "shape": "interest first; ask for the range set for the role; say you will be flexible for the right scope",
+      "seconds": [
+        10,
+        40
+      ]
+    },
+    {
+      "id": "next-years",
+      "set": "general",
+      "core": false,
+      "wants_number": false,
+      "ask": "Where do you want to be in a few years?",
+      "listens_for": "this job is part of the path",
+      "shape": "the work you want to be trusted with; how this role builds it",
+      "seconds": [
+        20,
+        60
+      ]
+    },
+    {
+      "id": "questions-for-us",
+      "set": "general",
+      "core": true,
+      "wants_number": false,
+      "ask": "What questions do you have for us?",
+      "listens_for": "has thought about doing the job",
+      "shape": "one about how success is judged; one about the hardest part; one about the person asking",
+      "seconds": [
+        20,
+        60
+      ]
+    },
+    {
+      "id": "variance",
+      "set": "finance",
+      "core": true,
+      "wants_number": false,
+      "ask": "Revenue is up eight percent and gross margin is down two points. What do you do first?",
+      "listens_for": "separates price, volume, mix and cost before explaining",
+      "shape": "confirm the numbers are complete; split the change into price, volume, mix and cost; name the largest driver; say who you would ask and what decision it affects",
+      "seconds": [
+        60,
+        150
+      ]
+    },
+    {
+      "id": "forecast-build",
+      "set": "finance",
+      "core": true,
+      "wants_number": true,
+      "ask": "Walk me through a forecast you built or owned.",
+      "listens_for": "drivers, not last year plus five percent",
+      "shape": "what it was for and who used it; the drivers and where the data came from; how often it was updated; how close it was, and why it missed when it did",
+      "seconds": [
+        60,
+        150
+      ]
+    },
+    {
+      "id": "forecast-miss",
+      "set": "finance",
+      "core": true,
+      "wants_number": true,
+      "ask": "Tell me about a forecast that was wrong.",
+      "listens_for": "finds the cause and changes the model",
+      "shape": "the size of the miss; when you saw it and who you told; the cause; what you changed in the method",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "partner-decision",
+      "set": "finance",
+      "core": true,
+      "wants_number": true,
+      "ask": "Tell me about a time your analysis changed a business decision.",
+      "listens_for": "a leader did something different because of it",
+      "shape": "the leader and the choice they faced; what your numbers showed; what they decided; what it was worth",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "explain-simple",
+      "set": "finance",
+      "core": true,
+      "wants_number": false,
+      "ask": "Explain a financial result to someone who is not in finance.",
+      "listens_for": "plain words, one message, one consequence",
+      "shape": "the one thing that matters; why it happened, without terms; what you need them to do",
+      "seconds": [
+        30,
+        90
+      ]
+    },
+    {
+      "id": "three-statements",
+      "set": "finance",
+      "core": true,
+      "wants_number": false,
+      "ask": "How do the three financial statements connect? What happens to each if depreciation goes up by 10?",
+      "listens_for": "knows the mechanics cold",
+      "shape": "profit falls by 10 before tax, and by less after tax; the non-cash charge is added back, so cash rises by the tax saved; assets fall by 10, cash rises, and retained earnings balance it",
+      "seconds": [
+        45,
+        120
+      ]
+    },
+    {
+      "id": "month-end",
+      "set": "finance",
+      "core": false,
+      "wants_number": true,
+      "ask": "Describe your part in month-end close.",
+      "listens_for": "order, controls and speed",
+      "shape": "how many days and what you owned; the checks you run before you believe a number; one thing you made faster, and by how much",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "accrual",
+      "set": "finance",
+      "core": false,
+      "wants_number": false,
+      "ask": "An invoice for work done this month arrives next month. What do you do?",
+      "listens_for": "matching and judgment about size",
+      "shape": "record the cost in the month the work was done, estimate it from the order or the contract, reverse it when the invoice arrives; say when it is too small to matter",
+      "seconds": [
+        30,
+        90
+      ]
+    },
+    {
+      "id": "budget-cut",
+      "set": "finance",
+      "core": false,
+      "wants_number": false,
+      "ask": "A department head wants to spend over budget. How do you handle it?",
+      "listens_for": "a partner, not a gate",
+      "shape": "understand what it buys; show what it does to the year; offer choices: move money, delay, or make the case together",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "model-check",
+      "set": "finance",
+      "core": true,
+      "wants_number": false,
+      "ask": "How do you make sure a spreadsheet model is right before it goes to a leader?",
+      "listens_for": "habits, not hope",
+      "shape": "inputs kept apart from formulas; totals that must agree with the books; a test with an extreme value; a second reader for the ones that matter",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "automate",
+      "set": "finance",
+      "core": true,
+      "wants_number": true,
+      "ask": "Tell me about a report or process you made faster.",
+      "listens_for": "before and after, and that people use it",
+      "shape": "what it took before, in hours or days; what you built and with which tool; what it takes now; who relies on it",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "headcount",
+      "set": "finance",
+      "core": false,
+      "wants_number": false,
+      "ask": "How would you plan headcount cost for next year?",
+      "listens_for": "timing and full cost, not salary times people",
+      "shape": "the people today and the approved hires; start month for each; salary, taxes, benefits, bonus and stock; how many leave and are replaced; one cautious version",
+      "seconds": [
+        60,
+        150
+      ]
+    },
+    {
+      "id": "invest",
+      "set": "finance",
+      "core": false,
+      "wants_number": false,
+      "ask": "How would you decide whether a half-million dollar project is worth it?",
+      "listens_for": "cash, timing, risk, and what else the money could do",
+      "shape": "what changes if you do it and if you do not; the cash by year; payback and present value; the one assumption that decides it; your recommendation",
+      "seconds": [
+        60,
+        150
+      ]
+    },
+    {
+      "id": "kpis",
+      "set": "finance",
+      "core": false,
+      "wants_number": false,
+      "ask": "Which numbers would you put on one page for the head of this business?",
+      "listens_for": "fits this business, few, and each leads to an action",
+      "shape": "how this business makes money; four to six numbers that move it; for each, what you would do if it went wrong",
+      "seconds": [
+        60,
+        150
+      ]
+    },
+    {
+      "id": "systems",
+      "set": "finance",
+      "core": false,
+      "wants_number": false,
+      "ask": "Which systems have you used, and what did you build in them?",
+      "listens_for": "what was done, not a list of names",
+      "shape": "the system and the job it did; something you built or fixed in it; what you would need to learn here and how you would start",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "improve",
+      "set": "product",
+      "core": true,
+      "wants_number": false,
+      "ask": "How would you improve a product you use every week?",
+      "listens_for": "one user, one problem, a reason for the choice",
+      "shape": "who it is for; the problem you would solve and the ones you leave; two ideas and the one you choose; how you would know it worked",
+      "seconds": [
+        90,
+        180
+      ]
+    },
+    {
+      "id": "metric-drop",
+      "set": "product",
+      "core": true,
+      "wants_number": false,
+      "ask": "A key number dropped a tenth overnight. What do you do?",
+      "listens_for": "checks before theories",
+      "shape": "is the measurement right; who, where and since when; what changed; what you do in the next hour and the next week",
+      "seconds": [
+        60,
+        150
+      ]
+    },
+    {
+      "id": "prioritise",
+      "set": "product",
+      "core": true,
+      "wants_number": false,
+      "ask": "How do you decide what to build next?",
+      "listens_for": "a rule used in real life",
+      "shape": "the goal; how you compared options; something good you said no to; how you explained it",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "shipped",
+      "set": "product",
+      "core": true,
+      "wants_number": true,
+      "ask": "Walk me through something you shipped.",
+      "listens_for": "decisions and results, with your part clear",
+      "shape": "the problem and how you knew; the choice you made; what shipped; the number that moved",
+      "seconds": [
+        60,
+        150
+      ]
+    },
+    {
+      "id": "with-engineers",
+      "set": "product",
+      "core": false,
+      "wants_number": false,
+      "ask": "Tell me about working with engineers on a hard trade-off.",
+      "listens_for": "respect for cost, and a decision",
+      "shape": "what each side needed; what you learned about the cost; what you cut; the result",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "campaign",
+      "set": "marketing",
+      "core": true,
+      "wants_number": true,
+      "ask": "Walk me through a campaign you ran, from goal to result.",
+      "listens_for": "goal, audience, choice, number",
+      "shape": "the goal and budget; who and why them; the message and channel; the result against the goal; what you would change",
+      "seconds": [
+        60,
+        150
+      ]
+    },
+    {
+      "id": "positioning",
+      "set": "marketing",
+      "core": true,
+      "wants_number": false,
+      "ask": "How would you explain our product to a customer in two sentences?",
+      "listens_for": "for someone, against something",
+      "shape": "who it is for and their problem; what it does better than what they use today",
+      "seconds": [
+        20,
+        60
+      ]
+    },
+    {
+      "id": "no-result",
+      "set": "marketing",
+      "core": false,
+      "wants_number": true,
+      "ask": "Tell me about a campaign that did not work.",
+      "listens_for": "reads the data honestly and quickly",
+      "shape": "what you expected; when you saw it was not working; what you stopped; what you learned and used later",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "budget-split",
+      "set": "marketing",
+      "core": false,
+      "wants_number": false,
+      "ask": "You have half the budget next quarter. What do you keep?",
+      "listens_for": "knows what each channel really brings",
+      "shape": "what each one brings and costs; what you keep and cut; the risk; how you check in a month",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "analysis",
+      "set": "data",
+      "core": true,
+      "wants_number": true,
+      "ask": "Walk me through an analysis from question to action.",
+      "listens_for": "a decision at the end",
+      "shape": "the question and who asked; the data and what was wrong with it; the finding; what they did",
+      "seconds": [
+        60,
+        150
+      ]
+    },
+    {
+      "id": "bad-data",
+      "set": "data",
+      "core": true,
+      "wants_number": false,
+      "ask": "How do you know you can trust a data set?",
+      "listens_for": "specific checks",
+      "shape": "where it comes from; counts against a known total; missing and repeated rows; something you once caught",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "ambiguous-rule",
+      "set": "data",
+      "core": false,
+      "wants_number": false,
+      "ask": "Two reviewers judge the same case differently. What do you do?",
+      "listens_for": "fixes the rule, not the person",
+      "shape": "find what in the rule allows both; look at more cases like it; write the clearer rule with an example; measure agreement after",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "process",
+      "set": "operations",
+      "core": true,
+      "wants_number": true,
+      "ask": "Tell me about a process you improved.",
+      "listens_for": "before and after, and that it lasted",
+      "shape": "how it ran and what it cost; what you changed and who had to agree; the result; how it stays that way",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "many-parts",
+      "set": "operations",
+      "core": true,
+      "wants_number": false,
+      "ask": "How do you keep a project with many people on time?",
+      "listens_for": "a simple habit, and early warnings",
+      "shape": "one plan with owners and dates; how you check without chasing; the risk you caught early once",
+      "seconds": [
+        60,
+        120
+      ]
+    },
+    {
+      "id": "gone-wrong",
+      "set": "operations",
+      "core": false,
+      "wants_number": false,
+      "ask": "Something breaks on a busy day. What do you do first?",
+      "listens_for": "stops the harm, then finds the cause",
+      "shape": "who is affected and how to protect them; the quick fix; who you tell; the cause and the lasting fix",
+      "seconds": [
+        60,
+        120
+      ]
+    }
+  ]
+}

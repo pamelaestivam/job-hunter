@@ -85,8 +85,9 @@ export const loadJobs = () => loadData('jobs', { path: paths.jobs(), fallback: {
  * which is the class of leak the write floor exists to stop.
  */
 export const loadLiveness = () => loadData('liveness', { path: paths.liveness(), fallback: { checks: {} }, corrupt: 'fallback' });
-export const loadDecisions = () => loadData('decisions', { path: paths.decisions(), fallback: {}, corrupt: 'fallback' });
-export const loadPipeline = () => loadData('pipeline', { path: paths.pipeline(), fallback: {}, corrupt: 'fallback' });
+// Written by hand, never rebuilt by a fetch: a damaged file must stop the command. Read as empty, the next save replaced it with one entry (2026-12-24).
+export const loadDecisions = () => loadData('decisions', { path: paths.decisions(), fallback: {}, strict: true });
+export const loadPipeline = () => loadData('pipeline', { path: paths.pipeline(), fallback: {}, strict: true });
 export const loadHealth = () => loadData('health', { path: paths.health(), fallback: {}, corrupt: 'fallback' });
 
 export const saveSeen = v => writeJson(paths.seen(), v);

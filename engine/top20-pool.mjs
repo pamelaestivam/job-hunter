@@ -43,7 +43,7 @@ import {
 } from './lib/top20-tables.mjs';
 import { loadDataOrSync, readJsonFileSync as readJson } from './lib/loaders.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
-import { RUNNER_REPO, profilePath, CLIENT_DIR_REL } from './lib/paths.mjs';
+import { LAYOUT, RUNNER_REPO, profilePath, CLIENT_DIR_REL } from './lib/paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -162,7 +162,7 @@ export function main(args = process.argv.slice(2)) {
   }
   const nowMs = flag('--now') ? Date.parse(flag('--now')) : Date.now();
   if (!Number.isFinite(nowMs)) { console.error('--now is not a date'); return 2; }
-  const n = flag('--n') ? Number(flag('--n')) : null;
+  const n = flag('--n') ? Number(flag('--n')) : LAYOUT.preferences?.list_size ?? null;   // a client's own setting (engine/customize.mjs)
   const depth = flag('--depth') ? Number(flag('--depth')) : 3;
   const { profile, tierOf, trackerRows } = poolContext();
 

@@ -51,10 +51,11 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import resume_style as S  # noqa: E402
 from pdf_rules import page_count, page_rules, uniformity_problems  # noqa: E402
 
 HEADINGS = {"SUMMARY", "SKILLS", "EXPERIENCE", "EDUCATION", "CERTIFICATIONS", "LANGUAGES"}
-NAVY = (0x1F, 0x38, 0x64)
+NAVY = tuple(int(S.NAVY[i:i + 2], 16) for i in (0, 2, 4))
 
 
 def verdict(gap_pt, rgb, max_gap):

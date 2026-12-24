@@ -22,7 +22,11 @@ import importlib.util
 import json
 import os
 import shutil
+import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import resume_style as S  # noqa: E402
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 
@@ -50,6 +54,11 @@ def check():
     add("soffice / libreoffice", soffice, soffice or "", INSTALL_APT + "   (" + NOTE_LIBREOFFICE + ")")
     for exe in ("pdftoppm", "pdfinfo", "pdffonts", "pdftotext"):
         add(exe, shutil.which(exe), shutil.which(exe) or "", INSTALL_APT)
+    # The local check is only worth running with a font of the same width as the one Google Docs will use.
+    family = subprocess.run(["fc-match", "-f", "%{family}", S.FONT], capture_output=True, text=True).stdout if shutil.which("fc-match") else ""
+    same = {"Arial": "Liberation Sans", "Calibri": "Carlito", "Times New Roman": "Liberation Serif"}[S.FONT]
+    add(f"resume font {S.FONT} (or {same}, the same width)", S.FONT in family or same in family, family,
+        "apt-get install -y fonts-liberation fonts-crosextra-carlito")
     add("node", shutil.which("node"), shutil.which("node") or "", "install Node.js 20 or newer")
     missing_tools = [t for t in REPO_TOOLS if not os.path.exists(os.path.join(HERE, t))]
     add("repository resume tools", not missing_tools,

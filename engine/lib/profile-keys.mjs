@@ -10,6 +10,8 @@
  * This is the engine's schema, not any client's values: it names keys, never what a client puts in them.
  */
 
+import { CREDENTIALS } from './credential-seat.mjs';
+
 /** Keys every profile must carry explicitly, by section ('' is the top level). Empty or null is a valid answer. */
 export const REQUIRED_KEYS = Object.freeze({
   '': ['id', 'profile_version', 'tracks', 'languages', 'title_gate', 'title_drops', 'default_resume', 'search', 'level', 'gates', 'lanes', 'disqualifiers', 'thresholds'],
@@ -22,7 +24,7 @@ export const REQUIRED_KEYS = Object.freeze({
 /** Every key the engine reads in each checked section. */
 export const KNOWN_KEYS = Object.freeze({
   '': [...REQUIRED_KEYS[''], 'display_name', 'home', 'updated', 'source_of_truth', 'feed_region', 'differentiators', 'delight_signals',
-    'track_watch', 'lane_watch', 'freshness'],
+    'track_watch', 'lane_watch', 'freshness', 'credentials', 'excluded_employers'],
   search: [...REQUIRED_KEYS.search],
   level: [...REQUIRED_KEYS.level, 'target_band', 'accept_titles', 'penalise_titles', 'penalise_titles_note', 'years_sweet_spot', 'years_hard_ceiling', 'body_senior_role_names'],
   gates: [...REQUIRED_KEYS.gates, 'work_authorization', 'location', 'comp_floor_internal', 'comp_floor_is_spoken', 'comp_note'],
@@ -64,6 +66,18 @@ export function profileKeyProblems(profile) {
   ];
   shape.push(['profile_version', profile.profile_version, v => Number.isInteger(v) && v >= 2, 'the number 2 or higher (node engine/release/migrate.mjs brings an older profile up)']);
   for (const [k, v, ok, want] of shape) if (v !== undefined && !ok(v)) out.push(`"${k}" must be ${want}, got ${JSON.stringify(v)}`);
+  // Two optional settings: what the candidate holds (null: not asked yet) and the employers they never want to see.
+  const cr = profile.credentials;
+  if (cr !== undefined) {
+    if (!cr || typeof cr !== 'object' || Array.isArray(cr)) out.push('"credentials" must be an object { held, watch }');
+    else {
+      if (!(cr.held === null || list(cr.held))) out.push('"credentials.held" must be a list of credential ids, an empty list for none, or null when nobody has asked yet');
+      if (cr.watch !== undefined && !list(cr.watch)) out.push('"credentials.watch" must be a list of credential ids');
+      for (const id of [...(Array.isArray(cr.held) ? cr.held : []), ...(Array.isArray(cr.watch) ? cr.watch : [])]) if (!CREDENTIALS[id]) out.push(`"credentials" names "${id}", which the engine cannot recognise in a posting (known: ${Object.keys(CREDENTIALS).join(', ')})`);
+    }
+  }
+  const ex = profile.excluded_employers;
+  if (ex !== undefined && !(Array.isArray(ex) && ex.every(x => (typeof x === 'string' && x.trim()) || (x && typeof x.name === 'string' && x.name.trim())))) out.push('"excluded_employers" must be a list of names, or of { name, why }');
   // A track that requires a language needs that language described in "languages" (lib/language-seat.mjs reads it), and every
   // pattern there must compile, so a typo fails here and not in the middle of a sweep.
   const langs = profile.languages ?? {};

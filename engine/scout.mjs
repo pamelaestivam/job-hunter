@@ -34,6 +34,7 @@ import { scoreJob, titleTokensMatch } from './lib/score.mjs';
 import { laneOf, buildLaneReport, laneWatchFn, trackWatchFn } from './lib/lane.mjs';
 import { languageAdmits } from './lib/language-seat.mjs';
 import { renderDigest, renderBrief } from './lib/digest.mjs';
+import { serviceView } from './lib/service.mjs';
 import { marketSummary } from './lib/comp.mjs';
 import { newFunnel, silentZeros } from './lib/funnel.mjs';
 import { parseRecall } from './lib/jd.mjs';
@@ -1780,6 +1781,7 @@ async function main() {
   const profile = await readJsonFileExact(profilePath(PROFILE_ID));
   // Before anything is read: a profile key that is misspelled or missing would switch a rule off silently (lib/profile-keys.mjs).
   assertProfileKeys(profile, PROFILE_ID);
+  classifyLocation('');   // a box with no towns stops the run here, before anything is read or written
   // A search over the shared feed checks the feed's contract first (lib/feed.mjs feedContract): another region's feed is refused,
   // a feed over 48 hours old is named in the run's health and on the console.
   let feedInput = null;
@@ -2973,12 +2975,14 @@ async function main() {
   const market = marketSummary(mergedIn.map(j => ({ comp_band: j.fit.comp_band })));
   payload.market = market;
 
+  // A first run has nothing to compare with, so nothing on it is "new since the last run".
+  const freshKnown = previousKeys.size > 0;
   const digest = renderDigest({
     jobs: mergedIn, ambiguous: mergedAmb, rescued: mergedRescued, manual, health, profile,
     seenStats, generatedAt: nowISO, previousKeys, market,
-    provenance: payload.provenance,
+    provenance: payload.provenance, freshKnown, service: serviceView(),
   });
-  const brief = renderBrief({ jobs: mergedIn, profile, generatedAt: nowISO, previousKeys });
+  const brief = renderBrief({ jobs: mergedIn, profile, generatedAt: nowISO, previousKeys, freshKnown });
 
   /* 8b ─ is this run trustworthy enough to publish? */
   //
@@ -3022,7 +3026,7 @@ async function main() {
       + ', re-run `discover --facets` for those tenants'
     );
   }
-  if (payload.provenance?.experimental) {
+  if (payload.provenance?.experimental && serviceView().owners) {
     degraded.push('scored off the default branch or with uncommitted scoring inputs, see provenance in jobs.json');
   }
   health.degraded = degraded;

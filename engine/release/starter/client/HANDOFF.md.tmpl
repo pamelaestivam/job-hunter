@@ -3,5 +3,6 @@
 Where the next session picks up. Keep it current at the end of every session.
 
 1. Run `/start`: it asks for what `node engine/intake-status.mjs` says is blank, in the order that gets to a first application soonest.
-2. Refresh the jobs with `NODE_USE_ENV_PROXY=1 node engine/pull.mjs`, then `/top20`.
+2. Every day after that, `/today`: it refreshes the jobs and names the next three things to do. `/top20` is the full read.
 3. Run `node engine/release/smoke.mjs` after every change to the layout or the profile.
+4. End every session with `node engine/save.mjs "<what changed>"`.

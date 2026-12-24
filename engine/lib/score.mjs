@@ -23,8 +23,10 @@
  * ranking exactly where ranking matters most, among the roles worth applying to.
  */
 
+import { sameEmployer } from './employer-name.mjs';
 import { extractCompBand, compVerdict } from './comp.mjs';
 import { languageSeatFor, variantLabel, clientLanguages } from './language-seat.mjs';
+import { credentialVerdict } from './credential-seat.mjs';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
@@ -520,6 +522,15 @@ function penaltyScore(titleLower, bodyLower, profile) {
   return { pts: clamp(total, -100, 0), reasons, fatal, fatalReasons };
 }
 
+/** The reason this client gave for never seeing an employer, or null. An entry is a name, or { name, why }; names match whole, by engine/lib/employer-name.mjs. */
+export function employerExcluded(j, profile) {
+  for (const x of profile?.excluded_employers ?? []) {
+    const name = typeof x === 'string' ? x : x?.name;
+    if (sameEmployer(name, j?.company) || sameEmployer(name, j?.company_id)) return `${name} is on your never-show list${x?.why ? ` (${x.why})` : ''}`;
+  }
+  return null;
+}
+
 function freshnessScore(firstSeenISO, profile, nowISO) {
   const now = nowISO ? Date.parse(nowISO) : Date.now();
   const table0 = profile.freshness?.bonus_days?.['0'] ?? 15;
@@ -559,6 +570,15 @@ export function scoreJob(j, profile, company, firstSeen, nowISO) {
   const all = `${titleLower}\n${bodyLower}`;
 
   const penalty = penaltyScore(titleLower, bodyLower, profile);
+  // Two settings a client may add to the profile; a profile without them is scored exactly as before.
+  const credentials = credentialVerdict(j.title, j.description, profile);
+  const never = employerExcluded(j, profile);
+  if (never || credentials?.pts) {
+    const why = [...(never ? [never] : []), ...credentials?.reasons ?? []];
+    penalty.pts = clamp(penalty.pts + (never ? -100 : credentials.pts), -100, 0);
+    penalty.reasons.push(...why);
+    if (never || credentials.fatal) { penalty.fatal = true; penalty.fatalReasons.push(...why); }
+  }
   const level = levelScore(titleLower, bodyLower, profile);
   const edge = bonusScore(all, profile.differentiators, 20);
   const delight = bonusScore(all, profile.delight_signals, 8);
@@ -706,6 +726,7 @@ export function scoreJob(j, profile, company, firstSeen, nowISO) {
     deadline_passed: deadline.passed,
     tracks: perTrack,
     languages,
+    ...(credentials ? { credentials: credentials.found } : {}),
     why: explain(best, j, fresh, compv, profile),
     concerns: concerns(best, level, penalty, compv, deadline, profile),
   };

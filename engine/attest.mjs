@@ -133,16 +133,20 @@ const claimShaped = raw => /[%x]|percent|\$/i.test(raw);
 function checkNumbers(text, ledger, employerFigures) {
   const problems = [];
   // Only figures that read as a claim: a percentage, a dollar amount, a multiplier,
-  // a thousands-separated count, or "N+ years".
+  // a thousands-separated count, or a length of time. Days, weeks, hours and minutes joined years and months on 2026-12-24: "cut the
+  // close from 9 days to 5" and "saved 300 hours" are how finance and operations results are written, and both passed unread.
   // A percentage may be written out and may carry a decimal (2026-12-24: "73 percent" passed unread, and an attested "4.5%" was
   // read as "5%" and refused), and a dollar amount carries its size word, because $12 million and $12 billion are different claims.
-  const re = /(\$\s?[\d,]+(?:\.\d+)?(?:[\s-]?(?:[Tt]housand|[Mm]illion|[Bb]illion|THOUSAND|MILLION|BILLION|[Mm][Mm]|[Bb][Nn]|[kKmMbB])\b)?|\d[\d,]*(?:\.\d+)?\s?(?:%|[Pp]ercent\b)|\d[\d,]*(?:\.\d+)?x\b|\d{1,3}(?:,\d{3})+|\b\d+\+?\s*(?:years?|yrs?|months?)\b)/g;
+  const re = /(\$\s?[\d,]+(?:\.\d+)?(?:[\s-]?(?:[Tt]housand|[Mm]illion|[Bb]illion|THOUSAND|MILLION|BILLION|[Mm][Mm]|[Bb][Nn]|[kKmMbB])\b)?|\d[\d,]*(?:\.\d+)?\s?(?:%|[Pp]ercent\b)|\d[\d,]*(?:\.\d+)?x\b|\d{1,3}(?:,\d{3})+|\b\d+\+?(?:\s*|-)(?:(?:business|working|calendar|consecutive|full|man|person|staff|labou?r|engineer(?:ing)?|analyst)[\s-])?(?:years?|yrs?|months?|weeks?|days?|hours?|hrs?|minutes?)\b)/g;
   let m;
+  // The interview page quotes the posting's own demands in rows that say so; the figure still has to be in that posting.
+  const quoted = at => /^\| The posting asks: /.test(text.slice(text.lastIndexOf('\n', at) + 1));
   while ((m = re.exec(text)) !== null) {
     const raw = m[1];
     const digits = raw.replace(/[^\d.]/g, '').replace(/\.$/, '');
     const bare = digits.replace(/^0+(?=\d)/, '');
     if (!bare) continue;
+    if (employerFigures.has(bare) && quoted(m.index)) continue;
 
     // A figure carrying a unit is attested by the UNIT-BEARING form, not by its digits.
     //
@@ -184,6 +188,16 @@ function checkNumbers(text, ledger, employerFigures) {
     }
 
     if (HARMLESS.has(bare)) continue;
+    // The calendar and our own page-check window are not claims about anyone: "full-time (40 hours a week)", "times 52 weeks", "the
+    // 36-hour window". Only in those exact settings, because "saved 40 hours a week" is a claim.
+    const before = text.slice(Math.max(0, m.index - 20), m.index);
+    const after = text.slice(m.index + raw.length, m.index + raw.length + 40);
+    if (/(?:full[- ]time \(?|\btimes )$/i.test(before) && /^(?:40 hours|52 weeks)$/i.test(raw)) continue;
+    // A form's "At least 40 hours a week" says how much work is wanted; "at least 40 hours a week removed from the close" is a claim.
+    if (/(?:^|\n)[-*\s]*at least $/i.test(before) && /^40 hours$/i.test(raw) && /^ (?:a|per) week\s*(?:[.,:;)]|\n|$)/i.test(after)) continue;
+    // The name of a standard finance report, not a length of time anybody saved.
+    if (/^13[- ]week$/i.test(raw) && /^s?\s+(?:rolling |direct )?(?:cash|liquidity|forecast)/i.test(after)) continue;
+    if (/^36-hour$/i.test(raw) && /^ window\b/i.test(text.slice(m.index + raw.length))) continue;
     if (ledger.allowed.has(bare) || ledger.allowed.has(digits)) continue;
     // A years range the EMPLOYER posted, quoted on a line that says it is quoting the posting
     // ("asks for 3-6 years", "this posting reads as"), is theirs, not her claim. kit.mjs echoes
@@ -192,7 +206,7 @@ function checkNumbers(text, ledger, employerFigures) {
     // "asks for 3-6 years", 2026-11-02). Scoped like the posted-comp exemption above: the line
     // must say it quotes the posting AND the figure must be in that posting's own text, so a
     // resume line "6 years of product management" still fails.
-    if (/^\d+\+?\s*(?:years?|yrs?)$/i.test(raw.trim()) && employerFigures.has(bare)) {
+    if (/^\d+\+?[\s-]*[a-z]+$/i.test(raw.trim()) && employerFigures.has(bare)) {
       const ls = text.lastIndexOf('\n', m.index) + 1;
       let le = text.indexOf('\n', m.index);
       if (le === -1) le = text.length;

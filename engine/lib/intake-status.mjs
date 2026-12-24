@@ -73,6 +73,8 @@ export function intakeStatus({ bank = {}, source = null, profile = {}, box = {},
   parts[0].confirm = [
     ...(realTracks.some(drafted) || drafted(profile.title_drops) ? ['the job titles, and the titles to leave out'] : []),
     ...(drafted(box) ? ['the towns'] : []), ...(drafted(profile.level) ? ['the level'] : []),
+    // null means the question was never put to them: nothing is dropped for a licence until it is (lib/credential-seat.mjs).
+    ...(profile.credentials?.held === null ? ['the licences they hold, or none (a role that requires one they lack stays on the list until then)'] : []),
   ];
   add('contact', 'Contact details', missingOf(bank, CONTACT), 'filling any application form');
   add('authorization', 'Work authorization', missingOf(bank, AUTHORIZATION), 'filling any application form');

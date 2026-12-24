@@ -39,6 +39,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderDigest, renderBrief } from './lib/digest.mjs';
+import { serviceView } from './lib/service.mjs';
 import { annotate as annotateCampaign, partition as partitionCampaign } from './lib/campaign.mjs';
 import { countRedundant } from './lib/openings.mjs';
 import { assignPickIds } from './lib/store.mjs';
@@ -169,7 +170,7 @@ export function rerender({ jobs, pipeline, health, profile, registry, nowISO, li
   const digest = renderDigest({
     jobs: inBox, ambiguous, rescued, manual: manualLinks(registry, profile), health, profile,
     seenStats, generatedAt: jobs.generated_at, previousKeys, market: jobs.market ?? null,
-    provenance: jobs.provenance ?? null, freshKnown: false,
+    provenance: jobs.provenance ?? null, freshKnown: false, service: serviceView(),
   });
   const brief = renderBrief({ jobs: inBox, profile, generatedAt: jobs.generated_at, previousKeys, freshKnown: false });
 
