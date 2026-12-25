@@ -1,13 +1,21 @@
 name: harvest
 
+# The wide read of the job market (docs/48): every posting on tens of thousands of public employer boards, kept in one file anyone may
+# download, `lake-merged-<run>.sqlite.gz` of the release `market-lake` of THIS repository. It holds what employers publish and nothing of any
+# person; it needs no secret and reads no private repository. `market-public.mjs check` refuses to publish a file that holds anything else.
+#
+# Shape: ONE prepare job takes the newest lake and the board list (`data/market-boards.json.gz` of this repository), decides places
+# and plans; a MATRIX of shard jobs, one per hiring system and slice, each reads its boards from the employers' own public lists and uploads a
+# PART; ONE merge job merges, checks and publishes. No two jobs write the same file. Every request goes through the robots gate
+# (lib/net-client.mjs); a Disallow ends that system's shard and a second 429 stops the host for the run.
+
 on:
   schedule:
+    # Once a day at 04:17 UTC. Odd days of the year read every hiring system; even days read only the systems whose rows go stale fastest
+    # (bamboohr, gem, greenhouse: measured 2026-12-21, 25 to 98 percent of their checked old rows were gone on the employer's page).
     - cron: '17 4 * * *'
   workflow_dispatch:
     inputs:
-      ref:
-        description: 'Branch of the data repository to run against (blank = its default branch)'
-        required: false
       systems:
         description: 'Comma-separated hiring systems (blank = every system that has a row parser)'
         default: ''
@@ -21,21 +29,21 @@ on:
         default: '40'
         required: false
       workday_surface:
-        description: 'Workday only: cxs (the JSON list, throttled per address), sitemap (siteMap.xml plus each page JobPosting), auto (sitemap, and the CXS list too when the sitemap is a window) or census (scope full only: every sitemap entry becomes a posting; it adds and refreshes rows and never closes one, 2026-12-23)'
+        description: 'Workday only: cxs (the JSON list, throttled per address), sitemap (siteMap.xml plus each page JobPosting), auto (sitemap, and the CXS list too when the sitemap is a window) or census (scope full only: every sitemap entry becomes a posting; it adds and refreshes rows and never closes one)'
         default: 'auto'
         required: false
       workday_scope:
-        description: 'Workday only: full (the default: the whole board through the CXS list; with workday_surface census, every posting of every board from its own siteMap.xml) or box (her in-box and US-remote location values)'
+        description: 'Workday only: full (the default: the whole board) or box (Bay Area and US-remote location values)'
         default: 'full'
         type: choice
         options: ['box', 'full']
         required: false
       workday_board:
-        description: 'Workday only: read exactly this one board token (a staged proof of the full scope)'
+        description: 'Workday only: read exactly this one board token'
         default: ''
         required: false
       workday_pass:
-        description: 'Workday only: all (the default: every read board; the census (workday_surface census) reads them least recently tried first, every other read puts boards with in-box inventory first) or inbox (only boards the sweep measured with in-box postings)'
+        description: 'Workday only: all (the default: every read board) or inbox (only boards with a Bay Area posting)'
         default: 'all'
         required: false
       bodies:
@@ -43,7 +51,7 @@ on:
         type: boolean
         default: false
       observe_only:
-        description: 'Only prove the storage ladder (upload a lake, download it in a second job), read no board'
+        description: 'A short proof: two boards per shard'
         type: boolean
         default: false
 
@@ -51,89 +59,64 @@ permissions:
   contents: write
 
 concurrency:
-  group: youwork-market-harvest
+  group: market-harvest
   cancel-in-progress: false
 
 defaults:
   run:
-    shell: node engine/ci/quiet-shell.mjs {0}
+    shell: bash
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+  NODE_NO_WARNINGS: '1'
 
 jobs:
   prepare:
-    if: ${{ github.event_name != 'schedule' || github.repository == 'pamelaestivam/job-hunter' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       planned: ${{ steps.plan.outputs.planned }}
     steps:
-      - name: Decide where this run reads and writes
-        shell: bash
-        env:
-          DATA_REPO: ${{ secrets.DATA_REPO }}
-          INPUT_REF: ${{ inputs.ref }}
-        run: |
-          if [ -n "$DATA_REPO" ]; then
-            echo "QUIET_LOGS=1" >> "$GITHUB_ENV"
-            echo "DATA_BRANCH=${INPUT_REF:-master}" >> "$GITHUB_ENV"
-          else
-            if [ "$GITHUB_REPOSITORY" = "pamelaestivam/job-hunter" ]; then
-              echo "::error::No data repository is reachable: the DATA_REPO secret is not set, so there is nothing to read or write. Stopping instead of running on nothing."
-              exit 1
-            fi
-            echo "QUIET_LOGS=" >> "$GITHUB_ENV"
-            echo "DATA_BRANCH=${INPUT_REF:-$GITHUB_REF_NAME}" >> "$GITHUB_ENV"
-          fi
-
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: ${{ secrets.DATA_REPO || github.repository }}
-          token: ${{ secrets.DATA_TOKEN || github.token }}
-          ref: ${{ env.DATA_BRANCH }}
-
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: '.nvmrc'
 
-      - name: Build, plan and publish the lake
+      - name: Take the newest lake and the board list
+        run: |
+          mkdir -p .market data/universe
+          base=$(gh api "repos/${REPO}/releases/tags/market-lake" --jq '[.assets[]|select(.name|startswith("lake-merged-"))]|sort_by(.created_at)|last|.name // empty') || base=""
+          if [ -z "$base" ]; then echo "::error title=No lake to start from::the release market-lake holds no lake-merged-* file; an empty start would forget every posting's history"; exit 1; fi
+          gh release download market-lake --repo "$REPO" --pattern "$base" --dir .market --clobber
+          gunzip -c ".market/${base}" > .market/lake.sqlite
+          rm -f ".market/${base}"
+          gunzip -c data/market-boards.json.gz > data/universe/board-sweep.json
+          echo "base lake: ${base}"
+
+      - name: Decide places, check, plan and hand the lake to the shards
         id: plan
         env:
-          GH_TOKEN: ${{ secrets.DATA_TOKEN || github.token }}
-          DATA_SLUG: ${{ secrets.DATA_REPO || github.repository }}
           SYSTEMS: ${{ inputs.systems }}
           SHARDS: ${{ inputs.shards }}
           OBSERVE: ${{ inputs.observe_only }}
           EVENT: ${{ github.event_name }}
         run: |
-          mkdir -p .market
+          # Scheduled even days: only the systems that go stale fastest (a dispatch that names systems is never overridden).
           if [ -z "$SYSTEMS" ] && [ "$EVENT" = "schedule" ] && [ $((10#$(date -u +%j) % 2)) -eq 0 ]; then SYSTEMS="bamboohr,gem,greenhouse"; echo "even day: reading $SYSTEMS only"; fi
-          base=$(gh api "repos/${DATA_SLUG}/releases/tags/market-lake" --jq '[.assets[]|select(.name|startswith("lake-merged-"))]|sort_by(.created_at)|last|.id // empty' 2>/dev/null || true)
-          keep=""
-          if [ -n "$base" ]; then
-            gh api -H "Accept: application/octet-stream" "repos/${DATA_SLUG}/releases/assets/${base}" > .market/base.sqlite.gz
-            gunzip -f .market/base.sqlite.gz && mv .market/base.sqlite .market/lake.sqlite && keep="--keep"
-            echo "base lake: release asset ${base}"
-          fi
-          node engine/market.mjs build $keep | tee /tmp/build.log
+          node engine/market-public.mjs ready --lake .market/lake.sqlite
           node engine/market-harvest.mjs check --lake .market/lake.sqlite
+          node engine/market-public.mjs check --lake .market/lake.sqlite
           set -- --lake .market/lake.sqlite --shards "${SHARDS:-4}"
           if [ -n "$SYSTEMS" ]; then set -- "$@" --systems "$SYSTEMS"; fi
           if [ "$OBSERVE" = "true" ]; then set -- --lake .market/lake.sqlite --shards 1 --systems "${SYSTEMS:-greenhouse}"; fi
-          node engine/market-harvest.mjs plan "$@" > /tmp/plan.json
-          echo "matrix=$(node -e 'const p=JSON.parse(require("fs").readFileSync("/tmp/plan.json","utf8"));console.log(JSON.stringify({include:p.include}))')" >> "$GITHUB_OUTPUT"
-          cat /tmp/plan.json
-          echo "planned=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("/tmp/plan.json","utf8")).include.length)')" >> "$GITHUB_OUTPUT"
-          gzip -k -f .market/lake.sqlite
-          ls -l .market/
-          gh release view market-lake --repo "$DATA_SLUG" >/dev/null 2>&1 || gh release create market-lake --repo "$DATA_SLUG" --prerelease --title "Market lake (private)" --notes "Lake snapshots and shard parts. Private. Never public."
-          cp .market/lake.sqlite.gz "lake-${GITHUB_RUN_ID}.sqlite.gz"
-          gh release upload market-lake "lake-${GITHUB_RUN_ID}.sqlite.gz" --repo "$DATA_SLUG" --clobber
-          echo "uploaded lake-${GITHUB_RUN_ID}.sqlite.gz ($(stat -c %s .market/lake.sqlite.gz) bytes)"
-
-      - name: Save the quiet logs in the data repository
-        if: ${{ always() && env.QUIET_LOGS == '1' }}
-        shell: bash
-        run: node engine/ci/save-logs.mjs
+          node engine/market-harvest.mjs plan "$@" > "$RUNNER_TEMP/plan.json"
+          cat "$RUNNER_TEMP/plan.json"
+          echo "matrix=$(node -e 'const p=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(JSON.stringify({include:p.include}))' "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
+          echo "planned=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).include.length)' "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
+          gzip -c .market/lake.sqlite > "lake-${GITHUB_RUN_ID}.sqlite.gz"
+          gh release upload market-lake "lake-${GITHUB_RUN_ID}.sqlite.gz" --repo "$REPO" --clobber
 
   shard:
     needs: prepare
@@ -143,38 +126,13 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     steps:
-      - name: Decide where this run reads and writes
-        shell: bash
-        env:
-          DATA_REPO: ${{ secrets.DATA_REPO }}
-          INPUT_REF: ${{ inputs.ref }}
-        run: |
-          if [ -n "$DATA_REPO" ]; then
-            echo "QUIET_LOGS=1" >> "$GITHUB_ENV"
-            echo "DATA_BRANCH=${INPUT_REF:-master}" >> "$GITHUB_ENV"
-          else
-            if [ "$GITHUB_REPOSITORY" = "pamelaestivam/job-hunter" ]; then
-              echo "::error::No data repository is reachable: the DATA_REPO secret is not set, so there is nothing to read or write. Stopping instead of running on nothing."
-              exit 1
-            fi
-            echo "QUIET_LOGS=" >> "$GITHUB_ENV"
-            echo "DATA_BRANCH=${INPUT_REF:-$GITHUB_REF_NAME}" >> "$GITHUB_ENV"
-          fi
-
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: ${{ secrets.DATA_REPO || github.repository }}
-          token: ${{ secrets.DATA_TOKEN || github.token }}
-          ref: ${{ env.DATA_BRANCH }}
-
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: '.nvmrc'
 
-      - name: Fetch and run through the release store
+      - name: Read this slice of boards
         env:
-          GH_TOKEN: ${{ secrets.DATA_TOKEN || github.token }}
-          DATA_SLUG: ${{ secrets.DATA_REPO || github.repository }}
           ATS: ${{ matrix.ats }}
           SLICE: ${{ matrix.slice }}
           NAME: ${{ matrix.name }}
@@ -186,138 +144,89 @@ jobs:
           WDBOARD: ${{ inputs.workday_board }}
           BODIES: ${{ inputs.bodies }}
         run: |
-          mkdir -p .market parts
-          gh release download market-lake --repo "$DATA_SLUG" --pattern "lake-${GITHUB_RUN_ID}.sqlite.gz" --dir .market --clobber
-          gunzip -f ".market/lake-${GITHUB_RUN_ID}.sqlite.gz"
-          mv ".market/lake-${GITHUB_RUN_ID}.sqlite" .market/lake.sqlite
-          node engine/market-harvest.mjs check --lake .market/lake.sqlite
+          mkdir -p .market parts data/universe
+          gh release download market-lake --repo "$REPO" --pattern "lake-${GITHUB_RUN_ID}.sqlite.gz" --dir .market --clobber
+          gunzip -c ".market/lake-${GITHUB_RUN_ID}.sqlite.gz" > .market/lake.sqlite
+          gunzip -c data/market-boards.json.gz > data/universe/board-sweep.json
           set -- --ats "$ATS" --slice "$SLICE" --part "parts/part-${NAME}.sqlite" --run "h-${GITHUB_RUN_ID}" --max-minutes "${MAXMIN:-40}"
           if [ "$OBSERVE" = "true" ]; then set -- "$@" --limit 2; fi
           if [ "$ATS" = "workday" ]; then set -- "$@" --surface "${WDSURFACE:-auto}" --pass "${WDPASS:-all}" --scope "${WDSCOPE:-full}"; if [ -n "$WDBOARD" ]; then set -- "$@" --board "$WDBOARD"; fi; fi
           if [ "$BODIES" = "true" ]; then set -- "$@" --bodies auto; fi
-          node engine/market-harvest.mjs shard "$@" | tee "/tmp/shard-${NAME}.log"
-          gzip -k -f "parts/part-${NAME}.sqlite"
-          cp "parts/part-${NAME}.sqlite.gz" "part-${GITHUB_RUN_ID}-${NAME}.sqlite.gz"
+          node engine/market-harvest.mjs shard "$@"
+          gzip -c "parts/part-${NAME}.sqlite" > "part-${GITHUB_RUN_ID}-${NAME}.sqlite.gz"
           cp "parts/part-${NAME}.sqlite.counters.json" "counters-${GITHUB_RUN_ID}-${NAME}.json"
-          gh release upload market-lake "part-${GITHUB_RUN_ID}-${NAME}.sqlite.gz" "counters-${GITHUB_RUN_ID}-${NAME}.json" --repo "$DATA_SLUG" --clobber
+          gh release upload market-lake "part-${GITHUB_RUN_ID}-${NAME}.sqlite.gz" "counters-${GITHUB_RUN_ID}-${NAME}.json" --repo "$REPO" --clobber
 
   merge:
     needs: [prepare, shard]
-    if: ${{ always() && (github.event_name != 'schedule' || github.repository == 'pamelaestivam/job-hunter') }}
+    # a merge still runs when some shards failed, never when there was no lake to start from
+    if: ${{ always() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 240   # merge: 8 min for no rows, 43 min for 187k rows, over 90 (cancelled) for 7 systems at once on 2026-12-18; the lap lines below say which stage grows
+    timeout-minutes: 240
     steps:
-      - name: Decide where this run reads and writes
-        shell: bash
-        env:
-          DATA_REPO: ${{ secrets.DATA_REPO }}
-          INPUT_REF: ${{ inputs.ref }}
-        run: |
-          if [ -n "$DATA_REPO" ]; then
-            echo "QUIET_LOGS=1" >> "$GITHUB_ENV"
-            echo "DATA_BRANCH=${INPUT_REF:-master}" >> "$GITHUB_ENV"
-          else
-            if [ "$GITHUB_REPOSITORY" = "pamelaestivam/job-hunter" ]; then
-              echo "::error::No data repository is reachable: the DATA_REPO secret is not set, so there is nothing to read or write. Stopping instead of running on nothing."
-              exit 1
-            fi
-            echo "QUIET_LOGS=" >> "$GITHUB_ENV"
-            echo "DATA_BRANCH=${INPUT_REF:-$GITHUB_REF_NAME}" >> "$GITHUB_ENV"
-          fi
-
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: ${{ secrets.DATA_REPO || github.repository }}
-          token: ${{ secrets.DATA_TOKEN || github.token }}
-          ref: ${{ env.DATA_BRANCH }}
-
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: '.nvmrc'
 
-      - name: Fetch and run through the release store
+      - name: Merge the parts
         env:
-          GH_TOKEN: ${{ secrets.DATA_TOKEN || github.token }}
-          DATA_SLUG: ${{ secrets.DATA_REPO || github.repository }}
           PLANNED: ${{ needs.prepare.outputs.planned }}
         run: |
-          mkdir -p .market parts /tmp/ctr
-          gh release download market-lake --repo "$DATA_SLUG" --pattern "lake-${GITHUB_RUN_ID}.sqlite.gz" --dir .market --clobber
-          gunzip -f ".market/lake-${GITHUB_RUN_ID}.sqlite.gz"
-          mv ".market/lake-${GITHUB_RUN_ID}.sqlite" .market/lake.sqlite
-          gh release download market-lake --repo "$DATA_SLUG" --pattern "part-${GITHUB_RUN_ID}-*.sqlite.gz" --dir parts --clobber || echo "no parts (every shard failed)"
-          gh release download market-lake --repo "$DATA_SLUG" --pattern "counters-${GITHUB_RUN_ID}-*.json" --dir /tmp/ctr --clobber || true
-          for f in parts/*.sqlite.gz; do if [ -e "$f" ]; then gunzip -f "$f"; fi; done
-          for f in /tmp/ctr/counters-*.json; do if [ -e "$f" ]; then mv "$f" "${f%.json}.counters.json"; fi; done
+          mkdir -p .market parts data/universe data/market "$RUNNER_TEMP/ctr"
           T0=$(date +%s); lap() { echo "lap $1 $(( $(date +%s) - T0 ))s"; T0=$(date +%s); }
-          lap downloaded_and_unpacked
+          gh release download market-lake --repo "$REPO" --pattern "lake-${GITHUB_RUN_ID}.sqlite.gz" --dir .market --clobber
+          gunzip -c ".market/lake-${GITHUB_RUN_ID}.sqlite.gz" > .market/lake.sqlite
+          rm -f ".market/lake-${GITHUB_RUN_ID}.sqlite.gz"
+          gh release download market-lake --repo "$REPO" --pattern "part-${GITHUB_RUN_ID}-*.sqlite.gz" --dir parts --clobber || echo "no parts (every shard failed)"
+          gh release download market-lake --repo "$REPO" --pattern "counters-${GITHUB_RUN_ID}-*.json" --dir "$RUNNER_TEMP/ctr" --clobber || true
+          for f in parts/*.sqlite.gz; do if [ -e "$f" ]; then gunzip -f "$f"; fi; done
+          for f in "$RUNNER_TEMP"/ctr/counters-*.json; do if [ -e "$f" ]; then mv "$f" "${f%.json}.counters.json"; fi; done
+          lap downloaded
           parts=$(ls parts/part-*.sqlite 2>/dev/null | paste -sd, - || true)
           if [ -n "$parts" ]; then
-            node engine/market-harvest.mjs merge --lake .market/lake.sqlite --parts "$parts" --run "h-${GITHUB_RUN_ID}" | tee /tmp/merge.json
+            node engine/market-harvest.mjs merge --lake .market/lake.sqlite --parts "$parts" --run "h-${GITHUB_RUN_ID}" | tee "$RUNNER_TEMP/merge.json"
           else
-            echo '{}' > /tmp/merge.json
+            echo '{}' > "$RUNNER_TEMP/merge.json"
           fi
           lap merged
-          node engine/market-harvest.mjs settle --lake .market/lake.sqlite | tee /tmp/settle.json
+          node engine/market-harvest.mjs settle --lake .market/lake.sqlite --no-marks | tee "$RUNNER_TEMP/settle.json"
+          node engine/market-public.mjs families --lake .market/lake.sqlite
           lap settled
-          node engine/market.mjs build --keep | tee /tmp/enrich.log > /dev/null
-          lap enriched
-          node engine/market-harvest.mjs runs-backfill --lake .market/lake.sqlite --repo "$GITHUB_REPOSITORY" || echo "::warning title=Runs ledger fill failed::provenance stays as it was; read the log"
-          lap runs_backfilled
+          # a run that stamped rows and never reached its own ledger row is recorded from GitHub's record of the run
+          node engine/market-harvest.mjs runs-backfill --lake .market/lake.sqlite --repo "$REPO" || echo "::warning title=Runs ledger fill failed::provenance stays as it was"
           node engine/market-harvest.mjs check --lake .market/lake.sqlite
+          node engine/market-public.mjs check --lake .market/lake.sqlite
           lap checked
-          gzip -k -f .market/lake.sqlite
-          cp .market/lake.sqlite.gz "lake-merged-${GITHUB_RUN_ID}.sqlite.gz"
-          lap gzipped
-          gz=$(stat -c %s ".market/lake.sqlite.gz"); echo "merged lake: ${gz} bytes gz"
-          toolarge=""
-          if [ "$gz" -gt 1700000000 ]; then toolarge=yes; echo "::error title=Lake too large to store::${gz} bytes gz is over the 1.7 GB guard (release assets stop at 2 GiB); nothing uploaded, the previous lake stays the base. Split the lake or drop closed rows before widening."; echo "toolarge" > /tmp/toolarge; fi
-          if [ -z "$toolarge" ]; then gh release upload market-lake "lake-merged-${GITHUB_RUN_ID}.sqlite.gz" --repo "$DATA_SLUG" --clobber; fi
-          lap uploaded
-          gh api "repos/${DATA_SLUG}/releases/tags/market-lake" --jq '.assets' > /tmp/assets.json || echo '[]' > /tmp/assets.json
-          if [ -z "$toolarge" ]; then node engine/market-harvest.mjs prune --assets /tmp/assets.json --keep 2 --run "${GITHUB_RUN_ID}" --lake .market/lake.sqlite > /tmp/prune.json || echo '[]' > /tmp/prune.json; else echo '[]' > /tmp/prune.json; fi
-          for id in $(node -e 'for (const a of JSON.parse(require("fs").readFileSync("/tmp/prune.json","utf8"))) console.log(a.id)'); do gh api -X DELETE "repos/${DATA_SLUG}/releases/assets/${id}" || true; done
-          echo "pruned $(node -e 'console.log(JSON.parse(require("fs").readFileSync("/tmp/prune.json","utf8")).length)') old release assets"
-          rc=0
-          node engine/market-harvest.mjs counters --dir /tmp/ctr --merge /tmp/merge.json --settle /tmp/settle.json --build /tmp/enrich.log --planned "$PLANNED" --run "h-${GITHUB_RUN_ID}" || rc=$?
-          echo "counters_rc=$rc" > /tmp/counters_rc
-          node engine/lake-integrity.mjs --lake .market/lake.sqlite --label "harvest ${GITHUB_RUN_ID}" --write || echo "::warning title=Lake integrity report failed::the harvest result stands; read the log"
 
-      - name: Commit health.json and nothing else
-        env:
-          GH_TOKEN: ${{ secrets.DATA_TOKEN || github.token }}
-          DATA_SLUG: ${{ secrets.DATA_REPO || github.repository }}
+      - name: Publish the merged lake
         run: |
-          git config user.name  "youwork-market-harvest"
-          git config user.email "market-harvest@users.noreply.github.com"
-          stray=$(git diff --name-only | grep -v -e '^data/market/health.json$' -e '^data/market/integrity.json$' -e '^data/market/integrity.md$' -e '^data/ci-logs/' || true)
-          if [ -n "$stray" ]; then
-            echo "::error title=The harvest modified files outside data/market/health.json::$(echo "$stray" | tr '\n' ' ')"
-            exit 1
-          fi
-          git add data/market/health.json data/market/integrity.json data/market/integrity.md
-          if git diff --staged --quiet; then echo "nothing to commit"; exit 0; fi
-          git commit -m "market-harvest: counters for run ${GITHUB_RUN_ID} [skip ci]"
-          pushed=""
-          conflicted=""
-          for i in 1 2 3 4; do
-            if git push origin "HEAD:${DATA_BRANCH}"; then pushed=yes; break; fi
-            echo "push failed, retrying in $((2**i))s"; sleep $((2**i))
-            if ! git pull --rebase --autostash origin "${DATA_BRANCH}"; then
-              echo "::warning title=Rebase conflicted::aborting and retrying from our own commit"
-              conflicted=yes
-              git rebase --abort || true
-            fi
-          done
-          if [ -z "$pushed" ] && [ -n "$conflicted" ]; then echo "::error title=Harvest counters were not committed::another run changed data/market/health.json while this one worked"; exit 1; fi
-          if [ -z "$pushed" ]; then echo "::error title=Harvest counters were not committed::4 push attempts failed"; exit 1; fi
-          if [ -f /tmp/toolarge ]; then echo "::error title=Lake too large to store::the merged lake was not uploaded (see the merge step); the counters above are committed so the record shows it"; exit 1; fi
-          if [ -f /tmp/counters_rc ] && ! grep -q 'counters_rc=0' /tmp/counters_rc; then
-            echo "::error title=Harvest counters disagree::shard rows written differ from merge rows in, or a planned shard never reported (data/market/health.json harvest.consistency)"
-            exit 1
-          fi
+          gzip -c .market/lake.sqlite > "lake-merged-${GITHUB_RUN_ID}.sqlite.gz"
+          # Size guard (a release asset stops at 2 GiB): a lake that no longer fits is not uploaded, so the last good one stays the base and the run says why.
+          gz=$(stat -c %s "lake-merged-${GITHUB_RUN_ID}.sqlite.gz"); echo "merged lake: ${gz} bytes gz"
+          if [ "$gz" -gt 1700000000 ]; then echo "::error title=Lake too large to store::${gz} bytes gz is over the 1.7 GB guard; nothing uploaded, the previous lake stays the base"; exit 1; fi
+          gh release upload market-lake "lake-merged-${GITHUB_RUN_ID}.sqlite.gz" --repo "$REPO" --clobber
+          gh api --paginate "repos/${REPO}/releases/tags/market-lake" --jq '.assets' > "$RUNNER_TEMP/assets.json" || echo '[]' > "$RUNNER_TEMP/assets.json"
+          node engine/market-harvest.mjs prune --assets "$RUNNER_TEMP/assets.json" --keep 2 --run "${GITHUB_RUN_ID}" --lake .market/lake.sqlite > "$RUNNER_TEMP/prune.json" || echo '[]' > "$RUNNER_TEMP/prune.json"
+          for id in $(node -e 'for (const a of JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))) console.log(a.id)' "$RUNNER_TEMP/prune.json"); do gh api -X DELETE "repos/${REPO}/releases/assets/${id}" || true; done
 
-      - name: Save the quiet logs in the data repository
-        if: ${{ always() && env.QUIET_LOGS == '1' }}
-        shell: bash
-        run: node engine/ci/save-logs.mjs
+      - name: Publish the counters and the integrity report
+        env:
+          PLANNED: ${{ needs.prepare.outputs.planned }}
+        run: |
+          for f in market-health.json market-integrity.json false-open-sample.json false-open-results.json; do gh release download market-lake --repo "$REPO" --pattern "$f" --dir .market --clobber || echo "no $f yet"; done
+          gunzip -c data/market-boards.json.gz > data/universe/board-sweep.json
+          if [ -f .market/market-health.json ]; then cp .market/market-health.json data/market/health.json; fi
+          if [ -f .market/market-integrity.json ]; then cp .market/market-integrity.json data/market/integrity.json; fi
+          for f in false-open-sample.json false-open-results.json; do if [ -f ".market/$f" ]; then cp ".market/$f" "data/market/$f"; fi; done
+          rc=0
+          node engine/market-harvest.mjs counters --dir "$RUNNER_TEMP/ctr" --merge "$RUNNER_TEMP/merge.json" --settle "$RUNNER_TEMP/settle.json" --planned "$PLANNED" --run "h-${GITHUB_RUN_ID}" || rc=$?
+          node engine/lake-integrity.mjs --lake .market/lake.sqlite --label "harvest ${GITHUB_RUN_ID}" --write || echo "::warning title=Lake integrity report failed::the harvest result stands; read the log"
+          cp data/market/health.json market-health.json
+          gh release upload market-lake market-health.json --repo "$REPO" --clobber
+          if [ -f data/market/integrity.md ]; then
+            cp data/market/integrity.json market-integrity.json; cp data/market/integrity.md market-integrity.md
+            gh release upload market-lake market-integrity.json market-integrity.md --repo "$REPO" --clobber
+            cat data/market/integrity.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$rc" != "0" ]; then echo "::error title=Harvest counters disagree::shard rows written differ from merge rows in, or a planned shard never reported (market-health.json harvest.consistency)"; exit 1; fi

@@ -1,0 +1,774 @@
+#!/usr/bin/env node
+/**
+ * One harvest SHARD (plan 97 M4.2): read a slice of one hiring system's boards from the employers' own public list endpoints and write every posting as a row
+ * into a PART file. One merge job (`merge` below) then combines the parts into the lake; no two shards ever write the same file.
+ *
+ *   node engine/market-harvest.mjs shard --ats greenhouse --slice 0/8 --part /tmp/part-gh-0.sqlite [--max-minutes 40] [--lake <path>] [--limit N]
+ *   node engine/market-harvest.mjs merge --lake <path> --parts a.sqlite,b.sqlite [--run <id>]
+ *
+ * Boards come from the lake's `boards` table (what the weekly sweep found readable). Every request goes through lib/net-client.mjs `gatedFetchJson`, which reads
+ * robots.txt first: a Disallow ends the system's shard (rule 8). Per-host politeness: 4 workers, a stated user agent, stop the host at the second 429; Workday is paced
+ * by the shared scheduler of lib/politeness.mjs (one lane per cluster), and a board answered 429 is asked once more at the end of its queue.
+ * Counters on both sides are printed as one JSON object (boards tried, read, empty, refused, rows, per-host table) and are what health.json carries.
+ */
+import { join } from 'node:path';
+import { parseBuildLog } from './lib/market/build-log.mjs';
+import { rmSync, readdirSync, existsSync, readFileSync } from 'node:fs';
+import { writeJsonAtomicSync } from './lib/atomic-write.mjs';
+import { readJsonFileSync } from './lib/loaders.mjs';
+import { dataPath } from './lib/store.mjs';
+import { integrityCheck } from './lib/market/schema.mjs';
+import { openLake } from './lib/market/schema.mjs';
+import { harvestBoard, rebuildPart, mergeParts, settleLocations, recordBoardGone, ROW_PARSERS, storedIdFits, keepLakeIds } from './lib/market/harvest.mjs';
+import { splitGroups, rowsIn, readSrCityPages, hostFloor, SR_CITY_GAP_MS } from './lib/sr-careersite.mjs';
+import { readWorkdaySitemapBoard, workdayPathKey } from './lib/market/workday-sitemap.mjs';
+import { safeDecode } from './lib/workday-pages.mjs';
+import { gatedFetchText } from './lib/net-client.mjs';
+import { sweepByLakeBoard } from './lib/market/sweep-keys.mjs';
+import { icimsPageUrl, parseIcimsList, parseJobviteList, jobviteUrl, jobviteEmbedUrl } from './lib/board-readers.mjs';
+import { BOARD_URL, liveFetchJson, liveFetchText, SR_MAX_PAGES, srGroupsUrl, PER_TENANT_HOST, LIVE_DEPS, flattenFacets } from './lib/board-readers.mjs';
+
+// The host a board is read from, for the per-host counters (plan 5.8). A per-tenant system (Workday, BambooHR, iCIMS) puts the tenant in
+// the host name, so those hosts are grouped under one wildcard key instead of thousands; the real host comes from the board's own URL,
+// never from a placeholder token (the placeholder made the key "x.undefined.myworkdayjobs.com").
+// Workday limits by the caller's ADDRESS, not by tenant, so the per-tenant "15 in a row" rule never stops it (run h-44526473109: 72 of 77 boards answered 429, 5,786 not reached).
+// Since 2026-12-22 an address-throttled system is paced by the shared scheduler (lib/politeness.mjs, lanes per cluster, tenant walls), exactly as the daily sweep is;
+// the plan's "second 429 stops the host" rule still holds for every other single-host system.
+// The constants live in lib/politeness.mjs (docs/36 WP2: one definition); they are re-exported because callers import them from here.
+import { ADDRESS_THROTTLED, MAX_429_ADDRESS, RETRY_AFTER_STOP_SEC, COOLDOWN_CAP_SEC, COOL_AFTER_REFUSAL_MS, familyOf as politenessFamily, scheduler as politeness } from './lib/politeness.mjs';
+export { ADDRESS_THROTTLED, MAX_429_ADDRESS, RETRY_AFTER_STOP_SEC, COOLDOWN_CAP_SEC };
+/** The unit a refusal applies to: `workday:wd5` for a tenant on that cluster, the host itself for every other system. Never `workday:address`. */
+export function cooldownKey(ats, token) { return politenessFamily(new URL(BOARD_URL[ats](token)).host); }
+
+/** token -> { in_box, facet } for every Workday board the sweep measured (a pure function of the sweep's `results`; boards the sweep never measured are absent). */
+export function workdayPlan(results) {
+  const m = new Map();   // keyed by the lake's token spelling (sweep-keys.mjs)
+  for (const [k, x] of Object.entries(sweepByLakeBoard(results))) { if (!k.startsWith('workday:')) continue; m.set(k.slice('workday:'.length), { in_box: Number(x.in_box ?? 0), facet: x.facet ?? null, postings: Number(x.postings ?? 0) }); }
+  return m;
+}
+/** A board the lake already holds an open in-box posting of is an in-box board too, whatever the sweep's older evidence says (the sweep may have measured a narrower box, or never this board). */
+export function markBoardsInBox(sweep, lake) {
+  for (const { board } of lake.prepare("SELECT DISTINCT board FROM postings WHERE partition = 'default' AND box = 'normal' AND closed_at IS NULL AND board LIKE 'workday:%'").all()) {
+    const token = board.slice('workday:'.length); const x = sweep.get(token);
+    if (!x) sweep.set(token, { in_box: 1, facet: null, postings: 0 }); else if (!(x.in_box > 0)) x.in_box = 1;
+  }
+  return sweep;
+}
+/**
+ * The order a Workday shard reads boards in: boards with in-box inventory first (most in-box postings first, boards not tried yet before tried ones), then the rest (never measured or in_box 0). `pass: 'inbox'` drops the rest. Returns the same board objects.
+ * Order 'full' with pass 'all' is the sitemap census's order (the caller passes it only for `--surface census`): EVERY read board, least recently tried first,
+ * with no in-box priority, so a census of the whole market does not spend every run's budget on the same in-box boards first. Every other read keeps 'box'.
+ */
+export function orderWorkdayBoards(boards, sweep, triedAt, pass = 'all', scope = 'box') {
+  const inb = b => sweep.get(b.token)?.in_box ?? 0;
+  const list = pass === 'inbox' ? boards.filter(b => inb(b) > 0) : boards.slice();
+  if (scope === 'full' && pass !== 'inbox') return list.sort((a, b) => triedAt(a.token).localeCompare(triedAt(b.token)) || (a.token < b.token ? -1 : 1));
+  return list.sort((a, b) => (inb(b) > 0) - (inb(a) > 0) || triedAt(a.token).localeCompare(triedAt(b.token)) || inb(b) - inb(a) || (a.token < b.token ? -1 : 1));
+}
+
+/**
+ * What the lake already holds open on one board, for the Workday sitemap census: { known: Map(path '/job/{place}/{tail}' -> the id after the board prefix), open, paths }.
+ * `open` counts every open row of the board (one of the census's expected counts), `paths` the open rows whose stored url names a job path; `known` holds the rows whose stored url names a job path, under the exact path
+ * and its decoded form (and the decoded lower-case form, looked up last). Read-only; one indexed query per board (postings_board), so no whole-lake map is ever held.
+ * Two open rows on one path (the census and the CXS list left ~567 such pairs on 2026-12-23): the stored requisition id wins over a path key, then the OLDEST
+ * key, then the key's own order (second review 2026-12-23: most-recently-seen first picked the newer duplicate and would have closed 515 live originals).
+ */
+export function censusKnown(db, board) {
+  const known = new Map(); let open = 0; let paths = 0; let badge = 0;
+  for (const r of db.prepare("SELECT key, url FROM postings WHERE board = ? AND closed_at IS NULL ORDER BY (substr(key, length(board) + 2, 1) = '/') ASC, first_seen ASC, key ASC").iterate(board)) {
+    open++; const path = workdayPathKey(r.url); if (!path || !String(r.key).startsWith(board + ':')) continue;
+    const id = String(r.key).slice(board.length + 1); if (!storedIdFits(id, path) && !storedIdFits(id, safeDecode(path))) { badge++; continue; }   // a badge key is never carried
+    paths++; if (!known.has(path)) known.set(path, id); const dp = safeDecode(path); if (!known.has(dp)) known.set(dp, id); const lp = dp.toLowerCase(); if (!known.has(lp)) known.set(lp, id);
+  }
+  return { known, open, paths, badge };
+}
+
+export function hostKey(ats, token) {
+  const host = new URL(BOARD_URL[ats](token)).host;
+  return PER_TENANT_HOST.has(ats) ? `*.${host.split('.').slice(-2).join('.')}` : host;
+}
+import { facetValueInBox, isLocationFacet } from './lib/board-readers.mjs';
+import { classifyLocation, remoteSeatScope } from './lib/geo.mjs';
+import { DEFAULT_LAKE } from './lib/market/lake-path.mjs';
+import { FAMILY_BY_ID } from './lib/market/families.mjs';
+
+const opt = (a, n) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : null; };
+
+/**
+ * SmartRecruiters career site (the API host's robots.txt is closed for good and is never used): groups pages 0 to SR_MAX_PAGES - 1 of HTML, then the
+ * site's own "more" route for every city the groups pages only sampled (readSrCityPages in lib/sr-careersite.mjs). Every board is a WINDOW
+ * (partial, so the merge closes nothing it did not list) unless BOTH hold:
+ *   1. the list ended on the site's own end marker: past its last page the site answers HTTP 200 with an EMPTY body (observed 2026-12-20 on 2SRecruitment
+ *      pages 6 and 13: 200, 0 bytes; 2026-12-22 on softwaremind page 2), and the next page is empty too, so one stray empty answer mid-list cannot end it early;
+ *   2. EVERY city group states its real total in `data-qty` and its rows reach that total, from the group's own sample plus the city's "more" pages
+ *      (a group lists only the first rows of its city, lib/sr-careersite.mjs), and no job row sits outside a recognised group; a city still short, a city
+ *      with no total or a stray row keeps it a window.
+ * The first groups page is page=0 (observed 2026-12-22: softwaremind page 0 is the board home's own six cities and 36 rows, page 1 one more city; brainlab
+ * and 3SBusinessCorporationInc1 page 0 hold six cities page 1 does not). Before 2026-12-22 the reader started at page=1 and never read those cities.
+ * Before 2026-12-20 the empty end page counted as a failed page, so every board was a window and no SmartRecruiters row ever closed (25,918 rows a later read
+ * did not list stayed open; docs/46 section 4.1). The red-team review of the first fix found rule 2: without it a sampled city would close live postings.
+ * Counters: sr_complete (every city's rows reach its declared total and the end is confirmed) and windowed (every other board with rows) sum to the boards
+ * with rows; inside windowed, sr_sample_short (a city still lists fewer rows than it declares after its "more" pages), sr_declared_unknown (a group without
+ * a total, or unrecognised), sr_rows_outside_groups, sr_groups_page_repeated (a groups page repeating rows of an earlier one) and sr_end_unconfirmed (an
+ * empty answer the next page contradicted, or a later page with text and no row). The city route adds sr_cities_short = sr_cities_completed +
+ * sr_cities_still_short (reasons in sr_city_short_reasons), sr_city_requests and sr_city_pages_read. The merge's own per-board guard
+ * (lib/market/harvest.mjs) still holds back a closing of more than half a board until a second read confirms it.
+ */
+export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchText, pause = () => LIVE_DEPS.pause(), { cityPause = pause, deadlineAt = null, now = () => Date.now(), cityGapMs = 0 } = {}) {   // the shard passes the city route its 8 s floor and its deadline
+  const pages = []; let partial = false; let ended = false; let declared = 0; let declaredKnown = true; let outsideGroups = false; let groupsFailed = false; let repeated = false;
+  const emptyEnd = r => r.status === 200 && r.robots !== 'disallowed' && r.text === '';
+  const owner = new Map(); const shortCities = []; let cityN = 0;
+  for (let p = 0; p < SR_MAX_PAGES; p++) {   // the same page cap as board-sweep (pages 0 to SR_MAX_PAGES - 1)
+    await pause();   // page 0 too: the shard's floor spaces it from the previous board's last request to the same host
+    const r = await fetchText(srGroupsUrl(token, p));
+    if (p > 0 && emptyEnd(r)) {   // the site's end marker; confirm it with the next page before trusting it
+      await pause(); const r2 = await fetchText(srGroupsUrl(token, p + 1));
+      if (emptyEnd(r2)) ended = true; else { partial = true; c.sr_end_unconfirmed = (c.sr_end_unconfirmed || 0) + 1; }
+      break;
+    }
+    if (r.robots === 'disallowed' || !r.text || [401, 403, 404, 410, 429].includes(r.status) || (r.status && r.status >= 500)) { if (p === 0) return { status: r.status || 0, robots: r.robots, data: null, error: r.error }; partial = true; groupsFailed = true; break; }
+    // a later page with text but no job row is not the end marker (only an empty 200 is): an error or interstitial page keeps the board a window
+    if (!/class="opening-job/.test(r.text)) { if (p > 0) { partial = true; c.sr_end_unconfirmed = (c.sr_end_unconfirmed || 0) + 1; } break; }
+    pages.push(r.text);
+    // judged CITY BY CITY (second review 2026-12-20): a board-wide sum let a surplus in one city hide a short one, and a city with no data-qty
+    // counted as zero; every group must be recognised, state its total and reach it, and no job row may sit outside a group
+    const onPage = (ROW_PARSERS.smartrecruiters({ pages: [r.text] }) ?? []).length;
+    let inGroups = 0; const earlier = new Set(owner.keys());
+    for (const g of splitGroups(r.text)) {
+      const own = String(g.html).split(/<section\b/i)[0];   // a group's own rows end at the next section, so a featured block after it cannot pad it
+      const ids = rowsIn(own, token).map(x => x.id); inGroups += ids.length;
+      const key = `g${cityN++}`;
+      for (const id of ids) { if (earlier.has(id)) repeated = true; if (!owner.has(id)) owner.set(id, key); }   // a page repeating an EARLIER page's rows means the paging is not moving
+      if (!g.recognised || g.qty == null) declaredKnown = false;
+      else { declared += g.qty; if (ids.length < g.qty) shortCities.push({ key, heading: (own.match(/<h3[^>]*>([^<]*)<\/h3>/) ?? [])[1] ?? null, qty: g.qty, more: g.more ?? null, ids: new Set(ids) }); }
+    }
+    if (inGroups !== onPage) outsideGroups = true;
+    if (p === SR_MAX_PAGES - 1) partial = true;
+  }
+  if (!pages.length) return { status: 200, data: { pages: [] } };
+  if (repeated) { partial = true; c.sr_groups_page_repeated = (c.sr_groups_page_repeated || 0) + 1; }
+  // the rest of each short city, from the site's own "more" route; a board whose groups list failed or was refused asks nothing more, and every short city is still counted
+  let stillShort = shortCities.length; let cityPages = []; let cityRefused = 0;
+  if (shortCities.length) {
+    if (groupsFailed) { c.sr_cities_short = (c.sr_cities_short || 0) + shortCities.length; c.sr_cities_still_short = (c.sr_cities_still_short || 0) + shortCities.length; const why = (c.sr_city_short_reasons ??= {}); why.groups_failed = (why.groups_failed || 0) + shortCities.length; }
+    else { const got = await readSrCityPages({ token, cities: shortCities, owner, fetchText, pause: cityPause, c, deadlineAt, now, gapMs: cityGapMs }); stillShort = got.still_short; cityPages = got.pages; cityRefused = got.refused ?? 0; }
+  }
+  const data = { pages, ...(cityPages.length ? { city_pages: cityPages } : {}) };
+  const rowsRead = (ROW_PARSERS.smartrecruiters(data, { token }) ?? []).length;
+  if (!partial && !(ended && declaredKnown && !stillShort && !outsideGroups)) {
+    partial = true;
+    if (!declaredKnown) c.sr_declared_unknown = (c.sr_declared_unknown || 0) + 1;
+    else if (outsideGroups) c.sr_rows_outside_groups = (c.sr_rows_outside_groups || 0) + 1;
+    else c.sr_sample_short = (c.sr_sample_short || 0) + 1;
+  }
+  if (!partial) c.sr_complete = (c.sr_complete || 0) + 1;
+  if (partial) c.windowed = (c.windowed || 0) + 1;
+  return { status: 200, data: { ...data, partial, rows_read: rowsRead, declared: declaredKnown ? declared : null, ...(cityRefused ? { city_refused: cityRefused } : {}) } };
+}
+
+/** Workable: POST pages with an opaque nextPage token, at most 4 pages, joined into one payload; a failing first page ends the board with its status, a failing later page keeps what was read and marks the board partial. */
+export async function readWorkableBoard(token, c, fetchJson = liveFetchJson, pause = () => LIVE_DEPS.pause()) {
+  const url = BOARD_URL.workable(token); const results = []; const seen = new Set(); let next = null; let partial = false;
+  for (let p = 0; p < 4; p++) {
+    if (p) await pause();
+    const r = await fetchJson(url, { method: 'POST', body: { query: '', location: [], department: [], worktype: [], remote: [], ...(next ? { token: next } : {}) } });
+    if (!r.data || r.robots === 'disallowed' || [401, 403, 404, 410, 429].includes(r.status)) { if (p === 0) return r; partial = true; break; }
+    if (!Array.isArray(r.data.results)) { if (p === 0) return { status: 200, data: r.data }; partial = true; break; }
+    let fresh = 0; for (const j of r.data.results) { const id = j.shortcode || j.id; if (id && !seen.has(id)) { seen.add(id); results.push(j); fresh++; } }
+    next = r.data.nextPage ?? null; if (!next) break; if (!fresh) { partial = true; break; }
+    if (p === 3) partial = true;
+  }
+  if (partial) c.windowed = (c.windowed || 0) + 1;
+  return { status: 200, data: { results, partial } };
+}
+
+/** Jobvite: the board's list page (one request); an employer that embeds its board answers an empty list there, so the embed address is asked once (measured 2026-10-28 on SiMa AI). robots.txt first. */
+export async function readJobviteBoard(token, c, fetchText = (u) => gatedFetchText(u)) {
+  const r = await fetchText(jobviteUrl(token));
+  if (r.robots === 'disallowed' || r.status >= 400) return r;   // any error answer (401, 403, 404, 429, 5xx) is the board's status, never a page to parse: a 403 page parsed as an empty board would close its rows (2026-12-22)
+  if (r.dns) return { ...r, status: 404 };
+  if (!r.text) return { ...r, data: null };
+  if (parseJobviteList(r.text, token).rows.length) return { status: 200, data: { html: r.text, slug: token } };
+  const e = await fetchText(jobviteEmbedUrl(token));
+  if (e.text && !e.robots && e.status === 200 && parseJobviteList(e.text, token).rows.length) { c.jobvite_embed = (c.jobvite_embed || 0) + 1; return { status: 200, data: { html: e.text, slug: token } }; }
+  if (JOBVITE_UNKNOWN_HANDLE.test(r.text)) return { status: 404, robots: r.robots, data: null, error: 'jobvite answered its own support page: the handle names no board' };   // 2026-12-18: 61,587 bytes titled 'Job Seeker FAQs and Support | Jobvite' on 6 of 12 sampled empty boards was filed as an empty board; it is a handle that does not exist (not_found)
+  return { status: 200, data: { html: r.text, slug: token } };
+}
+export const JOBVITE_UNKNOWN_HANDLE = /<title[^>]*>\s*Job Seeker FAQs and Support \| Jobvite/i;
+
+/**
+ * iCIMS: the portal's own list pages, 20 postings a page (observed), up to ICIMS_HARVEST_PAGES pages. A portal that has more is a WINDOW (partial, so the merge closes nothing it did not list).
+ * robots.txt is read first (gatedFetchText): 3,315 portals refuse and stay refused, a refusal ends that portal only. A 429 ends the portal with its status; the pages already read are discarded
+ * with it (the shard counts the board as rate limited) so a half portal is never filed as a whole one.
+ */
+export const ICIMS_HARVEST_PAGES = 30;
+
+/** A pause before each board, per hiring system, per worker. Measured 2026-12-18 (runs 50237830777 and 50264836868): with no pause four workers asked boards-api.greenhouse.io for 505 boards in 16 seconds (about 30 a second), got a 429 with no Retry-After and the host halted after the second one, in 8 of 8 and 2 of 2 slices. Greenhouse is paced here so the same board list is read at a few boards a second; Workday keeps its own. */
+/** The gap between two Workday requests of one worker. Experiment 2026-12-18, run 50358928541: 8 s gap against 0.7 to 1.1 s gave 59 refusals against 54, so the refusals are not a function of request rate or hour; they are a Cloudflare challenge on whole clusters (docs/117 tracker G4). Back to the original gap. */
+export const WORKDAY_REQUEST_GAP_MS = 700;
+/** Pages of ONE board in a full-scope read go to one tenant host, so they keep the politeness floor of 8 seconds between requests to one host (owners' rule;
+ *  the full scope added 2026-12-21 paged at 0.7 s, up to 100 pages a board). The in-box read keeps WORKDAY_REQUEST_GAP_MS until the owners rule on it. */
+export const WORKDAY_FULL_PAGE_GAP_MS = 8000;
+export const BOARD_PACE_MS = { workday: 400, greenhouse: 700 };
+
+/** What an answered-but-empty board looked like, in the page's own vocabulary (instrument first): size, the page title, how many posting-shaped links it held and its first words. Three per shard, so a zero-row system names its cause on the next run. */
+export function emptySample(token, data) {
+  const html = typeof data?.html === 'string' ? data.html : Array.isArray(data?.pages) ? String(data.pages[0] ?? '') : typeof data === 'string' ? data : JSON.stringify(data ?? null);
+  const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]?.replace(/\s+/g, ' ').trim().slice(0, 100) ?? null;
+  const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+  return { token, bytes: html.length, title, job_links: (html.match(/\/jobs\/\d+\//g) ?? []).length, anchors: (html.match(/<a\b/gi) ?? []).length, iframe: /<iframe/i.test(html), text };
+}
+/**
+ * One answer as the shard keeps it (fail_samples, parsed_empty_samples): the token, the address asked, the EXACT status, the address after redirects and whether
+ * fetch followed one (fetch exposes no redirect count), the robots verdict the gate gave, the headers that name who answered, and the first 200 characters of
+ * the body with tags stripped (a JSON answer is its text). iCIMS went from 200-and-no-rows on every portal (2026-12-18) to 4xx on every one of 2,531 (2026-12-21)
+ * and the counters kept neither the code nor the words.
+ */
+export const FAIL_SAMPLE_HEADERS = ['server', 'cf-ray', 'cf-mitigated', 'x-iinfo', 'retry-after'];
+export function failSample(token, url, r) {
+  const ev = r?.fail_evidence ?? r?.refusal ?? {};
+  const headers = {}; for (const k of FAIL_SAMPLE_HEADERS) { const v = ev.headers?.[k] ?? (k === 'retry-after' && r?.retryAfter != null ? r.retryAfter : null); if (v != null && v !== '') headers[k] = String(v).slice(0, 160); }
+  const body = typeof r?.text === 'string' && r.text ? r.text : ev.head ? ev.head : r?.data != null ? JSON.stringify(r.data).slice(0, 2000) : '';
+  const head = String(body).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]*>/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return { token, url, status: r?.status ?? 0, final_url: r?.final_url ?? null, redirected: r?.redirected ?? null, robots: r?.robots_verdict ?? r?.robots ?? null, headers, head, ...(!r?.status && r?.error ? { error: String(r.error).slice(0, 160) } : {}) };
+}
+export async function readIcimsBoard(token, c, fetchText = (u) => gatedFetchText(u), pause = () => new Promise(res => setTimeout(res, 350))) {
+  const pages = []; let total = null; const seenIds = new Set(); let early = false; let endedEmpty = false;
+  for (let p = 0; p < ICIMS_HARVEST_PAGES; p++) {
+    if (p) await pause();
+    const r = await fetchText(icimsPageUrl(token, p));
+    if (r.robots === 'disallowed' || r.status >= 400) { if (p === 0) return { ...r, data: null }; early = true; break; }   // an error page (any 4xx or 5xx: a 403 challenge read as an empty portal would close its rows, 2026-12-22) is never a list page (2026-12-18: every iCIMS portal answered CloudFront's 504 and was filed as an empty board)
+    if (r.dns) return { ...r, status: 404 };
+    if (!r.text) { if (p === 0) return { ...r, data: null }; early = true; break; }
+    const { rows, total_pages } = parseIcimsList(r.text);
+    if (total_pages) total = total_pages;
+    const fresh = rows.filter(x => !seenIds.has(x.id)); fresh.forEach(x => seenIds.add(x.id));
+    pages.push(r.text);
+    if (!fresh.length) { endedEmpty = true; break; }
+    if (total && p + 1 >= total) break;
+  }
+  // A portal read only in part (a later page failed, the page count is unknown and the last page still had postings, or the page cap was hit) is a WINDOW: the merge closes nothing it did not list (red team 2026-11-19).
+  const partial = early || !!(total && pages.length < total) || pages.length >= ICIMS_HARVEST_PAGES || (!total && !endedEmpty);
+  if (partial) c.windowed = (c.windowed || 0) + 1;
+  return { status: 200, data: { pages, partial } };
+}
+
+/**
+ * The location facet values worth reading: a place inside the commute box (geo.mjs, the one definition) or a posting that says United States remote. Returns { param, ids } or null.
+ * Reading only these is what keeps Workday inside its rate limit: a board of 2,000 postings usually holds a few dozen that can ever be shown (owners, 2026-11-19).
+ */
+export function scopedFacet(facets) {
+  let best = null;
+  for (const f of flattenFacets(facets)) {
+    if (!isLocationFacet(f.param, f.values)) continue;
+    const m = f.values.filter(v => v.descriptor && (facetValueInBox(v.descriptor, classifyLocation) || remoteSeatScope(v.descriptor) === 'us'));
+    if (!m.length) continue;
+    const count = m.reduce((n, v) => n + (v.count ?? 0), 0);
+    if (!best || count > best.count) best = { param: f.param, ids: m.slice(0, 50).map(v => v.id), count };
+  }
+  return best;
+}
+
+/**
+ * Workday (CXS list, 20 postings a request, 2,000 results at most). Page one is unscoped: it gives the total and the location facets. A small board (60 or fewer) is read whole.
+ * A larger board is read through its in-box and US-remote location values only, so it takes a handful of requests instead of up to 100; that read is a WINDOW, flagged `partial`,
+ * so the merge never closes the postings it did not list. Any failing page ends the board with ITS status (the shard counts it and writes nothing for the board).
+ */
+export async function readWorkdayBoard(token, c, fetchJson = liveFetchJson, pause = () => LIVE_DEPS.pause(), stored = null, opts = {}) {
+  const full = opts.full === true;   // scope 'full' (owner yes 2026-12-20): the whole board through the CXS list, outside the box too, no location facet
+  const pagePause = opts.pagePause ?? pause;   // the full read's own gap between pages of this one board (the shard passes the 8 s floor)
+  const url = BOARD_URL.workday(token); const all = []; let total = 0;
+  const page = async (appliedFacets, offset) => fetchJson(url, { method: 'POST', body: { appliedFacets, limit: 20, offset, searchText: '' } });
+  const bad = r => r.robots === 'disallowed' || [404, 410, 422, 429].includes(r.status) || !r.data;
+  // The sweep already stored this board's in-box location facet ids (data/universe/board-sweep.json): ask for the scoped list DIRECTLY, one POST per 20 postings and no
+  // unscoped first page. A stale id (the tenant changed its facets) answers 400 or 422: counted, and the board falls back to the unscoped read below.
+  if (!full && stored?.param && Array.isArray(stored.values) && stored.values.length) {
+    const applied = { [stored.param]: stored.values.slice(0, 50) };
+    let r = await page(applied, 0);
+    if (r.status === 400 || r.status === 422) c.stored_facet_stale = (c.stored_facet_stale || 0) + 1;
+    else {
+      if (bad(r)) return r;
+      const scopedTotal = Number(r.data.total ?? 0); let pg = r.data.jobPostings ?? []; all.push(...pg);
+      for (let offset = 20; pg.length === 20 && all.length < scopedTotal && offset < 2000; offset += 20) {
+        await pause(); r = await page(applied, offset); if (bad(r)) return r; pg = r.data.jobPostings ?? []; all.push(...pg);
+      }
+      c.stored_facet_reads = (c.stored_facet_reads || 0) + 1; c.windowed = (c.windowed || 0) + 1;
+      return { status: 200, data: { jobPostings: all, total: scopedTotal, scoped_total: scopedTotal, partial: true } };
+    }
+  }
+  const first = await page({}, 0); if (bad(first)) return first;
+  total = Number(first.data.total ?? 0); all.push(...(first.data.jobPostings ?? []));
+  let facetScope = null; let scopedTotal = total;
+  if (full) c.full_reads = (c.full_reads || 0) + 1;
+  if (full) {
+    // Completeness is judged on UNIQUE postings, never on the number of rows received: offset paging shifts while a board changes, so a page can repeat a posting and skip another (red team 2026-12-21).
+    const idOf = j => String(j.externalPath ?? (j.bulletFields ?? [])[0] ?? j.title ?? '');
+    const seen = new Set(); const uniq = []; let dup = 0;
+    const take = pg => { for (const j of pg) { const id = idOf(j); if (id && seen.has(id)) { dup++; continue; } if (id) seen.add(id); uniq.push(j); } };
+    take(first.data.jobPostings ?? []); c.pages_requested = (c.pages_requested || 0) + 1;
+    let pg = first.data.jobPostings ?? []; let failedAt = null;
+    for (let offset = 20; pg.length === 20 && uniq.length < total && offset < 2000; offset += 20) {
+      if (opts.deadlineAt && (opts.now ?? Date.now)() >= opts.deadlineAt) { c.full_budget_stops = (c.full_budget_stops || 0) + 1; break; }   // the shard's time budget ends mid-board: what was read is kept as a window
+      await pagePause(); const r = await page({}, offset); c.pages_requested++;
+      if (bad(r)) { failedAt = r; break; }
+      pg = r.data.jobPostings ?? []; take(pg);
+    }
+    if (dup) c.full_duplicate_postings = (c.full_duplicate_postings || 0) + dup;
+    const totalKnown = Number.isFinite(total) && total > 0;
+    const complete = !failedAt && totalKnown && uniq.length >= total && !dup;   // a read that saw a repeat is a window: it cannot prove it listed everything
+    if (!complete) c.windowed = (c.windowed || 0) + 1;
+    if (total > 2000) c.capped = (c.capped || 0) + 1;
+    if (failedAt) {   // the pages already read are kept as a window; a refusal is the board's own answer (the shard applies the 429 rules to deferred_cxs)
+      c.full_failed_after_pages = (c.full_failed_after_pages || 0) + 1;
+      return { status: 200, data: { jobPostings: uniq, total, declared_total: total, scoped_total: null, partial: true, deferred_cxs: failedAt.status === 429 ? { retryAfter: failedAt.retryAfter ?? null, retryAfterSec: failedAt.retryAfterSec ?? null } : { status: failedAt.status ?? 0 } } };
+    }
+    return { status: 200, data: { jobPostings: uniq, total, declared_total: total, scoped_total: null, partial: !complete } };
+  }
+  if (total > 60 && !full) {
+    facetScope = scopedFacet(first.data.facets);
+    all.length = 0;   // the unscoped first page is not part of a scoped read
+    if (!facetScope) { c.scoped_none = (c.scoped_none || 0) + 1; return { status: 200, data: { jobPostings: [], total, declared_total: total, scoped_total: null, partial: true } }; }
+  }
+  if (!facetScope && ((first.data.jobPostings ?? []).length < 20 || all.length >= total)) return { status: 200, data: { jobPostings: all, total, declared_total: total, scoped_total: total, partial: false } };   // page one held the whole board: no second request
+  const applied = facetScope ? { [facetScope.param]: facetScope.ids } : {};
+  for (let offset = facetScope ? 0 : 20; offset < 2000; offset += 20) {
+    if (offset > 0 || facetScope) await pause();
+    const r = (facetScope || offset > 0) ? await page(applied, offset) : first;
+    if (bad(r)) return r;
+    if (facetScope && offset === 0) scopedTotal = Number(r.data.total ?? 0);
+    const pg = r.data.jobPostings ?? []; all.push(...pg);
+    const target = facetScope ? scopedTotal : total;
+    if (pg.length < 20 || all.length >= target) break;
+  }
+  const partial = !!facetScope || total > all.length;
+  if (partial) c.windowed = (c.windowed || 0) + 1;
+  if (total > 2000 && !facetScope) c.capped = (c.capped || 0) + 1;
+  return { status: 200, data: { jobPostings: all, total, declared_total: total, scoped_total: facetScope ? scopedTotal : null, partial } };
+}
+
+/**
+ * Workday by surface. 'sitemap': the board's own siteMap.xml, then one JobPosting page per place-matching entry (full description, exact date); 'auto': the same, and when the
+ * sitemap is only a window of the board (observed: some tenants publish 100 entries) the CXS list is read as well, through the stored facet ids, and the two lists are one board.
+ */
+export async function readWorkdayBoardAuto(token, c, stored, surface, deps = {}) {
+  const fetchText = deps.fetchText ?? ((u, o) => gatedFetchText(u, o)); const pause = deps.pause ?? (() => new Promise(res => setTimeout(res, 1100 + Math.random() * 300)));
+  // 'census' (Workday scope full): every sitemap entry is a posting (lib/market/workday-sitemap.mjs census mode); a sitemap that is only a window falls back exactly as 'auto' does
+  const census = surface === 'census';
+  // a board put back after its CXS half was refused brings its sitemap half (deps.sitemap): only the CXS half is asked again
+  const sm = deps.sitemap ?? await readWorkdaySitemapBoard(token, c, census ? { census: true, known: deps.known ?? null, expected: deps.expected ?? { sweep: stored?.postings }, fetchText, pause, ...(deps.maxPages != null ? { maxPages: deps.maxPages } : {}) } : { expected: stored?.postings || null, fetchText, pause });
+  if (!(surface === 'auto' || census) || sm.status !== 200 || sm.data?.sitemap_complete) return sm;
+  if (census) c.census_window_fallbacks = (c.census_window_fallbacks || 0) + 1;
+  const cxs = await readWorkdayBoard(token, c, deps.fetchJson ?? ((u, o) => liveFetchJson(u, { ...o, retryOn429: false })), deps.pauseJson ?? (() => new Promise(res => setTimeout(res, WORKDAY_REQUEST_GAP_MS + Math.random() * 400))), stored?.facet?.values?.length && stored.in_box > 0 ? stored.facet : null);
+  if (cxs.status !== 200) return sm.data.jobPostings.length ? { status: 200, data: { ...sm.data, partial: true, deferred_cxs: cxs.status === 429 ? { retryAfter: cxs.retryAfter ?? null, retryAfterSec: cxs.retryAfterSec ?? null } : { status: cxs.status ?? 0 } } } : cxs;   // the pages already read are kept; a CXS refusal is the board's missing half and still reaches the shard's 429 rules
+  c.auto_both = (c.auto_both || 0) + 1;
+  // census: the list's postings first, so a posting both surfaces name keeps the list's title and place rather than the URL's (the later twin is a counted duplicate)
+  // a sitemap entry whose address the list already returned is the same posting: dropped and counted, so a census entry carrying a stored key (`lake_id`)
+  // never writes a second key beside the list's own (2026-12-23); addresses compare without case (Workday site names differ only in case between surfaces)
+  if (census) {
+    const norm = p => safeDecode(String(p ?? '')).toLowerCase();
+    const listed = new Map((cxs.data.jobPostings ?? []).filter(j => j?.externalPath).map(j => [norm(j.externalPath), j]));
+    const fromSitemap = sm.data.jobPostings.filter(j => { const twin = listed.get(norm(j?.externalPath)); if (!twin) return true; if (j.lake_id && !twin.lake_id) twin.lake_id = j.lake_id; return false; });
+    c.census_twin_by_path = (c.census_twin_by_path || 0) + (sm.data.jobPostings.length - fromSitemap.length);
+    return { status: 200, data: { jobPostings: [...(cxs.data.jobPostings ?? []), ...fromSitemap], total: cxs.data.total, partial: true, census: true, declared_total: sm.data.declared_total ?? null } };
+  }
+  return { status: 200, data: { jobPostings: [...sm.data.jobPostings, ...(cxs.data.jobPostings ?? [])], total: cxs.data.total, partial: true } };
+}
+
+/**
+ * `deps` is the test seam (no network, no wall clock): `scheduler` (default the process-wide one scout uses), `now`, `sleep`, `fetchJson` and `fetchText`
+ * (default the robots-gated reads of lib/net-client.mjs). Production passes nothing.
+ */
+export async function shard(argv, deps = {}) {
+  const now = deps.now ?? (() => Date.now()); const sleep = deps.sleep ?? (ms => new Promise(res => setTimeout(res, ms)));
+  const sched = deps.scheduler ?? politeness; const rawJson = deps.fetchJson ?? liveFetchJson; const rawText = deps.fetchText ?? gatedFetchText;
+  const ats = opt(argv, 'ats'); const [si, sn] = (opt(argv, 'slice') ?? '0/1').split('/').map(Number);
+  if (!ROW_PARSERS[ats] || !BOARD_URL[ats]) { console.error(`no row parser for "${ats}" (have: ${Object.keys(ROW_PARSERS).join(', ')})`); return 2; }
+  const partPath = opt(argv, 'part'); const lakePath = opt(argv, 'lake') ?? DEFAULT_LAKE;
+  const budget = Number(opt(argv, 'max-minutes') ?? 40) * 60000; const limit = Number(opt(argv, 'limit') ?? 0);
+  // `--bodies keys.json` (B1): read only the boards that hold a posting still lacking a description, and keep the description of exactly those postings.
+  const bodiesFile = opt(argv, 'bodies');
+  const wantKeys = bodiesFile === 'auto' ? new Set(eligibleKeys(lakePath, ats)) : bodiesFile ? new Set(readJsonFileSync(bodiesFile, [])) : null;
+  const wantBoards = wantKeys ? (() => { const m = new Map(); for (const k of wantKeys) { const b = k.split(':').slice(0, 2).join(':'); m.set(b, (m.get(b) || 0) + 1); } return m; })() : null;
+  const scope = opt(argv, 'scope') ?? 'box';   // workday only: 'box' (the in-box and US-remote location values, the CLI default) or 'full' (every posting of every board through the CXS list, or the sitemap census with --surface census; the workflow's default)
+  if (!['box', 'full'].includes(scope)) { console.error(`--scope must be box or full, got ${scope}`); return 2; }
+  // workday only: 'cxs' (the JSON list), 'sitemap' (the board's own siteMap.xml and each page's JobPosting), 'auto', or 'census' with scope full (2026-12-22): every
+  // entry of each board's siteMap.xml is a posting, one request per board, no 2,000 cap (the CXS list answered 429 to 59 of 119 requests from runner addresses, run 50907636706).
+  // Workday scope full reads the whole CXS list, as on master, unless the census is asked for by name (--surface census): the census writes every
+  // posting of every board and its merge volume on a full run is not yet measured, so it stays opt-in until its runner proof (review 2026-12-23,
+  // ledger lake-integrity-workday-census-proof); the schedule passes --surface auto, which reads the CXS list for scope full.
+  if (opt(argv, 'surface') === 'census' && !(scope === 'full' && ats === 'workday')) { console.error('--surface census is a Workday read with --scope full only'); return 2; }
+  const surface = scope === 'full' && ats === 'workday' ? (opt(argv, 'surface') === 'census' ? 'census' : 'cxs') : (opt(argv, 'surface') ?? 'cxs');
+  const censusPages = Number(opt(argv, 'census-pages') ?? 20);   // page reads per board in a census, at the 8 s floor per host; every capped candidate is still a census row
+  for (const s of ['', '-wal', '-shm']) rmSync(partPath + s, { force: true });
+  const lake = openLake(lakePath, { create: false, readonly: true });
+  // Resume ordering: boards never harvested come first, so a run that was throttled part-way is finished by the next one (every shard computes the same order before slicing).
+  const hasAttempts = lake.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_attempts'").get();
+  const tried = new Map(hasAttempts ? lake.prepare('SELECT board, at FROM board_attempts WHERE board LIKE ?').all(`${ats}:%`).map(r => [r.board, r.at]) : []);
+  // Workday: the sweep's own evidence says which boards hold in-box postings and which location facet ids reach them (one definition: workdayPlan).
+  const sweep = ats === 'workday' ? workdayPlan(readJsonFileSync(dataPath('universe', 'board-sweep.json'), { results: {} }).results) : null;
+  if (sweep) markBoardsInBox(sweep, lake);
+  const triedAt = t => String(tried.get(`${ats}:${t}`) ?? '');
+  let boards = lake.prepare("SELECT token, postings, declared FROM boards WHERE ats = ? AND status = 'read' ORDER BY token").all(ats);
+  if (wantBoards) boards = boards.filter(b => wantBoards.has(`${ats}:${b.token}`));
+  const onlyBoard = opt(argv, 'board'); if (onlyBoard) { boards = boards.filter(b => b.token === onlyBoard); if (!boards.length) { console.error(`--board ${onlyBoard} is not a read Workday board in the lake (the token format is tenant|wdN|site)`); lake.close(); return 2; } }   // a staged proof reads exactly one named board
+  const universe = boards.length;
+  // only the census reads least recently tried first; the CXS list keeps master's order, in-box boards first (re-review 2026-12-23)
+  if (sweep) { boards = orderWorkdayBoards(boards, sweep, triedAt, onlyBoard ? 'all' : (opt(argv, 'pass') ?? 'all'), surface === 'census' ? 'full' : 'box'); /* a named board is read whatever the pass says */ } else boards = boards.sort((a, b) => triedAt(a.token).localeCompare(triedAt(b.token)) || (a.token < b.token ? -1 : 1));
+  if (wantBoards) boards = boards.sort((a, b) => (wantBoards.get(`${ats}:${b.token}`) || 0) - (wantBoards.get(`${ats}:${a.token}`) || 0) || (a.token < b.token ? -1 : 1));
+  boards = boards.filter((b, i) => i % sn === si);
+  if (limit) boards = boards.slice(0, limit);
+  // Stored cooldowns by family key (a legacy `<ats>:address` key from before WP2 is ignored: it named no cluster and would stop all of them).
+  const cooldowns = new Map();
+  if (lake.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'host_cooldowns'").get()) for (const r of lake.prepare('SELECT key, until, said FROM host_cooldowns').all()) if (!r.key.endsWith(':address')) cooldowns.set(r.key, r);
+  const probed = new Set();
+  lake.close();
+  // The census looks up, per board just before its read, the keys the lake already holds open there (read-only handle, closed when the shard ends), so a
+  // posting keeps its key and no whole-lake map is held in memory: path '/job/{place}/{tail}' of the stored url -> the id after the board prefix.
+  // Every Workday read (not only the census) keeps the stored key of a posting at the same address (2026-12-23 review: the CXS list re-keyed 'JR - 118').
+  const censusLake = ats === 'workday' && existsSync(lakePath) ? openLake(lakePath, { create: false, readonly: true }) : null;
+  const knownCounted = new Set();
+  const knownFor = token => (censusLake ? censusKnown(censusLake, `${ats}:${token}`) : { known: new Map(), open: 0, paths: 0, badge: 0 });
+  const part = openLake(partPath);
+  part.exec('CREATE TABLE IF NOT EXISTS board_attempts (board TEXT PRIMARY KEY, at TEXT)');
+  part.exec('CREATE TABLE IF NOT EXISTS host_cooldowns (key TEXT PRIMARY KEY, until TEXT, said TEXT)');
+  const noteAttempt = part.prepare('INSERT OR REPLACE INTO board_attempts (board, at) VALUES (?, ?)');
+  const run = { id: opt(argv, 'run') ?? `h-${Date.now()}`, at: new Date().toISOString() };
+  const c = { ats, slice: `${si}/${sn}`, tried: 0, read: 0, empty: 0, not_found: 0, refused_robots: 0, rate_limited: 0, errors: 0, rows_in: 0, rows_written: 0, dropped: {}, hosts: {}, not_reached: 0, run: run.id, sweep_universe: universe, sweep_in_box_boards: sweep ? boards.filter(b => sweep.get(b.token)?.in_box > 0).length : null, retry_after_max: 0, s429_without_retry_after: 0, skipped_for_cooldown: 0, boards_walled: 0, requeued_429: 0, retried_429_answered: 0, retry_attempts: 0, requeue_not_asked: 0 };
+  c.planned = boards.length;   // the slice this shard owns: tried (each board once) + skipped_for_cooldown + boards_walled + not_reached must add up to it (counters on both sides)
+  const t0 = now(); let halted = null; const deadlineAt = t0 + budget;
+  // WORKDAY RUNS IN PACED LANES, through the one politeness scheduler scout uses (lib/politeness.mjs, docs/36 section 5.1). Run 50907636706: 40-minute
+  // Workday shards stopped after 134 s having read 16 boards each, 59 of 119 requests refused, because the shard kept its own rule (three refusals stop the
+  // cluster). Now every request of an address-throttled system waits for its cluster's lane (`pace`), every answer is told to the scheduler (`note`): a refusal
+  // widens the gap and cools the lane, answers narrow it, a tenant that only refuses is walled alone, and a lane stops only at the scheduler's own limit or the
+  // deadline. Other systems keep their per-board pace (BOARD_PACE_MS) and their host rules below: the scheduler models a refusal by caller ADDRESS and cluster,
+  // which is Workday's, and scout itself sends only Workday through it.
+  const paced = ADDRESS_THROTTLED.has(ats);
+  if (paced) sched.setDeadline(deadlineAt);
+  const hostFor = token => { const k = hostKey(ats, token); return c.hosts[k] ??= { requests: 0, s2xx: 0, s4xx: 0, s5xx: 0, s429: 0, sent: 0, statuses: {} }; };
+  const laneSent = {};
+  // Every answer is counted by its exact status (instrument first): `statuses` is a histogram of the requests SENT (a board may send several), beside the per-board
+  // s2xx/s4xx fields; status 0 is no answer (timeout, connection error). Three failing answers per shard keep their headers and their first words.
+  const tally = (token, url, r) => {
+    const h = hostFor(token); const code = String(r.status ?? 0); h.sent++; h.statuses[code] = (h.statuses[code] || 0) + 1;
+    if ((!r.status || r.status >= 400) && (c.fail_samples ??= []).length < 3) c.fail_samples.push(failSample(token, url, r));
+  };
+  // The fetchers one board reads through. `bs` records whether the scheduler kept a request back, so a board whose every request was kept back is counted as
+  // not asked (walled, cooling or out of time) and never as tried.
+  const politeFetch = (raw, surface, token, bs) => async (url, o) => {
+    if (paced) {
+      const adm = await sched.pace(url, surface);
+      if (!adm.ok) { bs.skips.push(adm.why); return { status: 0, skipped: adm.why, error: `skipped: ${adm.family} ${surface} lane said ${adm.why}; not asked` }; }
+    }
+    bs.admitted++;
+    const r = await raw(url, o);
+    if (r.robots === 'disallowed') return r;
+    tally(token, url, r);
+    if (r.status === 200 && !bs.answer) bs.answer = failSample(token, url, r);   // the board's first 200, kept in case it parses to no rows (parsed_empty_samples)
+    if (paced) {
+      const lk = `${politenessFamily(url)}|${surface}`; laneSent[lk] = (laneSent[lk] || 0) + 1;
+      sched.note(url, surface, r.status ?? 0, r.retryAfterSec ?? null, r.refusal ?? r.fail_evidence ?? null);
+      if (r.status === 429) bs.refusedAt = { url, surface };
+    }
+    return r;
+  };
+  // A paced request is sent once: a retry inside the call would not wait for the lane.
+  const boardJson = paced ? ((u, o) => rawJson(u, { ...o, retryOn429: false, retries: 0 })) : rawJson;
+  const wdPause = () => sleep(WORKDAY_REQUEST_GAP_MS + Math.random() * 400);
+  const urlFor = t => (ats === 'greenhouse' && wantKeys ? `${BOARD_URL.greenhouse(t)}?content=true` : BOARD_URL[ats](t));
+  const srCityFloor = hostFloor(SR_CITY_GAP_MS, { now, sleep });   // one floor per shard: every board's groups AND city requests to the careers host queue on it
+  const readBoard = async (b, bs, held) => {
+    const fj = politeFetch(boardJson, 'search', b.token, bs); const ft = politeFetch(rawText, paced ? 'page' : 'search', b.token, bs);
+    const facet = sweep?.get(b.token)?.facet?.values?.length && sweep.get(b.token).in_box > 0 ? sweep.get(b.token).facet : null;
+    // Workday scope full: the sitemap census (every entry a posting, lib/market/workday-sitemap.mjs); its page reads go through the same paced lane, which keeps
+    // the 8 s floor, so the census adds no pause of its own when paced
+    if (ats === 'workday') {
+      const kn = knownFor(b.token);
+      if (!knownCounted.has(b.token)) { knownCounted.add(b.token); c.workday_known_paths = (c.workday_known_paths || 0) + kn.paths; c.workday_badge_keys_not_carried = (c.workday_badge_keys_not_carried || 0) + kn.badge; }   // once per board, not per ask
+      const keep = r => (r?.status === 200 ? { ...r, data: keepLakeIds(r.data, kn.known, c) } : r);
+      if (surface !== 'census') return keep(await (surface !== 'cxs' ? readWorkdayBoardAuto(b.token, c, sweep.get(b.token), surface, { fetchText: ft, fetchJson: fj, pauseJson: wdPause, ...(held ? { sitemap: held } : {}) })
+        : readWorkdayBoard(b.token, c, fj, wdPause, facet, { full: scope === 'full', deadlineAt, now, pagePause: () => sleep(WORKDAY_FULL_PAGE_GAP_MS) })));
+      const census = kn;
+      c.census_boards = (c.census_boards || 0) + 1; c.census_known_paths = (c.census_known_paths || 0) + census.paths; c.census_lake_open = (c.census_lake_open || 0) + census.open;
+      return keep(await readWorkdayBoardAuto(b.token, c, sweep.get(b.token), 'census', { known: census.known, expected: { sweep: sweep.get(b.token)?.postings, lake: census.open, declared: b.declared }, maxPages: censusPages,
+        pause: paced ? (() => Promise.resolve()) : (() => sleep(WORKDAY_FULL_PAGE_GAP_MS)), fetchText: ft, fetchJson: fj, pauseJson: wdPause, ...(held ? { sitemap: held } : {}) }));
+    }
+    return ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS }) : ats === 'workable' ? readWorkableBoard(b.token, c, fj) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
+      : fj(urlFor(b.token));
+  };
+  // A board answered 429 goes to the END of its queue ONCE, so it is asked again after its lane has cooled; not when the server asked for longer than the run
+  // may wait (its cooldown is stored), when the time left cannot cover a cooled lane, when its tenant is walled or its lane stopped, or when the shard halted.
+  const cooling = fk => { const cd = cooldowns.get(fk); return Boolean(cd && Date.parse(cd.until) > now()); };   // a stored Retry-After (this run's or an earlier one's) still holds
+  const requeueDecline = (bs, r, fk) => {
+    if (halted) return 'halted';
+    if (r.retryAfterSec != null && r.retryAfterSec > RETRY_AFTER_STOP_SEC) return 'retry_after';
+    if (cooling(fk)) return 'cooldown';
+    if (now() + (paced ? COOL_AFTER_REFUSAL_MS : 0) + 1000 > deadlineAt) return 'deadline';
+    if (paced && bs.refusedAt) { const p = sched.peek(bs.refusedAt.url, bs.refusedAt.surface); if (!p.ok) return p.why; }
+    return null;
+  };
+  const requeue = (q, item, bs, r, held = null) => {
+    const why = requeueDecline(bs, r, cooldownKey(ats, item.b.token));
+    if (why) { (c.requeue_declined ??= {})[why] = (c.requeue_declined[why] || 0) + 1; return false; }
+    q.items.push({ b: item.b, retry: true, ...(held ? { held } : {}) }); c.requeued_429++; return true;
+  };
+  const storeCooldown = (fk, sec, said) => { const until = new Date(now() + Math.min(sec, COOLDOWN_CAP_SEC) * 1000).toISOString(); part.prepare('INSERT OR REPLACE INTO host_cooldowns (key, until, said) VALUES (?, ?, ?)').run(fk, until, String(said)); cooldowns.set(fk, { until, said: String(said) }); (c.cooldowns_stored ??= []).push(fk); };
+  // Write what a board answered (the harvest step, unchanged in what it counts).
+  const take = (b, r, bs = null) => {
+    const h = hostFor(b.token); h.s2xx++; c.consec429 = 0;
+    const out = harvestBoard(part, { ats, token: b.token, payload: r.data, run, partial: r.data && r.data.partial === true, wantBodies: surface !== 'cxs' && ats === 'workday' ? { has: () => true } : wantKeys });
+    if (out.raw) { if (out.raw.stored) { c.raw_stored = (c.raw_stored || 0) + 1; c.raw_bytes = (c.raw_bytes || 0) + out.raw.bytes; c.raw_gz_bytes = (c.raw_gz_bytes || 0) + out.raw.gz_bytes; } else if (out.raw.reason === 'error') c.raw_failed = (c.raw_failed || 0) + 1; else c.raw_skipped_too_big = (c.raw_skipped_too_big || 0) + 1; }
+    if (out.bodies) { c.bodies_written = (c.bodies_written || 0) + out.bodies.written; c.bodies_wanted_without_text = (c.bodies_wanted_without_text || 0) + out.bodies.wanted_without_text; }
+    if (out.census_written) c.census_rows_written = (c.census_rows_written || 0) + out.census_written;   // the write side of census_rows (a census twin of a list posting is a counted duplicate)
+    // A 200 that parsed to ZERO rows (an empty list, or a shape no parser knows) keeps the answer itself, three per host key, so a system that reads nothing names why.
+    if ((out.status === 'shape_unknown' || (out.status === 'read' && !out.in)) && bs?.answer) { const k = hostKey(ats, b.token); const l = ((c.parsed_empty_samples ??= {})[k] ??= []); if (l.length < 3) l.push({ ...bs.answer, parse: out.status === 'read' ? 'empty' : 'shape_unknown' }); }
+    if (out.status !== 'read') { c.errors++; return; }
+    if (!out.in) { c.empty++; if ((c.empty_samples ??= []).length < 3) c.empty_samples.push(emptySample(b.token, r.data)); return; }
+    c.read++; c.rows_in += out.in; c.rows_written += out.written;
+    for (const [k, v] of Object.entries(out.dropped)) c.dropped[k] = (c.dropped[k] || 0) + v;
+  };
+  async function worker(q) {
+    for (;;) {
+      if (halted || now() - t0 > budget) return;
+      const item = q.items[q.next++]; if (!item) return;
+      const b = item.b; const fk = cooldownKey(ats, b.token); let probe = false;
+      if (!item.retry) {
+        const cd = cooldowns.get(fk); const cdActive = cd && Date.parse(cd.until) > now();
+        probe = Boolean(cdActive && !probed.has(fk)); if (probe) { probed.add(fk); c.probes = (c.probes || 0) + 1; }   // an earlier run's Retry-After grants ONE probe: this run may be on a different address
+        if (cdActive && !probe) { c.skipped_for_cooldown++; (c.skipped_by_family ??= {})[fk] = (c.skipped_by_family[fk] || 0) + 1; continue; }   // a stored Retry-After still holds this cluster or host
+      } else if (cooling(fk)) { c.requeue_not_asked++; c.rate_limited++; if (item.held) take(b, item.held); continue; }   // a Retry-After stored after the board was put back holds its second ask too
+      if (BOARD_PACE_MS[ats]) await sleep(BOARD_PACE_MS[ats]);
+      const bs = { admitted: 0, skips: [], refusedAt: null, answer: null };
+      const r = await readBoard(b, bs, item.held ?? null);
+      const notAsked = bs.admitted === 0 && bs.skips.length > 0;
+      if (notAsked && !item.retry) {   // the scheduler kept the board's first request back: not tried, and counted by why
+        const why = bs.skips[0];
+        if (why === 'tenant_refused') c.boards_walled++;
+        else if (why === 'time_budget') { c.not_reached++; c.not_reached_lane_budget = (c.not_reached_lane_budget || 0) + 1; }
+        else { c.skipped_for_cooldown++; (c.skipped_by_family ??= {})[fk] = (c.skipped_by_family[fk] || 0) + 1; }
+        continue;
+      }
+      const h = hostFor(b.token);
+      if (item.retry) { if (notAsked) c.requeue_not_asked++; else c.retry_attempts++; } else { c.tried++; h.requests++; }
+      if (!notAsked) noteAttempt.run(`${ats}:${b.token}`, new Date().toISOString());   // every board asked is remembered, whatever came back, so boards that give nothing do not sort first forever
+      // A refusal on the SmartRecruiters city route is a refusal from the careers host: it counts toward the host's stop rule like a list 429 (review
+      // 2026-12-23). Checked AFTER the board is counted tried and its attempt remembered, so a halt here never leaves the board unaccounted.
+      if (ats === 'smartrecruiters' && r.data?.city_refused) {   // this board's own refusals (four workers share `c`, so a difference of it would count a neighbour's)
+        h.s429++; c.sr_city_refusals_counted = (c.sr_city_refusals_counted || 0) + 1; if (h.s429 >= 2) { halted = 'second refusal from the careers host (city route): stopped for this run'; take(b, r, bs); return; } }
+      if (bs.skips.length && !notAsked) c.skipped_mid_board = (c.skipped_mid_board || 0) + 1;   // the lane kept a later request of the board back (time or a wall): the board ends with what the reader does on a failed page
+      if (probe && r.status !== 429 && r.status !== 403 && r.status < 500) { cooldowns.delete(fk); part.prepare('INSERT OR REPLACE INTO host_cooldowns (key, until, said) VALUES (?, ?, ?)').run(fk, new Date(now()).toISOString(), 'cleared by an answered probe'); c.probes_answered = (c.probes_answered || 0) + 1; }
+      if (r.robots === 'disallowed') { c.refused_robots++; if (PER_TENANT_HOST.has(ats)) continue; halted = 'robots.txt disallows the board path (final, rule 8)'; return; }   // a tenant host's own refusal ends that board only, never the system
+      if (r.status === 429) {
+        h.s429++;
+        if (r.retryAfterSec == null) c.s429_without_retry_after++; else { c.retry_after_max = Math.max(c.retry_after_max, r.retryAfterSec); c.last_429 = { host: hostKey(ats, b.token), server_said: String(r.retryAfter), board: b.token }; if (r.retryAfterSec > RETRY_AFTER_STOP_SEC) storeCooldown(fk, r.retryAfterSec, r.retryAfter); }
+        if (item.retry || !requeue(q, item, bs, r)) { c.rate_limited++; if (item.held) take(b, item.held); }   // asked twice, or not put back: lost for this run (a held half is still written)
+        if (r.retryAfterSec != null && r.retryAfterSec > RETRY_AFTER_STOP_SEC) continue;
+        if (paced) continue;   // the scheduler decides what a refusal means for the rest of the lane
+        if (PER_TENANT_HOST.has(ats)) { c.consec429 = (c.consec429 || 0) + 1; if (c.consec429 >= 15) { halted = 'throttled: 15 boards in a row answered 429; the rest wait for the next run (not routed around)'; return; } continue; }
+        if (h.s429 >= 2) { halted = 'second 429 from the host: stopped for this run'; return; }
+        continue;
+      }
+      if (r.status === 404 || r.status === 410) { c.not_found++; h.s4xx++; if (recordBoardGone(part, { ats, token: b.token, status: r.status, run })) c.gone_recorded = (c.gone_recorded || 0) + 1; continue; }   // a vanished board is recorded, so the merge can close its rows once a second run agrees
+      if (r.status >= 500) h.s5xx++; else if (r.status >= 400) h.s4xx++;
+      if (!r.data) {
+        if (item.retry) { c.rate_limited++; if (item.held) take(b, item.held); continue; }   // refused once, and the second ask gave nothing: still a refused board (a held half is still written)
+        c.errors++; continue;
+      }
+      if (r.data?.deferred_cxs && 'retryAfter' in r.data.deferred_cxs) {   // the CXS half of an auto board answered 429: the same cooldown rules as a refused board, and put back once
+        const d = r.data.deferred_cxs; h.s429++; c.deferred_cxs_429 = (c.deferred_cxs_429 || 0) + 1;
+        if (d.retryAfterSec == null) c.s429_without_retry_after++; else { c.retry_after_max = Math.max(c.retry_after_max, d.retryAfterSec); if (d.retryAfterSec > RETRY_AFTER_STOP_SEC) storeCooldown(fk, d.retryAfterSec, d.retryAfter); }
+        // An auto board keeps its sitemap half in memory and asks only the CXS half again; a full-scope read is not put back (it would ask every page again).
+        if (!item.retry && (surface === 'auto' || surface === 'census') && requeue(q, item, bs, { retryAfterSec: d.retryAfterSec }, { status: 200, data: { ...r.data, deferred_cxs: undefined } })) continue;
+        c.rate_limited++;
+      } else if (item.retry && r.data?.deferred_cxs) c.rate_limited++;   // the second ask of the CXS half failed another way: the board stays a refused window
+      else if (item.retry && !notAsked) c.retried_429_answered++;
+      take(b, r, bs);
+    }
+  }
+  // Workday: one lane per cluster, each lane in order (as scout runs it), so a cooling cluster never holds a board of another; every other system: one queue, four workers.
+  const queues = [];
+  if (paced) { const byLane = new Map(); for (const b of boards) { const k = cooldownKey(ats, b.token); if (!byLane.has(k)) byLane.set(k, { items: [], next: 0 }); byLane.get(k).items.push({ b, retry: false }); } queues.push(...byLane.values()); }
+  else queues.push({ items: boards.map(b => ({ b, retry: false })), next: 0 });
+  try {
+    await Promise.all(paced ? queues.map(q => worker(q)) : Array.from({ length: 4 }, () => worker(queues[0])));
+  } finally { if (paced) sched.setDeadline(null); if (censusLake) censusLake.close(); }
+  // What no worker reached: a board never asked is not reached; a board put back and never asked again was refused once and stays refused for this run.
+  for (const q of queues) for (let i = q.next; i < q.items.length; i++) { const it = q.items[i]; if (!it.retry) { c.not_reached++; continue; } c.requeue_not_asked++; c.rate_limited++; if (it.held) take(it.b, it.held); }
+  if (paced) {
+    c.lanes = {};
+    for (const [k, v] of Object.entries(sched.counters())) c.lanes[k] = { requests: laneSent[k] || 0, answered: v.answered, refused: v.refused, skipped: v.skipped_for_cooldown, gap_ms: v.gap_ms, waited_ms: v.waited_ms, stopped: v.stopped, tenants_walled: v.tenants_walled || 0, ...(v.walled_hosts ? { walled_hosts: v.walled_hosts.slice(0, 10) } : {}) };
+    const stopped = Object.entries(c.lanes).filter(([, v]) => v.stopped).map(([k]) => k.split('|')[0]);
+    if (stopped.length) c.families_stopped = [...new Set(stopped)].sort();
+  }
+  c.boards_unaccounted = c.planned - c.tried - c.skipped_for_cooldown - c.boards_walled - c.not_reached;   // 0 when every planned board is in exactly one of the four
+  c.halted = halted; c.elapsed_ms = now() - t0;
+  part.close();
+  writeJsonAtomicSync(partPath + '.counters.json', c);
+  console.log(JSON.stringify(c));
+  return halted && c.read === 0 && !String(halted).startsWith('throttled') ? 1 : 0;   // a throttled shard is an expected stop (the next run resumes), not a failure
+}
+
+
+/**
+ * The postings that should carry a description (B1): open, in the box or US remote, with a function family the view shows, and no body yet. One definition, used by the
+ * shard (`--bodies auto`) and by the `eligible` command, so the counter "eligible" and the rows a run tries to fill can never disagree.
+ */
+export function eligibleKeys(lakePath, ats = null) {
+  const db = openLake(lakePath, { create: false, readonly: true });
+  const rows = db.prepare("SELECT key, family FROM postings_default WHERE closed_at IS NULL AND box IN ('normal','remote') AND body_sha IS NULL AND source LIKE ?").all(ats ? `${ats}` : '%');
+  db.close();
+  return rows.filter(r => { const f = FAMILY_BY_ID[r.family]; return f && f.shown && !f.never; }).map(r => r.key);
+}
+
+/** `plan --lake f --systems greenhouse,lever --shards 4`: the matrix the workflow runs (a system with no row parser, or no boards read, is listed as skipped, never silently dropped). */
+export function plan(argv) {
+  const lakePath = opt(argv, 'lake') ?? DEFAULT_LAKE; const shards = Math.max(1, Number(opt(argv, 'shards') ?? 4));
+  const systems = (opt(argv, 'systems') ?? Object.keys(ROW_PARSERS).join(',')).split(',').filter(Boolean);
+  const lake = openLake(lakePath, { create: false, readonly: true });
+  const include = []; const skipped = [];
+  for (const ats of systems) {
+    if (!ROW_PARSERS[ats] || !BOARD_URL[ats]) { skipped.push({ ats, why: 'no row parser' }); continue; }
+    const n = lake.prepare("SELECT COUNT(*) n FROM boards WHERE ats = ? AND status = 'read'").get(ats).n;
+    if (!n) { skipped.push({ ats, why: 'no boards read' }); continue; }
+    // Workday throttles by address, not by tenant host, so concurrency adds up across shards: at most 3 shards however many are asked for (run 44517331193: 24 shards were stopped within minutes); each shard paces one lane per cluster (lib/politeness.mjs).
+    const k = Math.min(ats === 'workday' ? Math.min(shards, 3) : shards, Math.ceil(n / 25));
+    for (let i = 0; i < k; i++) include.push({ ats, slice: `${i}/${k}`, name: `${ats}-${i}` });
+  }
+  lake.close();
+  console.log(JSON.stringify({ include, skipped }));
+  return 0;
+}
+
+/** Fill the runs ledger from GitHub's own record of each runner run that stamped rows before the ledger existed (backfillRuns). Needs GH_TOKEN. */
+async function runsBackfill(argv) {
+  const { backfillRuns } = await import('./lib/market/harvest.mjs');
+  const repo = opt(argv, 'repo');   // the runner repository whose run ids the rows carry; the workflow passes its own GITHUB_REPOSITORY
+  if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo)) { console.error('runs-backfill: --repo <owner>/<name> is required (the runner repository)'); return 2; }
+  const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
+  const { requestJson } = await import('./lib/net-client.mjs');
+  const lookup = async id => {
+    const r = await requestJson(`https://api.github.com/repos/${repo}/actions/runs/${encodeURIComponent(id)}`, { headers: { accept: 'application/vnd.github+json', ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+    return r.ok ? r.data : null;
+  };
+  const db = openLake(opt(argv, 'lake') ?? DEFAULT_LAKE);
+  const res = await backfillRuns(db, lookup); db.close();
+  console.log(JSON.stringify(res));
+}
+
+/** `counters --dir d --parts-from a.json,b.json`: gather every shard's counters and the merge's into data/market/health.json under `harvest` (atomic write, one writer). */
+export function counters(argv) {
+  const dir = opt(argv, 'dir'); const out = opt(argv, 'health') ?? dataPath('market', 'health.json');
+  const shardsC = readdirSync(dir).filter(f => f.endsWith('.counters.json')).map(f => readJsonFileSync(join(dir, f), {}));
+  const merge = opt(argv, 'merge') && existsSync(opt(argv, 'merge')) ? readJsonFileSync(opt(argv, 'merge'), null) : null;
+  const sum = k => shardsC.reduce((a, c) => a + (c[k] || 0), 0);
+  const h = readJsonFileSync(out, {});
+  h.harvest = { at: new Date().toISOString(), run: opt(argv, 'run'), shards: shardsC.length, boards_tried: sum('tried'), boards_read: sum('read'), boards_empty: sum('empty'), boards_not_found: sum('not_found'),
+    refused_robots: sum('refused_robots'), rate_limited: sum('rate_limited'), capped_boards: sum('capped'), errors: sum('errors'), not_reached: sum('not_reached'), rows_in: sum('rows_in'), rows_written: sum('rows_written'),
+    raw: { stored: sum('raw_stored'), bytes: sum('raw_bytes'), gz_bytes: sum('raw_gz_bytes'), skipped_too_big: sum('raw_skipped_too_big'), failed: sum('raw_failed') }, bodies_written: sum('bodies_written'), bodies_wanted_without_text: sum('bodies_wanted_without_text'), stored_facet_reads: sum('stored_facet_reads'), stored_facet_stale: sum('stored_facet_stale'), sitemap: { urls: sum('sitemap_urls'), candidates: sum('sitemap_candidates'), pages_read: sum('sitemap_pages_read'), page_failed: sum('sitemap_page_failed'), no_markup: sum('sitemap_page_no_markup'), page_cap: sum('sitemap_page_cap'), complete_boards: sum('sitemap_complete_boards'), incomplete_boards: sum('sitemap_incomplete_boards'),
+      page_429: sum('sitemap_page_429'), census_boards: sum('census_boards'), census_rows: sum('census_rows'), census_rows_written: sum('census_rows_written'), census_known_key: sum('census_known_key'), census_twin_by_path: sum('census_twin_by_path'), workday_lake_id_rows: sum('workday_lake_id_rows'), workday_known_paths: sum('workday_known_paths'), workday_badge_keys_not_carried: sum('workday_badge_keys_not_carried'), census_new_key: sum('census_new_key'), census_page_skipped_after_429: sum('census_page_skipped_after_429'), census_window_fallbacks: sum('census_window_fallbacks'),
+      census_lake_open: sum('census_lake_open'), census_known_paths: sum('census_known_paths'), window_by: shardsC.reduce((m, c) => { for (const [k, v] of Object.entries(c.sitemap_window_by ?? {})) m[k] = (m[k] || 0) + v; return m; }, {}), last_page_429: shardsC.map(c => c.last_page_429).filter(Boolean).slice(0, 3) }, retry_after_max: Math.max(0, ...shardsC.map(c => c.retry_after_max || 0)), s429_without_retry_after: sum('s429_without_retry_after'), workday_in_box_boards_in_plan: sum('sweep_in_box_boards'),
+    elapsed_ms_max: Math.max(0, ...shardsC.map(c => c.elapsed_ms || 0)), halted: shardsC.filter(c => c.halted).map(c => ({ ats: c.ats, slice: c.slice, why: c.halted })),
+    // Boards a shard planned and did not ask because their cluster was cooling down or had stopped (lake integrity evaluation 2026-12-22: the first full-scope run
+    // skipped about 5,000 Workday boards this way while this summary said "no system halted, 0 not reached"). Counted per system and per cluster.
+    boards_planned: sum('planned'), boards_skipped_cooldown: sum('skipped_for_cooldown'), boards_gone_recorded: sum('gone_recorded'),
+    clusters_stopped: [...new Set(shardsC.flatMap(c => (c.families_stopped ?? [])))].sort(),
+    // The scheduler's own terms (2026-12-22): boards not asked because their tenant was walled, boards put back once after a 429 and how many of them answered then,
+    // and per lane (cluster and surface) what was sent, answered, refused and kept back, with the widest final gap any shard ended on.
+    boards_walled: sum('boards_walled'), requeued_429: sum('requeued_429'), retried_429_answered: sum('retried_429_answered'), retry_attempts: sum('retry_attempts'), requeue_not_asked: sum('requeue_not_asked'),
+    requeue_declined: shardsC.reduce((m, c) => { for (const [k, v] of Object.entries(c.requeue_declined ?? {})) m[k] = (m[k] || 0) + v; return m; }, {}),
+    lanes: shardsC.reduce((m, c) => { for (const [k, v] of Object.entries(c.lanes ?? {})) { const o = (m[k] ??= { requests: 0, answered: 0, refused: 0, skipped: 0, tenants_walled: 0, gap_ms_max: 0, stopped_in_shards: 0 }); o.requests += v.requests || 0; o.answered += v.answered || 0; o.refused += v.refused || 0; o.skipped += v.skipped || 0; o.tenants_walled += v.tenants_walled || 0; o.gap_ms_max = Math.max(o.gap_ms_max, v.gap_ms || 0); if (v.stopped) o.stopped_in_shards++; } return m; }, {}),
+    // Every request a shard sent, by system and EXACT status code ('0' is no answer), and up to three failing answers per system with their headers and first words.
+    by_status: shardsC.reduce((m, c) => { for (const h of Object.values(c.hosts ?? {})) for (const [code, n] of Object.entries(h.statuses ?? {})) { const o = (m[c.ats] ??= {}); o[code] = (o[code] || 0) + n; } return m; }, {}),
+    fail_samples: shardsC.reduce((m, c) => { for (const x of c.fail_samples ?? []) { const l = (m[c.ats] ??= []); if (l.length < 3) l.push(x); } return m; }, {}),
+    // 200 answers that parsed to zero rows, up to three per system and host key (the 2026-12-18 iCIMS run read 0 rows on 200 answers and kept nothing of them).
+    parsed_empty_samples: shardsC.reduce((m, c) => { for (const [k, xs] of Object.entries(c.parsed_empty_samples ?? {})) for (const x of xs) { const l = ((m[c.ats] ??= {})[k] ??= []); if (l.length < 3) l.push(x); } return m; }, {}),
+    skipped_by_cluster: shardsC.reduce((m, c) => { for (const [k, v] of Object.entries(c.skipped_by_family ?? {})) m[k] = (m[k] || 0) + v; return m; }, {}), settle: opt(argv, 'settle') && existsSync(opt(argv, 'settle')) ? readJsonFileSync(opt(argv, 'settle'), null) : null, by_system: shardsC.map(c => ({ ats: c.ats, slice: c.slice, planned: c.planned ?? null, tried: c.tried, skipped_cooldown: c.skipped_for_cooldown || 0, walled: c.boards_walled || 0, not_reached: c.not_reached || 0, requeued_429: c.requeued_429 || 0, retried_429_answered: c.retried_429_answered || 0, read: c.read, rows_written: c.rows_written, hosts: c.hosts, ...(c.empty_samples ? { empty_samples: c.empty_samples } : {}) })), merge };
+  // The corpus close and the integrity counters of the merge job's enrich build (it printed them and nobody kept them: lake integrity 2026-12-20). The log may hold
+  // lines before the JSON document, so the document is read from its first line that is a bare brace.
+  if (opt(argv, 'build') && existsSync(opt(argv, 'build'))) {
+    h.harvest.last_build = null;
+    try {
+      const b = parseBuildLog(readFileSync(opt(argv, 'build'), 'utf8'));
+      if (b) h.harvest.last_build = { at: h.harvest.at, corpus_close: b.corpus_close ?? null, integrity: b.integrity ?? null, agreement_ok: b.agreement_ok ?? null, isolation_ok: b.isolation_ok ?? null };
+    } catch (e) { h.harvest.last_build = { error: String(e.message).slice(0, 200) }; }
+  }
+  // Counters on both sides: what the shards wrote equals what the merge took in, and every planned shard reported (red team 2026-11-19).
+  const planned = opt(argv, 'planned') ? Number(opt(argv, 'planned')) : null;
+  const mergeIn = merge && merge.inserted != null ? (merge.inserted || 0) + (merge.updated || 0) + (merge.skipped_extended || 0) : null;
+  h.harvest.consistency = { planned_shards: planned, reported_shards: shardsC.length, shards_ok: planned == null || planned === shardsC.length,
+    shard_rows_written: h.harvest.rows_written, merge_rows_in: mergeIn, rows_ok: mergeIn == null || mergeIn === h.harvest.rows_written,
+    // every planned board is accounted for: asked (once, however often it was asked again), skipped for a cooling cluster, not asked because its tenant was walled,
+    // or not reached before the time budget (a shard from before this counter has no plan and is not judged)
+    boards_unaccounted: shardsC.filter(c => c.planned != null).reduce((a, c) => a + (c.planned - (c.tried || 0) - (c.skipped_for_cooldown || 0) - (c.boards_walled || 0) - (c.not_reached || 0)), 0),
+    raw_stored: h.harvest.raw.stored, raw_indexed: merge && merge.raw_indexed != null ? merge.raw_indexed : null, raw_ok: !merge || merge.raw_indexed == null || merge.raw_indexed === h.harvest.raw.stored };   // reported, not fatal: a mismatch is read from health.json
+  writeJsonAtomicSync(out, h);
+  console.log(JSON.stringify(h.harvest));
+  return h.harvest.consistency.shards_ok && h.harvest.consistency.rows_ok && h.harvest.consistency.boards_unaccounted === 0 ? 0 : 1;
+}
+
+/** `bodies-status --lake f`: how many eligible postings (see eligibleKeys) carry a description now, by system. The B1 target is 95 percent. */
+export function bodiesStatus(argv) {
+  const lakePath = opt(argv, 'lake') ?? DEFAULT_LAKE; const db = openLake(lakePath, { create: false, readonly: true });
+  const rows = db.prepare("SELECT source, family, body_sha FROM postings_default WHERE closed_at IS NULL AND box IN ('normal','remote')").all(); db.close();
+  const by = {}; let eligible = 0; let withBody = 0;
+  for (const r of rows) { const f = FAMILY_BY_ID[r.family]; if (!f || !f.shown || f.never) continue; eligible++; const s = (by[r.source] ??= { eligible: 0, with_body: 0 }); s.eligible++; if (r.body_sha) { s.with_body++; withBody++; } }
+  const out = { eligible, with_body: withBody, pct: eligible ? Math.round(1000 * withBody / eligible) / 10 : null, by_system: by };
+  console.log(JSON.stringify(out)); return 0;
+}
+
+/** `check --lake f`: the integrity check the merge job runs before it uploads a lake. */
+export function check(argv) {
+  const lake = openLake(opt(argv, 'lake') ?? DEFAULT_LAKE, { create: false, readonly: true });
+  const r = integrityCheck(lake); lake.close();
+  console.log(JSON.stringify(r)); return r.ok ? 0 : 1;
+}
+
+/**
+ * Which release assets to delete (a pure function, so it is tested): every non-merged lake, part and counters file of any OTHER run, and every merged lake beyond the newest `keep`.
+ * The current run's own files are never listed. Each merged lake is about 114 MB, so keeping all of them would fill the release store.
+ */
+export function pruneAssets(assets, { keep = 2, run, keepRawRuns = 3, holders = null }) {
+  const merged = assets.filter(a => /^lake-merged-/.test(a.name)).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
+  const dead = new Set(merged.slice(keep).map(a => a.id));
+  // Part files hold the raw payloads (round 5): the newest `keepRawRuns` runs' parts stay so a row can be rebuilt from its bytes; older parts go.
+  const partRuns = [...new Map(assets.filter(a => /^part-/.test(a.name)).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at))).map(a => [a.name.split('-')[1], 1])).keys()];
+  const keptRuns = new Set(partRuns.slice(0, keepRawRuns));
+  // A part the lake's raw_index still names as the holder of a board's last payload is kept until a newer read replaces it (docs/46 5.7: the last good payload of
+  // every board stays; before 2026-12-22 a board not re-read within three runs lost its bytes and its index row pointed at a deleted asset).
+  const held = holders ? new Set(holders) : new Set();
+  for (const a of assets) if (!/^lake-merged-/.test(a.name) && /^(lake|part|counters)-/.test(a.name) && !a.name.includes(`-${run}`) && !(/^part-/.test(a.name) && (keptRuns.has(a.name.split('-')[1]) || held.has(a.name)))) dead.add(a.id);
+  return assets.filter(a => dead.has(a.id) && !a.name.includes(`-${run}`)).map(a => ({ id: a.id, name: a.name }));
+}
+
+/** The part assets the lake's raw_index names (each holds some board's last stored payload). */
+export function rawHolders(lakePath) {
+  const db = openLake(lakePath, { create: false, readonly: true });
+  try { return db.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'raw_index'").get() ? db.prepare('SELECT DISTINCT holder FROM raw_index WHERE holder IS NOT NULL').all().map(r => r.holder) : []; } finally { db.close(); }
+}
+
+/** `rebuild --part <file>`: re-run today's parsers over a part file's raw payloads and print the diff against the rows it holds; exit 1 if any board differs. */
+function rebuild(argv) {
+  const r = rebuildPart(opt(argv, 'part')); console.log(JSON.stringify(r));
+  // a proof must check something: no board checked, or boards with rows and no stored payload, or a payload whose hash differs, is a failure unless --allow-no-raw
+  const vacuous = r.boards === 0 || r.no_raw > 0 || r.sha_mismatch > 0;
+  if (vacuous && !argv.includes('--allow-no-raw')) console.error(`rebuild: nothing proven (boards checked ${r.boards}, no raw ${r.no_raw}, sha mismatch ${r.sha_mismatch})`);
+  return r.missing || r.extra || r.changed || (vacuous && !argv.includes('--allow-no-raw')) ? 1 : 0;
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  if (argv[0] === 'shard') return shard(argv);
+  if (argv[0] === 'plan') return plan(argv);
+  if (argv[0] === 'prune') { console.log(JSON.stringify(pruneAssets(readJsonFileSync(opt(argv, 'assets'), []), { keep: Number(opt(argv, 'keep') ?? 2), run: opt(argv, 'run'), holders: opt(argv, 'lake') ? rawHolders(opt(argv, 'lake')) : null }))); return 0; }
+  if (argv[0] === 'settle') { console.log(JSON.stringify(settleLocations(opt(argv, 'lake') ?? DEFAULT_LAKE, { rejudge: argv.includes('--rejudge'), marks: !argv.includes('--no-marks') }))); return 0; }
+  if (argv[0] === 'counters') return counters(argv);
+  if (argv[0] === 'runs-backfill') return runsBackfill(argv);
+  if (argv[0] === 'rebuild') return rebuild(argv);
+  if (argv[0] === 'check') return check(argv);
+  if (argv[0] === 'bodies-status') return bodiesStatus(argv);
+  if (argv[0] === 'merge') {
+    const run = { id: opt(argv, 'run') ?? `m-${Date.now()}`, at: new Date().toISOString() };
+    const c = mergeParts(opt(argv, 'lake') ?? DEFAULT_LAKE, opt(argv, 'parts').split(','), { run });
+    console.log(JSON.stringify({ run: run.id, ...c })); return 0;
+  }
+  console.error('usage: market-harvest.mjs shard --ats .. --slice i/n --part <file> | merge --lake <file> --parts a,b'); return 2;
+}
+if (import.meta.url === `file://${process.argv[1]}`) main().then(c => process.exit(c));
