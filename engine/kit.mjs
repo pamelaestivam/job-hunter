@@ -37,7 +37,7 @@ import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { KIT_FILES, kitRelPath, kitPath, CLIENT_DIR_REL, APPLICATIONS_DIR_REL, HARK_DIR_REL, LAYOUT, roleName } from './lib/paths.mjs';
 import { kitWarnings } from './lib/intake-status.mjs';
 import { readIntake } from './intake-status.mjs';
-import { route, pullCommand, verifyCommand } from './lib/routes.mjs';
+import { pullCommand, verifyCommand } from './lib/routes.mjs';
 /** Names come from the team in youwork.json; the code names roles, never people. */
 const CAND = roleName('candidate'), COACH = roleName('coach');
 /** The client's own tailoring-brief lines (kit folder `tailor-notes.json`), or {} when it has none. */
@@ -111,7 +111,7 @@ export function briefStops(job, quals, nowISO) {
     // A long posting whose list could not be recognised is not a summary: the bar is in the text, and somebody has to read it.
     out.push(`**No requirement list was recognised in this posting** (${len} characters, so the text is probably all here). Read \`job.json\` → \`description\` from start to end and write the minimum requirements down yourself before anything else. If it is cut short, get the page again: \`node engine/ingest.mjs <link> --force\`. Never tailor against a bar nobody has read.`);
   } else if (len < 1500 || !quals?.structured) {
-    out.push(`**The description may be only a summary** (${len} characters${quals?.structured ? '' : ', no qualification list parsed'}). Before writing, get the full posting: \`node engine/ingest.mjs <link> --force\` (${route('ingest.yml', 'the runner\'s ingest.yml if blocked here; the trail it prints names the next route', 'add \`--render\` to read it in a browser; the trail it prints names the next route')}). Never tailor against a bar nobody has read.`);
+    out.push(`**The description may be only a summary** (${len} characters${quals?.structured ? '' : ', no qualification list parsed'}). Before writing, get the full posting: \`node engine/ingest.mjs <link> --force\` (add \`--render\` to read it in a browser; the trail it prints names the next route). Never tailor against a bar nobody has read.`);
   }
   if (quals?.recovered) {
     // Read out of running text, or from under a loosely worded heading: useful, and not proof that it is whole or that every line is a minimum.
@@ -133,7 +133,7 @@ export function briefStops(job, quals, nowISO) {
   const lv = job.liveness;
   const ageH = lv?.checked_at ? (Date.parse(nowISO) - Date.parse(lv.checked_at)) / 3.6e6 : Infinity;
   if (lv?.state !== 'live' || !(ageH <= 36)) {
-    out.push(`**Not confirmed open in the last 36 hours** (${lv?.state ?? 'never checked'}${lv?.checked_at ? `, checked ${lv.checked_at}` : ''}${cap && !cap.closed_notice && (cap.status_controls ?? []).some(c => /apply/i.test(c)) ? `; a ${cap.source} of the page at ${cap.captured_at ?? 'an unrecorded time'} showed "${(cap.status_controls ?? []).find(c => /apply/i.test(c))}" and no closed notice, which is evidence, not a verdict` : ''}). Run ${route('verify-live.yml', '\`verify-live.yml\` with this pick', `\`${verifyCommand(job.pick_id ?? job.key)}\``)} before the resume reaches the candidate (CLAUDE.md section 3, item 9).`);
+    out.push(`**Not confirmed open in the last 36 hours** (${lv?.state ?? 'never checked'}${lv?.checked_at ? `, checked ${lv.checked_at}` : ''}${cap && !cap.closed_notice && (cap.status_controls ?? []).some(c => /apply/i.test(c)) ? `; a ${cap.source} of the page at ${cap.captured_at ?? 'an unrecorded time'} showed "${(cap.status_controls ?? []).find(c => /apply/i.test(c))}" and no closed notice, which is evidence, not a verdict` : ''}). Run ${`\`${verifyCommand(job.pick_id ?? job.key)}\``} before the resume reaches the candidate (CLAUDE.md section 3, item 9).`);
   }
   return out;
 }
@@ -562,7 +562,7 @@ export async function main(argv = process.argv.slice(2)) {
   const jobs = payload.jobs ?? [];
   if (!jobs.length && !inboxJobs.length) {
     console.error('No jobs in data/jobs.json and nothing in data/inbox/.');
-    console.error(`${route('scout.yml', 'Run the scout workflow (Actions → scout → Run workflow)', `Refresh the list with ${pullCommand()}`)}, or feed a link: node engine/ingest.mjs <url>`);
+    console.error(`Refresh the list with ${pullCommand()}, or feed a link: node engine/ingest.mjs <url>`);
     return 1;
   }
 

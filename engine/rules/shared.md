@@ -11,9 +11,9 @@ one wins. The universal layer (`engine/rules/universal.md`) is never overridden.
 - Given any job link or requisition number, run `node engine/ingest.mjs <url>` before answering. It searches every stored job
   list first, with no network.
 - Never say a posting cannot be read, and never ask anyone on the team to paste text, copy a description or send a screenshot.
-  Climb the routes in order and say which one you are on: the stored row; a fetch or a browser on that one page from the
-  session; a runner (`ingest.yml`, dispatched from a pushed branch). If every route is blocked, name the host the network denied
-  or why the runner is down, and keep working on what does not depend on the page. Never tailor against a summary-only posting.
+  Climb the routes in order and say which one you are on: the stored row; a fetch of that one page from the
+  session, then the session's own browser (`--render`). If every route is blocked, name the host the network denied,
+  and keep working on what does not depend on the page. Never tailor against a summary-only posting.
 - One link, one requisition: never follow a link off the page, never fetch the employer's board for context.
 - A requirements list is "minimum" or "preferred" only because the page's own heading says so. A list the reader could not
   split is marked unverified and nothing is written against it.

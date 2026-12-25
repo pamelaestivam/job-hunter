@@ -10,15 +10,15 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { intakeStatus } from './intake-status.mjs';
 import { KIT_FILES, kitPath, LAYOUT, profileBoxPath, profilePath, ROOT } from './paths.mjs';
-import { hasWorkflow } from './routes.mjs';
+import { isOwnersRepo } from './routes.mjs';
 
 const json = f => { try { return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; } catch { return null; } };
 
-/** The owners' repository runs its own sweeps, so a branch there can really carry a scoring rule the main line does not have. */
+/** A branch in the owners' repository can really carry a scoring rule the main line does not have. */
 export const OWNERS_VIEW = Object.freeze({ owners: true, tailored: true });
 
 export function serviceView(root = ROOT) {
-  if (hasWorkflow('scout.yml', root)) return OWNERS_VIEW;
+  if (isOwnersRepo(root)) return OWNERS_VIEW;
   const s = intakeStatus({
     bank: { ...(json(kitPath(KIT_FILES.answerBank)) ?? {}), ...(json(join(ROOT, 'engine', 'kit', 'answers.local.json')) ?? {}) },
     source: json(kitPath(KIT_FILES.resumeSource)), profile: json(profilePath()) ?? {}, box: json(profileBoxPath()) ?? {},

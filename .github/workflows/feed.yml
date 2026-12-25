@@ -24,6 +24,11 @@ concurrency:
   group: shared-feed
   cancel-in-progress: false
 
+# `shell: bash` means `bash -eo pipefail`: without it a tool that fails in front of `| tee` leaves the run green.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   feed:
     # One job per region. Each reads its own box in its own data directory, so nothing of one region can be written into another.

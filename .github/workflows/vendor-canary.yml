@@ -19,6 +19,11 @@ concurrency:
   group: vendor-canary
   cancel-in-progress: false
 
+# `shell: bash` means `bash -eo pipefail`: without it a tool that fails in front of `| tee` leaves the run green.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   canary:
     runs-on: ubuntu-latest

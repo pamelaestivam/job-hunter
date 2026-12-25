@@ -47,7 +47,7 @@ No em dash (U+2014) in chat replies, repository documents, resumes, notes or com
 parentheses. En dashes in numeric ranges (`$120k–$300k`) are fine. This rule is the same for every client, repository and
 artifact; `engine/lib/house-style.mjs` is its one implementation and reads no setting, and `youwork.json` refuses a key that
 tries to change it. No file is exempt: data a runner writes is converted to a hyphen by the file writers
-(`engine/lib/atomic-write.mjs`, and the runner's own log writer), and a test that needs the character builds it at run time.
+(`engine/lib/atomic-write.mjs`), and a test that needs the character builds it at run time.
 
 ## 8. Private stays private
 

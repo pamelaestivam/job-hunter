@@ -48,7 +48,7 @@ import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { trendNumbers, evaluateTrend, trendLines } from './lib/kpi-trend.mjs';
 import { loadDataOr, readJsonFile as readJson } from './lib/loaders.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
-import { route, pullCommand } from './lib/routes.mjs';
+import { pullCommand } from './lib/routes.mjs';
 import { APPLICATIONS_DIR_REL } from './lib/paths.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -119,7 +119,7 @@ export async function main(argv = process.argv.slice(2)) {
   const opt = n => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : null; };
   const jobs = await loadDataOr('jobs', null, DATA);
   if (!jobs) {
-    console.error(`No corpus at ${join(DATA, 'jobs.json')}. ${route('scout.yml', 'Trigger the scout workflow first.', `Run ${pullCommand()} first.`)}`);
+    console.error(`No corpus at ${join(DATA, 'jobs.json')}. Run ${pullCommand()} first.`);
     return 2;
   }
   const pipeline = await loadDataOr('pipeline', {}, DATA);

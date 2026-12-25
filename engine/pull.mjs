@@ -34,6 +34,9 @@ export const REGION_SETUP = Object.freeze({
   extended: { box: 'extended', dir: 'data/extended' },
 });
 
+/** The settings under which every tool reads and writes this region's list and no other. */
+export const regionEnv = (region, root = ROOT) => { const { box, dir } = REGION_SETUP[region]; return box ? { YOUWORK_BOX: box, YOUWORK_DATA_DIR: join(root, dir) } : {}; };
+
 /** Pure: the steps for the chosen regions. */
 export function plan({ regions = ['bay-area'], profile = null, repo = FEED_REPO, root = ROOT, fromDir = null } = {}) {
   const steps = [];
@@ -42,7 +45,7 @@ export function plan({ regions = ['bay-area'], profile = null, repo = FEED_REPO,
     const { box, dir } = REGION_SETUP[region];
     const absDir = join(root, dir);
     const file = join(absDir, 'feed', feedFileFor(region));
-    const env = { ...(box ? { YOUWORK_BOX: box, YOUWORK_DATA_DIR: absDir } : {}) };
+    const env = regionEnv(region, root);
     const pull = fromDir
       ? ['engine/feed-pull.mjs', '--region', region, '--from', join(fromDir, feedFileFor(region)), '--out', file]
       : ['engine/feed-pull.mjs', '--region', region, '--repo', repo, '--out', file];

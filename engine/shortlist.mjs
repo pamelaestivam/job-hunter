@@ -21,7 +21,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { stripEmDashes } from './lib/house-style.mjs';
 import { showable, FRESH_HOURS, MAX_AGE_HOURS } from './lib/liveness.mjs';
-import { corpusFreshness } from './lib/top20-tables.mjs';
+import { corpusFreshness, marketReadAt } from './lib/top20-tables.mjs';
 import { replacementFor } from './lib/supersede.mjs';
 import { campaignOf, describe as describeCampaign } from './lib/campaign.mjs';
 import { yearsFloor } from './lib/years-floor.mjs';
@@ -34,7 +34,7 @@ import './lib/geo.mjs';   // side effect: an extended-box process without its ow
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 import { loadDataSync } from './lib/loaders.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
-import { route, pullCommand, verifyCommand } from './lib/routes.mjs';
+import { pullCommand, verifyCommand } from './lib/routes.mjs';
 // The corpus to emit from. Honours YOUWORK_DATA_DIR exactly as store.mjs does, which is how an
 // extended-box list is built from data/extended/ (YOUWORK_BOX=extended YOUWORK_DATA_DIR=data/extended).
 // Unset, it is the committed data/ and nothing about the default changes. Importing geo.mjs for its
@@ -139,9 +139,7 @@ export function main(args = process.argv.slice(2)) {
   if (uncheckedRows.length && !allowUnverified) {
     console.error(`${uncheckedRows.length} of these requisition(s) have no fresh liveness check, so nothing knows they are still open:\n`);
     for (const { p, j, v } of uncheckedRows) console.error(`  ${v.state.padEnd(10)} ${p.id}  ${j.company} ${j.title}  (${v.why})`);
-    console.error(route('verify-live.yml',
-      `\nVerify them first, which takes about a minute on a runner:\n  Actions -> verify-live -> Run workflow, picks = ${picks.map(p => p.id).join(',')}\n  or: node engine/verify-live.mjs --keys ${uncheckedRows.map(x => x.j.key).join(',')}`,
-      `\nVerify them first, from this session:\n  ${verifyCommand(uncheckedRows.map(x => x.j.key))}`));
+    console.error(`\nVerify them first, from this session:\n  ${verifyCommand(uncheckedRows.map(x => x.j.key))}`);
     console.error(`\nA verdict is good for ${FRESH_HOURS}h. Pass --allow-unverified to emit anyway, and say so when you send it.`);
     return 1;
   }
@@ -163,14 +161,12 @@ export function main(args = process.argv.slice(2)) {
    * `--allow-stale-corpus` exists for the offline suite and for re-printing an old run on purpose; it
    * prints what it waives and stamps the table, so it can never pass for fresh.
    */
-  const corpusClock = corpusFreshness(jobs.generated_at, Date.now());
+  const corpusClock = corpusFreshness(marketReadAt(jobs), Date.now());
   const allowStaleCorpus = args.includes('--allow-stale-corpus');
   if (!corpusClock.ok && !allowStaleCorpus) {
     console.error(`REFUSED: the corpus behind this list is not fresh. ${corpusClock.why}.`);
     console.error(`Nothing is shown from a sweep older than ${MAX_AGE_HOURS}h. Refresh it first:`);
-    console.error(route('scout.yml',
-      '  normal box   -> scout.yml (about 2 minutes), then verify-live.yml for these picks\n  extended box -> ' + pullCommand('extended') + '\n  remote box   -> ' + pullCommand('remote'),
-      `  ${pullCommand(jobs.box ?? 'normal')}   (about a minute; it downloads the shared feed and scores it here)`));
+    console.error(`  ${pullCommand(jobs.box ?? 'normal')}   (about 3 minutes; it downloads the shared feed and scores it here)`);
     console.error('Pass --allow-stale-corpus only to re-print an old run on purpose; the table is then stamped STALE.');
     return 1;
   }
@@ -278,8 +274,8 @@ export function main(args = process.argv.slice(2)) {
   const hoursAgo = (iso) => Math.round((Date.now() - Date.parse(iso)) / 3600e3 * 10) / 10;
   md.push('');
   md.push(corpusClock.ok
-    ? `*Freshness: corpus swept ${jobs.generated_at} (${corpusClock.age_hours}h ago, ceiling ${MAX_AGE_HOURS}h); ${uncheckedRows.length ? `${uncheckedRows.length} row(s) NOT page-verified (waived)` : `${oldestCheck ? `every row's own page was fetched live by a runner, oldest ${oldestCheck} (${hoursAgo(oldestCheck)}h ago, window ${FRESH_HOURS}h)` : 'no rows on this list'}`}.*`
-    : `*STALE CORPUS (waived): swept ${jobs.generated_at}, ${corpusClock.why}. Do not present this table as current.*`);
+    ? `*Freshness: corpus swept ${marketReadAt(jobs)} (${corpusClock.age_hours}h ago, ceiling ${MAX_AGE_HOURS}h); ${uncheckedRows.length ? `${uncheckedRows.length} row(s) NOT page-verified (waived)` : `${oldestCheck ? `every row's own page was fetched live by a runner, oldest ${oldestCheck} (${hoursAgo(oldestCheck)}h ago, window ${FRESH_HOURS}h)` : 'no rows on this list'}`}.*`
+    : `*STALE CORPUS (waived): swept ${marketReadAt(jobs)}, ${corpusClock.why}. Do not present this table as current.*`);
 
   const csvPath = flag('--csv');
   const mdPath = flag('--md');

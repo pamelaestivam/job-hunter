@@ -32,6 +32,11 @@ permissions:
 concurrency:
   group: gap-probe-${{ github.run_id }}
 
+# `shell: bash` means `bash -eo pipefail`: without it a tool that fails in front of `| tee` leaves the run green.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   probe:
     runs-on: ubuntu-latest

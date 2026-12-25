@@ -22,13 +22,13 @@
  * and it judges no job description. It answers two questions per corpus, before a session spends an
  * hour reading:
  *
- *   1. Is the corpus inside the two-day ceiling, or must a runner refresh it first? (the coach,
+ *   1. Is the corpus inside the two-day ceiling, or must it be refreshed first? (the coach,
  *      2026-11-01: everything displayed is at most two days old, confirmed by a runner.)
  *   2. For each table (overall, entry level, last 7 days, one per track), which requisitions are the
  *      candidates, and which of those still need a runner to fetch their page?
  */
 
-import { hasWorkflow, route, pullCommand, verifyCommand } from './lib/routes.mjs';
+import { pullCommand, verifyCommand } from './lib/routes.mjs';
 import { boxPrefix } from './lib/geo.mjs';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -40,11 +40,11 @@ import { DATA_DIR } from './lib/store.mjs';
 import { writeFileAtomicSync } from './lib/atomic-write.mjs';
 import { loadCoreRegistrySync } from './lib/registry.mjs';
 import {
-  CORPORA, CUTS, DEFAULT_CORPUS_IDS, FRESH_HOURS, MAX_AGE_HOURS, buildCorpusReport, corpusFreshness, marketCoverage, trackerIndex, sizeOfCut, sizesFor,
+  CORPORA, CUTS, DEFAULT_CORPUS_IDS, FRESH_HOURS, MAX_AGE_HOURS, buildCorpusReport, corpusFreshness, marketCoverage, marketReadAt, trackerIndex, sizeOfCut, sizesFor,
 } from './lib/top20-tables.mjs';
 import { loadDataOrSync, readJsonFileSync as readJson } from './lib/loaders.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
-import { LAYOUT, RUNNER_REPO, profilePath, CLIENT_DIR_REL } from './lib/paths.mjs';
+import { LAYOUT, profilePath, CLIENT_DIR_REL } from './lib/paths.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -66,7 +66,7 @@ export function reportFor(corpusId, { dataRoot = DATA_DIR, nowMs = Date.now(), n
   const seen = loadDataOrSync('seen', {}, dir);
   const pipeline = loadDataOrSync('pipeline', {}, dir);
   const health = loadDataOrSync('health', {}, dir);
-  const freshness = corpusFreshness(jobsDoc.generated_at, nowMs);
+  const freshness = corpusFreshness(marketReadAt(jobsDoc), nowMs);
   const report = buildCorpusReport({
     corpusId, jobsDoc, liveness, seen, pipeline, profile, nowMs, n, depth, tierOf,
     tracker: trackerIndex(trackerRows),
@@ -81,10 +81,9 @@ export function reportFor(corpusId, { dataRoot = DATA_DIR, nowMs = Date.now(), n
       row_window_hours: FRESH_HOURS,
       pool_rows_needing_a_page_fetch: pickIds.length,
       pick_ids: pickIds,
-      // verify-live.yml reads picks from the NORMAL corpus only; the other two bring the shared page checks with
-      // their pull, and the few rows still without one are fetched from the session.
+      // The shared page checks arrive with the refresh; the few rows still without one are fetched from the session.
       dispatch: corpusId === 'normal' && pickIds.length
-        ? route('verify-live.yml', `verify-live.yml, input picks = ${pickIds.join(',')}`, verifyCommand(pickIds))
+        ? verifyCommand(pickIds)
         : (pickIds.length ? 'verify-live.mjs from this session' : null),
     },
     ...report,
@@ -107,21 +106,21 @@ export function render(reports, { summary = false } = {}) {
     out.push(`== ${r.label} (${r.dir}/) ==`);
     if (r.status === 'missing') {
       out.push(`  NOT AVAILABLE: ${r.freshness.why}`);
-      out.push(`  refresh: ${route(r.refresh.workflow, `dispatch ${r.refresh.workflow} (about ${r.refresh.minutes} minutes)`, pullCommand(r.corpus))}`);
+      out.push(`  refresh: ${pullCommand(r.corpus)}`);
       out.push('');
       continue;
     }
     out.push(`  sweep: ${r.freshness.generated_at} (${r.freshness.age_hours}h ago) ${r.status === 'fresh' ? 'FRESH' : 'STALE: DO NOT SHOW THIS TABLE'}  [ceiling ${MAX_AGE_HOURS}h]${r.produced_by_commit ? `  commit ${String(r.produced_by_commit).slice(0, 9)}` : ''}`);
     if (r.status === 'stale') {
       out.push(`  ${r.freshness.why}`);
-      out.push(!hasWorkflow(r.refresh.workflow) ? `  refresh: ${pullCommand(r.corpus)}` : `  refresh: dispatch ${r.refresh.workflow} (about ${r.refresh.minutes} minutes${r.refresh.public_runner ? `; also runs from ${RUNNER_REPO} if this repository is out of Actions minutes` : '; private repository only, so a failure in under 5 seconds with no steps means the minutes are spent'}). Then: ${r.refresh.then}.`);
+      out.push(`  refresh: ${pullCommand(r.corpus)}   (about ${r.refresh.minutes} minutes)`);
     }
     const c = r.coverage;
     out.push(`  coverage: ${c.employers_answered ?? '?'} of ${c.employers_in_registry ?? '?'} employers answered; failed ${c.employers_failed ?? '?'}, cut short ${c.employers_truncated ?? '?'}, skipped ${c.employers_skipped ?? '?'}${c.employers_unread_by_design != null ? `, unread by design ${c.employers_unread_by_design}` : ''}`);
     out.push(`  carried: ${c.rows_carried_from_earlier_sweeps} of ${c.rows_total} rows were NOT re-listed by the latest sweep${c.carried_by_employer.length ? ` (most at: ${c.carried_by_employer.slice(0, 6).map(x => `${x.employer} ${x.rows}`).join(', ')})` : ''}`);
     const ids = r.verify.pick_ids;
     const shownIds = ids.length > 24 ? `${ids.slice(0, 24).join(',')} ... (${ids.length - 24} more: node engine/top20-pool.mjs --corpus ${r.corpus} --verify-picks)` : ids.join(',');
-    out.push(`  pages: ${r.verify.pool_rows_needing_a_page_fetch} candidate row(s) have no live page fetch inside ${r.verify.row_window_hours}h${r.verify.dispatch ? (r.corpus === 'normal' ? route('verify-live.yml', `; dispatch verify-live.yml, input picks = ${shownIds}`, `; fetch them from this session: ${verifyCommand(ids)}`) : `; fetch the ones you will show from this session: ${boxPrefix(r.corpus, r.dir)}${verifyCommand(ids.slice(0, 24))}${ids.length > 24 ? `   (first 24 of ${ids.length}; all: node engine/top20-pool.mjs --corpus ${r.corpus} --verify-picks)` : ''}`) : ''}`);
+    out.push(`  pages: ${r.verify.pool_rows_needing_a_page_fetch} candidate row(s) have no live page fetch inside ${r.verify.row_window_hours}h${r.verify.dispatch ? (r.corpus === 'normal' ? `; fetch them from this session: ${verifyCommand(ids)}` : `; fetch the ones you will show from this session: ${boxPrefix(r.corpus, r.dir)}${verifyCommand(ids.slice(0, 24))}${ids.length > 24 ? `   (first 24 of ${ids.length}; all: node engine/top20-pool.mjs --corpus ${r.corpus} --verify-picks)` : ''}`) : ''}`);
     out.push('  tables (eligible / shown / candidates):');
     for (const cut of CUTS) {
       const t = r.cuts[cut];
@@ -180,7 +179,7 @@ export function main(args = process.argv.slice(2)) {
   process.stdout.write(render(reports, { summary: args.includes('--summary') }) + '\n');
   if (flag('--json')) writeFileAtomicSync(flag('--json'), JSON.stringify({ now: new Date(nowMs).toISOString(), ceiling_hours: MAX_AGE_HOURS, row_window_hours: FRESH_HOURS, reports }, null, 2) + '\n');
   if (args.includes('--strict') && reports.some(r => r.status !== 'fresh')) {
-    console.error(`STALE OR MISSING: ${reports.filter(r => r.status !== 'fresh').map(r => r.corpus).join(', ')}. Nothing from those corpora may be shown until a runner refreshes them.`);
+    console.error(`STALE OR MISSING: ${reports.filter(r => r.status !== 'fresh').map(r => r.corpus).join(', ')}. Nothing from those corpora may be shown until they are refreshed.`);
     return 1;
   }
   return 0;

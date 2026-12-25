@@ -387,7 +387,7 @@ async function run(argv) {
       if (k.req_status && k.req_status !== 'open') console.log(`      ⚠️  ${k.req_note}`);
     }
     // Exit non-zero so a workflow step can gate on it. A stalled kit is a real deficiency,
-    // not an informational line, and this is what lets `scout.yml` surface it without a human.
+    // not an informational line, and this is what lets a caller surface it without a human.
     return 1;
   }
 

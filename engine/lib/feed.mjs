@@ -47,6 +47,7 @@ const strip = v => Array.isArray(v) ? v.map(strip)
 export function publicRow(c) {
   const out = {};
   for (const k of KEEP) if (c[k] !== undefined) out[k] = c[k];
+  if (c.confidence === 'unverified') out.confidence = c.confidence;   // which rows the monthly repair looks at (evidence.yml); the other labels stay here
   if (out.location_facets) out.location_facets = Object.fromEntries(FACET_KEEP.filter(k => c.location_facets[k] !== undefined).map(k => [k, c.location_facets[k]]));
   if (out.descriptor) out.descriptor = strip(c.descriptor);
   // The employer's own careers site as a second way to read it (lib/second-board.mjs): how to read it is operational, the evidence prose is not.

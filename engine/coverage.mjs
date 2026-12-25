@@ -32,7 +32,7 @@ import { dataPath } from './lib/store.mjs';
 import { fileURLToPath } from 'node:url';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { loadCoreRegistry } from './lib/registry.mjs';
-import { hasWorkflow, pullCommand, route } from './lib/routes.mjs';
+import { isOwnersRepo, pullCommand } from './lib/routes.mjs';
 import { loadData, loadDataOr } from './lib/loaders.mjs';
 import { profilePath, CLIENT_DIR_REL } from './lib/paths.mjs';
 
@@ -375,7 +375,7 @@ async function main() {
     return;
   }
   const health = await loadDataOr('health', null);
-  if (!health) { console.error(`No sweep to report on yet. ${route('scout.yml', 'Trigger the scout workflow first.', `Run ${pullCommand()} first.`)}`); process.exitCode = 2; return; }
+  if (!health) { console.error(`No sweep to report on yet. Run ${pullCommand()} first.`); process.exitCode = 2; return; }
   const registry = await loadCoreRegistry();
   const corpus = await loadData('jobs');
   let probes = null;
@@ -409,7 +409,7 @@ async function main() {
   }
 
   // A client's session quotes this to the candidate, and the owners' table (tiers, probes, budgets) means nothing there. --table prints it.
-  if (!hasWorkflow('probe.yml') && !flag('table')) { for (const l of plainCoverage(rows, corpus.generated_at ?? health.generated_at)) console.log(l); return; }
+  if (!isOwnersRepo() && !flag('table')) { for (const l of plainCoverage(rows, corpus.generated_at ?? health.generated_at)) console.log(l); return; }
 
   for (const [t, b] of Object.entries(summary).sort()) {
     console.log(`tier ${t}: ${b.contributing}/${b.total} contributing, ${b.roles} roles `
@@ -447,12 +447,12 @@ async function main() {
   if (blind.length) {
     console.log('');
     console.log(`${blind.length} stuck employer(s) have NO candidate row and no registry descriptor, `
-      + 'so probe.yml does not look at them and never will:');
+      + 'so the monthly check (evidence.yml, public repository) does not look at them and never will:');
     for (const b of blind) {
       console.log(`  t${b.tier ?? '?'} ${b.id.padEnd(20)} ${b.status.padEnd(12)} ${b.detail}`);
     }
-    if (hasWorkflow('probe.yml')) console.log('  Fix: add an entry to engine/registry/candidates.json with the employer\'s '
-      + 'careers_url, then run probe.yml.');
+    if (isOwnersRepo()) console.log('  Fix: add an entry to engine/registry/candidates.json with the employer\'s '
+      + 'careers_url, then from this session: NODE_USE_ENV_PROXY=1 node engine/probe.mjs --only=<id>');
   }
 }
 

@@ -61,7 +61,7 @@ import {
 } from './lib/ingest.mjs';
 import { readJsonFileExact } from './lib/loaders.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
-import { hasWorkflow, route, verifyCommand } from './lib/routes.mjs';
+import { verifyCommand } from './lib/routes.mjs';
 import { PROFILE_ID, profilePath, HARK_DIR_REL, roleName } from './lib/paths.mjs';
 /** Names come from the team in youwork.json; the code names roles, never people. */
 const CAND = roleName('candidate'), COACH = roleName('coach');
@@ -179,16 +179,14 @@ const firstLine = s => String(s ?? '').split('\n')[0].trim().slice(0, 160);
  * prints the wrong thing here sends a person off to fetch a job description by hand, which is the
  * exact chore /jd was built to remove. Every hint names the NEXT ROUTE a session can take itself.
  */
-export const RUNNER_ROUTE = !hasWorkflow('ingest.yml') ? 'Read it again from this session with `--force --render`, which opens the one page in a real browser. If the host refuses that too, name the host, and look for the same requisition on the employer\'s own site.' : 'Dispatch the `ingest` workflow from a branch that is pushed to origin (mcp__github__actions_run_trigger, workflow_id "ingest.yml", the url as an input), '
-  + 'look at the run again after about 15 seconds: a run that failed with no steps means the repository is out of Actions minutes (the private allowance resets 2026-11-01) and this route is down, not the link. '
-  + 'A run that starts reads the one requisition and commits it to data/inbox/ in a few minutes, not seconds.';
+export const NEXT_ROUTE = 'Read it again from this session with `NODE_USE_ENV_PROXY=1 node engine/ingest.mjs <link> --force --render`, which opens the one page in a real browser. If the host refuses that too, name the host, and look for the same requisition on the employer\'s own site.';
 
 function blockedResult({ r, requests, gate, status, what, host = null }) {
   if (r.transport_blocked) {
     return {
       ok: false, requests, robots: gate, http_status: status,
       error: `${what} is unreachable from this container: ${r.error}`,
-      hint: `This is the known egress block${host ? ` (this environment's network policy denies ${host})` : ''}, NOT a problem with the link. Routes left, in order: ${RUNNER_ROUTE} `
+      hint: `This is the known egress block${host ? ` (this environment's network policy denies ${host})` : ''}, NOT a problem with the link. Routes left, in order: ${NEXT_ROUTE} `
         + `Or the owner can allow ${host ?? 'that host'} in the environment's network settings, and every session then reads it directly. Meanwhile keep working on whatever does not need the page.`,
     };
   }
@@ -196,16 +194,16 @@ function blockedResult({ r, requests, gate, status, what, host = null }) {
     return {
       ok: false, requests, robots: gate, http_status: status,
       error: `${what} answered HTTP ${r.status} with no proxy signature, so this is either our egress or the employer declining an automated request.`,
-      hint: `Those two want the same next step and a runner tells them apart. ${RUNNER_ROUTE} If it answers there, it was our egress. If it answers ${r.status} there too, the employer declines automated requests: `
-        + 'find the employer\'s own link for the same requisition and run that, or read the page in a real browser with `--force --render` (a runner, a Claude-in-Chrome or built-in browser tool).',
+      hint: `Those two want the same next step and a real browser tells them apart. ${NEXT_ROUTE} If it answers there, it was how we asked. If it answers ${r.status} there too, the employer declines automated requests: `
+        + 'find the employer\'s own link for the same requisition and run that, or read the page in a real browser with `--force --render` (this session\'s browser, a Claude-in-Chrome or built-in browser tool).',
     };
   }
   if (!r.status) {
     return {
       ok: false, requests, robots: gate, http_status: status,
       error: `${what} gave no HTTP answer at all${r.error ? ` (${r.error})` : ''}.`,
-      hint: `No answer is a network fact, not a verdict on the link. From a session it is usually the network policy${host ? ` denying ${host}` : ''}. ${RUNNER_ROUTE} `
-        + 'If a runner gets no answer either, then check the link itself.',
+      hint: `No answer is a network fact, not a verdict on the link. From a session it is usually the network policy${host ? ` denying ${host}` : ''}. ${NEXT_ROUTE} `
+        + 'If a browser gets no answer either, then check the link itself.',
     };
   }
   return {
@@ -487,7 +485,7 @@ export async function readRequisition(rawUrl, {
       ok: false, requests, robots: gate, http_status: status,
       error: 'Nothing on that page parsed as a job posting.',
       hint: 'The page is probably drawn by script. Read it in a real browser: re-run with `--force --render` '
-        + route('ingest.yml', 'on a runner (ingest.yml installs one) or here once the page\'s script hosts are allowed; a committed Hark capture is used automatically if one exists. ', 'here, once the page\'s script hosts are allowed. ')
+        + 'here, once the page\'s script hosts are allowed. '
         + 'Then find the employer\'s own link for the same requisition. Never settle for the summary.',
       notes,
     };
@@ -931,7 +929,7 @@ async function answerFromStore(search, { url, profile, registryAll, nowISO, dryR
   const h = search.hit, row = h.row, lv = h.liveness;
   const notes = [];
   if (lv.needs_live_check) {
-    notes.push(`not confirmed live in the last 36 hours (${lv.state ?? 'never checked'}${lv.checked_at ? `, checked ${lv.checked_at}, ${lv.age_hours} hours ago` : ''}). That rule gates lists shown to the candidate, not a kit the candidate asked for, so the kit is still built. To refresh: ${route('verify-live.yml', `dispatch verify-live.yml with keys=${row.key} on a runner`, verifyCommand(row.key))}.`);
+    notes.push(`not confirmed live in the last 36 hours (${lv.state ?? 'never checked'}${lv.checked_at ? `, checked ${lv.checked_at}, ${lv.age_hours} hours ago` : ''}). That rule gates lists shown to the candidate, not a kit the candidate asked for, so the kit is still built. To refresh: ${verifyCommand(row.key)}.`);
   }
   for (const d of h.disagreements) notes.push(`the stored lists disagree: ${d}`);
   if (h.also_in.length) notes.push(`also stored in the ${h.also_in.map(a => `${a.lane} list as ${a.pick_id ?? a.key}`).join(', ')}; the ${h.lane} list wins`);
@@ -1041,14 +1039,14 @@ function reportRecord(record, path, { askBeforeKit = false } = {}) {
     console.log(`  ✓ requirements verified: ${rq.reason}`);
   } else {
     console.log(`  ⛔ REQUIREMENTS NOT VERIFIED (${rq?.kind}): ${rq?.reason}.`);
-    console.log('     Do not write against this list. Get the rendered page: `--render` (needs a browser and the page\'s script hosts)' + route('ingest.yml', ' or a Hark capture (`node engine/hark-capture-prompt.mjs <url>` prints the prompt).', '.'));
+    console.log('     Do not write against this list. Get the rendered page: `--render` (needs a browser and the page\'s script hosts).');
   }
 
   const fr = fullReadVerdict(record);
   if (!fr.full && !askBeforeKit) {
     console.log(`\n⛔ NO FULL READ OF THIS POSTING: ${fr.reasons.join('; ')}. The resume generator must not run on it (no tailoring against a summary).`);
     console.log('   Routes left, in order: the browser render (`--force --render`; in a session it was already tried if a browser is installed, and the render line above names the host it could not reach),');
-    console.log('   ' + route('ingest.yml', 'a runner (`ingest.yml`, look again after 15 seconds), or ', '') + 'the employer\'s own link for the same requisition. A page that redirects to the careers home page usually means the posting is closed.');
+    console.log('   the employer\'s own link for the same requisition. A page that redirects to the careers home page usually means the posting is closed.');
     console.log('   Nobody is asked for the page: every route above is one a session takes itself.');
     return 4;
   }

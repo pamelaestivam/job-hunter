@@ -1,0 +1,86 @@
+name: evidence
+
+# Is each employer still being read the right way? Once a month this repository asks every employer's careers service it already knows
+# whether it still answers (probe), and looks for the right address of every employer that failed or was never confirmed (repair, and the
+# location filters of the Workday employers). Free minutes, no stored key, nothing about anyone's search: the employer list is the neutral
+# one. It changes nothing by itself. The findings are the release "evidence-latest"; a session of the owners' repository reads them with
+# engine/evidence-pull.mjs and decides. It took over three monthly workflows of the owners' private repository on 2026-12-25 (docs/40).
+
+on:
+  schedule:
+    - cron: '0 16 2 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: evidence
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: '.nvmrc' }
+
+      - name: Ask every known careers service
+        run: |
+          node engine/probe.mjs --live-only --budget-ms=2280000 | tee /tmp/probe.log
+          { echo '```'; tail -40 /tmp/probe.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the answers
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s data/probes/latest.json
+          cp data/probes/latest.json "$RUNNER_TEMP/probe.json"
+          gh release view evidence-latest >/dev/null 2>&1 || gh release create evidence-latest --title "How each employer is read" --notes "What each employer's careers service answered, and proposed corrections to the employer list. Read by engine/evidence-pull.mjs." || gh release view evidence-latest >/dev/null
+          gh release upload evidence-latest "$RUNNER_TEMP/probe.json" --clobber
+
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version-file: '.nvmrc' }
+
+      - name: Bring what the last shared read saw fail
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p data
+          gh release download feed-latest --pattern state.tar.gz --dir "$RUNNER_TEMP"
+          tar xzf "$RUNNER_TEMP/state.tar.gz" -C data health.json
+          node -e 'const h=require("./data/health.json"); console.log(`${(h.failures??[]).length} employer(s) failed in the last read`)'
+
+      - name: Look for the right address of every failing or unconfirmed employer
+        run: |
+          node engine/discover.mjs --repair --emit-patch --max-ms=3000000 | tee /tmp/repair.log
+          { echo '```'; tail -60 /tmp/repair.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Look for the location filter of each Workday employer
+        run: |
+          node engine/discover.mjs --facets --emit-patch | tee /tmp/facets.log
+          { echo '```'; tail -40 /tmp/facets.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the proposals
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p data/repairs
+          # No proposal is an answer too: an old file left on the release would read as this month's.
+          for f in latest facets-latest; do [ -s "data/repairs/$f.json" ] || printf '{"generated_at":"%s","patches":[]}\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" > "data/repairs/$f.json"; done
+          cp data/repairs/latest.json "$RUNNER_TEMP/repairs.json"
+          cp data/repairs/facets-latest.json "$RUNNER_TEMP/facets.json"
+          gh release view evidence-latest >/dev/null 2>&1 || gh release create evidence-latest --title "How each employer is read" --notes "What each employer's careers service answered, and proposed corrections to the employer list. Read by engine/evidence-pull.mjs." || gh release view evidence-latest >/dev/null
+          gh release upload evidence-latest "$RUNNER_TEMP/repairs.json" "$RUNNER_TEMP/facets.json" --clobber

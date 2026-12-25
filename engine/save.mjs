@@ -21,7 +21,7 @@ import { join } from 'node:path';
 import { changedPaths, currentBranch, git, mainBranch, refreshOrigin, unsavedWork } from './lib/workspace-git.mjs';
 import { hasMarkers, mergeOpen, takeIn } from './lib/workspace-merge.mjs';
 import { PRIVATE_REPO, ROOT } from './lib/paths.mjs';
-import { hasWorkflow } from './lib/routes.mjs';
+import { isOwnersRepo } from './lib/routes.mjs';
 import { writeFileAtomicSync } from './lib/atomic-write.mjs';
 import { countEmDashes } from './lib/house-style.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
@@ -79,11 +79,11 @@ function retry(fn, tries = 4) {
 const api = (args, input) => JSON.parse(execFileSync('gh', ['api', ...args], { cwd: ROOT, encoding: 'utf8', timeout: 60000, input, stdio: ['pipe', 'pipe', 'pipe'] }) || '{}');
 
 /** Merge this branch into main through a pull request. Returns the merge commit; throws with the reason. */
-function mergeToMain(branch, main, title) {
+export function mergeToMain(branch, main, title, body = 'Saved by engine/save.mjs.') {
   const repo = PRIVATE_REPO;
   const owner = repo.split('/')[0];
   const open = api([`repos/${repo}/pulls?state=open&head=${owner}:${encodeURIComponent(branch)}&base=${encodeURIComponent(main)}`]);
-  const pr = open[0] ?? api(['-X', 'POST', `repos/${repo}/pulls`, '--input', '-'], JSON.stringify({ title, head: branch, base: main, body: 'Saved by engine/save.mjs.' }));
+  const pr = open[0] ?? api(['-X', 'POST', `repos/${repo}/pulls`, '--input', '-'], JSON.stringify({ title, head: branch, base: main, body }));
   // GitHub works out whether a new pull request can merge a moment after it opens; a merge asked for too soon is refused.
   return retry(() => api(['-X', 'PUT', `repos/${repo}/pulls/${pr.number}/merge`, '-f', 'merge_method=merge']).sha);
 }
@@ -103,8 +103,8 @@ function check() {
 const quoted = b => (/^[\w./-]+$/.test(b) ? b : `'${b.replaceAll("'", "'\\''")}'`);
 
 /** Say what a merge left for the session to read. Used by --bring and by save, so the way out is always the same. */
-function tellOpen(files, again) {
-  console.error(`Two sessions changed the same lines in ${files.length} file(s): ${files.join(', ')}.\nNothing is lost: both versions are in each file, between lines starting with <<<<<<< and >>>>>>>. Read them, keep what each one adds (ask the person when they disagree), delete those marker lines, then run: node engine/save.mjs "${again}"`);
+function tellOpen(files, again, command = 'node engine/save.mjs') {
+  console.error(`Two sessions changed the same lines in ${files.length} file(s): ${files.join(', ')}.\nNothing is lost: both versions are in each file, between lines starting with <<<<<<< and >>>>>>>. Read them, keep what each one adds (ask the person when they disagree), delete those marker lines, then run: ${command} "${again}"`);
   return 1;
 }
 
@@ -130,8 +130,51 @@ function bring(branch, leave) {
   return 0;
 }
 
+/**
+ * Everything after the commit: push this branch, take in what other sessions put in the main copy meanwhile, merge through a pull request, and
+ * look that the main copy really holds it. `command` is what a person or session runs to finish when it stops half way. Used by save and refresh.
+ */
+export function landBranch({ root = ROOT, branch, mainName, message, body, command = 'node engine/save.mjs', merge = mergeToMain }) {
+  const g = (args, o) => git(root, args, o);
+  const push = () => retry(() => g(['push', '--quiet', '-u', 'origin', branch], { timeout: 120000 }));
+  const joined = (ref, what) => {
+    const r = takeIn(root, ref, what);
+    for (const n of r.notes ?? []) console.log(`  ${n}`);
+    return r;
+  };
+  try {
+    try { push(); } catch (e) {
+      if (!/fetch first|non-fast-forward/i.test(said(e))) throw e;
+      // Another session saved on this same branch since: take its work in, then push both.
+      refreshOrigin(root);
+      const r = joined(`refs/remotes/origin/${branch}`, 'Work saved on this branch by another session');
+      if (r.open) return tellOpen(r.open, message, command);
+      if (!r.ok) throw new Error(r.why);
+      push();
+    }
+  } catch (e) {
+    console.error(`Kept in this session only: the push failed (${why(e)}). It is lost when the session closes, so solve this before stopping.`);
+    return 1;
+  }
+  if (branch === mainName) { console.log('Saved in the main copy.'); return 0; }
+  const notYet = reason => { console.error(`Saved on the branch ${branch}, and NOT yet in the main copy (${reason}). Run this again before stopping; until it says "Saved in the main copy" the next session will not see this work, though it will name the branch.`); return 1; };
+  try { refreshOrigin(root); } catch (e) { return notYet(why(e)); }
+  if (!Number(g(['rev-list', '--count', `origin/${mainName}..HEAD`]))) { console.log('Saved: the main copy already has everything.'); return 0; }
+  if (Number(g(['rev-list', '--count', `HEAD..origin/${mainName}`]))) {
+    const r = joined(`refs/remotes/origin/${mainName}`, 'What other sessions saved meanwhile');
+    if (r.open) { console.error(`Your work is safe on the branch ${branch}, and not in the main copy yet.`); return tellOpen(r.open, message, command); }
+    if (!r.ok) return notYet(r.why);
+    try { push(); } catch (e) { return notYet(why(e)); }
+  }
+  try { merge(branch, mainName, message, body); } catch (e) { return notYet(why(e)); }
+  g(['fetch', '--quiet', 'origin', `+refs/heads/${mainName}:refs/remotes/origin/${mainName}`], { timeout: 60000 });
+  if (Number(g(['rev-list', '--count', `origin/${mainName}..HEAD`]))) { console.error(`The merge was accepted but ${mainName} does not hold this work yet. Run this again.`); return 1; }
+  console.log('Saved in the main copy.');
+  return 0;
+}
+
 export async function main(argv = process.argv.slice(2)) {
-  if (hasWorkflow('scout.yml')) { console.error("This is the owners' repository: it merges through its own review (CLAUDE.md section 7), not through this command."); return 2; }
+  if (isOwnersRepo()) { console.error("This is the owners' repository: it merges through its own review (CLAUDE.md section 7), not through this command. For the refreshed job lists: node engine/refresh.mjs"); return 2; }
   if (argv.includes('--check')) return check();
   for (const f of ['--bring', '--leave']) if (argv.includes(f)) return bring(argv[argv.indexOf(f) + 1], f === '--leave');
   const message = argv.filter(a => !a.startsWith('--')).join(' ').trim();
@@ -156,41 +199,7 @@ export async function main(argv = process.argv.slice(2)) {
     console.log(`Kept ${changed.length} changed file(s): ${message}`);
   } else console.log('No new changes in this session.');
 
-  const push = () => retry(() => g(['push', '--quiet', '-u', 'origin', branch], { timeout: 120000 }));
-  const joined = (ref, what) => {
-    const r = takeIn(ROOT, ref, what);
-    for (const n of r.notes ?? []) console.log(`  ${n}`);
-    return r;
-  };
-  try {
-    try { push(); } catch (e) {
-      if (!/fetch first|non-fast-forward/i.test(said(e))) throw e;
-      // Another session saved on this same branch since: take its work in, then push both.
-      refreshOrigin(ROOT);
-      const r = joined(`refs/remotes/origin/${branch}`, 'Work saved on this branch by another session');
-      if (r.open) return tellOpen(r.open, message);
-      if (!r.ok) throw new Error(r.why);
-      push();
-    }
-  } catch (e) {
-    console.error(`Kept in this session only: the push failed (${why(e)}). It is lost when the session closes, so solve this before stopping.`);
-    return 1;
-  }
-  if (branch === mainName) { console.log('Saved in the main copy.'); return 0; }
-  const notYet = reason => { console.error(`Saved on the branch ${branch}, and NOT yet in the main copy (${reason}). Run this again before stopping; until it says "Saved in the main copy" the next session will not see this work, though it will name the branch.`); return 1; };
-  try { refreshOrigin(ROOT); } catch (e) { return notYet(why(e)); }
-  if (!Number(g(['rev-list', '--count', `origin/${mainName}..HEAD`]))) { console.log('Saved: the main copy already has everything.'); return 0; }
-  if (Number(g(['rev-list', '--count', `HEAD..origin/${mainName}`]))) {
-    const r = joined(`refs/remotes/origin/${mainName}`, 'What other sessions saved meanwhile');
-    if (r.open) { console.error(`Your work is safe on the branch ${branch}, and not in the main copy yet.`); return tellOpen(r.open, message); }
-    if (!r.ok) return notYet(r.why);
-    try { push(); } catch (e) { return notYet(why(e)); }
-  }
-  try { mergeToMain(branch, mainName, message); } catch (e) { return notYet(why(e)); }
-  g(['fetch', '--quiet', 'origin', `+refs/heads/${mainName}:refs/remotes/origin/${mainName}`], { timeout: 60000 });
-  if (Number(g(['rev-list', '--count', `origin/${mainName}..HEAD`]))) { console.error(`The merge was accepted but ${mainName} does not hold this work yet. Run node engine/save.mjs --check.`); return 1; }
-  console.log('Saved in the main copy.');
-  return 0;
+  return landBranch({ branch, mainName, message });
 }
 
 if (isEntrypoint(import.meta.url)) runAsCommand(main);

@@ -239,6 +239,11 @@ export function resumeLines(ledger, today) {
     L.push('Nothing open. Measure with `node engine/coverage.mjs` before believing that.');
     return L;
   }
+  if (open.some(r => /\b(dispatch|run|after)\b[^.]{0,60}\b[a-z-]+\.yml/i.test(String(r.next_action ?? '')))) {
+    L.push('Rows written before 2026-12-25 may say to dispatch a workflow of this repository (scout.yml, probe.yml, ingest.yml ...). There are none left: run the script of the same name');
+    L.push('  from the session (node engine/probe.mjs --only=<id>, node engine/ingest.mjs <url>, node engine/verify-live.mjs --keys=<...>), and for a sweep start the public feed and pull it.');
+    L.push('');
+  }
   const flagged = open.filter(isUnconsulted);
   if (flagged.length) {
     L.push(`UNCONSULTED ROWS FIRST (${flagged.length}): ${UNCONSULTED_AT} or more attempts and nobody was asked for a second perspective.`);
