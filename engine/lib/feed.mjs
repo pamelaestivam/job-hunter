@@ -86,13 +86,38 @@ export function employerState(r, readInFull) {
 }
 
 /** Build the feed document. Pure. */
-export function buildFeed({ rows, results, readInFull, generatedAt, producedBy = null, region = null, registry = [] }) {
+/**
+ * The date the shared sweep itself first saw a posting, published as `feed_first_seen` when its own ledger observed it (a new posting
+ * between two reads, an employer date, or a repost of one it held) and never when that date is only its own cold-start guess.
+ * Found 2026-12-25: a client with no history dates a posting the employer did not date seven days back (lib/store.mjs, the
+ * cold-start floor), so Google postings the feed had seen appear on 12-23 and 12-24 lost 6 to 8 freshness points and fell under
+ * her review bar. The feed's own observation is a fact about the posting that every client can share; a reader's history is not.
+ */
+export function feedFirstSeen(entry) {
+  // A repost inherits its predecessor's date, which may itself have been a guess (review 2026-12-25): not published.
+  if (!entry?.first_seen || entry.origin === 'cold_start_floor' || entry.origin === 'repost') return null;
+  return Number.isFinite(Date.parse(entry.first_seen)) ? entry.first_seen : null;
+}
+
+export function buildFeed({ rows, results, readInFull, generatedAt, producedBy = null, region = null, registry = [], seen = null }) {
   const employers = {};
   for (const r of results ?? []) if (r?.company) employers[r.company] = employerState(r, readInFull);
   // The employer list travels with the feed, so a client's search knows every employer the shared sweep read without a copy of
   // anyone's registry (mergeRegistry below keeps the client's own tier and notes for an employer it already lists).
   const listed = (registry ?? []).filter(c => c?.id && employers[c.id]).map(publicRow);
   const out = rows.map(feedRow).filter(r => r.company_id && r.ats_id !== undefined);
+  if (seen) {
+    // The ledger is the one BEFORE this run's sightings (scout.mjs builds the feed first), so a posting first seen in THIS run has no entry
+    // yet (review 2026-12-25). It is dated by this run when the sweep had already read its employer (what recordSightings calls observed_new),
+    // and left undated when the employer itself is new to the sweep (a cold start, never published).
+    const polled = new Set(Object.values(seen).map(v => v?.company_id).filter(Boolean));
+    for (const r of out) {
+      const e = seen[`${r.company_id}:${r.ats_id}`];
+      const at = e ? feedFirstSeen(e) : (polled.has(r.company_id) && Number.isFinite(Date.parse(generatedAt)) ? generatedAt : null);
+      // Never a stale value carried on a held row from an earlier feed.
+      if (at) r.feed_first_seen = at; else delete r.feed_first_seen;
+    }
+  }
   // How many postings carry no read description (under 200 characters): a client scores those on the title and the list text
   // only, so the gap is published as a number rather than left for each client to discover.
   const counts = { rows: out.length, employers: Object.keys(employers).length, by_state: {},

@@ -75,7 +75,7 @@ export function employerBudget(c, fallback = EMPLOYER_BUDGET_DEFAULT_MS) {
  * @param {() => number} [opts.now]  injected clock, for tests
  */
 export function newTermLedger(terms, { termTracks = {}, budgetMs = EMPLOYER_BUDGET_DEFAULT_MS, budgetSource = 'adapter default', now = Date.now } = {}) {
-  const planned = terms.length;
+  let planned = terms.length;
   const startedAtMs = now();
   const perTerm = [];
   let open = null;
@@ -120,6 +120,8 @@ export function newTermLedger(terms, { termTracks = {}, budgetMs = EMPLOYER_BUDG
      * The adapter stopped before `remaining` were asked. `remaining` is the adapter's own slice of
      * the planned list, never derived here, so the identity in `summary()` can actually fail.
      */
+    /** More terms join the plan after it started (the Workday reader's fallback when a whole-board read did not finish, 2026-12-25 review). */
+    extend(more) { planned += more.length; },
     cut(remaining, reason) {
       close('complete');
       unreached = [...remaining];
