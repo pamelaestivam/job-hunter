@@ -85,6 +85,26 @@ export function employerState(r, readInFull) {
   return readInFull(r) ? { state: 'full', ...read } : { state: 'partial', reason: String(r.truncated_reason ?? 'not read in full').slice(0, 200), ...read };
 }
 
+/**
+ * The postings a board answered with that this feed does not carry (outside its area, or a filter took them), as employer id -> posting ids.
+ *
+ * Found 2026-12-25 on the first refresh from a fresh feed: the client reads "absent from an employer read in full" as "the employer closed
+ * it", and the feed file holds only the rows that passed its own area check, so 10 of 64 closures were postings still on their board that the
+ * shared sweep had merely filtered (Proofpoint, Stryker and HP were opened and answered). Ids only, and only for an employer read in full:
+ * a partial read closes nothing anyway. Pure.
+ */
+export function listedOnly({ rows = [], results = [], readInFull }) {
+  const carried = new Set(rows.map(r => `${r.company_id}:${r.ats_id}`));
+  const out = {};
+  for (const r of results) {
+    if (!r?.company || !readInFull(r)) continue;
+    const ids = new Set();
+    for (const j of r.jobs ?? []) if (j?.ats_id !== undefined && !carried.has(`${j.company_id}:${j.ats_id}`) && j.company_id === r.company) ids.add(j.ats_id);
+    if (ids.size) out[r.company] = [...ids];
+  }
+  return out;
+}
+
 /** Build the feed document. Pure. */
 /**
  * The date the shared sweep itself first saw a posting, published as `feed_first_seen` when its own ledger observed it (a new posting
@@ -120,10 +140,11 @@ export function buildFeed({ rows, results, readInFull, generatedAt, producedBy =
   }
   // How many postings carry no read description (under 200 characters): a client scores those on the title and the list text
   // only, so the gap is published as a number rather than left for each client to discover.
-  const counts = { rows: out.length, employers: Object.keys(employers).length, by_state: {},
+  const listed_only = listedOnly({ rows: out, results: results ?? [], readInFull });
+  const counts = { rows: out.length, listed_only: Object.values(listed_only).reduce((n, ids) => n + ids.length, 0), employers: Object.keys(employers).length, by_state: {},
     no_description: out.filter(r => String(r.description ?? '').length < 200).length };
   for (const e of Object.values(employers)) counts.by_state[e.state] = (counts.by_state[e.state] ?? 0) + 1;
-  return { feed_version: FEED_VERSION, generated_at: generatedAt, produced_by_commit: producedBy, region, counts, employers, registry: listed, rows: out };
+  return { feed_version: FEED_VERSION, generated_at: generatedAt, produced_by_commit: producedBy, region, counts, employers, registry: listed, listed_only, rows: out };
 }
 
 export const encodeFeed = doc => gzipSync(Buffer.from(JSON.stringify(doc)));
@@ -173,7 +194,9 @@ export function feedIndex(doc) {
   const resultFor = companyId => {
     const e = doc.employers?.[companyId] ?? { state: 'absent' };
     const jobs = (byCompany.get(companyId) ?? []).map(r => ({ ...r, read_route: 'feed' }));   // provenance (docs/36 5.4): this client read the row from the shared feed
-    const base = { company: companyId, jobs, ms: 0, feed: { state: e.state, generated_at: doc.generated_at, ...(e.read === undefined ? {} : { read: e.read }) } };
+    const base = { company: companyId, jobs, ms: 0, feed: { state: e.state, generated_at: doc.generated_at, ...(e.read === undefined ? {} : { read: e.read }) },
+      // Still on the employer's board, not in this file: never a closure (expiryInputs in scout.mjs). Absent on a feed built before 2026-12-25.
+      ...(doc.listed_only?.[companyId]?.length ? { listed_only: doc.listed_only[companyId] } : {}) };
     if (e.state === 'full') return { ok: true, ...base };
     if (e.state === 'partial' || ((e.state === 'failed' || e.state === 'skipped') && jobs.length)) {
       return { ok: true, truncated: true, truncated_reason: `the shared sweep did not read this employer in full (${e.state}${e.reason ? `: ${e.reason}` : ''})`, ...base };

@@ -902,7 +902,10 @@ export function mandatoryOfficeOutOfBox(description) {
        */
       if (!isRecognisedPlace(city)) continue;
       const v = classifyLocation([city]);
-      if (v.verdict === VERDICT.OUT_OF_BOX) return { city, sentence: m[0].trim() };
+      // A town outside the box must be NAMED. Found 2026-12-25: Stryker heads every body "Work Flexibility: Remote or Hybrid or
+      // Onsite", the next sentence began "In this remote marketing role", and "remote" alone classed the captured phrase as a
+      // recognised out-of-box place, so a Fremont seat left the shared list for every client.
+      if (v.verdict === VERDICT.OUT_OF_BOX && v.rejected?.length) return { city, sentence: m[0].trim() };
     }
   }
   return null;

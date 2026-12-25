@@ -457,11 +457,19 @@ export function recordSightings(seen, jobs, nowISO, okCompanies = null, liveKeys
   }
 
   // Expiry, but only where we actually looked, and only for reqs the FEED dropped.
-  let closed = 0, filtered = 0;
+  let closed = 0, filtered = 0, reopened = 0;
   const stillOnBoard = liveKeys ?? live;
   for (const [k, v] of Object.entries(seen)) {
     if (live.has(k)) continue;
-    if (v.closed) continue;
+    if (v.closed) {
+      // The board, read in full this run, still lists it: the closure was wrong (or the employer took it back). `closed` is only ever written
+      // from a list, below, so a list may undo it. 2026-12-25: a client closed postings the shared feed had only filtered.
+      if (v.company_id && okCompanies?.has(v.company_id) && stillOnBoard.has(k)) {
+        v.closed = false; delete v.closed_at;
+        v.filtered_out = true; v.filtered_at = nowISO; reopened++;
+      }
+      continue;
+    }
     // An entry with no company_id predates that field; expiring it would be guesswork.
     if (okCompanies && (!v.company_id || !okCompanies.has(v.company_id))) continue;
     if (stillOnBoard.has(k)) {
@@ -474,7 +482,7 @@ export function recordSightings(seen, jobs, nowISO, okCompanies = null, liveKeys
     closed++;
   }
 
-  return { brandNew, closed, filtered, reposts, coldStarted, feedDated, liveCount: live.size };
+  return { brandNew, closed, filtered, reopened, reposts, coldStarted, feedDated, liveCount: live.size };
 }
 
 /**

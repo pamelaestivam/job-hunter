@@ -1037,6 +1037,9 @@ export function expiryInputs({ results = [], seen = {} } = {}) {
     results.filter(readInFullResult).flatMap(r => (r.jobs ?? []).map(j => jobKey(j)))
   );
 
+  // A shared feed carries only the postings inside its area and names the rest of each board by id (lib/feed.mjs listedOnly).
+  for (const r of results) if (readInFullResult(r)) for (const id of r.listed_only ?? []) liveKeys.add(jobKey({ company_id: r.company, ats_id: id }));
+
   let boardExpired = 0;
   for (const r of results) {
     if (readInFullResult(r)) continue;
@@ -1457,6 +1460,7 @@ const STOPWORD_LED = /^(?:and|or|the|of|in|for|to|a|an|at|on|with|&)\b/;
  */
 export const PER_COMPANY_OMIT = new Set([
   'jobs',        // the corpus itself, megabytes
+  'listed_only', // the shared feed's ids of postings it did not carry: a per-run input to expiry (expiryInputs), counted in health.ledger
   'read_urls',   // superseded by read_pages, which is its length
   // Every requisition URL the employer's sitemap lists. Meta's is 883 of them, 61KB in one
   // row, and it took health.json from 110KB to 1.58MB on the first live run that produced it.
@@ -2736,6 +2740,9 @@ async function main() {
   // a requisition, so handing recordSightings an empty set is the enforcement, not a
   // convention someone has to remember. See the PULSE comment at the top of this file.
   const seenStats = recordSightings(seen, gated, nowISO, PULSE ? new Set() : okCompanies, liveKeys);
+  // Both sides of the closing rule, every run: closed because the board dropped it, reopened because the board still lists it.
+  health.ledger = { closed: seenStats.closed, filtered: seenStats.filtered, reopened: seenStats.reopened,
+    listed_only_ids: results.reduce((n, r) => n + (readInFullResult(r) ? r.listed_only?.length ?? 0 : 0), 0) };
 
   const scoreRun = stages.run('score', scoreStage, gated, { profile, byId, seen, nowISO, scoreJob, jobKey, funnel });
   const scored = scoreRun.rows;
@@ -3312,7 +3319,7 @@ async function main() {
 
   console.error('');
   console.error(`▸ ${payload.counts.apply} apply-now · ${payload.counts.referral} referral-first · ${payload.counts.ambiguous} to review`);
-  console.error(`▸ ${seenStats.brandNew} brand new, ${seenStats.closed} closed since last run`);
+  console.error(`▸ ${seenStats.brandNew} brand new, ${seenStats.closed} closed since last run${seenStats.reopened ? `, ${seenStats.reopened} closed entries reopened (still on their board)` : ''}`);
   if (health.failures.length) {
     console.error(`▸ ${health.failures.length} feeds failed: ${health.failures.map(f => f.company).join(', ')}`);
   }

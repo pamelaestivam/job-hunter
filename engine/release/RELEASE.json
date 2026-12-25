@@ -1,5 +1,5 @@
 {
-  "version": "0.6.8",
+  "version": "0.6.9",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -264,7 +264,7 @@
     {
       "path": "engine/lib/feed.mjs",
       "kind": "file",
-      "sha256": "80341a4c2933efceee9db2c1ff2d39a52b2d0cab16528514a5914f893781c5e6"
+      "sha256": "0205673df6ed130fb85d7a14890fa7cebd4263fecf8bf60fc25512c96f4843d2"
     },
     {
       "path": "engine/lib/feed-guard.mjs",
@@ -294,7 +294,7 @@
     {
       "path": "engine/lib/geo.mjs",
       "kind": "file",
-      "sha256": "b23a170c1157410399b148cd2214b96215b19ec7eb8f896ecb3bf7d43ddbc39d"
+      "sha256": "9beafbd72f8bc89bbedc5d06a1befb81456b8e740796ac35f32d849f2b91005c"
     },
     {
       "path": "engine/lib/employer-name.mjs",
@@ -589,7 +589,7 @@
     {
       "path": "engine/lib/store.mjs",
       "kind": "file",
-      "sha256": "617b0c508650cd3c7a546c64d6d9ec1efcff1a2a170e7eae00a5ca81c3118d4a"
+      "sha256": "8a84313d1095847f1ea400c9e77c84a68b881e678e59199d296e07c099dca374"
     },
     {
       "path": "engine/lib/supersede.mjs",
@@ -834,7 +834,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "0f3647cfc90fdf1ed8abd899d025f3b0f29b86671b6ed369a0b0602017a9262e"
+      "sha256": "ff8241ac349ba105fd5898100596afcdc7375e354126ec5c90a9769a2a3c462d"
     },
     {
       "path": "engine/shortlist.mjs",
