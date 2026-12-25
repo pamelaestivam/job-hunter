@@ -264,16 +264,37 @@ export async function enrichStage(gated, {
    * clears over runs. Counted in health.spaced_refill (wanted, asked, filled, still_empty, out_of_time).
    */
   const SPACED = /\b(\S+) spaced \(one request per gap on that host\), not sent/;
-  const spacedRows = gated.filter(j => SPACED.test(j.enrich_error ?? '') && needsBody(j) && !breaker.gaveUp(j.company_id) && !breaker.isPaused(j.company_id));
+  /**
+   * And the rows never asked because the employer's OWN Workday cluster refused earlier in the run (2026-12-25, feed run 51694873369:
+   * 37 of the 54 of her rows the feed held with no description said "workday:wdN refused earlier (run_stop), not asked again"; only 13
+   * were spaced out). They are asked on Workday's shared domain only (shared-only mode below), never on the cluster that refused, one
+   * request per gap, the same as the spaced rows. A refusal by the shared domain itself ("workday:wdN:site refused") is not matched.
+   * The reason in brackets is the cluster's state: a refusal (run_stop, tenant_refused, cooldown) or the lane's own time running out
+   * (time_budget). Either way the row was never asked, hence the counter's name (review 2026-12-25).
+   */
+  const CLUSTER_REFUSED = /\bworkday:(wd\d+) refused earlier \([a-z_]+\), not asked again/;
+  const refillLane = j => {
+    const e = j.enrich_error ?? '';
+    const sp = SPACED.exec(e);
+    if (sp) return sp[1];
+    const cr = CLUSTER_REFUSED.exec(e);
+    return cr ? `workday:${cr[1]}:site` : null;
+  };
+  const refillCandidates = gated.filter(j => refillLane(j) && needsBody(j));
+  const spacedRows = refillCandidates.filter(j => !breaker.gaveUp(j.company_id) && !breaker.isPaused(j.company_id));
+  const refillBreakerExcluded = refillCandidates.length - spacedRows.length;
   if (SPACED_REFILL_MS > 0 && setPaceDeadline && spacedRows.length) {
     // The end is an absolute time the caller computed (the job's limit less time to publish), taken here when the pass STARTS, so the
     // main pass and the retry above cannot push it past that end (review 2026-12-25).
     const deadline = Math.min(now() + SPACED_REFILL_MS, SPACED_REFILL_END_AT);
-    const report = { wanted: spacedRows.length, asked: 0, filled: 0, still_empty: 0, out_of_time: 0, lanes: {} };
+    const report = { wanted: spacedRows.length, asked: 0, filled: 0, still_empty: 0, out_of_time: 0, lanes: {},
+      from_spaced: spacedRows.filter(j => SPACED.test(j.enrich_error ?? '')).length,
+      from_cluster_not_asked: spacedRows.filter(j => !SPACED.test(j.enrich_error ?? '')).length,
+      breaker_excluded: refillBreakerExcluded };
     if (deadline - now() < 10_000) { report.out_of_time = spacedRows.length; report.skipped = 'no time left before the job must publish'; }
     else {
       const byLane = new Map();
-      for (const j of spacedRows) { const k = SPACED.exec(j.enrich_error)[1]; if (!byLane.has(k)) byLane.set(k, []); byLane.get(k).push(j); }
+      for (const j of spacedRows) { const k = refillLane(j); if (!byLane.has(k)) byLane.set(k, []); byLane.get(k).push(j); }
       setPaceDeadline(deadline); setSharedOnly?.(true);
       try {
         await Promise.all([...byLane].map(async ([lane, list]) => {

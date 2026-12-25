@@ -55,6 +55,7 @@ import { computeCompleteness, degradedLayers } from './lib/completeness.mjs';
 import { replacementFor, sameRequisitionReplacement } from './lib/supersede.mjs';
 import { boardCount, isQuietIncremental } from './lib/run-state.mjs';
 import { stripEmDashes } from './lib/house-style.mjs';
+import { bandOrder } from './lib/band-order.mjs';
 import { loadRegistry, isMergedRow } from './lib/registry.mjs';
 import { STALE_CARRIED_DAYS, PUBLISHED_BASIS } from './lib/census-agreement.mjs';
 import { createEnrichBreaker } from './lib/enrich-breaker.mjs';
@@ -196,7 +197,7 @@ export function selectRescueBand(scored, profile, { declined = new Set(), onDecl
       onDeclined(j);
       return false;
     })
-    .sort((a, b) => b.fit.score - a.fit.score)
+    .sort(bandOrder)
     .slice(0, cap)
     .map(j => ({ ...j, rescued: true }));
   return {
@@ -243,7 +244,7 @@ export function selectStretchBand(scored, profile, byId, { declined = new Set(),
   const eligible = scored.filter(j => ok(j) && j.fit.score < review && j.fit.score >= floor);
   const shown = eligible
     .filter(j => { if (!declined.has(j.key)) return true; onDeclined(j); return false; })
-    .sort((a, b) => b.fit.score - a.fit.score)
+    .sort(bandOrder)
     .slice(0, cap)
     .map(j => ({ ...j, rescued: true, stretch: true }));
   return {
@@ -2680,7 +2681,7 @@ async function main() {
     const sandbox = new Set((health.suspected_fixture_boards ?? []).map(b => b.id));
     const doc = buildFeed({
       rows: gated.filter(j => !sandbox.has(j.company_id)), results, readInFull: readInFullResult, generatedAt: nowISO, registry: registry.companies,
-      producedBy: process.env.GITHUB_SHA ?? null, region: feedRegion,
+      producedBy: process.env.GITHUB_SHA ?? null, region: feedRegion, seen: seenForFetch,
     });
     await mkdir(join(DATA_DIR, 'feed'), { recursive: true });
     await writeFileAtomic(join(DATA_DIR, 'feed', feedFileFor(feedRegion)), encodeFeed(doc));

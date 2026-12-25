@@ -1246,7 +1246,7 @@ const workday = {
      * needs narrowing can have it, and `search_terms_scoped` exists to set that separately
      * from the unscoped fallback path, which still needs the wide vocabulary.
      */
-    const terms = facets
+    let terms = facets
       ? (c.search_terms_scoped ?? c.search_terms ?? [''])
       : (c.search_terms ?? opts.searchTerms ?? ['']);
     // A location-scoped query returns a board one to two orders of magnitude smaller, so it
@@ -1295,7 +1295,7 @@ const workday = {
     // The counter on both sides of the budget gate (lib/term-accounting.mjs): terms planned,
     // queried and unreached, with what each queried term cost. The unfiltered board census above
     // is not a term and is not counted.
-    const ledger = newTermLedger(terms, {
+    let ledger = newTermLedger(terms, {
       termTracks: opts.termTracks ?? {}, budgetMs: DEADLINE_MS, budgetSource: budget_source,
     });
     let consecutiveFailures = 0;
@@ -1326,6 +1326,7 @@ const workday = {
      * reported" and cannot be inflated by the census.
      */
     let censusOk = false;
+    let wholeBoardFirst = null;
     /**
      * The census is SKIPPED, not failed, when the sweep already makes an unfiltered query.
      *
@@ -1348,6 +1349,23 @@ const workday = {
         if (Number.isFinite(census.data?.total)) boardTotal = Number(census.data.total);
       }
     }
+    /**
+     * WHOLE BOARD FIRST (2026-12-25). When the census says the whole board fits under this employer's own page cap, the board is read
+     * with no search term at all: every posting, in fewer requests than the vocabulary (measured on feed run 51694873369: Logitech's
+     * 163-posting board took 98 term searches over 792 s and was cut at 159; CrowdStrike 81 searches, 449 of 503; Guardant 125, 290 of
+     * 291). The title and location gates downstream are unchanged, so nothing new reaches a list that they would not have admitted.
+     * Never when the registry names its own search terms, and never on a location-scoped read (that read is already small).
+     */
+    // A page of margin under the cap (review 2026-12-25): a board that grows during the run must not reach the cap and then be judged whole by
+    // the census total. If the whole-board read fails, is cut, or reads fewer rows than the census, the search terms run after it (fallback).
+    let fallbackTerms = null;
+    if (!facets && !c.search_terms && censusOk && Number.isFinite(boardTotal) && boardTotal > 0
+      && boardTotal !== 2000 && boardTotal + 20 <= MAX_OFFSET && terms.length > 1) {
+      wholeBoardFirst = { board_total: boardTotal, terms_replaced: terms.length, read_whole: null, fell_back: false };
+      fallbackTerms = terms;
+      terms = [''];
+      ledger = newTermLedger(terms, { termTracks: opts.termTracks ?? {}, budgetMs: DEADLINE_MS, budgetSource: budget_source });
+    }
 
     for (const [termIndex, term] of terms.entries()) {
       if (employerElapsedMs(Date.now(), startedAt, laneWait.ms) > DEADLINE_MS) {
@@ -1365,6 +1383,13 @@ const workday = {
       ledger.start(term);
       const termPaths = new Set();   // this term's own paths, to see a repeated page (below)
       for (let offset = 0; offset < MAX_OFFSET; offset += 20) {
+        // One term that pages the whole board gets the same time share as the vocabulary it replaced, checked per page (review 2026-12-25:
+        // checked per term only, a refused cluster's 45 s lane share would not bound it).
+        if (fallbackTerms && offset > 0 && employerElapsedMs(Date.now(), startedAt, laneWait.ms) > DEADLINE_MS) {
+          abandoned = `employer budget of ${Math.round(DEADLINE_MS / 1000)}s exhausted during the whole-board read`;
+          truncated = true; cappedTerms.push(term); ledger.end('employer_budget');
+          break;
+        }
         const r = await req(url, {
           method: 'POST',
           body: { appliedFacets, limit: 20, offset, searchText: term },
@@ -1459,6 +1484,16 @@ const workday = {
         // A full page at the offset cap means there is more we are choosing not to read.
         if (offset + 20 >= MAX_OFFSET) { truncated = true; cappedTerms.push(term); ledger.end('offset_cap'); }
       }
+      if (fallbackTerms && termIndex === 0) {
+        wholeBoardFirst.read_whole = !failedTerms.includes('') && !cappedTerms.includes('') && seen.size >= boardTotal;
+        if (!wholeBoardFirst.read_whole) {
+          // The iteration picks up the appended terms; the ledger's plan grows by the same list, so planned = queried + unreached holds.
+          wholeBoardFirst.fell_back = true;
+          terms.push(...fallbackTerms);
+          ledger.extend(fallbackTerms);
+          consecutiveFailures = 0;
+        }
+      }
     }
 
     // Every search term failed and we have nothing, that is a real feed failure.
@@ -1532,7 +1567,7 @@ const workday = {
     // A term that "still returns full pages at the offset cap" on a board we have read whole is a paging artefact, not a loss:
     // Procept's board is 40 and 40 were read, yet two terms paged past its end and marked it partial (2026-12-13). Judged by the board's
     // own total: unscoped read, no failed or abandoned term, and as many distinct rows as the board reports.
-    const wholeByTotal = truncated && !facets && !failedTerms.length && !abandoned
+    const wholeByTotal = truncated && !facets && !failedTerms.length && !abandoned && !cappedTerms.includes('')
       && Number.isFinite(boardTotal) && boardTotal > 0 && boardTotal !== 2000 && out.length >= boardTotal;
     if (wholeByTotal) truncated = false;
     const demand = totalsByTerm.reduce((n, t) => n + t.total, 0);
@@ -1570,6 +1605,7 @@ const workday = {
          * its own comment saying why. Do not "simplify" it into using this field.
          */
         board_total_scope: boardTotal === null ? null : (facets ? 'whole_board_while_read_is_scoped' : 'whole_board'),
+        ...(wholeBoardFirst ? { whole_board_first: wholeBoardFirst } : {}),
         ...(censoredTotals.length ? { censored_at_2000: censoredTotals } : {}),
       },
       ...(!facets && facetProposal?.param ? { location_facet_available: facetProposal } : {}),

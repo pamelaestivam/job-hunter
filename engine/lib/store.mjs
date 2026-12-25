@@ -367,7 +367,7 @@ export function recordSightings(seen, jobs, nowISO, okCompanies = null, liveKeys
   const currentKeys = new Set(jobs.map(j => jobKey(j)));
 
   const live = new Set();
-  let brandNew = 0, reposts = 0, coldStarted = 0;
+  let brandNew = 0, reposts = 0, coldStarted = 0, feedDated = 0;
 
   for (const j of jobs) {
     const k = jobKey(j);
@@ -430,6 +430,13 @@ export function recordSightings(seen, jobs, nowISO, okCompanies = null, liveKeys
     } else if (priorPost) {
       first_seen = priorPost;              // the ATS told us the real date; trust it
       origin = 'ats_posted_at';
+    } else if (j.feed_first_seen && Date.parse(j.feed_first_seen) <= now) {
+      // The shared feed's own sighting date (lib/feed.mjs feedFirstSeen): better than a guess, and never a reader's history.
+      first_seen = j.feed_first_seen;
+      origin = 'feed_first_seen';
+      feedDated++;
+      // New to this reader either way; on an employer it already polled it is also what the digest calls brand new (review 2026-12-25).
+      if (!firstCompanyPoll) brandNew++;
     } else if (firstCompanyPoll) {
       first_seen = new Date(now - COLD_START_FLOOR_DAYS * 864e5).toISOString();
       origin = 'cold_start_floor';
@@ -467,7 +474,7 @@ export function recordSightings(seen, jobs, nowISO, okCompanies = null, liveKeys
     closed++;
   }
 
-  return { brandNew, closed, filtered, reposts, coldStarted, liveCount: live.size };
+  return { brandNew, closed, filtered, reposts, coldStarted, feedDated, liveCount: live.size };
 }
 
 /**

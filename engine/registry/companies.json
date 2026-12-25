@@ -2111,6 +2111,7 @@
         "Palo Alto",
         "Redwood City"
       ],
+      "max_offset": 320,
       "confidence": "unverified"
     },
     {
@@ -2124,7 +2125,7 @@
         "USA - Sunnyvale",
         "USA - Santa Clara"
       ],
-      "max_offset": 420,
+      "max_offset": 540,
       "confidence": "unverified"
     },
     {

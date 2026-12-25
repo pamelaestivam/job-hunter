@@ -1,5 +1,5 @@
 {
-  "version": "0.6.6",
+  "version": "0.6.7",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -264,7 +264,7 @@
     {
       "path": "engine/lib/feed.mjs",
       "kind": "file",
-      "sha256": "a2f97c74021f3176b8adbadad16e46fb44d3a4b2fc449301bba3bba60d2f1a0a"
+      "sha256": "b0e9da5182319c613fe2bbbed0923bb10f525d76d76bb7c18366ff5057fd7cbc"
     },
     {
       "path": "engine/lib/feed-guard.mjs",
@@ -272,9 +272,14 @@
       "sha256": "4f9ed732d51752201facc423de17c880a5c4d38d67245147a36b3109643338cb"
     },
     {
+      "path": "engine/lib/band-order.mjs",
+      "kind": "file",
+      "sha256": "d45d8fe2f9f29c14644a74bff9d0e2998f6e7cbfe3b7f6702650de67a17a94f2"
+    },
+    {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "313df279b1a36b0114536ba700c0ef5ff3bb90a3958022d86a2a97e7cf552120"
+      "sha256": "d716b29ac50068c21c91b641552726901c0782b1671fceb505c8f73b5469ddfd"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -584,7 +589,7 @@
     {
       "path": "engine/lib/store.mjs",
       "kind": "file",
-      "sha256": "c14cb18a4c844a7195217f8f59c37487c665320a586133cc5e245801d662553e"
+      "sha256": "617b0c508650cd3c7a546c64d6d9ec1efcff1a2a170e7eae00a5ca81c3118d4a"
     },
     {
       "path": "engine/lib/supersede.mjs",
@@ -594,12 +599,12 @@
     {
       "path": "engine/lib/sweep-stages.mjs",
       "kind": "file",
-      "sha256": "dc994326d525d2f0b3ab5a5523fdb9b9ace1e59d89d4fc19b328a601724325f7"
+      "sha256": "66122568ac58c5cb9172129cc45bd32696f0f16f76ea9a696811e4ebcd932764"
     },
     {
       "path": "engine/lib/term-accounting.mjs",
       "kind": "file",
-      "sha256": "1e587759b5a3001b3689e32de3720208646bb15a2f7dbeca3c69398fc63caee6"
+      "sha256": "d89a7c0fc2c2aa72bba0df56efea4dc2b86a6f477c88695c44d5f9b69b7b16f9"
     },
     {
       "path": "engine/lib/today.mjs",
@@ -829,7 +834,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "24533d90b4056d0eb615f1b46399ce1e57b9906b72ebdbb0c0ca9544f63afb6e"
+      "sha256": "0f3647cfc90fdf1ed8abd899d025f3b0f29b86671b6ed369a0b0602017a9262e"
     },
     {
       "path": "engine/shortlist.mjs",
@@ -964,7 +969,7 @@
     {
       "path": "engine/profile/feed.box.json",
       "kind": "workspace",
-      "sha256": "ae0e80899b8e685fa1ea395f1e81a8ee56c2b51fae7b6de6f4172ee2fa0aaa58"
+      "sha256": "564977628edb82e9eeba6d51249c8fb1eb5d21ecba12bb51ceb8397b03f17399"
     },
     {
       "path": ".github/workflows/feed.yml",
@@ -1159,7 +1164,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "319e453148d1adcf4dcc1cf0ca5937634d96fddfb4e794038dae02213c2c2890"
+      "sha256": "a40c9532fb33cbca6abe94571e699b8567d159c0cffd3e9a6446343eac3de874"
     },
     {
       "path": "engine/registry/extended-companies.json",
