@@ -1,5 +1,5 @@
 {
-  "version": "0.6.7",
+  "version": "0.6.8",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -264,7 +264,7 @@
     {
       "path": "engine/lib/feed.mjs",
       "kind": "file",
-      "sha256": "b0e9da5182319c613fe2bbbed0923bb10f525d76d76bb7c18366ff5057fd7cbc"
+      "sha256": "80341a4c2933efceee9db2c1ff2d39a52b2d0cab16528514a5914f893781c5e6"
     },
     {
       "path": "engine/lib/feed-guard.mjs",
@@ -469,7 +469,7 @@
     {
       "path": "engine/lib/probe-history.mjs",
       "kind": "file",
-      "sha256": "ba01d482e814c5bcfe37a66c66c94611223278313de51f6df2a12d086432cb00"
+      "sha256": "44ef4477a4ee5aca9ad6c5760f3f730ec2686443d3efa8741a754c0bf70d9fb4"
     },
     {
       "path": "engine/lib/profile-keys.mjs",
@@ -1139,7 +1139,7 @@
     {
       "path": "engine/lib/robots-survey.mjs",
       "kind": "workspace",
-      "sha256": "5ecc18ab9dc219b92a8f98c8bfaa564fb8fd0fe24548751cb9b1fd7f428a7eec"
+      "sha256": "6ad8bf38758c153c6d340628bcf9bcdd6bbe6dacc147d98473df8d1b87c85f26"
     },
     {
       "path": "engine/market-harvest.mjs",
@@ -1154,7 +1154,7 @@
     {
       "path": "engine/probe.mjs",
       "kind": "workspace",
-      "sha256": "638afab31ed5bbf18f7f129f427677d18f52f1bd7cdd425402a44ad2aceda582"
+      "sha256": "f2ab6bbc662d44108bed1325305e0fe2036d021c261d0857c2543aef89e74807"
     },
     {
       "path": ".nvmrc",
@@ -1164,7 +1164,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "a40c9532fb33cbca6abe94571e699b8567d159c0cffd3e9a6446343eac3de874"
+      "sha256": "ca023d810632a4f57ba916b9c500ad091c79df7f155fa3bb9df4ef75d6f93d45"
     },
     {
       "path": "engine/registry/extended-companies.json",

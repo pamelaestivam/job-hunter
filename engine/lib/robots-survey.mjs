@@ -189,3 +189,14 @@ export async function surveyRobots(questions = ROBOTS_QUESTIONS, { pause = async
   }
   return out;
 }
+
+/**
+ * A robots.txt that refused us and is now gone. One missing file is not permission: it may be a fault of the day, and nine closed employers would
+ * reopen on it (governmentjobs.com, 2026-12-25). So the answer is kept as measured, counts for neither side, and a person is told.
+ */
+export const GONE = 'refusal_no_longer_found';
+export function holdLostRefusals(survey = [], prior = []) {
+  const at = s => `${s.origin}\u0000${s.path}`;
+  const refused = new Set(prior.filter(s => s.verdict === 'disallowed' || s.verdict === GONE).map(at));
+  return survey.map(s => (s.verdict === 'allowed' && s.group === 'none' && refused.has(at(s)) ? { ...s, verdict: GONE, allowed: false, measured_verdict: 'allowed' } : s));
+}

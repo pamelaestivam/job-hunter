@@ -86,7 +86,9 @@ export function closureEvidence(row, history) {
   };
   for (const { file, data } of history ?? []) {
     for (const s of data?.robots_survey ?? []) {
-      if ((s.asked_for ?? []).includes(row.id)) note(s.origin, s.path ?? '', s.verdict, file, 'survey');
+      // Only an answer counts, as for the attempts below: a robots.txt that could not be fetched today does not undo the refusal read before
+      // (mcafee and firstcitizens, 2026-12-25).
+      if ((s.asked_for ?? []).includes(row.id) && (s.verdict === 'allowed' || s.verdict === 'disallowed')) note(s.origin, s.path ?? '', s.verdict, file, 'survey');
     }
     for (const r of data?.results ?? []) {
       if (r.id !== row.id) continue;

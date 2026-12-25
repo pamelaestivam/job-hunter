@@ -11,6 +11,7 @@
         "Los Gatos, CA"
       ],
       "domain": "netflix.com",
+      "eightfold_route": "v2",
       "locations": [
         "Los Gatos, CA"
       ],
@@ -9089,7 +9090,8 @@
           "apply_url": [
             "applyUrl",
             "jobUrl"
-          ]
+          ],
+          "apply_url_template": "https://careers.siemens-healthineers.com/global/en/job/{ats_id}"
         },
         "detail": {
           "url": "https://careers.siemens-healthineers.com/widgets",
