@@ -152,14 +152,18 @@ jobs:
             exit 0
           fi
           git commit -m "liveness: requisitions verified $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
+          cp data/liveness.json "$RUNNER_TEMP/our-liveness.json"
+          ours=$(git rev-parse HEAD)
           pushed=""
           for i in 1 2 3 4; do
             if git push origin "HEAD:${DATA_BRANCH}"; then pushed=yes; break; fi
-            echo "push failed, retrying in $((2**i))s"; sleep $((2**i))
-            if ! git pull --rebase --autostash origin "${DATA_BRANCH}"; then
-              echo "::warning title=Rebase conflicted::aborting and retrying from our own commit"
-              git rebase --abort || true
-            fi
+            echo "push failed, re-deriving on the current branch (attempt $i)"; sleep $((2**i))
+            git fetch origin "${DATA_BRANCH}" && git reset -q --hard FETCH_HEAD || { git reset -q --hard "$ours"; continue; }
+            node engine/liveness-rebase.mjs "$RUNNER_TEMP/our-liveness.json" && node engine/rerender.mjs || { echo "::warning title=Re-derive failed::the output is above"; git reset -q --hard "$ours"; continue; }
+            git add -A data/liveness.json data/jobs.json data/digest data/box-inventory.json
+            git diff --staged --quiet && { echo "the branch already carries these verdicts"; pushed=yes; break; }
+            git commit -q -m "liveness: requisitions verified $(date -u '+%Y-%m-%d %H:%M UTC'), re-derived on the current branch [skip ci]"
+            ours=$(git rev-parse HEAD)
           done
           if [ -z "$pushed" ]; then
             echo "::error title=Liveness evidence was not committed::4 push attempts failed. The evidence exists only in this run's log."

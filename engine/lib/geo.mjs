@@ -219,6 +219,66 @@ function hasNonCaliforniaQualifier(fragment) {
 }
 
 /**
+ * A qualifier written as its OWN SEGMENT, before or around the city rather than after a comma.
+ *
+ * Measured 2026-12-24 on the facet catalogues of the feed run 51650332712: "OH - Fremont", "TX - Sunnyvale", "DE - Newark",
+ * "US - Newark - DE", "USA - New Jersey - Newark", "US-DE-Newark" and "Costa Rica, San Jose" all classified IN the box, because the
+ * comma rule above only sees a qualifier that FOLLOWS the city. A segment is a part between commas or spaced dashes, plus the compact
+ * Workday form "us-de-newark"; it counts only when the WHOLE segment is a state code, a state name or a country name, so "In-Office",
+ * "Office - USA - CA - Headquarters" and a three-letter code such as "pan" never count. This can only move a fragment OUT of the box.
+ */
+// New York and Washington are cities as often as states: "New York, San Francisco, Seattle, Remote" is a list of offices (Stripe, measured
+// 2026-12-24), so as a whole segment they never revoke; the comma rule above still reads "Newark, New York".
+const CITY_NAMED_STATES = new Set(['new york', 'washington']);
+const SEGMENT_QUALIFIER = new Set([...NON_CA_US_STATE, ...NON_US_COUNTRY.filter(c => c.length > 3)].filter(q => !CITY_NAMED_STATES.has(q)));
+const STATE_CODE = new Set(NON_CA_US_STATE.filter(q => q.length === 2));
+function qualifierSegment(fragment) {
+  const f = String(fragment).trim();
+  // A zip ENDING the fragment outside California's range (90000 to 96199) is another state's: White Cap lists "Woodside_11377" (normalised
+  // to "woodside 11377"), Woodside, Queens (review 2026-12-24). Only at the end: a five-digit house number starts a street address.
+  const zip = /(?:^|[^0-9a-z])(\d{5})$/.exec(f);
+  if (zip && (Number(zip[1]) < 90000 || Number(zip[1]) > 96199)) return `zip ${zip[1]}`;
+  const compact = /^(?:us|usa)-([a-z]{2})-/.exec(f);
+  if (compact && compact[1] !== 'ca' && NON_CA_US_STATE.includes(compact[1])) return compact[1];
+  const segs = f.split(/\s*,\s*|\s+-\s+/).map(x => x.trim()).filter(Boolean);
+  // A California segment says which state the city is in, whatever else the label carries ("Sunnyvale, CA - Georgia").
+  if (segs.some(x => x === 'ca' || x === 'california')) return null;
+  for (let i = 0; i < segs.length; i++) {
+    const x = segs[i];
+    if (!SEGMENT_QUALIFIER.has(x)) continue;
+    // A two-letter code counts only where a state is written, first ("OH - Fremont") or right after the country ("US - Newark - DE");
+    // elsewhere it is a site code: "Santa Clara : Building A - SC", "Palo Alto - PA", "San Jose - HQ - DE" (review 2026-12-24).
+    if (STATE_CODE.has(x) && !(i === 0 || ['us', 'usa', 'united states'].includes(segs[i - 1]) || (i === segs.length - 1 && ['us', 'usa'].includes(segs[0])))) continue;
+    return x;
+  }
+  return null;
+}
+
+/**
+ * An in-box word inside a property or campus NAME, when the fragment names a different city.
+ *
+ * Greystar's facets read "Woodside Park, Salinas, CA" and "Shoreline Gateway, Long Beach, CA": the city is the segment before the
+ * California marker, and it is a recognised place outside the box, so "woodside" and "shoreline" there are names, not places
+ * (measured 2026-12-24). Only this exact shape: exactly three comma segments, the last a California marker, the one before it an
+ * out-of-box place with no in-box name of its own, and every in-box hit in the first segment, which is more than a bare city name.
+ * This can only move a fragment OUT.
+ * "Saratoga Springs" is New York's, never Saratoga.
+ */
+const CA_MARKER = new Set(['ca', 'california', 'ca usa', 'ca, usa', 'ca - usa']);
+function propertyNameCity(frag, inBoxHits) {
+  if (!inBoxHits.length) return null;
+  const segs = String(frag).split(/\s*,\s*/).map(s => s.trim()).filter(Boolean);
+  // Exactly three: "Redwood City, CA, United States, San Francisco, CA" is two offices, not a name (battery, 2026-12-24).
+  if (segs.length !== 3 || !CA_MARKER.has(segs[2])) return null;
+  const [name, city] = segs;
+  if (matchList(city, ACTIVE_IN_BOX).length || !matchList(city, ACTIVE_OUT_OF_BOX).length) return null;
+  // A bare city name in the first segment is a list of two cities ("Sunnyvale, Salinas, CA"), never a name.
+  if (inBoxHits.includes(name)) return null;
+  return inBoxHits.every(h => matchList(name, [h]).length) ? city : null;
+}
+const HOMONYM_PHRASES = ['saratoga springs'];
+
+/**
  * A street that is named after a city is not that city.
  *
  * Mercor's board lists its office as "Mercor HQ, 181 Fremont Street". That is a San Francisco
@@ -504,8 +564,15 @@ export function classifyLocation(rawLocation) {
     frag = masked.frag;
     streetNames.push(...masked.streets);
 
+    for (const p of HOMONYM_PHRASES) frag = frag.split(p).join(' otherplace ');
     const fragIn = matchList(frag, ACTIVE_IN_BOX);
-    const qualifier = hasNonCaliforniaQualifier(frag)
+    const propertyCity = propertyNameCity(frag, fragIn);
+    if (propertyCity) {
+      homonyms.push(`${fragIn[0]} (a name in ${propertyCity})`);
+      outHits.add(propertyCity);
+      continue;
+    }
+    const qualifier = hasNonCaliforniaQualifier(frag) ?? qualifierSegment(frag)
       ?? (EXTENDED && fragIn.some(h => EXTENSION.includes(h)) && EXTENSION_FOREIGN.test(frag) ? 'australia' : null);
     if (fragIn.length && qualifier) {
       // Newark NJ, San Jose Costa Rica, Sunnyvale TX, the name is ours, the city is not.
@@ -528,7 +595,7 @@ export function classifyLocation(rawLocation) {
      * run were foreign or out-of-state postings arriving with no verdict at all.
      */
     if (!fragIn.length) {
-      const soleQualifier = hasNonCaliforniaQualifier(frag) ?? usStateForm(frag);
+      const soleQualifier = hasNonCaliforniaQualifier(frag) ?? usStateForm(frag) ?? qualifierSegment(frag);
       if (soleQualifier) outHits.add(soleQualifier);
     }
   }

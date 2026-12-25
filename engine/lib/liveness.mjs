@@ -545,3 +545,18 @@ export function mergeLiveness(local, incoming) {
   }
   return { doc: out, counters: c };
 }
+
+/**
+ * A page-check run's verdicts laid over the ledger as the branch holds it NOW (engine/liveness-rebase.mjs, used by verify-live's commit
+ * retry when another workflow committed data/ meanwhile): the newer verdict per requisition wins (mergeLiveness), and the run's batch
+ * stamp replaces the branch's when it is the newer one.
+ */
+export function rebaseLiveness(current, ours) {
+  const m = mergeLiveness(current ?? { checks: {} }, ours ?? { checks: {} });
+  const doc = m.doc;
+  if ((Date.parse(ours?.generated_at ?? '') || 0) >= (Date.parse(current?.generated_at ?? '') || 0)) {
+    if (ours?.generated_at) doc.generated_at = ours.generated_at;
+    if (ours?.last_batch) doc.last_batch = ours.last_batch;
+  }
+  return { doc, counters: m.counters };
+}
