@@ -169,7 +169,7 @@ export function main(args = process.argv.slice(2)) {
     console.error(`REFUSED: the corpus behind this list is not fresh. ${corpusClock.why}.`);
     console.error(`Nothing is shown from a sweep older than ${MAX_AGE_HOURS}h. Refresh it first:`);
     console.error(route('scout.yml',
-      '  normal box   -> scout.yml (about 2 minutes), then verify-live.yml for these picks\n  extended box -> extended-scout.yml (about 20 minutes)\n  remote box   -> remote-scout.yml (about 15 minutes)',
+      '  normal box   -> scout.yml (about 2 minutes), then verify-live.yml for these picks\n  extended box -> ' + pullCommand('extended') + '\n  remote box   -> ' + pullCommand('remote'),
       `  ${pullCommand(jobs.box ?? 'normal')}   (about a minute; it downloads the shared feed and scores it here)`));
     console.error('Pass --allow-stale-corpus only to re-print an old run on purpose; the table is then stamped STALE.');
     return 1;

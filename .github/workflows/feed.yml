@@ -74,6 +74,12 @@ jobs:
           else
             echo "no earlier state: this is the first run of the ${{ matrix.region }} region"
           fi
+          # The page checks of verify-feed: a posting whose own page was seen open is not dropped because one board list left it out.
+          if gh release download feed-latest --pattern "liveness-${{ matrix.region }}.json.gz" --dir "$RUNNER_TEMP" 2>/dev/null; then
+            gunzip -c "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz" > "${{ matrix.dir }}/liveness.json"
+          else
+            echo "no page checks yet: the board lists alone decide what closed"
+          fi
 
       - name: Read every employer and write the feed
         # The feed admits every title, so far more postings need their full description read than in any one client's search.

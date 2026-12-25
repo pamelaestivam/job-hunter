@@ -111,13 +111,13 @@ export const CORPORA = {
     // Off by default (the candidate, 2026-11-03: "for a typical top20 command, make the Section B blank ... don't print those tables
     // unless explicitly requested"). A /top20 builds, freshness-checks and dispatches this corpus only when it is asked for.
     default: false,
-    refresh: { workflow: 'extended-scout.yml', minutes: 20, public_runner: false,
-      then: 'it fetch-verifies the corpus itself (input verify, default true), so no separate verify-live run is needed' },
+    // No workflow since 2026-12-25: this corpus is rebuilt in the session from the shared feed (lib/routes.mjs pullCommand), which needs
+    // no key and no runner. extended-scout.yml and remote-scout.yml stay as a fallback until the runner's key is deleted (docs/40).
+    refresh: { workflow: null, minutes: 3 },
   },
   remote: {
     id: 'remote', label: 'REMOTE SEATS (employers meeting the entry rule: tier 1 or 2, a board of 50 or more, a named list, or a starved lane)', sub: 'remote', box: 'remote', default: true,
-    refresh: { workflow: 'remote-scout.yml', minutes: 15, public_runner: true,
-      then: 'it fetch-verifies the corpus itself (input verify, default true), so no separate verify-live run is needed' },
+    refresh: { workflow: null, minutes: 3 },   // the shared feed, as above
   },
 };
 

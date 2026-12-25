@@ -29,6 +29,7 @@
  */
 
 import { hasWorkflow, route, pullCommand, verifyCommand } from './lib/routes.mjs';
+import { boxPrefix } from './lib/geo.mjs';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,11 +81,11 @@ export function reportFor(corpusId, { dataRoot = DATA_DIR, nowMs = Date.now(), n
       row_window_hours: FRESH_HOURS,
       pool_rows_needing_a_page_fetch: pickIds.length,
       pick_ids: pickIds,
-      // verify-live.yml reads picks from the NORMAL corpus only; the other two corpora verify
-      // themselves when their own scout runs, so for them the remedy is the scout dispatch.
+      // verify-live.yml reads picks from the NORMAL corpus only; the other two bring the shared page checks with
+      // their pull, and the few rows still without one are fetched from the session.
       dispatch: corpusId === 'normal' && pickIds.length
         ? route('verify-live.yml', `verify-live.yml, input picks = ${pickIds.join(',')}`, verifyCommand(pickIds))
-        : (pickIds.length ? `${c.refresh.workflow} (it fetch-verifies the corpus itself)` : null),
+        : (pickIds.length ? 'verify-live.mjs from this session' : null),
     },
     ...report,
   };
@@ -120,7 +121,7 @@ export function render(reports, { summary = false } = {}) {
     out.push(`  carried: ${c.rows_carried_from_earlier_sweeps} of ${c.rows_total} rows were NOT re-listed by the latest sweep${c.carried_by_employer.length ? ` (most at: ${c.carried_by_employer.slice(0, 6).map(x => `${x.employer} ${x.rows}`).join(', ')})` : ''}`);
     const ids = r.verify.pick_ids;
     const shownIds = ids.length > 24 ? `${ids.slice(0, 24).join(',')} ... (${ids.length - 24} more: node engine/top20-pool.mjs --corpus ${r.corpus} --verify-picks)` : ids.join(',');
-    out.push(`  pages: ${r.verify.pool_rows_needing_a_page_fetch} candidate row(s) have no live page fetch inside ${r.verify.row_window_hours}h${r.verify.dispatch ? (r.corpus === 'normal' ? route('verify-live.yml', `; dispatch verify-live.yml, input picks = ${shownIds}`, `; fetch them from this session: ${verifyCommand(ids)}`) : route(r.refresh.workflow, `; dispatch ${r.refresh.workflow} (it fetch-verifies the corpus itself)`, `; fetch them from this session: YOUWORK_DATA_DIR=${r.dir} ${verifyCommand(ids)}`)) : ''}`);
+    out.push(`  pages: ${r.verify.pool_rows_needing_a_page_fetch} candidate row(s) have no live page fetch inside ${r.verify.row_window_hours}h${r.verify.dispatch ? (r.corpus === 'normal' ? route('verify-live.yml', `; dispatch verify-live.yml, input picks = ${shownIds}`, `; fetch them from this session: ${verifyCommand(ids)}`) : `; fetch the ones you will show from this session: ${boxPrefix(r.corpus, r.dir)}${verifyCommand(ids.slice(0, 24))}${ids.length > 24 ? `   (first 24 of ${ids.length}; all: node engine/top20-pool.mjs --corpus ${r.corpus} --verify-picks)` : ''}`) : ''}`);
     out.push('  tables (eligible / shown / candidates):');
     for (const cut of CUTS) {
       const t = r.cuts[cut];

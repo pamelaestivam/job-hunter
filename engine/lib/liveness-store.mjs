@@ -21,3 +21,16 @@ export async function rebaseOntoBranch(dir, ours) {
   await writeFileAtomic(join(dir, 'liveness.json'), JSON.stringify(m.doc, null, 2) + '\n');
   return m.counters;
 }
+
+/**
+ * After a search over the shared feed: keep only the verdicts of jobs this ledger knows. The feed's verdicts cover every posting in the region
+ * (40,536 for a list of 2,103, 23 MB, 2026-12-25), they come again with every pull, and this file is committed.
+ */
+export async function pruneVerdicts(dir, known) {
+  const doc = await loadDataOr('liveness', { checks: {} }, dir);
+  const all = Object.keys(doc.checks ?? {});
+  const kept = all.filter(k => known(k));
+  if (kept.length === all.length) return { kept: kept.length, pruned: 0 };
+  await writeFileAtomic(join(dir, 'liveness.json'), JSON.stringify({ ...doc, checks: Object.fromEntries(kept.map(k => [k, doc.checks[k]])) }, null, 2) + '\n');
+  return { kept: kept.length, pruned: all.length - kept.length };
+}
