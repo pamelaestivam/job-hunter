@@ -10,6 +10,8 @@
  * (`everyDropped`, lib/feed.mjs) nominates EVERY job leaving that client's list: it is a short list a person reads, and `closed` in the ledger
  * is never taken back, so no job is closed there on the list's word alone (measured 2026-12-25: 8 of 59 closed that way were open). The
  * difference is what "no answer" means: with a recent proof the job stays, without one the list stands, or a dead job would never leave.
+ * TOO MANY REQUESTS (HTTP 429) is not an answer in either case: we were not let in, so the job counts as not asked and stays for the next run
+ * (2026-12-25: one refresh closed 47 jobs on it, while 8 of the 12 pages that did answer were open). After three in a row the site is left alone.
  */
 import { isFresh, LIVE, UNKNOWN } from './liveness.mjs';
 
@@ -31,9 +33,13 @@ export function nominate({ previousJobs = [], droppedByList, skipKeys = new Set(
   return previousJobs
     .filter(r => r?.key && r.apply_url && !skipKeys.has(r.key) && !seen[r.key]?.closed && !freshUrls.has(r.apply_url)
       && (everyDropped || recentProof(checks[r.key], nowISO)) && droppedByList(r))
-    .sort((a, b) => recentProof(checks[b.key], nowISO) - recentProof(checks[a.key], nowISO)
+    .sort((a, b) => (a.held_reason === 'page_open') - (b.held_reason === 'page_open')   // a page that answered last time waits behind the ones nobody got to ask
+      || recentProof(checks[b.key], nowISO) - recentProof(checks[a.key], nowISO)
       || String(checks[b.key]?.checked_at ?? '').localeCompare(String(checks[a.key]?.checked_at ?? '')));
 }
+
+const throttled = v => v?.state === UNKNOWN && /\bHTTP 429\b/.test(String(v.reason ?? ''));
+export const THROTTLE_STOP = 3;
 
 const laneOf = url => { try { return new URL(url).hostname.split('.').slice(-2).join('.'); } catch { return 'none'; } };
 
@@ -55,18 +61,22 @@ export async function recheck(rows, { verify, silenceKeeps = () => true, budgetM
   const lanes = new Map();
   for (const r of rows.slice(0, max)) { const l = laneOf(r.apply_url); (lanes.get(l) ?? lanes.set(l, []).get(l)).push(r); }
   await Promise.all([...lanes.values()].map(async lane => {
+    let refused = 0;
     for (const [i, r] of lane.entries()) {
-      if (now() >= until) return;
+      if (now() >= until || refused >= THROTTLE_STOP) return;
       if (i && pauseMs) await new Promise(res => setTimeout(res, pauseMs));
       let timer;
       const stalled = new Promise(res => { timer = setTimeout(() => res({ state: UNKNOWN, reason: `no page within ${pageTimeoutMs} ms` }), pageTimeoutMs); });
       try { verdicts[r.key] = await Promise.race([verify(r), stalled]); } catch (e) { crashed.add(r.key); first_error ??= e.message; } finally { clearTimeout(timer); }
+      refused = throttled(verdicts[r.key]) ? refused + 1 : 0;
     }
   }));
   const unasked = r => !verdicts[r.key] && !crashed.has(r.key);
-  const keep = new Set(rows.filter(r => unasked(r) || (verdicts[r.key] && (provesOpen(verdicts[r.key]) || (verdicts[r.key].state === UNKNOWN && silenceKeeps(r))))).map(r => r.key));
+  // Why each job stays, which is also what the list says beside it: its page is open, it gave no answer after a recent proof, or nobody got to ask.
+  const reason = r => { const v = verdicts[r.key]; return unasked(r) || throttled(v) ? 'page_not_asked' : provesOpen(v) ? 'page_open' : v?.state === UNKNOWN && silenceKeeps(r) ? 'page_silent' : null; };
+  const keep = new Map(rows.map(r => [r.key, reason(r)]).filter(([, why]) => why));
   const n = f => Object.values(verdicts).filter(f).length;
-  return { keep, verdicts, first_error, stats: { nominated: rows.length, asked: n(() => true), open: n(provesOpen), no_answer: n(v => v.state === UNKNOWN),
+  return { keep, verdicts, first_error, stats: { nominated: rows.length, asked: n(() => true), open: n(provesOpen), no_answer: n(v => v.state === UNKNOWN && !throttled(v)), throttled: n(throttled),
     list_was_right: n(v => v.state !== UNKNOWN && !provesOpen(v)), check_failed: crashed.size, not_reached: rows.filter(unasked).length } };
 }
 

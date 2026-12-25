@@ -80,7 +80,9 @@ export function employerState(r, readInFull) {
   if (!r) return { state: 'absent' };
   if (!r.ok) return { state: 'failed', reason: String(r.error ?? 'did not answer').slice(0, 200) };
   if (r.skipped) return { state: 'skipped', reason: String(r.skipped).slice(0, 200) };
-  return readInFull(r) ? { state: 'full' } : { state: 'partial', reason: String(r.truncated_reason ?? 'not read in full').slice(0, 200) };
+  // How many postings the board answered with, whatever area they are in; an incremental read is only what changed, so it says nothing.
+  const read = Array.isArray(r.jobs) && !r.incremental ? { read: r.jobs.length } : {};
+  return readInFull(r) ? { state: 'full', ...read } : { state: 'partial', reason: String(r.truncated_reason ?? 'not read in full').slice(0, 200), ...read };
 }
 
 /** Build the feed document. Pure. */
@@ -146,7 +148,7 @@ export function feedIndex(doc) {
   const resultFor = companyId => {
     const e = doc.employers?.[companyId] ?? { state: 'absent' };
     const jobs = (byCompany.get(companyId) ?? []).map(r => ({ ...r, read_route: 'feed' }));   // provenance (docs/36 5.4): this client read the row from the shared feed
-    const base = { company: companyId, jobs, ms: 0, feed: { state: e.state, generated_at: doc.generated_at } };
+    const base = { company: companyId, jobs, ms: 0, feed: { state: e.state, generated_at: doc.generated_at, ...(e.read === undefined ? {} : { read: e.read }) } };
     if (e.state === 'full') return { ok: true, ...base };
     if (e.state === 'partial' || ((e.state === 'failed' || e.state === 'skipped') && jobs.length)) {
       return { ok: true, truncated: true, truncated_reason: `the shared sweep did not read this employer in full (${e.state}${e.reason ? `: ${e.reason}` : ''})`, ...base };

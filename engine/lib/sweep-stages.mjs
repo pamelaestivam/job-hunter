@@ -502,7 +502,7 @@ export function regateStage(gated, { funnel, BOX_MODE, VERDICT, classifyLocation
  * including the rows it declined to carry because they are gone from the employer's board (`off_board`, in health.held_corpus).
  * Touches: funnel (`held`). Health key: [held_corpus], sweep only.
  */
-export function heldCorpusStage(gated, { PULSE, heldCorpus, previousRun, results, seenForFetch, nowISO, jobKey, funnel, pageOpenKeys = new Set(), log = console.error }) {
+export function heldCorpusStage(gated, { PULSE, heldCorpus, previousRun, results, seenForFetch, nowISO, jobKey, funnel, pageOpenKeys = new Map(), log = console.error }) {
   if (PULSE) return { rows: gated, dropped: {}, added: 0, health: {} };
   const health = {};
   const holdResult = heldCorpus({
@@ -528,7 +528,7 @@ export function heldCorpusStage(gated, { PULSE, heldCorpus, previousRun, results
       + `read in full this run${top ? ` (${top})` : ''}; ${heldStats.off_board} dropped as gone `
       + 'from the employer\'s own board');
   }
-  if (heldStats.page_open) log(`▸ kept ${heldStats.page_open} role(s) their employer's list left out, because their own page is still open (or gave no answer): `
+  if (heldStats.page_open) log(`▸ kept ${heldStats.page_open} role(s) their employer's list left out, because their own page is still open, or could not be asked: `
     + Object.entries(heldStats.page_open_by ?? {}).map(([id, n]) => `${id} ${n}`).join(', '));
   // a SmartRecruiters career-site row the fixed reader never produced is not carried (its city is unproven): said per employer, never silent
   if (heldStats.unproven_location) log(`▸ not carried, city unproven (read before the 2026-12-23 city-route fix): ${heldStats.unproven_location} row(s): `

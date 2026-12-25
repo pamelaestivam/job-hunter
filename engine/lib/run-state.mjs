@@ -57,3 +57,10 @@ export function isQuietIncremental(r) {
  */
 export const QUIET_NOTE = 'incremental read, nothing changed since the last run: the board is '
   + 'already held in full, so this is convergence rather than a gap';
+
+/**
+ * How many postings the employer's own board answered with. In a search over the shared feed that is NOT how many this search received: the feed
+ * carries one area, so a board of 22 with none here arrives as zero, and read as a dead board (couchbase and harmony, 2026-12-25). The feed says
+ * how many were read (`read`, toolkit 0.6.6). An older feed or an incremental read does not, and then the answer is null: not known, never zero.
+ */
+export const boardCount = r => (r?.feed ? (r.feed.read ?? (r.jobs?.length || null)) : (r?.jobs?.length ?? 0));

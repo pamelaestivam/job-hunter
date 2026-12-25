@@ -191,6 +191,8 @@ export function buildLedger({ registry, health, jobs, probes, history = null }) 
       // "no funnel row" is the whole point of forwarding it out of listJobs.
       detail = p?.note ? p.note
         : !f ? 'answered but produced nothing (no funnel row)'
+        : (f.fetched ?? 0) === 0 && p?.feed && p.count !== 0
+          ? `the shared list read it${p.count ? ` (${p.count} postings)` : ''}: nothing from it in this area`
         : (f.fetched ?? 0) === 0
           ? 'the board answered with ZERO postings: a dark board wearing a healthy status, not an employer with nothing for the candidate'
         : f.title_passed === 0
@@ -217,7 +219,7 @@ export function buildLedger({ registry, health, jobs, probes, history = null }) 
       rung: rung.n, path: rung.label, ats: c.ats,
       state: es.state, caveat: es.caveat, terminal: es.terminal,
       status, detail, scored: n,
-      fetched: f?.fetched ?? p?.count ?? 0,
+      fetched: (p?.feed ? p.count : f?.fetched) ?? p?.count ?? 0,
       location_scoped: p?.location_scoped ?? null,
     };
   }).sort((a, b) => (a.tier ?? 9) - (b.tier ?? 9) || b.scored - a.scored || a.id.localeCompare(b.id));

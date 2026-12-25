@@ -237,6 +237,8 @@ export function employerState({ company = null, per = undefined, fetched = null 
 
   const n = fetched ?? per.count ?? 0;
   if (!n && isQuietIncremental(per)) return out(STATE.CONVERGED, QUIET_NOTE, { caveat });
+  // Read whole by the shared sweep with nothing in this area, by a feed that does not say how many postings the board has (run-state.mjs boardCount).
+  if (!n && per.feed && per.count === null) return out(STATE.READING, null, { caveat });
   if (!n) return out(STATE.EMPTY, 'the feed answered with nothing', { caveat });
   return out(STATE.READING, null, { caveat });
 }
