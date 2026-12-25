@@ -17,7 +17,7 @@ import { GITHUB_OWNER, PRIVATE_REPO, RUNNER_REPO } from '../lib/paths.mjs';
 
 export const PUBLIC_REPO = RUNNER_REPO;
 /** Neutral workflows of the public repository (engine/release/feed-workspace). */
-export const PUBLIC_WORKFLOWS = { harvest: 'harvest.yml', 'verify-market': 'verify-market.yml', feed: 'feed.yml', 'market-publish': 'market-publish.yml' };
+export const PUBLIC_WORKFLOWS = { harvest: 'harvest.yml', 'verify-market': 'verify-market.yml', feed: 'feed.yml' };
 /** Workflows of this repository, which spend its own minutes. `test` and the three sweeps also carry the guard input that stops a dispatch made by accident. */
 export const PRIVATE_WORKFLOWS = { test: 'test.yml', scout: 'scout.yml', 'remote-scout': 'remote-scout.yml', 'extended-scout': 'extended-scout.yml', pulse: 'pulse.yml', 'verify-live': 'verify-live.yml', 'board-sweep': 'board-sweep.yml', discover: 'discover.yml', 'probe-candidates': 'probe-candidates.yml', capture: 'capture.yml' };
 const GUARDED = new Set(['test', 'scout', 'remote-scout', 'extended-scout']);
@@ -45,8 +45,7 @@ export function buildRequest(argv) {
     return { repo: PRIVATE_REPO, file, body: { ref: ref ?? 'master', inputs } };
   }
   if (asked) throw new Error(`${name} is a public workflow: drop --private`);
-  if (name === 'market-publish') inputs.ref = ref ?? 'master';
-  else if (ref) throw new Error(`${name} reads no data branch: drop --ref`);
+  if (ref) throw new Error(`${name} reads no data branch: drop --ref`);
   return { repo: PUBLIC_REPO, file, body: { ref: 'main', inputs } };
 }
 
