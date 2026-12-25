@@ -700,9 +700,17 @@ export function counters(argv) {
     // or not reached before the time budget (a shard from before this counter has no plan and is not judged)
     boards_unaccounted: shardsC.filter(c => c.planned != null).reduce((a, c) => a + (c.planned - (c.tried || 0) - (c.skipped_for_cooldown || 0) - (c.boards_walled || 0) - (c.not_reached || 0)), 0),
     raw_stored: h.harvest.raw.stored, raw_indexed: merge && merge.raw_indexed != null ? merge.raw_indexed : null, raw_ok: !merge || merge.raw_indexed == null || merge.raw_indexed === h.harvest.raw.stored };   // reported, not fatal: a mismatch is read from health.json
+  // A system whose boards ALL failed is named, and a run where every system did is red (2026-12-25: the first public run asked 358 Gem boards, every answer was the vendor's
+  // own 503, and the run was green). An empty or a not-found answer is an answer; a refusal or an error is not.
+  const sys = {};
+  for (const c of shardsC) { const o = (sys[c.ats] ??= { tried: 0, answered: 0 }); o.tried += c.tried || 0; o.answered += (c.read || 0) + (c.empty || 0) + (c.not_found || 0); }
+  h.harvest.silent_systems = Object.entries(sys).filter(([, o]) => o.tried > 0 && o.answered === 0).map(([ats, o]) => ({ ats, tried: o.tried, statuses: h.harvest.by_status[ats] ?? {} }));
+  const asked = Object.values(sys).filter(o => o.tried > 0).length;
+  const allSilent = asked > 0 && h.harvest.silent_systems.length === asked;
+  for (const x of h.harvest.silent_systems) console.error(`::${allSilent ? 'error' : 'warning'} title=No board of ${x.ats} answered::${x.tried} boards asked, 0 answered, statuses ${JSON.stringify(x.statuses)}; their rows stay as they were`);
   writeJsonAtomicSync(out, h);
   console.log(JSON.stringify(h.harvest));
-  return h.harvest.consistency.shards_ok && h.harvest.consistency.rows_ok && h.harvest.consistency.boards_unaccounted === 0 ? 0 : 1;
+  return !allSilent && h.harvest.consistency.shards_ok && h.harvest.consistency.rows_ok && h.harvest.consistency.boards_unaccounted === 0 ? 0 : 1;
 }
 
 /** `bodies-status --lake f`: how many eligible postings (see eligibleKeys) carry a description now, by system. The B1 target is 95 percent. */
