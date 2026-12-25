@@ -1,5 +1,5 @@
 {
-  "version": "0.6.1",
+  "version": "0.6.2",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -267,9 +267,14 @@
       "sha256": "560dc241e774ba561e55304877dcc5c6de7affccdbeaff0accf774db62a74106"
     },
     {
+      "path": "engine/lib/feed-guard.mjs",
+      "kind": "file",
+      "sha256": "4f9ed732d51752201facc423de17c880a5c4d38d67245147a36b3109643338cb"
+    },
+    {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "9457353e682baaf6ccd81835e5c25f9fcc531c15bff502fb319920f1e891b272"
+      "sha256": "b632d6959132298da21f5ce649de4f0420374bcd3e075cc5e4ea7de9d76304f1"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -394,7 +399,7 @@
     {
       "path": "engine/lib/liveness.mjs",
       "kind": "file",
-      "sha256": "e5ef9f2dcdb814575f569508e86c4a9521df6038890c08bcb1c602ca437741fe"
+      "sha256": "0af64dc4982f822fe12186166e6a99cf0b16f5b3e200bd915ba433784a720b29"
     },
     {
       "path": "engine/lib/loaders.mjs",
@@ -854,7 +859,7 @@
     {
       "path": "engine/verify-live.mjs",
       "kind": "file",
-      "sha256": "8f77c7a07061cb8b821964828e519c1c9be943c814a9901c5bdcb7050cf464bc"
+      "sha256": "d5a922ab826f421927887ed35787eb09a74c62e8a3981a156579d8bb76150253"
     },
     {
       "path": "engine/rules/universal.md",
