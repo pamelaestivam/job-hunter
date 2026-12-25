@@ -98,6 +98,9 @@ export const WORKDAY_SHARED_HOST = { asked: 0, answered: 0, answered_closed: 0, 
 /** The route is the sweep's: scout.mjs switches it on. Diagnostic tools (boards, coverage, probe-candidates, verify-employer) leave it off, so
  *  what they record about an employer's own address was said by that address. */
 let sharedRouteOn = false;
+/** The spaced refill's mode: Workday requests go to the shared host only, never to the employer's own address (see req). */
+let sharedOnly = false;
+export function setWorkdaySharedOnly(on) { sharedOnly = !!on; }
 export function setWorkdaySharedRoute(on) { sharedRouteOn = on === true; }
 /** The Workday search transport; tests replace it because the suite runs tests at once and a replaced globalThis.fetch is shared by all of them. */
 let workdayTransport = requestJson;
@@ -156,13 +159,13 @@ async function req(url, { method = 'GET', body, headers = {}, waitSink = null } 
   const family = familyOf(url);
   if (family.startsWith('workday:')) {
     // `key` is what the scheduler sees: the URL itself, or for the shared host a key with this employer's own tenant record (politeness.mjs).
-    const paced = async (u, key = u) => {
+    const paced = async (u, key = u, extra = {}) => {
       const paceStart = Date.now();
       const adm = await scheduler.pace(key, 'search');
       if (waitSink) waitSink.ms += Date.now() - paceStart;   // the lane's own cooldown is not the employer's time (see the Workday adapter's budget check)
       // A request spaced out on the shared host is not a refusal and says so (second review 2026-12-24).
       if (!adm.ok) return { ok: false, status: 0, error: adm.why === 'spacing' ? `skipped: ${adm.family} spaced (one request per gap on that host), not sent` : `skipped: ${adm.family} refused earlier (${adm.why}), not asked again`, transient: true, skipped_for_cooldown: true, ...(adm.why === 'spacing' ? { spaced: true } : {}) };
-      const r = await workdayTransport(u, { method, body, headers, noRetry429: true });
+      const r = await workdayTransport(u, { method, body, headers, noRetry429: true, ...extra });
       scheduler.note(key, 'search', r.ok ? 200 : r.status, r.retry_after_sec ?? null, r.refusal ?? null);
       return r;
     };
@@ -195,6 +198,21 @@ async function req(url, { method = 'GET', body, headers = {}, waitSink = null } 
     const shared = sharedRouteOn ? workdaySharedApiUrl(url) : null;
     const sharedKey = shared ? workdaySharedLaneKey(shared, url) : null;
     if (shared && !scheduler.healthy(sharedKey, 'search')) sharedTried = true;
+    // SHARED-ONLY (the spaced refill, sweep-stages.mjs, 2026-12-25 review): the shared host and nothing else. Without this, a shared-host
+    // skip under a deadline ('time_budget') or a shared refusal fell through to the employer's own walled address. One request per slot
+    // (no in-slot retry of a 5xx or a timeout); anything that is not an answer comes back marked not sent.
+    if (sharedOnly) {
+      const notSent = why => ({ ok: false, status: 0, error: `skipped: shared host only in this pass, ${why}, not sent`, transient: true, skipped_for_cooldown: true, not_sent: true });
+      if (!shared) return notSent('no shared address for this request');
+      if (!scheduler.healthy(sharedKey, 'search')) return notSent('the shared host refused earlier');
+      if ((await sharedRobots(shared)).verdict === 'disallowed') { WORKDAY_SHARED_HOST.robots_declined++; return notSent('robots.txt declines it'); }
+      const r = await paced(shared, sharedKey, { retries: 0 });
+      if (r.skipped_for_cooldown) { WORKDAY_SHARED_HOST.not_sent++; return { ...r, ...notSent(r.error ?? 'skipped') }; }
+      WORKDAY_SHARED_HOST.asked++;
+      if (r.ok) WORKDAY_SHARED_HOST.answered++;
+      else if (r.status === 403 && new RegExp(`"errorCode"\\s*:\\s*"${WORKDAY_CLOSED_CODE}"`).test(String(r.raw ?? ''))) WORKDAY_SHARED_HOST.answered_closed++;
+      return r;
+    }
     // When the employer's own lane already refused, a request spaced out on the shared host is NOT sent to the employer's own address instead:
     // that would add refused requests the route exists to avoid (second review 2026-12-24). It ends as not sent, and the caller keeps what it has.
     // An employer whose own address already answered in this run is still asked there (it works); one that never answered is not.
@@ -1577,7 +1595,8 @@ const workday = {
     if (!j._enrich) return null;
     // The job PAGE first (docs/36 5.3): it answered 200 where the search interface refused, carries the whole description, and is a
     // separate surface in the scheduler. The detail endpoint stays as the fallback for a page without markup.
-    const page = await workday._enrichFromPage(c, j);
+    // In the shared-only refill the page was already tried this run and the employer's own page host is not asked again.
+    const page = sharedOnly ? null : await workday._enrichFromPage(c, j);
     if (page) return page;
     const r = await req(`https://${c.host}/wday/cxs/${c.tenant}/${c.site}${j._enrich}`);
     // Workday is 28 of the registry's employers, so this is the largest single instance of the
