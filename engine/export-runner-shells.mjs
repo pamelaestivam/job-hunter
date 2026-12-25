@@ -6,10 +6,9 @@
  *   node engine/export-runner-shells.mjs --out <dir>      write the files into <dir>
  *   node engine/export-runner-shells.mjs --check          build in memory, scan, write nothing
  *
- * The public repository exists to get free Actions minutes. It holds workflow files and nothing
- * else: no engine, no data, no registry, no profile. At run time the workflows check THIS repository
- * out with a token kept as a secret there, and every step's output is sent into this repository by
- * engine/ci/quiet-shell.mjs, because a public repository's logs are readable by anyone.
+ * Since 2026-12-25 what this writes is the public repository's README and its keepalive workflow; the engine, the
+ * feed and the market harvest there come from engine/release/build-feed-workspace.mjs. Until that day it also exported
+ * workflow shells that checked THIS repository out with a stored key.
  *
  * What may leave is an ALLOWLIST, not a denylist: a file is private until it is named below. Each
  * allowlisted file then passes three gates, and any failure stops the whole export (exit 1, nothing
@@ -38,10 +37,10 @@ import { stripEmDashesText } from './lib/house-style.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
- * The keyed workflows the public repository still carries. Owners, 2026-12-25: `job-hunter` is opened to the second client's team, so it may hold no stored
- * key: every other shell came home to this repository's own minutes, and this list is empty once the market lake has been published (docs/48).
+ * The keyed workflows the public repository carries: none, and none may come back. Owners, 2026-12-25: `job-hunter` is opened to the second client's team, and
+ * anyone with write access to a repository can use every key stored in it. The shells came home to this repository's own minutes (docs/38).
  */
-export const SHELLS = ['market-publish.yml'];
+export const SHELLS = [];
 /** Files that exist only for the public repository, and the path each takes there. */
 export const PUBLIC_ONLY = { 'ci/public-runner/keepalive.yml': '.github/workflows/keepalive.yml', 'ci/public-runner/README.md': 'README.md' };
 /** Remove full-line comments and the blank-line runs they leave behind. */
