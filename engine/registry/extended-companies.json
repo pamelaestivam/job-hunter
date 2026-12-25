@@ -11,7 +11,8 @@
         "San Francisco, CA | New York City, NY",
         "San Francisco, CA | New York City, NY | Seattle, WA"
       ],
-      "token": "anthropic"
+      "token": "anthropic",
+      "confidence": "unverified"
     },
     {
       "id": "scaleai",
@@ -22,7 +23,8 @@
         "San Francisco, CA; New York, NY",
         "New York, NY; San Francisco, CA"
       ],
-      "token": "scaleai"
+      "token": "scaleai",
+      "confidence": "unverified"
     },
     {
       "id": "sierra",
@@ -31,7 +33,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "Sierra"
+      "token": "Sierra",
+      "confidence": "unverified"
     },
     {
       "id": "decagon",
@@ -40,7 +43,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "decagon"
+      "token": "decagon",
+      "confidence": "unverified"
     },
     {
       "id": "cognition",
@@ -49,7 +53,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "cognition"
+      "token": "cognition",
+      "confidence": "unverified"
     },
     {
       "id": "mercor",
@@ -59,7 +64,8 @@
         "San Francisco",
         "San Francisco or NYC"
       ],
-      "token": "mercor"
+      "token": "mercor",
+      "confidence": "unverified"
     },
     {
       "id": "writer",
@@ -68,7 +74,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "writer"
+      "token": "writer",
+      "confidence": "unverified"
     },
     {
       "id": "abridge",
@@ -77,7 +84,8 @@
       "sites": [
         "SF Office"
       ],
-      "token": "abridge"
+      "token": "abridge",
+      "confidence": "unverified"
     },
     {
       "id": "ironclad",
@@ -86,7 +94,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "ironcladhq"
+      "token": "ironcladhq",
+      "confidence": "unverified"
     },
     {
       "id": "togetherai",
@@ -97,7 +106,8 @@
         "San Francisco or NYC",
         "San Francisco, Amsterdam"
       ],
-      "token": "togetherai"
+      "token": "togetherai",
+      "confidence": "unverified"
     },
     {
       "id": "baseten",
@@ -106,7 +116,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "baseten"
+      "token": "baseten",
+      "confidence": "unverified"
     },
     {
       "id": "replit",
@@ -115,7 +126,8 @@
       "sites": [
         "Foster City, CA"
       ],
-      "token": "replit"
+      "token": "replit",
+      "confidence": "unverified"
     },
     {
       "id": "notion",
@@ -124,7 +136,8 @@
       "sites": [
         "San Francisco, California"
       ],
-      "token": "notion"
+      "token": "notion",
+      "confidence": "unverified"
     },
     {
       "id": "hive",
@@ -133,7 +146,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "hive"
+      "token": "hive",
+      "confidence": "unverified"
     },
     {
       "id": "invisibletechnologies",
@@ -142,7 +156,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "invisibletech"
+      "token": "invisibletech",
+      "confidence": "unverified"
     },
     {
       "id": "chime",
@@ -153,7 +168,8 @@
         "San Francisco, CA, USA",
         "Chicago, IL, USA; New York, NY, USA; San Francisco, CA, USA"
       ],
-      "token": "chime"
+      "token": "chime",
+      "confidence": "unverified"
     },
     {
       "id": "affirm",
@@ -163,7 +179,8 @@
         "San Francisco, California, United States",
         "San Francisco"
       ],
-      "token": "affirm"
+      "token": "affirm",
+      "confidence": "unverified"
     },
     {
       "id": "gusto",
@@ -174,7 +191,8 @@
         "Denver, CO - Hybrid; New York, NY - Hybrid; San Francisco, CA - Hybrid",
         "New York, NY - Hybrid; San Francisco, CA - Hybrid"
       ],
-      "token": "gusto"
+      "token": "gusto",
+      "confidence": "unverified"
     },
     {
       "id": "plaid",
@@ -183,7 +201,8 @@
       "sites": [
         "San Francisco HQ"
       ],
-      "token": "plaid"
+      "token": "plaid",
+      "confidence": "unverified"
     },
     {
       "id": "stripe",
@@ -194,7 +213,8 @@
         "San Francisco, CA",
         "US-SF-HQ"
       ],
-      "token": "stripe"
+      "token": "stripe",
+      "confidence": "unverified"
     },
     {
       "id": "mercury",
@@ -204,7 +224,8 @@
         "New York, NY or San Francisco, CA",
         "San Francisco, CA"
       ],
-      "token": "mercury"
+      "token": "mercury",
+      "confidence": "unverified"
     },
     {
       "id": "ramp",
@@ -213,7 +234,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "ramp"
+      "token": "ramp",
+      "confidence": "unverified"
     },
     {
       "id": "sofi",
@@ -224,7 +246,8 @@
         "CA - San Francisco HQ",
         "CA - San Francisco; NY - New York City; WA - Seattle"
       ],
-      "token": "sofi"
+      "token": "sofi",
+      "confidence": "unverified"
     },
     {
       "id": "block",
@@ -235,7 +258,8 @@
         "San Francisco, CA, United States of America",
         "US - CA - Cash - SF - 2101 Mission"
       ],
-      "token": "block"
+      "token": "block",
+      "confidence": "unverified"
     },
     {
       "id": "brex",
@@ -246,7 +270,8 @@
         "San Francisco, California, United States",
         "New York, New York, United States; San Francisco, California, United States"
       ],
-      "token": "brex"
+      "token": "brex",
+      "confidence": "unverified"
     },
     {
       "id": "coinbase",
@@ -256,7 +281,8 @@
         "Hybrid - San Francisco, CA",
         "San Francisco, CA"
       ],
-      "token": "coinbase"
+      "token": "coinbase",
+      "confidence": "unverified"
     },
     {
       "id": "ripple",
@@ -265,7 +291,8 @@
       "sites": [
         "San Francisco, CA, United States"
       ],
-      "token": "ripple"
+      "token": "ripple",
+      "confidence": "unverified"
     },
     {
       "id": "checkr",
@@ -276,7 +303,8 @@
         "Denver, Colorado, United States; San Francisco, California, United States",
         "San Francisco, California, United States"
       ],
-      "token": "checkr"
+      "token": "checkr",
+      "confidence": "unverified"
     },
     {
       "id": "discord",
@@ -285,7 +313,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "discord"
+      "token": "discord",
+      "confidence": "unverified"
     },
     {
       "id": "reddit",
@@ -296,7 +325,8 @@
         "San Francisco, CA",
         "Chicago, IL; Los Angeles, CA; New York City, NY; San Francisco, CA"
       ],
-      "token": "reddit"
+      "token": "reddit",
+      "confidence": "unverified"
     },
     {
       "id": "roblox",
@@ -307,7 +337,8 @@
         "San Mateo, CA, United States",
         "San Mateo, CA, United States; Washington, District of Columbia, United States"
       ],
-      "token": "roblox"
+      "token": "roblox",
+      "confidence": "unverified"
     },
     {
       "id": "sonyinteractiveentertainment",
@@ -317,7 +348,8 @@
         "United States, San Mateo, CA",
         "USA-CA-San Mateo"
       ],
-      "token": "sonyinteractiveentertainmentglobal"
+      "token": "sonyinteractiveentertainmentglobal",
+      "confidence": "unverified"
     },
     {
       "id": "airbnb",
@@ -327,7 +359,8 @@
         "San Francisco, United States",
         "San Francisco, CA"
       ],
-      "token": "airbnb"
+      "token": "airbnb",
+      "confidence": "unverified"
     },
     {
       "id": "nextdoor",
@@ -337,7 +370,8 @@
         "US CA San Francisco - HQ",
         "San Francisco, CA"
       ],
-      "token": "nextdoor"
+      "token": "nextdoor",
+      "confidence": "unverified"
     },
     {
       "id": "strava",
@@ -346,7 +380,8 @@
       "sites": [
         "Strava SF"
       ],
-      "token": "Strava"
+      "token": "Strava",
+      "confidence": "unverified"
     },
     {
       "id": "tubi",
@@ -357,7 +392,8 @@
         "San Francisco, CA (Hybrid)",
         "San Francisco, CA; Los Angeles, CA; New York, NY (Hybrid)"
       ],
-      "token": "tubitv"
+      "token": "tubitv",
+      "confidence": "unverified"
     },
     {
       "id": "scribd",
@@ -366,7 +402,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "ScribdInc"
+      "token": "ScribdInc",
+      "confidence": "unverified"
     },
     {
       "id": "lyft",
@@ -377,7 +414,8 @@
         "San Francisco, CA",
         "New York, NY; San Francisco, CA"
       ],
-      "token": "lyft"
+      "token": "lyft",
+      "confidence": "unverified"
     },
     {
       "id": "instacart",
@@ -386,7 +424,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "instacart"
+      "token": "instacart",
+      "confidence": "unverified"
     },
     {
       "id": "faire",
@@ -397,7 +436,8 @@
         "New York City, NY; San Francisco, CA",
         "New York City, NY; San Francisco, CA; Toronto, ON"
       ],
-      "token": "faire"
+      "token": "faire",
+      "confidence": "unverified"
     },
     {
       "id": "hingehealth",
@@ -406,7 +446,8 @@
       "sites": [
         "San Francisco-HQ"
       ],
-      "token": "hinge-health"
+      "token": "hinge-health",
+      "confidence": "unverified"
     },
     {
       "id": "stitchfix",
@@ -415,7 +456,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "stitchfix"
+      "token": "stitchfix",
+      "confidence": "unverified"
     },
     {
       "id": "opentable",
@@ -425,7 +467,8 @@
         "San Francisco Office",
         "San Francisco, CA"
       ],
-      "token": "opentable"
+      "token": "opentable",
+      "confidence": "unverified"
     },
     {
       "id": "figma",
@@ -434,7 +477,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "figma"
+      "token": "figma",
+      "confidence": "unverified"
     },
     {
       "id": "asana",
@@ -443,7 +487,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "asana"
+      "token": "asana",
+      "confidence": "unverified"
     },
     {
       "id": "cloudflare",
@@ -452,7 +497,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "cloudflare"
+      "token": "cloudflare",
+      "confidence": "unverified"
     },
     {
       "id": "okta",
@@ -463,7 +509,8 @@
         "San Francisco, California",
         "Bellevue, Washington; Chicago, Illinois; San Francisco, California; Toronto, Ontario, Canada"
       ],
-      "token": "okta"
+      "token": "okta",
+      "confidence": "unverified"
     },
     {
       "id": "pagerduty",
@@ -474,7 +521,8 @@
         "Remote (USA - San Francisco, CA)",
         "Atlanta; San Francisco; Toronto"
       ],
-      "token": "pagerduty"
+      "token": "pagerduty",
+      "confidence": "unverified"
     },
     {
       "id": "amplitude",
@@ -483,7 +531,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "amplitude"
+      "token": "amplitude",
+      "confidence": "unverified"
     },
     {
       "id": "mixpanel",
@@ -494,7 +543,8 @@
         "San Francisco, US (Hybrid)",
         "San Francisco, US (Remote)"
       ],
-      "token": "mixpanel"
+      "token": "mixpanel",
+      "confidence": "unverified"
     },
     {
       "id": "sentry",
@@ -503,7 +553,8 @@
       "sites": [
         "San Francisco, California"
       ],
-      "token": "sentry"
+      "token": "sentry",
+      "confidence": "unverified"
     },
     {
       "id": "vercel",
@@ -513,7 +564,8 @@
         "Office - San Francisco",
         "Hybrid - San Francisco"
       ],
-      "token": "vercel"
+      "token": "vercel",
+      "confidence": "unverified"
     },
     {
       "id": "webflow",
@@ -523,7 +575,8 @@
         "San Francisco, CA (Hybrid); U.S. Remote",
         "San Francisco, CA (Hybrid)"
       ],
-      "token": "webflow"
+      "token": "webflow",
+      "confidence": "unverified"
     },
     {
       "id": "intercom",
@@ -534,7 +587,8 @@
         "San Francisco, California",
         "Chicago, Illinois; San Francisco, California"
       ],
-      "token": "intercom"
+      "token": "intercom",
+      "confidence": "unverified"
     },
     {
       "id": "samsara",
@@ -544,7 +598,8 @@
         "San Francisco - SF9",
         "San Francisco, CA, United States"
       ],
-      "token": "samsara"
+      "token": "samsara",
+      "confidence": "unverified"
     },
     {
       "id": "6sense",
@@ -554,7 +609,8 @@
         "San Francisco, CA",
         "San Francisco, California, United States"
       ],
-      "token": "6sense"
+      "token": "6sense",
+      "confidence": "unverified"
     },
     {
       "id": "newrelic",
@@ -565,7 +621,8 @@
         "Atlanta, Georgia, USA; Portland, Oregon, USA; San Francisco, California, USA; Toronto, Canada",
         "Atlanta, Georgia, USA; Portland, Oregon, USA; San Francisco, California, USA"
       ],
-      "token": "newrelic"
+      "token": "newrelic",
+      "confidence": "unverified"
     },
     {
       "id": "cribl",
@@ -574,7 +631,8 @@
       "sites": [
         "Remote - San Francisco, California"
       ],
-      "token": "cribl"
+      "token": "cribl",
+      "confidence": "unverified"
     },
     {
       "id": "sysdig",
@@ -583,7 +641,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "sysdig"
+      "token": "sysdig",
+      "confidence": "unverified"
     },
     {
       "id": "snyk",
@@ -592,7 +651,8 @@
       "sites": [
         "United States - San Francisco Office"
       ],
-      "token": "snyk"
+      "token": "snyk",
+      "confidence": "unverified"
     },
     {
       "id": "1password",
@@ -601,7 +661,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "1password"
+      "token": "1password",
+      "confidence": "unverified"
     },
     {
       "id": "verkada",
@@ -610,7 +671,8 @@
       "sites": [
         "San Mateo, CA United States"
       ],
-      "token": "verkada"
+      "token": "verkada",
+      "confidence": "unverified"
     },
     {
       "id": "benchling",
@@ -619,7 +681,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "benchling"
+      "token": "benchling",
+      "confidence": "unverified"
     },
     {
       "id": "doximity",
@@ -629,7 +692,8 @@
         "San Francisco, CA",
         "San Francisco, CA or Remote (U.S.)"
       ],
-      "token": "doximity"
+      "token": "doximity",
+      "confidence": "unverified"
     },
     {
       "id": "colorhealth",
@@ -638,7 +702,8 @@
       "sites": [
         "South San Francisco, California"
       ],
-      "token": "color-health"
+      "token": "color-health",
+      "confidence": "unverified"
     },
     {
       "id": "twistbioscience",
@@ -648,7 +713,8 @@
         "USA - South San Francisco, CA",
         "USA - Carlsbad, CA; USA - South San Francisco, CA"
       ],
-      "token": "twistbioscience"
+      "token": "twistbioscience",
+      "confidence": "unverified"
     },
     {
       "id": "watershed",
@@ -657,7 +723,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "watershed"
+      "token": "watershed",
+      "confidence": "unverified"
     },
     {
       "id": "oura",
@@ -668,7 +735,8 @@
         "Hybrid - San Francisco, California",
         "Remote - San Francisco, California"
       ],
-      "token": "oura"
+      "token": "oura",
+      "confidence": "unverified"
     },
     {
       "id": "twitch",
@@ -678,7 +746,8 @@
         "San Francisco, CA",
         "New York City; San Francisco, CA"
       ],
-      "token": "twitch"
+      "token": "twitch",
+      "confidence": "unverified"
     },
     {
       "id": "planetlabs",
@@ -689,7 +758,8 @@
         "San Francisco, CA",
         "San Francisco, CA; Arlington, VA"
       ],
-      "token": "planetlabs"
+      "token": "planetlabs",
+      "confidence": "unverified"
     },
     {
       "id": "skydio",
@@ -698,7 +768,8 @@
       "sites": [
         "San Mateo, California, United States"
       ],
-      "token": "skydio"
+      "token": "skydio",
+      "confidence": "unverified"
     },
     {
       "id": "californiaacademyofsciences",
@@ -707,7 +778,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "californiaacademyofsciences"
+      "token": "californiaacademyofsciences",
+      "confidence": "unverified"
     },
     {
       "id": "braze",
@@ -717,7 +789,8 @@
         "San Francisco",
         "Austin; Chicago; New York City; San Francisco"
       ],
-      "token": "braze"
+      "token": "braze",
+      "confidence": "unverified"
     },
     {
       "id": "elevenlabs",
@@ -726,7 +799,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "elevenlabs"
+      "token": "elevenlabs",
+      "confidence": "unverified"
     },
     {
       "id": "cartesia",
@@ -735,7 +809,8 @@
       "sites": [
         "*HQ - San Francisco, CA"
       ],
-      "token": "cartesia"
+      "token": "cartesia",
+      "confidence": "unverified"
     },
     {
       "id": "deepgram",
@@ -744,7 +819,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "deepgram"
+      "token": "deepgram",
+      "confidence": "unverified"
     },
     {
       "id": "assemblyai",
@@ -754,7 +830,8 @@
         "Remote - San Francisco",
         "San Francisco"
       ],
-      "token": "assemblyai"
+      "token": "assemblyai",
+      "confidence": "unverified"
     },
     {
       "id": "midjourney",
@@ -764,7 +841,8 @@
         "San Francisco",
         "SF or NY Hybrid"
       ],
-      "token": "midjourney"
+      "token": "midjourney",
+      "confidence": "unverified"
     },
     {
       "id": "gammaapp",
@@ -773,7 +851,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "gamma"
+      "token": "gamma",
+      "confidence": "unverified"
     },
     {
       "id": "supabase",
@@ -782,7 +861,8 @@
       "sites": [
         "Remote, San Francisco, CA"
       ],
-      "token": "supabase"
+      "token": "supabase",
+      "confidence": "unverified"
     },
     {
       "id": "hex",
@@ -791,7 +871,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "hex"
+      "token": "hex",
+      "confidence": "unverified"
     },
     {
       "id": "singlestore",
@@ -801,7 +882,8 @@
         "San Francisco",
         "San Francisco OR Seattle | USA"
       ],
-      "token": "singlestore"
+      "token": "singlestore",
+      "confidence": "unverified"
     },
     {
       "id": "tailscale",
@@ -812,7 +894,8 @@
         "Hybrid (San Francisco, California, United States)",
         "Hybrid (San Francisco)"
       ],
-      "token": "tailscale"
+      "token": "tailscale",
+      "confidence": "unverified"
     },
     {
       "id": "anaplan",
@@ -822,7 +905,8 @@
         "San Francisco - Office",
         "San Francisco, United States"
       ],
-      "token": "anaplan"
+      "token": "anaplan",
+      "confidence": "unverified"
     },
     {
       "id": "substack",
@@ -831,7 +915,8 @@
       "sites": [
         "San Francisco (HQ)"
       ],
-      "token": "substack"
+      "token": "substack",
+      "confidence": "unverified"
     },
     {
       "id": "flexport",
@@ -842,7 +927,8 @@
         "San Francisco, California, United States",
         "Bellevue, Washington, United States; San Francisco, California, United States"
       ],
-      "token": "flexport"
+      "token": "flexport",
+      "confidence": "unverified"
     },
     {
       "id": "ambiencehealthcare",
@@ -851,7 +937,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "ambiencehealthcare"
+      "token": "ambiencehealthcare",
+      "confidence": "unverified"
     },
     {
       "id": "astranis",
@@ -862,7 +949,8 @@
         "San Francisco, CA",
         "San Francisco, California"
       ],
-      "token": "astranis"
+      "token": "astranis",
+      "confidence": "unverified"
     },
     {
       "id": "loftorbital",
@@ -872,7 +960,8 @@
         "San Francisco, CA",
         "Golden, CO or San Francisco"
       ],
-      "token": "loftorbital"
+      "token": "loftorbital",
+      "confidence": "unverified"
     },
     {
       "id": "cohere",
@@ -881,7 +970,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "cohere"
+      "token": "cohere",
+      "confidence": "unverified"
     },
     {
       "id": "speak",
@@ -890,7 +980,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "speak"
+      "token": "speak",
+      "confidence": "unverified"
     },
     {
       "id": "sesame",
@@ -899,7 +990,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "sesame"
+      "token": "sesame",
+      "confidence": "unverified"
     },
     {
       "id": "lovable",
@@ -908,7 +1000,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "lovable"
+      "token": "lovable",
+      "confidence": "unverified"
     },
     {
       "id": "falai",
@@ -918,7 +1011,8 @@
         "San Francisco",
         "SF Office"
       ],
-      "token": "fal-ai"
+      "token": "fal-ai",
+      "confidence": "unverified"
     },
     {
       "id": "hebbia",
@@ -927,7 +1021,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "hebbia-ai"
+      "token": "hebbia-ai",
+      "confidence": "unverified"
     },
     {
       "id": "gong",
@@ -938,7 +1033,8 @@
         "Austin | Chicago | New York City | Salt Lake City | San Francisco",
         "Chicago | New York City | Salt Lake City | San Francisco"
       ],
-      "token": "gongio"
+      "token": "gongio",
+      "confidence": "unverified"
     },
     {
       "id": "kraken",
@@ -947,7 +1043,8 @@
       "sites": [
         "San Francisco, US [Remote]"
       ],
-      "token": "kraken.com"
+      "token": "kraken.com",
+      "confidence": "unverified"
     },
     {
       "id": "clay",
@@ -956,7 +1053,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "claylabs"
+      "token": "claylabs",
+      "confidence": "unverified"
     },
     {
       "id": "temporal",
@@ -965,7 +1063,8 @@
       "sites": [
         "San Francisco, California"
       ],
-      "token": "temporal"
+      "token": "temporal",
+      "confidence": "unverified"
     },
     {
       "id": "render",
@@ -975,7 +1074,8 @@
         "San Francisco HQ",
         "SF or Remote (US/Canada)"
       ],
-      "token": "render"
+      "token": "render",
+      "confidence": "unverified"
     },
     {
       "id": "workos",
@@ -984,7 +1084,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "workos"
+      "token": "workos",
+      "confidence": "unverified"
     },
     {
       "id": "granola",
@@ -993,7 +1094,8 @@
       "sites": [
         "San Francisco Office"
       ],
-      "token": "granola"
+      "token": "granola",
+      "confidence": "unverified"
     },
     {
       "id": "suno",
@@ -1002,7 +1104,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "suno"
+      "token": "suno",
+      "confidence": "unverified"
     },
     {
       "id": "langchain",
@@ -1011,7 +1114,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "langchain"
+      "token": "langchain",
+      "confidence": "unverified"
     },
     {
       "id": "reducto",
@@ -1020,7 +1124,8 @@
       "sites": [
         "San Francisco Office"
       ],
-      "token": "reducto"
+      "token": "reducto",
+      "confidence": "unverified"
     },
     {
       "id": "mintlify",
@@ -1030,7 +1135,8 @@
         "San Francisco",
         "San Francisco | New York City"
       ],
-      "token": "mintlify"
+      "token": "mintlify",
+      "confidence": "unverified"
     },
     {
       "id": "factoryai",
@@ -1039,7 +1145,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "factory"
+      "token": "factory",
+      "confidence": "unverified"
     },
     {
       "id": "coderabbit",
@@ -1049,7 +1156,8 @@
         "San Francisco",
         "SF | Boston"
       ],
-      "token": "coderabbit"
+      "token": "coderabbit",
+      "confidence": "unverified"
     },
     {
       "id": "greptile",
@@ -1058,7 +1166,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "greptile"
+      "token": "greptile",
+      "confidence": "unverified"
     },
     {
       "id": "trmlabs",
@@ -1067,7 +1176,8 @@
       "sites": [
         "San Francisco, California"
       ],
-      "token": "trm-labs"
+      "token": "trm-labs",
+      "confidence": "unverified"
     },
     {
       "id": "drata",
@@ -1076,7 +1186,8 @@
       "sites": [
         "Hybrid - San Francisco"
       ],
-      "token": "drata"
+      "token": "drata",
+      "confidence": "unverified"
     },
     {
       "id": "cultureamp",
@@ -1087,7 +1198,8 @@
         "San Francisco, CA",
         "San Francisco, California"
       ],
-      "token": "cultureamp"
+      "token": "cultureamp",
+      "confidence": "unverified"
     },
     {
       "id": "upgrade",
@@ -1098,7 +1210,8 @@
         "San Francisco; Wilmington",
         "Atlanta; San Francisco"
       ],
-      "token": "upgrade"
+      "token": "upgrade",
+      "confidence": "unverified"
     },
     {
       "id": "virta",
@@ -1107,7 +1220,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "virtahealth"
+      "token": "virtahealth",
+      "confidence": "unverified"
     },
     {
       "id": "freenome",
@@ -1116,7 +1230,8 @@
       "sites": [
         "Brisbane, California"
       ],
-      "token": "freenome"
+      "token": "freenome",
+      "confidence": "unverified"
     },
     {
       "id": "veracyte",
@@ -1127,7 +1242,8 @@
         "South San Francisco, California, United States",
         "Remote ; San Diego, California, United States; South San Francisco, California, United States"
       ],
-      "token": "veracyte"
+      "token": "veracyte",
+      "confidence": "unverified"
     },
     {
       "id": "span",
@@ -1137,7 +1253,8 @@
         "San Francisco",
         "South San Francisco"
       ],
-      "token": "span"
+      "token": "span",
+      "confidence": "unverified"
     },
     {
       "id": "jamcity",
@@ -1146,7 +1263,8 @@
       "sites": [
         "San Francisco, CA"
       ],
-      "token": "jamcity"
+      "token": "jamcity",
+      "confidence": "unverified"
     },
     {
       "id": "eightsleep",
@@ -1156,7 +1274,8 @@
         "San Francisco",
         "San Francisco, CA or New York, NY"
       ],
-      "token": "eightsleep"
+      "token": "eightsleep",
+      "confidence": "unverified"
     },
     {
       "id": "patreon",
@@ -1165,7 +1284,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "patreon"
+      "token": "patreon",
+      "confidence": "unverified"
     },
     {
       "id": "braintrust",
@@ -1174,7 +1294,8 @@
       "sites": [
         "San Francisco"
       ],
-      "token": "braintrust"
+      "token": "braintrust",
+      "confidence": "unverified"
     },
     {
       "id": "arizeai",
@@ -1185,7 +1306,8 @@
         "San Francisco, CA",
         "San Francisco"
       ],
-      "token": "arizeai"
+      "token": "arizeai",
+      "confidence": "unverified"
     },
     {
       "id": "humansignal",
@@ -1195,7 +1317,8 @@
         "San Francisco, California",
         "San Francisco - US"
       ],
-      "token": "humansignal"
+      "token": "humansignal",
+      "confidence": "unverified"
     }
   ]
 }

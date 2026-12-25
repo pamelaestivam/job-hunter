@@ -19,8 +19,8 @@
  * still listed the URL, so `skipped_known` excluded it from every subsequent run, and the corpus
  * held it as live for 26 days. See lib/liveness.mjs for the full diagnosis.
  *
- * This runs on a GitHub Actions runner, because no agent in this container can reach an employer
- * host (CLAUDE.md section 6). It writes `data/liveness.json`, which the emit gate reads.
+ * It runs in two places: the public repository's scheduled check opens the pages of the shared feed, and a session opens the few it is about
+ * to show (`--keys=`). It writes `data/liveness.json`, which the emit gate reads.
  *
  * ## What it will not do
  *

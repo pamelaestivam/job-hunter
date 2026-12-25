@@ -5,6 +5,11 @@
  * search): on 2026-12-25 the shared list dropped five jobs that were open, and a job no list carries is closed in every client's ledger.
  * But an old page check is older than the list: kept on its word, two jobs that had really closed stayed on show (review 2026-12-25).
  * So the old check only NOMINATES the job, and its page is opened again in this same run. That answer decides.
+ *
+ * TWO CALLERS, ONE RULE. The sweep that reads employers nominates only jobs with a recent proof. A client's own search over the shared feed
+ * (`everyDropped`, lib/feed.mjs) nominates EVERY job leaving that client's list: it is a short list a person reads, and `closed` in the ledger
+ * is never taken back, so no job is closed there on the list's word alone (measured 2026-12-25: 8 of 59 closed that way were open). The
+ * difference is what "no answer" means: with a recent proof the job stays, without one the list stands, or a dead job would never leave.
  */
 import { isFresh, LIVE, UNKNOWN } from './liveness.mjs';
 
@@ -18,13 +23,16 @@ export const LANE_PAUSE_MS = 1500;
 const NOT_PROOF = /^HTTP \d+, \d+ characters of posting text|is still listed on the employer's own/;
 export const provesOpen = v => v?.state === LIVE && !NOT_PROOF.test(String(v.reason ?? ''));
 
+export const recentProof = (check, nowISO) => Boolean(provesOpen(check) && isFresh(check, { nowISO, hours: NOMINATE_HOURS }));
+
 /** The rows the lists dropped that deserve a second look, newest check first. `droppedByList(row)` is the held step's own rule. */
-export function nominate({ previousJobs = [], droppedByList, skipKeys = new Set(), freshJobs = [], seen = {}, checks = {}, nowISO }) {
+export function nominate({ previousJobs = [], droppedByList, skipKeys = new Set(), freshJobs = [], seen = {}, checks = {}, nowISO, everyDropped = false }) {
   const freshUrls = new Set(freshJobs.map(j => j.apply_url).filter(Boolean));   // the same posting under a new number is not a lost job
   return previousJobs
     .filter(r => r?.key && r.apply_url && !skipKeys.has(r.key) && !seen[r.key]?.closed && !freshUrls.has(r.apply_url)
-      && provesOpen(checks[r.key]) && isFresh(checks[r.key], { nowISO, hours: NOMINATE_HOURS }) && droppedByList(r))
-    .sort((a, b) => String(checks[b.key].checked_at).localeCompare(String(checks[a.key].checked_at)));
+      && (everyDropped || recentProof(checks[r.key], nowISO)) && droppedByList(r))
+    .sort((a, b) => recentProof(checks[b.key], nowISO) - recentProof(checks[a.key], nowISO)
+      || String(checks[b.key]?.checked_at ?? '').localeCompare(String(checks[a.key]?.checked_at ?? '')));
 }
 
 const laneOf = url => { try { return new URL(url).hostname.split('.').slice(-2).join('.'); } catch { return 'none'; } };
@@ -36,12 +44,14 @@ export const PAGE_TIMEOUT_MS = 45000;
  * Open each nominated page once. `verify(row)` returns a liveness verdict. Kept: proved open now, or no answer at all (a refusal says
  * nothing about the job, and the next run asks again). A check that CRASHED is our own bug, never an answer: the list decides and it is
  * counted apart (the first wiring crashed on every row and read as "no answer", so it kept them all; second review 2026-12-25). Not
- * reached inside the budget: the list decides, counted too.
+ * reached inside the budget: nobody asked, so nothing is closed; the row stays for the next run, which starts with fewer, and the 45 day limit
+ * of the held step still ends it.
  */
-export async function recheck(rows, { verify, budgetMs = 240000, max = MAX_PAGES, pauseMs = LANE_PAUSE_MS, pageTimeoutMs = PAGE_TIMEOUT_MS, now = () => Date.now() }) {
+export async function recheck(rows, { verify, silenceKeeps = () => true, budgetMs = 240000, max = MAX_PAGES, pauseMs = LANE_PAUSE_MS, pageTimeoutMs = PAGE_TIMEOUT_MS, now = () => Date.now() }) {
   const until = now() + budgetMs;
   const verdicts = {};
-  let failed = 0, first_error = null;
+  const crashed = new Set();
+  let first_error = null;
   const lanes = new Map();
   for (const r of rows.slice(0, max)) { const l = laneOf(r.apply_url); (lanes.get(l) ?? lanes.set(l, []).get(l)).push(r); }
   await Promise.all([...lanes.values()].map(async lane => {
@@ -50,29 +60,30 @@ export async function recheck(rows, { verify, budgetMs = 240000, max = MAX_PAGES
       if (i && pauseMs) await new Promise(res => setTimeout(res, pauseMs));
       let timer;
       const stalled = new Promise(res => { timer = setTimeout(() => res({ state: UNKNOWN, reason: `no page within ${pageTimeoutMs} ms` }), pageTimeoutMs); });
-      try { verdicts[r.key] = await Promise.race([verify(r), stalled]); } catch (e) { failed++; first_error ??= e.message; } finally { clearTimeout(timer); }
+      try { verdicts[r.key] = await Promise.race([verify(r), stalled]); } catch (e) { crashed.add(r.key); first_error ??= e.message; } finally { clearTimeout(timer); }
     }
   }));
-  const keep = new Set(Object.keys(verdicts).filter(k => provesOpen(verdicts[k]) || verdicts[k].state === UNKNOWN));
+  const unasked = r => !verdicts[r.key] && !crashed.has(r.key);
+  const keep = new Set(rows.filter(r => unasked(r) || (verdicts[r.key] && (provesOpen(verdicts[r.key]) || (verdicts[r.key].state === UNKNOWN && silenceKeeps(r))))).map(r => r.key));
   const n = f => Object.values(verdicts).filter(f).length;
   return { keep, verdicts, first_error, stats: { nominated: rows.length, asked: n(() => true), open: n(provesOpen), no_answer: n(v => v.state === UNKNOWN),
-    list_was_right: n(v => v.state !== UNKNOWN && !provesOpen(v)), check_failed: failed, not_reached: rows.length - n(() => true) - failed } };
+    list_was_right: n(v => v.state !== UNKNOWN && !provesOpen(v)), check_failed: crashed.size, not_reached: rows.filter(unasked).length } };
 }
 
 /**
  * The whole step, as the sweep runs it. `byId` is the sweep's plain object of employers by id. A row counts as dropped by its list on exactly
  * the two grounds heldCorpus uses: the employer was read in full, or its whole address list is known and does not carry the row.
  */
-export async function listVsPage({ previousJobs, results = [], freshJobs = [], seen, checks, nowISO, byId = {}, jobKey, readInFull, isSecondBoard, verifyOne, board = null, ...limits }) {
+export async function listVsPage({ previousJobs, results = [], freshJobs = [], seen, checks, nowISO, byId = {}, jobKey, readInFull, isSecondBoard, verifyOne, board = null, everyDropped = false, ...limits }) {
   const byResult = new Map(results.filter(r => r?.company).map(r => [r.company, r]));
   const boards = new Map(results.filter(r => r?.board_complete && Array.isArray(r.board_urls) && !isSecondBoard(r)).map(r => [r.company, new Set(r.board_urls)]));
   const readNow = results.flatMap(r => (Array.isArray(r?.jobs) ? r.jobs : []).filter(j => String(j?.title ?? '').trim()));
   const rows = nominate({
-    previousJobs, freshJobs, seen, checks, nowISO, skipKeys: new Set([...freshJobs, ...readNow].map(j => jobKey(j))),
+    previousJobs, freshJobs, seen, checks, nowISO, everyDropped, skipKeys: new Set([...freshJobs, ...readNow].map(j => jobKey(j))),
     droppedByList: row => {
       const r = byResult.get(row.company_id), urls = boards.get(row.company_id);
       return Boolean(r) && (readInFull(r) || Boolean(urls && !urls.has(row.source_url ?? row.apply_url)));
     },
   });
-  return recheck(rows, { ...limits, verify: row => verifyOne(row, { nowISO, company: byId[row.company_id] ?? null, board }) });
+  return recheck(rows, { ...limits, silenceKeeps: row => !everyDropped || recentProof(checks[row.key], nowISO), verify: row => verifyOne(row, { nowISO, company: byId[row.company_id] ?? null, board }) });
 }

@@ -1,52 +1,35 @@
 #!/usr/bin/env node
 /**
- * dispatch-public.mjs: start one of the owners' GitHub workflows, in the repository it lives in.
+ * dispatch-public.mjs: start one of the workflows of the owners' PUBLIC repository now, instead of waiting for its timer.
  *
- *   node engine/ci/dispatch-public.mjs harvest|verify-market|feed [--set key=value ...]        the PUBLIC repository: free minutes, no stored key, nothing personal
- *   node engine/ci/dispatch-public.mjs scout|remote-scout|extended-scout|pulse|verify-live|test|... --private [--ref <branch>] [--set key=value ...]
- *                                                                                             THIS repository: spends its 2,000 free minutes a month
- *   add --dry-run to print the request without sending it
+ *   node engine/ci/dispatch-public.mjs feed|verify-feed|harvest|verify-market|evidence|gap-probe [--set key=value ...] [--dry-run]
  *
- * Since 2026-12-25 the public repository holds no key to this one (docs/38), so whatever reads or writes this repository's data runs here. The allowance
- * ran out twice (2026-10-22, 2026-11-15), both times on dispatches nobody needed, so a private run has to be asked for with --private; the daily sweep and
- * link check are on a schedule and need none. Inputs of a public run show on its page, so nothing about a person's search may be one.
+ * Every workflow lives there: free minutes, no stored key, nothing about anyone's search. The owners' private repository runs none (owners' ruling
+ * 2026-12-25, "we should be using the public repo, that is the whole point of it"; docs/40), so there is nothing private to start: a person's own
+ * list is refreshed by a session (node engine/pull.mjs, or engine/refresh.mjs in the owners' repository).
+ * Inputs of a public run show on its page, so nothing about a person's search may be one.
  */
 import { spawnSync } from 'node:child_process';
 import { isEntrypoint, runAsCommand } from '../lib/entrypoint.mjs';
-import { GITHUB_OWNER, PRIVATE_REPO, RUNNER_REPO } from '../lib/paths.mjs';
+import { GITHUB_OWNER, RUNNER_REPO } from '../lib/paths.mjs';
 
 export const PUBLIC_REPO = RUNNER_REPO;
-/** Neutral workflows of the public repository (engine/release/feed-workspace). */
-export const PUBLIC_WORKFLOWS = { harvest: 'harvest.yml', 'verify-market': 'verify-market.yml', feed: 'feed.yml' };
-/** Workflows of this repository, which spend its own minutes. `test` and the three sweeps also carry the guard input that stops a dispatch made by accident. */
-export const PRIVATE_WORKFLOWS = { test: 'test.yml', scout: 'scout.yml', 'remote-scout': 'remote-scout.yml', 'extended-scout': 'extended-scout.yml', pulse: 'pulse.yml', 'verify-live': 'verify-live.yml', 'board-sweep': 'board-sweep.yml', discover: 'discover.yml', 'probe-candidates': 'probe-candidates.yml', capture: 'capture.yml' };
-const GUARDED = new Set(['test', 'scout', 'remote-scout', 'extended-scout']);
+/** The workflows a person may start (their sources: engine/release/feed-workspace). */
+export const PUBLIC_WORKFLOWS = { feed: 'feed.yml', 'verify-feed': 'verify-feed.yml', harvest: 'harvest.yml', 'verify-market': 'verify-market.yml', evidence: 'evidence.yml', 'gap-probe': 'gap-probe.yml' };
 
 export function buildRequest(argv) {
   const [name, ...rest] = argv;
-  const own = Object.hasOwn(PRIVATE_WORKFLOWS, name ?? '');
-  const file = own ? PRIVATE_WORKFLOWS[name] : Object.hasOwn(PUBLIC_WORKFLOWS, name ?? '') ? PUBLIC_WORKFLOWS[name] : null;
-  if (!file) throw new Error(`unknown workflow "${name}"; public: ${Object.keys(PUBLIC_WORKFLOWS).join(', ')}; private (with --private): ${Object.keys(PRIVATE_WORKFLOWS).join(', ')}`);
-  const inputs = {}; let ref = null; let asked = false;
+  if (!Object.hasOwn(PUBLIC_WORKFLOWS, name ?? '')) throw new Error(`unknown workflow "${name}"; the public repository has: ${Object.keys(PUBLIC_WORKFLOWS).join(', ')}. A person's own list is refreshed by a session: node engine/pull.mjs`);
+  const inputs = {};
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
-    if (a === '--ref') ref = rest[++i];
-    else if (a === '--private') asked = true;
-    else if (a === '--set') {
+    if (a === '--set') {
       const [k, ...v] = String(rest[++i] ?? '').split('=');
       if (!k || !v.length) throw new Error('--set needs key=value');
       inputs[k] = v.join('=');
     } else if (a !== '--dry-run') throw new Error(`unexpected argument ${a}`);
   }
-  if (own) {
-    if (!asked) throw new Error(`${name} runs in this repository and spends its 2,000 free minutes a month: add --private to mean it (a session often needs none: node engine/pull.mjs, node engine/verify-live.mjs --keys=...)`);
-    if (name === 'test' && !ref) throw new Error('test needs --ref <branch>');
-    if (GUARDED.has(name)) inputs.use_private_minutes = 'true';
-    return { repo: PRIVATE_REPO, file, body: { ref: ref ?? 'master', inputs } };
-  }
-  if (asked) throw new Error(`${name} is a public workflow: drop --private`);
-  if (ref) throw new Error(`${name} reads no data branch: drop --ref`);
-  return { repo: PUBLIC_REPO, file, body: { ref: 'main', inputs } };
+  return { repo: PUBLIC_REPO, file: PUBLIC_WORKFLOWS[name], body: { ref: 'main', inputs } };
 }
 
 /** A workspace may start runs only in a runner its own owner holds: a client reads the shared feed and starts nothing there. */

@@ -1,24 +1,21 @@
 /**
  * routes.mjs: how THIS repository refreshes its data and checks a page. One definition of the words every tool prints.
  *
- * The owners' repository has its own runner workflows, so its tools say "dispatch scout.yml". A client's repository has none: it
- * reads the shared feed (engine/pull.mjs) and checks a page from the session. Until 2026-12-24 every tool printed the owners' route
- * in both, so a client's session was told to start a workflow that does not exist there. The test is the file itself, not a setting.
+ * No private repository runs GitHub Actions, the owners' included (docs/40, owner ruling 2026-12-25): everyone reads the shared feed
+ * and checks a page from the session. The owners' repository refreshes with engine/refresh.mjs (pull, check, save to master in one step);
+ * a client's with engine/pull.mjs, which their own session then saves (engine/save.mjs).
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './paths.mjs';
 
-/** Does this checkout hold the workflow? */
-export const hasWorkflow = (file, root = ROOT) => Boolean(file) && existsSync(join(root, '.github', 'workflows', file));
+/** Is this the owners' repository, where the toolkit and the shared repository are built? The builder is shipped to nobody. */
+export const isOwnersRepo = (root = ROOT) => existsSync(join(root, 'engine', 'release', 'build-feed-workspace.mjs'));
 
 const REGION = { normal: '', remote: ' --region remote', extended: ' --region extended' };
 
 /** The command that refreshes a corpus from the shared feed. */
-export const pullCommand = (corpus = 'normal') => `NODE_USE_ENV_PROXY=1 node engine/pull.mjs${REGION[corpus] ?? ''}`;
+export const pullCommand = (corpus = 'normal', root = ROOT) => `NODE_USE_ENV_PROXY=1 node engine/${isOwnersRepo(root) ? 'refresh' : 'pull'}.mjs${REGION[corpus] ?? ''}`;
 
 /** The command that fetches the pages of these roles (codes or keys) from this session. */
 export const verifyCommand = ids => `NODE_USE_ENV_PROXY=1 node engine/verify-live.mjs --keys=${Array.isArray(ids) ? ids.join(',') : ids}`;
-
-/** The owners' words when the workflow is here, the client's when it is not. */
-export const route = (file, owners, client, root = ROOT) => (hasWorkflow(file, root) ? owners : client);

@@ -1714,8 +1714,8 @@ export function corpusWriteVerdict({ companiesOk, previousOk = null, enrichSkipp
   if (committedDataDir && !onRunner && !allowSessionWrite) {
     return {
       write: false,
-      reason: 'a sweep writes the committed data/ directory only on a GitHub Actions runner; this process is not one, so a write here would race the scheduled '
-        + 'runners. Use --dry-run to look, point YOUWORK_DATA_DIR at a scratch copy, dispatch scout.yml, or pass --allow-session-write if you mean it.',
+      reason: 'a sweep that asks every employer itself does not write the committed data/ directory from a session: the lists are rebuilt from the shared feed '
+        + '(node engine/pull.mjs). Use --dry-run to look, point YOUWORK_DATA_DIR at a scratch copy, or pass --allow-session-write if you mean it.',
     };
   }
 
@@ -2472,19 +2472,19 @@ async function main() {
         action = 'none, this employer stays a manual link by design, not a defect';
       } else if (c.ats === 'workday' && (status === 422 || status === 401)) {
         cause = 'Workday site path is wrong (422) or the site is internal (401)';
-        action = 'Actions -> repair, which probes the site segment and opens a PR';
+        action = 'the monthly repair proposes the right site: node engine/evidence-pull.mjs';
       } else if (/board not found/.test(r.error ?? '')) {
         cause = 'the board token does not resolve';
-        action = 'Actions -> repair, which re-fingerprints the ATS from the careers page';
+        action = 'the monthly repair looks up the hiring system again: node engine/evidence-pull.mjs';
       } else if (c.ats === 'httpjson' || c.ats === 'jsonld') {
         cause = 'a verified descriptor stopped working, the shape drifted or the route moved';
-        action = 'Actions -> probe, which re-verifies live descriptors and re-investigates';
+        action = 'node engine/probe.mjs --only=<employer>, which asks it again and investigates';
       } else if (r.transient) {
         cause = 'transient (rate limit or 5xx)';
         action = 'none yet, recheck next run before spending a probe on it';
       } else {
         cause = r.error ?? 'unclassified failure';
-        action = 'Actions -> probe for an investigation of this employer';
+        action = 'node engine/probe.mjs --only=<employer>, for an investigation of this employer';
       }
       return { company: r.company, ats: c.ats ?? null, tier: c.tier ?? null, error: r.error ?? null, status: status || null, cause, action };
     }),
@@ -2621,18 +2621,20 @@ async function main() {
    * own additive merge at step 6a, and holding on top of that would double every row.
    * See heldCorpus for why this exists at all. */
   const liveness = await loadLiveness();   // read here because step 4b2 asks it too; the drop in 5 uses the same copy
-  // 4b2: a list read whole that dropped a job whose page was open lately is checked against that page, now (lib/list-vs-page.mjs). Only a
-  // run that reads employers asks: a search over the shared feed takes the feed's own answer, and a pulse closes nothing.
+  // 4b2: a list read whole that dropped a job whose page was open lately is checked against that page, now (lib/list-vs-page.mjs). A
+  // search over the shared feed asks too, about every job leaving this client's list, because the closure it would write is this client's own
+  // and permanent. A pulse closes nothing.
   let pageOpenKeys = new Set();
-  if (!PULSE && !DRY && !FIXTURES && !process.env.YOUWORK_FEED) {
+  if (!PULSE && !DRY && !FIXTURES) {
     const { verifyOne, makeBoardCache } = await import('./verify-live.mjs');
     const again = await listVsPage({
       previousJobs: previousRun.jobs ?? [], results, freshJobs: gated, seen: seenForFetch, checks: liveness.checks, nowISO, byId,
-      jobKey, readInFull: readInFullResult, isSecondBoard: isSecondBoardRead, verifyOne, board: makeBoardCache(), budgetMs: Number(opt('list-vs-page-budget-ms', '240000')),
+      jobKey, readInFull: readInFullResult, isSecondBoard: isSecondBoardRead, verifyOne, board: makeBoardCache(), everyDropped: Boolean(process.env.YOUWORK_FEED),
+      budgetMs: Number(opt('list-vs-page-budget-ms', process.env.YOUWORK_FEED ? '150000' : '240000')),
     });
     pageOpenKeys = again.keep;
     health.list_vs_page = again.stats;
-    if (again.stats.nominated) console.error(`▸ ${again.stats.nominated} role(s) left their employer's list though their page was open lately; opened the pages again: ${JSON.stringify(again.stats)}`);
+    if (again.stats.nominated) console.error(`▸ ${again.stats.nominated} role(s) left their employer's list; opened their pages again: ${JSON.stringify(again.stats)}`);
     if (again.stats.check_failed) console.error(`::warning title=List against page::${again.stats.check_failed} page check(s) crashed in our own code, so the list decided: ${again.first_error}`);
   }
   const heldRun = stages.run('held_corpus', heldCorpusStage, gated, {
@@ -3009,6 +3011,8 @@ async function main() {
      * default corpus byte-identical to what it was before the extended box existed.
      */
     ...(BOX_MODE !== 'normal' ? { box: BOX_MODE } : {}),
+    // Scored from the shared feed: when the employers were read, which is what every freshness rule measures (lib/top20-tables.mjs marketReadAt).
+    ...(feedInput?.generated_at ? { market_read_at: feedInput.generated_at } : {}),
     profile: PROFILE_ID,
     // WHICH ruleset produced these scores. See lib/provenance.mjs, a branch run scores the
     // corpus with whatever profile is on that branch and commits it, and until this stamp

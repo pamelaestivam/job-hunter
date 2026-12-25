@@ -9,7 +9,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "bjakcareer"
+      "token": "bjakcareer",
+      "confidence": "unverified"
     },
     {
       "id": "gitlab",
@@ -18,7 +19,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "gitlab"
+      "token": "gitlab",
+      "confidence": "unverified"
     },
     {
       "id": "airwallex",
@@ -27,7 +29,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "airwallex"
+      "token": "airwallex",
+      "confidence": "unverified"
     },
     {
       "id": "abclegalservices",
@@ -36,7 +39,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "abclegalservices"
+      "token": "abclegalservices",
+      "confidence": "unverified"
     },
     {
       "id": "gomotive",
@@ -45,7 +49,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "gomotive"
+      "token": "gomotive",
+      "confidence": "unverified"
     },
     {
       "id": "fivetran",
@@ -54,7 +59,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "fivetran"
+      "token": "fivetran",
+      "confidence": "unverified"
     },
     {
       "id": "horizon3ai",
@@ -63,7 +69,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "horizon3ai"
+      "token": "horizon3ai",
+      "confidence": "unverified"
     },
     {
       "id": "dept",
@@ -72,7 +79,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "dept"
+      "token": "dept",
+      "confidence": "unverified"
     },
     {
       "id": "directive",
@@ -81,7 +89,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "directive"
+      "token": "directive",
+      "confidence": "unverified"
     },
     {
       "id": "alphasense",
@@ -90,7 +99,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "alphasense"
+      "token": "alphasense",
+      "confidence": "unverified"
     },
     {
       "id": "openloophealth",
@@ -99,7 +109,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "openloophealth"
+      "token": "openloophealth",
+      "confidence": "unverified"
     },
     {
       "id": "engine",
@@ -108,7 +119,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "engine"
+      "token": "engine",
+      "confidence": "unverified"
     },
     {
       "id": "terac",
@@ -117,7 +129,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "terac"
+      "token": "terac",
+      "confidence": "unverified"
     },
     {
       "id": "twilio",
@@ -126,7 +139,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "twilio"
+      "token": "twilio",
+      "confidence": "unverified"
     },
     {
       "id": "realchemistry",
@@ -135,7 +149,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "realchemistry"
+      "token": "realchemistry",
+      "confidence": "unverified"
     },
     {
       "id": "liltproduction",
@@ -144,7 +159,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "lilt-production"
+      "token": "lilt-production",
+      "confidence": "unverified"
     },
     {
       "id": "clickhouse",
@@ -153,7 +169,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "clickhouse"
+      "token": "clickhouse",
+      "confidence": "unverified"
     },
     {
       "id": "keepersecurity",
@@ -162,7 +179,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "keepersecurity"
+      "token": "keepersecurity",
+      "confidence": "unverified"
     },
     {
       "id": "abnormalsecurity",
@@ -171,7 +189,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "abnormalsecurity"
+      "token": "abnormalsecurity",
+      "confidence": "unverified"
     },
     {
       "id": "waabi",
@@ -180,7 +199,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "waabi"
+      "token": "waabi",
+      "confidence": "unverified"
     },
     {
       "id": "delinea",
@@ -189,7 +209,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "delinea"
+      "token": "delinea",
+      "confidence": "unverified"
     },
     {
       "id": "vultr",
@@ -198,7 +219,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "vultr"
+      "token": "vultr",
+      "confidence": "unverified"
     },
     {
       "id": "surgeai",
@@ -207,7 +229,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "surge-ai"
+      "token": "surge-ai",
+      "confidence": "unverified"
     },
     {
       "id": "toast",
@@ -216,7 +239,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "toast"
+      "token": "toast",
+      "confidence": "unverified"
     },
     {
       "id": "praxisprecisionmedicines",
@@ -225,7 +249,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "praxisprecisionmedicines"
+      "token": "praxisprecisionmedicines",
+      "confidence": "unverified"
     },
     {
       "id": "chainguard",
@@ -234,7 +259,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "chainguard"
+      "token": "chainguard",
+      "confidence": "unverified"
     },
     {
       "id": "ashby",
@@ -243,7 +269,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "ashby"
+      "token": "ashby",
+      "confidence": "unverified"
     },
     {
       "id": "ethoslife",
@@ -252,7 +279,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "ethoslife"
+      "token": "ethoslife",
+      "confidence": "unverified"
     },
     {
       "id": "lyrahealth",
@@ -261,7 +289,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "lyrahealth"
+      "token": "lyrahealth",
+      "confidence": "unverified"
     },
     {
       "id": "precisionmedicinegroup",
@@ -270,7 +299,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "precisionmedicinegroup"
+      "token": "precisionmedicinegroup",
+      "confidence": "unverified"
     },
     {
       "id": "pointclickcare",
@@ -279,7 +309,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "pointclickcare"
+      "token": "pointclickcare",
+      "confidence": "unverified"
     },
     {
       "id": "vanta",
@@ -288,7 +319,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "vanta"
+      "token": "vanta",
+      "confidence": "unverified"
     },
     {
       "id": "leland",
@@ -297,7 +329,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "leland"
+      "token": "leland",
+      "confidence": "unverified"
     },
     {
       "id": "grafanalabs",
@@ -306,7 +339,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "grafanalabs"
+      "token": "grafanalabs",
+      "confidence": "unverified"
     },
     {
       "id": "welbehealth",
@@ -315,7 +349,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "welbehealth"
+      "token": "welbehealth",
+      "confidence": "unverified"
     },
     {
       "id": "datavant",
@@ -324,7 +359,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "datavant2"
+      "token": "datavant2",
+      "confidence": "unverified"
     },
     {
       "id": "filevine",
@@ -333,7 +369,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "filevine"
+      "token": "filevine",
+      "confidence": "unverified"
     },
     {
       "id": "gohighlevel",
@@ -342,7 +379,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "gohighlevel"
+      "token": "gohighlevel",
+      "confidence": "unverified"
     },
     {
       "id": "socure",
@@ -351,7 +389,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "socure"
+      "token": "socure",
+      "confidence": "unverified"
     },
     {
       "id": "solarwinds",
@@ -360,7 +399,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "solarwinds"
+      "token": "solarwinds",
+      "confidence": "unverified"
     },
     {
       "id": "dandy",
@@ -369,7 +409,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "dandy"
+      "token": "dandy",
+      "confidence": "unverified"
     },
     {
       "id": "carvana",
@@ -378,7 +419,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "carvana"
+      "token": "carvana",
+      "confidence": "unverified"
     },
     {
       "id": "maintainx",
@@ -387,7 +429,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "maintainx"
+      "token": "maintainx",
+      "confidence": "unverified"
     },
     {
       "id": "xsolla",
@@ -396,7 +439,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "xsolla"
+      "token": "xsolla",
+      "confidence": "unverified"
     },
     {
       "id": "higgsfieldai",
@@ -405,7 +449,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "higgsfieldai"
+      "token": "higgsfieldai",
+      "confidence": "unverified"
     },
     {
       "id": "tekion",
@@ -414,7 +459,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "tekion"
+      "token": "tekion",
+      "confidence": "unverified"
     },
     {
       "id": "sensortower",
@@ -423,7 +469,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "sensor-tower"
+      "token": "sensor-tower",
+      "confidence": "unverified"
     },
     {
       "id": "irissoftwaregroup",
@@ -432,7 +479,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "irissoftwaregroup"
+      "token": "irissoftwaregroup",
+      "confidence": "unverified"
     },
     {
       "id": "breakmark",
@@ -441,7 +489,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "breakmark"
+      "token": "breakmark",
+      "confidence": "unverified"
     },
     {
       "id": "feverup",
@@ -450,7 +499,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "feverup"
+      "token": "feverup",
+      "confidence": "unverified"
     },
     {
       "id": "powerdigitalmarketing",
@@ -459,7 +509,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "powerdigitalmarketing"
+      "token": "powerdigitalmarketing",
+      "confidence": "unverified"
     },
     {
       "id": "brillio",
@@ -468,7 +519,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "brillio-2"
+      "token": "brillio-2",
+      "confidence": "unverified"
     },
     {
       "id": "ahead",
@@ -477,7 +529,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "thinkahead"
+      "token": "thinkahead",
+      "confidence": "unverified"
     },
     {
       "id": "rebuildmanufacturing",
@@ -486,7 +539,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "rebuildmanufacturing"
+      "token": "rebuildmanufacturing",
+      "confidence": "unverified"
     },
     {
       "id": "cannondesign",
@@ -495,7 +549,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "cannondesign"
+      "token": "cannondesign",
+      "confidence": "unverified"
     },
     {
       "id": "wizinc",
@@ -504,7 +559,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "wizinc"
+      "token": "wizinc",
+      "confidence": "unverified"
     },
     {
       "id": "zetaglobal",
@@ -513,7 +569,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "zetaglobal"
+      "token": "zetaglobal",
+      "confidence": "unverified"
     },
     {
       "id": "fictiv",
@@ -522,7 +579,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "fictiv"
+      "token": "fictiv",
+      "confidence": "unverified"
     },
     {
       "id": "verramobility",
@@ -531,7 +589,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "verramobility"
+      "token": "verramobility",
+      "confidence": "unverified"
     },
     {
       "id": "five9",
@@ -540,7 +599,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "five9"
+      "token": "five9",
+      "confidence": "unverified"
     },
     {
       "id": "sophos",
@@ -549,7 +609,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "sophos"
+      "token": "sophos",
+      "confidence": "unverified"
     },
     {
       "id": "aevexaerospace",
@@ -558,7 +619,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "aevexaerospace"
+      "token": "aevexaerospace",
+      "confidence": "unverified"
     },
     {
       "id": "machinifyinc",
@@ -567,7 +629,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "machinifyinc"
+      "token": "machinifyinc",
+      "confidence": "unverified"
     },
     {
       "id": "cloverhealth",
@@ -576,7 +639,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "cloverhealth"
+      "token": "cloverhealth",
+      "confidence": "unverified"
     },
     {
       "id": "launchdarkly",
@@ -585,7 +649,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "launchdarkly"
+      "token": "launchdarkly",
+      "confidence": "unverified"
     },
     {
       "id": "cscgeneration",
@@ -594,7 +659,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "cscgeneration-2"
+      "token": "cscgeneration-2",
+      "confidence": "unverified"
     },
     {
       "id": "charliehealth",
@@ -603,7 +669,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "charliehealth"
+      "token": "charliehealth",
+      "confidence": "unverified"
     },
     {
       "id": "fluidstack",
@@ -612,7 +679,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "fluidstack"
+      "token": "fluidstack",
+      "confidence": "unverified"
     },
     {
       "id": "cookunity",
@@ -621,7 +689,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "cookunity"
+      "token": "cookunity",
+      "confidence": "unverified"
     },
     {
       "id": "qualtrics",
@@ -630,7 +699,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "qualtrics"
+      "token": "qualtrics",
+      "confidence": "unverified"
     },
     {
       "id": "finnihealth",
@@ -639,7 +709,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "finni-health"
+      "token": "finni-health",
+      "confidence": "unverified"
     },
     {
       "id": "addepar1",
@@ -648,7 +719,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "addepar1"
+      "token": "addepar1",
+      "confidence": "unverified"
     },
     {
       "id": "ww",
@@ -657,7 +729,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "ww"
+      "token": "ww",
+      "confidence": "unverified"
     },
     {
       "id": "penumbrainc",
@@ -666,7 +739,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "penumbrainc"
+      "token": "penumbrainc",
+      "confidence": "unverified"
     },
     {
       "id": "equip",
@@ -675,7 +749,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "equip"
+      "token": "equip",
+      "confidence": "unverified"
     },
     {
       "id": "alpaca",
@@ -684,7 +759,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "alpaca"
+      "token": "alpaca",
+      "confidence": "unverified"
     },
     {
       "id": "tanium",
@@ -693,7 +769,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "tanium"
+      "token": "tanium",
+      "confidence": "unverified"
     },
     {
       "id": "humaninterest",
@@ -702,7 +779,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "humaninterest"
+      "token": "humaninterest",
+      "confidence": "unverified"
     },
     {
       "id": "elfbeauty",
@@ -711,7 +789,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "elfbeauty"
+      "token": "elfbeauty",
+      "confidence": "unverified"
     },
     {
       "id": "telixus",
@@ -720,7 +799,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "telixus"
+      "token": "telixus",
+      "confidence": "unverified"
     },
     {
       "id": "instructure",
@@ -729,7 +809,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "instructure"
+      "token": "instructure",
+      "confidence": "unverified"
     },
     {
       "id": "ideals",
@@ -738,7 +819,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "ideals"
+      "token": "ideals",
+      "confidence": "unverified"
     },
     {
       "id": "manychat",
@@ -747,7 +829,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "manychat"
+      "token": "manychat",
+      "confidence": "unverified"
     },
     {
       "id": "grai",
@@ -756,7 +839,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "grai"
+      "token": "grai",
+      "confidence": "unverified"
     },
     {
       "id": "optainhealth",
@@ -765,7 +849,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "optainhealth"
+      "token": "optainhealth",
+      "confidence": "unverified"
     },
     {
       "id": "veevasystems",
@@ -774,7 +859,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "veeva"
+      "token": "veeva",
+      "confidence": "unverified"
     },
     {
       "id": "agency",
@@ -783,7 +869,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "agency"
+      "token": "agency",
+      "confidence": "unverified"
     },
     {
       "id": "alpacahealth",
@@ -792,7 +879,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "alpacahealth"
+      "token": "alpacahealth",
+      "confidence": "unverified"
     },
     {
       "id": "datadog",
@@ -801,7 +889,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "datadog"
+      "token": "datadog",
+      "confidence": "unverified"
     },
     {
       "id": "voyagertechnologiesinc",
@@ -810,7 +899,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "voyagertechnologiesinc"
+      "token": "voyagertechnologiesinc",
+      "confidence": "unverified"
     },
     {
       "id": "jensenhughes",
@@ -819,7 +909,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "jensenhughes"
+      "token": "jensenhughes",
+      "confidence": "unverified"
     },
     {
       "id": "thenewyorktimes",
@@ -828,7 +919,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "thenewyorktimes"
+      "token": "thenewyorktimes",
+      "confidence": "unverified"
     },
     {
       "id": "sharkninjaoperatingllc",
@@ -837,7 +929,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "sharkninjaoperatingllc"
+      "token": "sharkninjaoperatingllc",
+      "confidence": "unverified"
     },
     {
       "id": "hubspotjobs",
@@ -846,7 +939,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "hubspotjobs"
+      "token": "hubspotjobs",
+      "confidence": "unverified"
     },
     {
       "id": "proof",
@@ -855,7 +949,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "proof"
+      "token": "proof",
+      "confidence": "unverified"
     },
     {
       "id": "kong",
@@ -864,7 +959,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "kong"
+      "token": "kong",
+      "confidence": "unverified"
     },
     {
       "id": "woolpert",
@@ -873,7 +969,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "woolpert"
+      "token": "woolpert",
+      "confidence": "unverified"
     },
     {
       "id": "pfm",
@@ -882,7 +979,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "pfm"
+      "token": "pfm",
+      "confidence": "unverified"
     },
     {
       "id": "kpler",
@@ -891,7 +989,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "kpler"
+      "token": "kpler",
+      "confidence": "unverified"
     },
     {
       "id": "ionq",
@@ -900,7 +999,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "ionq"
+      "token": "ionq",
+      "confidence": "unverified"
     },
     {
       "id": "crosscountryconsulting",
@@ -909,7 +1009,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "crosscountry-consulting"
+      "token": "crosscountry-consulting",
+      "confidence": "unverified"
     },
     {
       "id": "zip",
@@ -918,7 +1019,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "zip"
+      "token": "zip",
+      "confidence": "unverified"
     },
     {
       "id": "xero",
@@ -927,7 +1029,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "xero"
+      "token": "xero",
+      "confidence": "unverified"
     },
     {
       "id": "ddn",
@@ -936,7 +1039,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "ddn"
+      "token": "ddn",
+      "confidence": "unverified"
     },
     {
       "id": "headway",
@@ -945,7 +1049,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "headway"
+      "token": "headway",
+      "confidence": "unverified"
     },
     {
       "id": "charliehealthclinical",
@@ -954,7 +1059,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "charliehealthclinical"
+      "token": "charliehealthclinical",
+      "confidence": "unverified"
     },
     {
       "id": "motional",
@@ -963,7 +1069,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "motional"
+      "token": "motional",
+      "confidence": "unverified"
     },
     {
       "id": "pingidentity",
@@ -972,7 +1079,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "pingidentity"
+      "token": "pingidentity",
+      "confidence": "unverified"
     },
     {
       "id": "neuraflash",
@@ -981,7 +1089,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "neuraflash"
+      "token": "neuraflash",
+      "confidence": "unverified"
     },
     {
       "id": "sourceability",
@@ -990,7 +1099,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "sourceability"
+      "token": "sourceability",
+      "confidence": "unverified"
     },
     {
       "id": "voleon",
@@ -999,7 +1109,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "voleon"
+      "token": "voleon",
+      "confidence": "unverified"
     },
     {
       "id": "quenchwater",
@@ -1008,7 +1119,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "quenchwater"
+      "token": "quenchwater",
+      "confidence": "unverified"
     },
     {
       "id": "shipbobinc",
@@ -1017,7 +1129,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "shipbobinc"
+      "token": "shipbobinc",
+      "confidence": "unverified"
     },
     {
       "id": "telnyx54",
@@ -1026,7 +1139,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "telnyx54"
+      "token": "telnyx54",
+      "confidence": "unverified"
     },
     {
       "id": "tailor",
@@ -1035,7 +1149,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "tailor"
+      "token": "tailor",
+      "confidence": "unverified"
     },
     {
       "id": "eplusinc",
@@ -1044,7 +1159,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "eplusinc"
+      "token": "eplusinc",
+      "confidence": "unverified"
     },
     {
       "id": "toogoodtogo",
@@ -1053,7 +1169,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "toogoodtogo"
+      "token": "toogoodtogo",
+      "confidence": "unverified"
     },
     {
       "id": "panthalassa",
@@ -1062,7 +1179,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "panthalassa"
+      "token": "panthalassa",
+      "confidence": "unverified"
     },
     {
       "id": "ithaka",
@@ -1071,7 +1189,8 @@
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "ithaka"
+      "token": "ithaka",
+      "confidence": "unverified"
     }
   ]
 }

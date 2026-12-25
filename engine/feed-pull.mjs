@@ -19,6 +19,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FEED_FILE, feedFileFor, FEED_REGIONS, mergeRegistry, parseFeed, feedContract } from './lib/feed.mjs';
 import { existsSync, readFileSync } from 'node:fs';
+import { isOwnersRepo } from './lib/routes.mjs';
 import { CORE_REGISTRY_PATH, loadCoreRegistry } from './lib/registry.mjs';
 import { readFile } from 'node:fs/promises';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
@@ -66,7 +67,8 @@ export async function main(argv = process.argv.slice(2)) {
   await writeFileAtomic(out, buf);
   // Only the Bay Area region's list is merged into this client's employer list: the remote and extended regions read employers this
   // client may not want in its normal registry, and they carry no tier. A client's remote entry rule runs on its own side.
-  const mergeList = !region || region === 'bay-area';
+  // The owners' own list is the SOURCE of the public one, which carries no notes: merging it back would erase why each employer is read the way it is.
+  const mergeList = (!region || region === 'bay-area') && !isOwnersRepo();
   const merged = mergeList ? mergeRegistry(await loadCoreRegistry({ companies: [] }), doc.registry ?? []) : null;
   if (merged) await writeFileAtomic(CORE_REGISTRY_PATH, JSON.stringify(merged.doc, null, 2) + '\n');
   // The shared verdicts (verify-feed.yml checked every posting of this feed on a public runner): the newer check wins per key. Missing
@@ -83,7 +85,7 @@ export async function main(argv = process.argv.slice(2)) {
   }
   console.log(`feed-pull: ${buf.length} bytes from ${from ? url : repo} into ${out}`);
   console.log(`feed-pull: ${describe(doc)}`);
-  console.log(merged ? `feed-pull: employer list ${merged.doc.companies.length} (added ${merged.added}, refreshed ${merged.updated}, kept ${merged.kept})` : `feed-pull: the ${region} region's employer list is not merged into this client's registry`);
+  console.log(merged ? `feed-pull: employer list ${merged.doc.companies.length} (added ${merged.added}, refreshed ${merged.updated}, kept ${merged.kept})` : `feed-pull: this ${isOwnersRepo() ? 'repository keeps its own employer list, the one the public list is made from' : `client's employer list is not changed by the ${region} region`}`);
   return 0;
 }
 

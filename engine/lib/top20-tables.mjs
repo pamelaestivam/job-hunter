@@ -96,28 +96,24 @@ export const RECENT_DAYS = 7;
 
 /**
  * Where each corpus lives (`sub` is its folder under the data root, which engine/lib/store.mjs owns and
- * YOUWORK_DATA_DIR redirects, delivery gate 6), what refreshes it, and what that costs. The refresh lines are the
- * dispatches a session makes when a corpus is older than the ceiling; they are data here so the
- * command text and the report cannot disagree about them.
+ * YOUWORK_DATA_DIR redirects, delivery gate 6), and about how long its refresh takes. Every corpus is rebuilt in the session from the
+ * shared feed (lib/routes.mjs pullCommand prints the command); no workflow refreshes one since 2026-12-25 (docs/40).
  */
 export const CORPORA = {
   normal: {
     id: 'normal', label: 'IN-BOX', sub: '', box: 'normal', default: true,
-    refresh: { workflow: 'scout.yml', minutes: 2, public_runner: true,
-      then: 'verify-live.yml with the pick ids (about 1 minute), for any row whose own page has no verdict inside the row window' },
+    refresh: { minutes: 3 },
   },
   extended: {
     id: 'extended', label: 'OUT-OF-BOX (EXTENDED BOX)', sub: 'extended', box: 'extended',
     // Off by default (the candidate, 2026-11-03: "for a typical top20 command, make the Section B blank ... don't print those tables
     // unless explicitly requested"). A /top20 builds, freshness-checks and dispatches this corpus only when it is asked for.
     default: false,
-    // No workflow since 2026-12-25: this corpus is rebuilt in the session from the shared feed (lib/routes.mjs pullCommand), which needs
-    // no key and no runner. extended-scout.yml and remote-scout.yml stay as a fallback until the runner's key is deleted (docs/40).
-    refresh: { workflow: null, minutes: 3 },
+    refresh: { minutes: 3 },
   },
   remote: {
     id: 'remote', label: 'REMOTE SEATS (employers meeting the entry rule: tier 1 or 2, a board of 50 or more, a named list, or a starved lane)', sub: 'remote', box: 'remote', default: true,
-    refresh: { workflow: null, minutes: 3 },   // the shared feed, as above
+    refresh: { minutes: 3 },
   },
 };
 
@@ -138,6 +134,15 @@ export function ageHours(iso, nowMs) {
   const t = Date.parse(iso ?? '');
   if (!Number.isFinite(t) || !Number.isFinite(nowMs)) return null;
   return Math.round(((nowMs - t) / HOUR) * 10) / 10;
+}
+
+/**
+ * When the EMPLOYERS behind a list were read. A list scored from the shared feed is stamped with the minute it was scored, so a feed that
+ * stopped five days ago would look fresh after every refresh: the feed's own time counts, and the older of the two is the answer.
+ */
+export function marketReadAt(jobsDoc) {
+  const [scored, read] = [jobsDoc?.generated_at, jobsDoc?.market_read_at];
+  return read && Date.parse(read) < Date.parse(scored ?? '') ? read : scored;
 }
 
 /**

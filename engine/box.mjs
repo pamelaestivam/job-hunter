@@ -35,7 +35,7 @@ import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { loadCoreRegistry } from './lib/registry.mjs';
 import { loadData, loadDataOr } from './lib/loaders.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
-import { route, pullCommand } from './lib/routes.mjs';
+import { pullCommand } from './lib/routes.mjs';
 import { PROFILE_ID } from './lib/paths.mjs';
 
 /**
@@ -113,7 +113,7 @@ export async function main(argv = process.argv.slice(2)) {
     return eq ? eq.slice(n.length + 3) : d;
   };
   const inventory = await loadDataOr('boxInventory', null, DATA);
-  if (!inventory) { console.error(`No list yet. ${route('scout.yml', 'Trigger the scout workflow first.', `Run ${pullCommand()} first.`)}`); return 2; }
+  if (!inventory) { console.error(`No list yet. Run ${pullCommand()} first.`); return 2; }
   const registry = await loadCoreRegistry();
   const tierOf = Object.fromEntries(registry.companies.map(c => [c.id, c.tier]));
 
@@ -237,7 +237,7 @@ export async function main(argv = process.argv.slice(2)) {
       console.log(`⚠ THE PROFILE HAS CHANGED SINCE THE RUN THAT PRODUCED THIS CENSUS.`);
       console.log(`  corpus produced by ${drift.commit}; ${profileId}.json has been edited since.`);
       console.log('  Every row below is classified with TODAY\'s vocabulary against YESTERDAY\'s scoring,');
-      console.log('  so a track added after that run shows up as never scored. ' + route('scout.yml', 'Trigger scout.yml', 'Refresh the list') + ' to settle it.\n');
+      console.log('  so a track added after that run shows up as never scored. Refresh the list to settle it.\n');
     } else if (drift.note) {
       console.log(`  (profile drift not checked: ${drift.note})\n`);
     }

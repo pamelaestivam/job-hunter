@@ -821,7 +821,8 @@
       "token": "AristaNetworks",
       "careers_url": "https://careers.smartrecruiters.com/AristaNetworks",
       "search_template": "https://jobs.smartrecruiters.com/aristanetworks?search={q}",
-      "max_pages": 40
+      "max_pages": 40,
+      "confidence": "unverified"
     },
     {
       "id": "couchbase",
@@ -1458,7 +1459,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "snowflake"
+      "token": "snowflake",
+      "confidence": "unverified"
     },
     {
       "id": "xai",
@@ -1477,7 +1479,8 @@
         "Sunnyvale, CA",
         "Menlo Park, CA"
       ],
-      "token": "weloglobal"
+      "token": "weloglobal",
+      "confidence": "unverified"
     },
     {
       "id": "poshmark",
@@ -1486,7 +1489,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "poshmark"
+      "token": "poshmark",
+      "confidence": "unverified"
     },
     {
       "id": "openai",
@@ -1495,7 +1499,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "openai"
+      "token": "openai",
+      "confidence": "unverified"
     },
     {
       "id": "cursor",
@@ -1504,7 +1509,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "cursor"
+      "token": "cursor",
+      "confidence": "unverified"
     },
     {
       "id": "handshake",
@@ -1513,7 +1519,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "handshake"
+      "token": "handshake",
+      "confidence": "unverified"
     },
     {
       "id": "upstart",
@@ -1522,7 +1529,8 @@
       "sites": [
         "San Carlos, CA"
       ],
-      "token": "upstart"
+      "token": "upstart",
+      "confidence": "unverified"
     },
     {
       "id": "fastly",
@@ -1531,7 +1539,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "fastly"
+      "token": "fastly",
+      "confidence": "unverified"
     },
     {
       "id": "harness",
@@ -1540,7 +1549,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "harnessinc"
+      "token": "harnessinc",
+      "confidence": "unverified"
     },
     {
       "id": "thetradedesk",
@@ -1549,7 +1559,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "thetradedesk"
+      "token": "thetradedesk",
+      "confidence": "unverified"
     },
     {
       "id": "moloco",
@@ -1558,7 +1569,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "moloco"
+      "token": "moloco",
+      "confidence": "unverified"
     },
     {
       "id": "khanacademy",
@@ -1567,7 +1579,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "khanacademy"
+      "token": "khanacademy",
+      "confidence": "unverified"
     },
     {
       "id": "vectara",
@@ -1576,7 +1589,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "vectara"
+      "token": "vectara",
+      "confidence": "unverified"
     },
     {
       "id": "cerebras",
@@ -1585,7 +1599,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "cerebras"
+      "token": "cerebras",
+      "confidence": "unverified"
     },
     {
       "id": "applovin",
@@ -1594,7 +1609,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "applovin"
+      "token": "applovin",
+      "confidence": "unverified"
     },
     {
       "id": "pubmatic",
@@ -1603,7 +1619,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "pubmatic"
+      "token": "pubmatic",
+      "confidence": "unverified"
     },
     {
       "id": "robinhood",
@@ -1612,7 +1629,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "robinhood"
+      "token": "robinhood",
+      "confidence": "unverified"
     },
     {
       "id": "fireworksai",
@@ -1622,7 +1640,8 @@
         "Redwood City, CA",
         "San Carlos, CA"
       ],
-      "token": "fireworks"
+      "token": "fireworks",
+      "confidence": "unverified"
     },
     {
       "id": "otterai",
@@ -1632,7 +1651,8 @@
         "Mountain View, CA",
         "Los Altos, CA"
       ],
-      "token": "otter"
+      "token": "otter",
+      "confidence": "unverified"
     },
     {
       "id": "lambda",
@@ -1641,7 +1661,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "lambda"
+      "token": "lambda",
+      "confidence": "unverified"
     },
     {
       "id": "lumaai",
@@ -1650,7 +1671,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "lumaai"
+      "token": "lumaai",
+      "confidence": "unverified"
     },
     {
       "id": "characterai",
@@ -1659,7 +1681,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "character"
+      "token": "character",
+      "confidence": "unverified"
     },
     {
       "id": "bill",
@@ -1668,7 +1691,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "billcom"
+      "token": "billcom",
+      "confidence": "unverified"
     },
     {
       "id": "turing",
@@ -1677,7 +1701,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "turing"
+      "token": "turing",
+      "confidence": "unverified"
     },
     {
       "id": "pika",
@@ -1686,7 +1711,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "pika"
+      "token": "pika",
+      "confidence": "unverified"
     },
     {
       "id": "tenstorrent",
@@ -1695,7 +1721,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "tenstorrent"
+      "token": "tenstorrent",
+      "confidence": "unverified"
     },
     {
       "id": "kodiakrobotics",
@@ -1704,7 +1731,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "kodiak"
+      "token": "kodiak",
+      "confidence": "unverified"
     },
     {
       "id": "figureai",
@@ -1713,7 +1741,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "figureai"
+      "token": "figureai",
+      "confidence": "unverified"
     },
     {
       "id": "dexterity",
@@ -1722,7 +1751,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "dexterity"
+      "token": "dexterity",
+      "confidence": "unverified"
     },
     {
       "id": "chargepoint",
@@ -1731,7 +1761,8 @@
       "sites": [
         "Campbell, CA"
       ],
-      "token": "chargepoint"
+      "token": "chargepoint",
+      "confidence": "unverified"
     },
     {
       "id": "netskope",
@@ -1740,7 +1771,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "netskope"
+      "token": "netskope",
+      "confidence": "unverified"
     },
     {
       "id": "illumio",
@@ -1749,7 +1781,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "illumio"
+      "token": "illumio",
+      "confidence": "unverified"
     },
     {
       "id": "aviatrix",
@@ -1758,7 +1791,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "aviatrix"
+      "token": "aviatrix",
+      "confidence": "unverified"
     },
     {
       "id": "extremenetworks",
@@ -1767,7 +1801,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "extremenetworks"
+      "token": "extremenetworks",
+      "confidence": "unverified"
     },
     {
       "id": "skhynixamerica",
@@ -1776,7 +1811,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "skhynixamerica"
+      "token": "skhynixamerica",
+      "confidence": "unverified"
     },
     {
       "id": "elastic",
@@ -1785,7 +1821,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "elastic"
+      "token": "elastic",
+      "confidence": "unverified"
     },
     {
       "id": "palantir",
@@ -1794,7 +1831,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "palantir"
+      "token": "palantir",
+      "confidence": "unverified"
     },
     {
       "id": "carta",
@@ -1803,7 +1841,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "carta"
+      "token": "carta",
+      "confidence": "unverified"
     },
     {
       "id": "natera",
@@ -1813,7 +1852,8 @@
         "San Carlos, CA",
         "San Jose, CA"
       ],
-      "token": "natera"
+      "token": "natera",
+      "confidence": "unverified"
     },
     {
       "id": "suki",
@@ -1822,7 +1862,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "suki"
+      "token": "suki",
+      "confidence": "unverified"
     },
     {
       "id": "archeraviation",
@@ -1832,7 +1873,8 @@
         "San Jose, CA",
         "Santa Clara, CA"
       ],
-      "token": "archer56"
+      "token": "archer56",
+      "confidence": "unverified"
     },
     {
       "id": "gatik",
@@ -1841,7 +1883,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "gatikaiinc"
+      "token": "gatikaiinc",
+      "confidence": "unverified"
     },
     {
       "id": "dmatrix",
@@ -1850,7 +1893,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "d-Matrix"
+      "token": "d-Matrix",
+      "confidence": "unverified"
     },
     {
       "id": "plus",
@@ -1860,7 +1904,8 @@
         "Santa Clara, CA",
         "Fremont, CA"
       ],
-      "token": "plus-2"
+      "token": "plus-2",
+      "confidence": "unverified"
     },
     {
       "id": "sentinelone",
@@ -1869,7 +1914,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "sentinellabs"
+      "token": "sentinellabs",
+      "confidence": "unverified"
     },
     {
       "id": "aeva",
@@ -1879,7 +1925,8 @@
         "Mountain View",
         "Milpitas"
       ],
-      "token": "aeva"
+      "token": "aeva",
+      "confidence": "unverified"
     },
     {
       "id": "wealthfront",
@@ -1889,7 +1936,8 @@
         "Palo Alto",
         "Palo Alto, CA"
       ],
-      "token": "wealthfront"
+      "token": "wealthfront",
+      "confidence": "unverified"
     },
     {
       "id": "gendigital",
@@ -1898,7 +1946,8 @@
       "sites": [
         "USA - Mountain View"
       ],
-      "token": "gen-digital"
+      "token": "gen-digital",
+      "confidence": "unverified"
     },
     {
       "id": "etched",
@@ -1907,7 +1956,8 @@
       "sites": [
         "San Jose"
       ],
-      "token": "etched"
+      "token": "etched",
+      "confidence": "unverified"
     },
     {
       "id": "asteralabs",
@@ -1917,7 +1967,8 @@
         "San Jose",
         "San Jose, California"
       ],
-      "token": "asteralabs"
+      "token": "asteralabs",
+      "confidence": "unverified"
     },
     {
       "id": "netgear",
@@ -1926,7 +1977,8 @@
       "sites": [
         "San Jose"
       ],
-      "token": "netgear"
+      "token": "netgear",
+      "confidence": "unverified"
     },
     {
       "id": "menlosecurity",
@@ -1935,7 +1987,8 @@
       "sites": [
         "US - Mountain View"
       ],
-      "token": "menlosecurity"
+      "token": "menlosecurity",
+      "confidence": "unverified"
     },
     {
       "id": "a10networks",
@@ -1946,7 +1999,8 @@
       "site": "A10CareerSite",
       "sites": [
         "San Jose"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "proofpoint",
@@ -1958,7 +2012,8 @@
       "sites": [
         "Sunnyvale"
       ],
-      "max_offset": 160
+      "max_offset": 160,
+      "confidence": "unverified"
     },
     {
       "id": "lumentum",
@@ -1969,7 +2024,8 @@
       "site": "LITE",
       "sites": [
         "San Jose"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "cloudera",
@@ -1980,7 +2036,8 @@
       "site": "External_Career",
       "sites": [
         "US-California-San Jose"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "alation",
@@ -1991,7 +2048,8 @@
       "site": "ExternalSite",
       "sites": [
         "REDWOOD CITY"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "equinix",
@@ -2026,7 +2084,8 @@
           "max_sitemaps": 2,
           "location_filter": "client_side"
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "logitech",
@@ -2038,7 +2097,8 @@
       "sites": [
         "San Jose, California -"
       ],
-      "max_offset": 240
+      "max_offset": 240,
+      "confidence": "unverified"
     },
     {
       "id": "guardanthealth",
@@ -2050,7 +2110,8 @@
       "sites": [
         "Palo Alto",
         "Redwood City"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "crowdstrike",
@@ -2063,7 +2124,8 @@
         "USA - Sunnyvale",
         "USA - Santa Clara"
       ],
-      "max_offset": 420
+      "max_offset": 420,
+      "confidence": "unverified"
     },
     {
       "id": "enovix",
@@ -2074,7 +2136,8 @@
       "site": "External",
       "sites": [
         "Fremont CA, US"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "centific",
@@ -2086,7 +2149,8 @@
       "sites": [
         "East Palo Alto"
       ],
-      "max_offset": 160
+      "max_offset": 160,
+      "confidence": "unverified"
     },
     {
       "id": "outsetmedical",
@@ -2096,7 +2160,8 @@
         "San Jose",
         "San Jose - HQ"
       ],
-      "token": "outsetmedical"
+      "token": "outsetmedical",
+      "confidence": "unverified"
     },
     {
       "id": "revolutionmedicines",
@@ -2106,7 +2171,8 @@
         "Redwood City, California",
         "Redwood City"
       ],
-      "token": "revolutionmedicines"
+      "token": "revolutionmedicines",
+      "confidence": "unverified"
     },
     {
       "id": "liftoff",
@@ -2115,7 +2181,8 @@
       "sites": [
         "Redwood City"
       ],
-      "token": "liftoff"
+      "token": "liftoff",
+      "confidence": "unverified"
     },
     {
       "id": "neuralink",
@@ -2125,7 +2192,8 @@
         "Fremont - Campus",
         "Fremont, California"
       ],
-      "token": "neuralink"
+      "token": "neuralink",
+      "confidence": "unverified"
     },
     {
       "id": "jfrog",
@@ -2136,7 +2204,8 @@
         "Sunnyvale",
         "Sunnyvale, California"
       ],
-      "token": "jfrog"
+      "token": "jfrog",
+      "confidence": "unverified"
     },
     {
       "id": "workato",
@@ -2146,7 +2215,8 @@
         "Palo Alto",
         "Palo Alto, California"
       ],
-      "token": "workato"
+      "token": "workato",
+      "confidence": "unverified"
     },
     {
       "id": "perplexity",
@@ -2155,7 +2225,8 @@
       "sites": [
         "Palo Alto"
       ],
-      "token": "perplexity"
+      "token": "perplexity",
+      "confidence": "unverified"
     },
     {
       "id": "anyscale",
@@ -2164,7 +2235,8 @@
       "sites": [
         "Palo Alto"
       ],
-      "token": "anyscale"
+      "token": "anyscale",
+      "confidence": "unverified"
     },
     {
       "id": "cresta",
@@ -2173,7 +2245,8 @@
       "sites": [
         "Sunnyvale"
       ],
-      "token": "cresta"
+      "token": "cresta",
+      "confidence": "unverified"
     },
     {
       "id": "physicalintelligence",
@@ -2182,7 +2255,8 @@
       "sites": [
         "Fremont"
       ],
-      "token": "physicalintelligence"
+      "token": "physicalintelligence",
+      "confidence": "unverified"
     },
     {
       "id": "crusoe",
@@ -2192,7 +2266,8 @@
         "Sunnyvale, CA - US",
         "San Jose, CA - US"
       ],
-      "token": "crusoe"
+      "token": "crusoe",
+      "confidence": "unverified"
     },
     {
       "id": "coreweave",
@@ -2201,7 +2276,8 @@
       "sites": [
         "Sunnyvale"
       ],
-      "token": "coreweave"
+      "token": "coreweave",
+      "confidence": "unverified"
     },
     {
       "id": "recogni",
@@ -2210,7 +2286,8 @@
       "sites": [
         "Sunnyvale"
       ],
-      "token": "tensordyne"
+      "token": "tensordyne",
+      "confidence": "unverified"
     },
     {
       "id": "mythic",
@@ -2219,7 +2296,8 @@
       "sites": [
         "Palo Alto"
       ],
-      "token": "mythic-ai.com"
+      "token": "mythic-ai.com",
+      "confidence": "unverified"
     },
     {
       "id": "sifive",
@@ -2230,7 +2308,8 @@
       "site": "sifivecareers",
       "sites": [
         "Santa Clara, California"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "uniphore",
@@ -2241,7 +2320,8 @@
       "site": "Uniphore",
       "sites": [
         "Palo Alto"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "bitgo",
@@ -2250,7 +2330,8 @@
       "sites": [
         "Palo Alto"
       ],
-      "token": "bitgo"
+      "token": "bitgo",
+      "confidence": "unverified"
     },
     {
       "id": "onemedical",
@@ -2261,7 +2342,8 @@
         "Sunnyvale",
         "Palo Alto"
       ],
-      "token": "onemedical"
+      "token": "onemedical",
+      "confidence": "unverified"
     },
     {
       "id": "everlane",
@@ -2271,7 +2353,8 @@
         "Stanford",
         "Palo Alto"
       ],
-      "token": "everlane"
+      "token": "everlane",
+      "confidence": "unverified"
     },
     {
       "id": "anduril",
@@ -2280,7 +2363,8 @@
       "sites": [
         "Mountain View, California"
       ],
-      "token": "andurilindustries"
+      "token": "andurilindustries",
+      "confidence": "unverified"
     },
     {
       "id": "abbott",
@@ -2314,7 +2398,8 @@
           "max_sitemaps": 12,
           "location_filter": "client_side"
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "stryker",
@@ -2333,7 +2418,8 @@
           "ec3d210e4240442e99a28fa70419aec5"
         ],
         "granularity": "region"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "procept",
@@ -2344,7 +2430,8 @@
       "site": "PROCEPT",
       "sites": [
         "San Jose"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "tdsynnex",
@@ -2363,7 +2450,8 @@
           "ec3d210e4240442e99a28fa70419aec5"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "intrinsic",
@@ -2372,7 +2460,8 @@
       "sites": [
         "Mountain View"
       ],
-      "token": "intrinsicrobotics"
+      "token": "intrinsicrobotics",
+      "confidence": "unverified"
     },
     {
       "id": "mistralai",
@@ -2381,7 +2470,8 @@
       "sites": [
         "Palo Alto"
       ],
-      "token": "mistral.ai"
+      "token": "mistral.ai",
+      "confidence": "unverified"
     },
     {
       "id": "typeface",
@@ -2390,7 +2480,8 @@
       "sites": [
         "Palo Alto"
       ],
-      "token": "typeface"
+      "token": "typeface",
+      "confidence": "unverified"
     },
     {
       "id": "commure",
@@ -2399,7 +2490,8 @@
       "sites": [
         "Mountain View"
       ],
-      "token": "commure"
+      "token": "commure",
+      "confidence": "unverified"
     },
     {
       "id": "antora",
@@ -2409,7 +2501,8 @@
         "San Jose",
         "Sunnyvale"
       ],
-      "token": "antora"
+      "token": "antora",
+      "confidence": "unverified"
     },
     {
       "id": "inworld",
@@ -2418,7 +2511,8 @@
       "sites": [
         "Mountain View"
       ],
-      "token": "inworld-ai"
+      "token": "inworld-ai",
+      "confidence": "unverified"
     },
     {
       "id": "docker",
@@ -2428,7 +2522,8 @@
         "San Jose",
         "Palo Alto"
       ],
-      "token": "docker"
+      "token": "docker",
+      "confidence": "unverified"
     },
     {
       "id": "wayve",
@@ -2437,7 +2532,8 @@
       "sites": [
         "Sunnyvale"
       ],
-      "token": "wayve"
+      "token": "wayve",
+      "confidence": "unverified"
     },
     {
       "id": "matchgroup",
@@ -2446,7 +2542,8 @@
       "sites": [
         "Palo Alto"
       ],
-      "token": "matchgroup"
+      "token": "matchgroup",
+      "confidence": "unverified"
     },
     {
       "id": "zoox",
@@ -2455,7 +2552,8 @@
       "sites": [
         "Fremont"
       ],
-      "token": "zoox"
+      "token": "zoox",
+      "confidence": "unverified"
     },
     {
       "id": "dell",
@@ -2519,7 +2617,8 @@
             "ShortDescriptionStr"
           ]
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "texasinstruments",
@@ -2583,7 +2682,8 @@
             "ShortDescriptionStr"
           ]
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "coherent",
@@ -2649,7 +2749,8 @@
             "ShortDescriptionStr"
           ]
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "microntechnology",
@@ -2663,7 +2764,8 @@
       "locations": [
         "San Jose, CA"
       ],
-      "radius_miles": 25
+      "radius_miles": 25,
+      "confidence": "unverified"
     },
     {
       "id": "qualcomm",
@@ -2678,7 +2780,8 @@
       "locations": [
         "Santa Clara, CA"
       ],
-      "radius_miles": 25
+      "radius_miles": 25,
+      "confidence": "unverified"
     },
     {
       "id": "powerintegrations",
@@ -2699,7 +2802,8 @@
         "url_pattern": "/power-integrations/job/[A-Za-z0-9]+",
         "slug_prefilter": false,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "rambus",
@@ -2721,7 +2825,8 @@
         "page_query": "in_iframe=1",
         "slug_prefilter": true,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "sri",
@@ -2744,7 +2849,8 @@
         "page_query": "in_iframe=1",
         "slug_prefilter": true,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "jobyaviation",
@@ -2766,7 +2872,8 @@
         "page_query": "in_iframe=1",
         "slug_prefilter": true,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "amprius",
@@ -2775,7 +2882,8 @@
       "sites": [
         "Fremont"
       ],
-      "token": "amprius"
+      "token": "amprius",
+      "confidence": "unverified"
     },
     {
       "id": "inflection",
@@ -2784,7 +2892,8 @@
       "sites": [
         "Palo Alto"
       ],
-      "token": "inflectionai"
+      "token": "inflectionai",
+      "confidence": "unverified"
     },
     {
       "id": "weride",
@@ -2793,7 +2902,8 @@
       "sites": [
         "San Jose"
       ],
-      "token": "weride"
+      "token": "weride",
+      "confidence": "unverified"
     },
     {
       "id": "momentus",
@@ -2802,7 +2912,8 @@
       "sites": [
         "San Jose"
       ],
-      "token": "momentus"
+      "token": "momentus",
+      "confidence": "unverified"
     },
     {
       "id": "ponyai",
@@ -2811,7 +2922,8 @@
       "sites": [
         "Fremont"
       ],
-      "token": "pony-dot-ai"
+      "token": "pony-dot-ai",
+      "confidence": "unverified"
     },
     {
       "id": "harmonic",
@@ -2820,7 +2932,8 @@
       "sites": [
         "Palo Alto"
       ],
-      "token": "harmonic"
+      "token": "harmonic",
+      "confidence": "unverified"
     },
     {
       "id": "zilliz",
@@ -2829,7 +2942,8 @@
       "sites": [
         "Redwood City"
       ],
-      "token": "zilliz"
+      "token": "zilliz",
+      "confidence": "unverified"
     },
     {
       "id": "23andme",
@@ -2840,7 +2954,8 @@
       "site": "23",
       "sites": [
         "Palo Alto"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "yugabyte",
@@ -2849,7 +2964,8 @@
       "sites": [
         "Sunnyvale"
       ],
-      "token": "yugabyte"
+      "token": "yugabyte",
+      "confidence": "unverified"
     },
     {
       "id": "ooma",
@@ -2859,7 +2975,8 @@
         "Sunnyvale",
         "Newark"
       ],
-      "token": "ooma"
+      "token": "ooma",
+      "confidence": "unverified"
     },
     {
       "id": "neuropace",
@@ -2868,7 +2985,8 @@
       "sites": [
         "Mountain View"
       ],
-      "token": "neuropace"
+      "token": "neuropace",
+      "confidence": "unverified"
     },
     {
       "id": "mercedesbenzrd",
@@ -2877,7 +2995,8 @@
       "sites": [
         "San Jose"
       ],
-      "token": "MBRDNA"
+      "token": "MBRDNA",
+      "confidence": "unverified"
     },
     {
       "id": "calwater",
@@ -2896,7 +3015,8 @@
           "c0b5627f8e3b016b6934fa0ce63ab448"
         ],
         "granularity": "region"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "bearrobotics",
@@ -2917,7 +3037,8 @@
         "url_pattern": "/p/[0-9a-f]{6,}",
         "slug_prefilter": false,
         "max_pages_per_run": 300
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "pwc",
@@ -3015,7 +3136,8 @@
             "jobUrl"
           ]
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "aerospike",
@@ -3038,7 +3160,8 @@
         "post_path": "props.pageProps.apiData.jobPost",
         "slug_prefilter": false,
         "max_pages_per_run": 300
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "newsbreak",
@@ -3047,7 +3170,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "newsbreak"
+      "token": "newsbreak",
+      "confidence": "unverified"
     },
     {
       "id": "okx",
@@ -3056,7 +3180,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "okx"
+      "token": "okx",
+      "confidence": "unverified"
     },
     {
       "id": "muonspace",
@@ -3066,7 +3191,8 @@
         "San Jose, CA",
         "Mountain View, CA"
       ],
-      "token": "muonspace"
+      "token": "muonspace",
+      "confidence": "unverified"
     },
     {
       "id": "ifmus",
@@ -3075,7 +3201,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "ifm-us"
+      "token": "ifm-us",
+      "confidence": "unverified"
     },
     {
       "id": "mongodb",
@@ -3084,7 +3211,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "mongodb"
+      "token": "mongodb",
+      "confidence": "unverified"
     },
     {
       "id": "reevo",
@@ -3093,7 +3221,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "reevo"
+      "token": "reevo",
+      "confidence": "unverified"
     },
     {
       "id": "mudflap",
@@ -3102,7 +3231,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "mudflap"
+      "token": "mudflap",
+      "confidence": "unverified"
     },
     {
       "id": "samsungsemiconductor",
@@ -3111,7 +3241,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "samsungsemiconductor"
+      "token": "samsungsemiconductor",
+      "confidence": "unverified"
     },
     {
       "id": "taaraconnect",
@@ -3120,7 +3251,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "taaraconnect"
+      "token": "taaraconnect",
+      "confidence": "unverified"
     },
     {
       "id": "apptronik",
@@ -3130,7 +3262,8 @@
         "Sunnyvale, CA",
         "Mountain View, CA"
       ],
-      "token": "apptronik"
+      "token": "apptronik",
+      "confidence": "unverified"
     },
     {
       "id": "nectarsocial",
@@ -3148,7 +3281,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "nex"
+      "token": "nex",
+      "confidence": "unverified"
     },
     {
       "id": "leadbank",
@@ -3157,7 +3291,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "leadbank"
+      "token": "leadbank",
+      "confidence": "unverified"
     },
     {
       "id": "nextinsurance",
@@ -3166,7 +3301,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "nextinsurance66"
+      "token": "nextinsurance66",
+      "confidence": "unverified"
     },
     {
       "id": "billiontoone",
@@ -3175,7 +3311,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "billiontoone"
+      "token": "billiontoone",
+      "confidence": "unverified"
     },
     {
       "id": "earnin",
@@ -3184,7 +3321,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "earnin"
+      "token": "earnin",
+      "confidence": "unverified"
     },
     {
       "id": "harmony",
@@ -3202,7 +3340,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "studycareers"
+      "token": "studycareers",
+      "confidence": "unverified"
     },
     {
       "id": "tensec",
@@ -3211,7 +3350,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "tensec"
+      "token": "tensec",
+      "confidence": "unverified"
     },
     {
       "id": "doordashusa",
@@ -3220,7 +3360,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "doordashusa"
+      "token": "doordashusa",
+      "confidence": "unverified"
     },
     {
       "id": "ahrefs",
@@ -3229,7 +3370,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "ahrefsjobs"
+      "token": "ahrefsjobs",
+      "confidence": "unverified"
     },
     {
       "id": "wing",
@@ -3238,7 +3380,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "wing"
+      "token": "wing",
+      "confidence": "unverified"
     },
     {
       "id": "rhodaai",
@@ -3247,7 +3390,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "rhoda-ai"
+      "token": "rhoda-ai",
+      "confidence": "unverified"
     },
     {
       "id": "idme",
@@ -3256,7 +3400,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "idme"
+      "token": "idme",
+      "confidence": "unverified"
     },
     {
       "id": "sunday",
@@ -3265,7 +3410,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "sunday"
+      "token": "sunday",
+      "confidence": "unverified"
     },
     {
       "id": "ridezum",
@@ -3274,7 +3420,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "ridezum"
+      "token": "ridezum",
+      "confidence": "unverified"
     },
     {
       "id": "embeddingvc",
@@ -3285,7 +3432,8 @@
         "Mountain View, CA",
         "Milpitas, CA"
       ],
-      "token": "embedding-vc"
+      "token": "embedding-vc",
+      "confidence": "unverified"
     },
     {
       "id": "quince",
@@ -3294,7 +3442,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "quince"
+      "token": "quince",
+      "confidence": "unverified"
     },
     {
       "id": "sustainabletalent",
@@ -3304,7 +3453,8 @@
         "Santa Clara, CA",
         "Palo Alto, CA"
       ],
-      "token": "sustainabletalent"
+      "token": "sustainabletalent",
+      "confidence": "unverified"
     },
     {
       "id": "qualifiedhealthpbc",
@@ -3313,7 +3463,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "qualified-health-pbc"
+      "token": "qualified-health-pbc",
+      "confidence": "unverified"
     },
     {
       "id": "appzen",
@@ -3322,7 +3473,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "appzen"
+      "token": "appzen",
+      "confidence": "unverified"
     },
     {
       "id": "psiquantum",
@@ -3332,7 +3484,8 @@
         "Milpitas, CA",
         "Palo Alto, CA"
       ],
-      "token": "psiquantum"
+      "token": "psiquantum",
+      "confidence": "unverified"
     },
     {
       "id": "midpenhousing",
@@ -3344,7 +3497,8 @@
         "Palo Alto, CA",
         "Mountain View, CA"
       ],
-      "token": "midpenhousing"
+      "token": "midpenhousing",
+      "confidence": "unverified"
     },
     {
       "id": "rundoo",
@@ -3353,7 +3507,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "rundoo"
+      "token": "rundoo",
+      "confidence": "unverified"
     },
     {
       "id": "cantina",
@@ -3362,7 +3517,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "cantina"
+      "token": "cantina",
+      "confidence": "unverified"
     },
     {
       "id": "kaseyacareers",
@@ -3371,7 +3527,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "kaseya"
+      "token": "kaseya",
+      "confidence": "unverified"
     },
     {
       "id": "thinkacademyus",
@@ -3382,7 +3539,8 @@
         "Redwood City, CA",
         "Fremont, CA"
       ],
-      "token": "thinkacademyus"
+      "token": "thinkacademyus",
+      "confidence": "unverified"
     },
     {
       "id": "spacex",
@@ -3392,7 +3550,8 @@
         "Palo Alto, CA",
         "Sunnyvale, CA"
       ],
-      "token": "spacex"
+      "token": "spacex",
+      "confidence": "unverified"
     },
     {
       "id": "corcepttherapeutics",
@@ -3401,7 +3560,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "corcepttherapeutics"
+      "token": "corcepttherapeutics",
+      "confidence": "unverified"
     },
     {
       "id": "amperesand",
@@ -3410,7 +3570,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "amperesand"
+      "token": "amperesand",
+      "confidence": "unverified"
     },
     {
       "id": "mindrobotics",
@@ -3419,7 +3580,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "mindrobotics"
+      "token": "mindrobotics",
+      "confidence": "unverified"
     },
     {
       "id": "oklo",
@@ -3428,7 +3590,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "oklo"
+      "token": "oklo",
+      "confidence": "unverified"
     },
     {
       "id": "omnidesigntech",
@@ -3437,7 +3600,8 @@
       "sites": [
         "Milpitas, CA"
       ],
-      "token": "omnidesigntech"
+      "token": "omnidesigntech",
+      "confidence": "unverified"
     },
     {
       "id": "dynarobotics",
@@ -3446,7 +3610,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "dyna-robotics"
+      "token": "dyna-robotics",
+      "confidence": "unverified"
     },
     {
       "id": "altentechnologyusa",
@@ -3456,7 +3621,8 @@
         "Palo Alto, CA",
         "Mountain View, CA"
       ],
-      "token": "altentechnologyusa"
+      "token": "altentechnologyusa",
+      "confidence": "unverified"
     },
     {
       "id": "ceribellinc",
@@ -3466,7 +3632,8 @@
         "Sunnyvale, CA",
         "San Jose, CA"
       ],
-      "token": "ceribell"
+      "token": "ceribell",
+      "confidence": "unverified"
     },
     {
       "id": "odysseyml",
@@ -3475,7 +3642,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "odysseyml"
+      "token": "odysseyml",
+      "confidence": "unverified"
     },
     {
       "id": "picarroinc",
@@ -3484,7 +3652,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "picarroinc"
+      "token": "picarroinc",
+      "confidence": "unverified"
     },
     {
       "id": "quantifind",
@@ -3493,7 +3662,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "quantifind"
+      "token": "quantifind",
+      "confidence": "unverified"
     },
     {
       "id": "pylon",
@@ -3502,7 +3672,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "pylon"
+      "token": "pylon",
+      "confidence": "unverified"
     },
     {
       "id": "learningcommons",
@@ -3511,7 +3682,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "education"
+      "token": "education",
+      "confidence": "unverified"
     },
     {
       "id": "kiwicoinc",
@@ -3520,7 +3692,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "kiwicoinc"
+      "token": "kiwicoinc",
+      "confidence": "unverified"
     },
     {
       "id": "seyond",
@@ -3529,7 +3702,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "seyond"
+      "token": "seyond",
+      "confidence": "unverified"
     },
     {
       "id": "acceldata",
@@ -3539,7 +3713,8 @@
         "Campbell, CA",
         "San Jose, CA"
       ],
-      "token": "acceldata"
+      "token": "acceldata",
+      "confidence": "unverified"
     },
     {
       "id": "idt",
@@ -3548,7 +3723,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "idt"
+      "token": "idt",
+      "confidence": "unverified"
     },
     {
       "id": "brightaicorporation",
@@ -3557,7 +3733,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "brightai"
+      "token": "brightai",
+      "confidence": "unverified"
     },
     {
       "id": "afero",
@@ -3566,7 +3743,8 @@
       "sites": [
         "Los Altos, CA"
       ],
-      "token": "afero"
+      "token": "afero",
+      "confidence": "unverified"
     },
     {
       "id": "lightmatter",
@@ -3575,7 +3753,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "lightmatter"
+      "token": "lightmatter",
+      "confidence": "unverified"
     },
     {
       "id": "parallel",
@@ -3584,7 +3763,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "parallel"
+      "token": "parallel",
+      "confidence": "unverified"
     },
     {
       "id": "maticrobots",
@@ -3594,7 +3774,8 @@
         "Menlo Park, CA",
         "Mountain View, CA"
       ],
-      "token": "maticrobots"
+      "token": "maticrobots",
+      "confidence": "unverified"
     },
     {
       "id": "veeamsoftware",
@@ -3603,7 +3784,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "veeamsoftware"
+      "token": "veeamsoftware",
+      "confidence": "unverified"
     },
     {
       "id": "zania",
@@ -3612,7 +3794,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "zania"
+      "token": "zania",
+      "confidence": "unverified"
     },
     {
       "id": "evolver",
@@ -3621,7 +3804,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "evolver"
+      "token": "evolver",
+      "confidence": "unverified"
     },
     {
       "id": "simular",
@@ -3630,7 +3814,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "simular"
+      "token": "simular",
+      "confidence": "unverified"
     },
     {
       "id": "eudia",
@@ -3639,7 +3824,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "eudia"
+      "token": "eudia",
+      "confidence": "unverified"
     },
     {
       "id": "noblemachinesinc",
@@ -3648,7 +3834,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "undercontrolroboticsinc"
+      "token": "undercontrolroboticsinc",
+      "confidence": "unverified"
     },
     {
       "id": "cobot",
@@ -3657,7 +3844,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "cobot"
+      "token": "cobot",
+      "confidence": "unverified"
     },
     {
       "id": "sprinterhealth",
@@ -3667,7 +3855,8 @@
         "Menlo Park, CA",
         "South Bay, CA"
       ],
-      "token": "sprinter-health"
+      "token": "sprinter-health",
+      "confidence": "unverified"
     },
     {
       "id": "floqast",
@@ -3676,7 +3865,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "floqast"
+      "token": "floqast",
+      "confidence": "unverified"
     },
     {
       "id": "leandata",
@@ -3685,7 +3875,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "leandata"
+      "token": "leandata",
+      "confidence": "unverified"
     },
     {
       "id": "obvio",
@@ -3694,7 +3885,8 @@
       "sites": [
         "San Carlos, CA"
       ],
-      "token": "obvio"
+      "token": "obvio",
+      "confidence": "unverified"
     },
     {
       "id": "coupanginternal",
@@ -3703,7 +3895,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "coupanginternal"
+      "token": "coupanginternal",
+      "confidence": "unverified"
     },
     {
       "id": "pebl",
@@ -3712,7 +3905,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "pebl"
+      "token": "pebl",
+      "confidence": "unverified"
     },
     {
       "id": "tesseralabs",
@@ -3721,7 +3915,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "tessera-labs"
+      "token": "tessera-labs",
+      "confidence": "unverified"
     },
     {
       "id": "bellotalabs",
@@ -3730,7 +3925,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "bellotalabs"
+      "token": "bellotalabs",
+      "confidence": "unverified"
     },
     {
       "id": "drivemode",
@@ -3739,7 +3935,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "drivemode"
+      "token": "drivemode",
+      "confidence": "unverified"
     },
     {
       "id": "creatify",
@@ -3748,7 +3945,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "creatify"
+      "token": "creatify",
+      "confidence": "unverified"
     },
     {
       "id": "forward",
@@ -3757,7 +3955,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "forwardnetworks"
+      "token": "forwardnetworks",
+      "confidence": "unverified"
     },
     {
       "id": "avanath",
@@ -3767,7 +3966,8 @@
         "San Jose, CA",
         "Milpitas, CA"
       ],
-      "token": "communitymanager"
+      "token": "communitymanager",
+      "confidence": "unverified"
     },
     {
       "id": "mai",
@@ -3776,7 +3976,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "mai"
+      "token": "mai",
+      "confidence": "unverified"
     },
     {
       "id": "digicert",
@@ -3785,7 +3986,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "digicert"
+      "token": "digicert",
+      "confidence": "unverified"
     },
     {
       "id": "gavindebeckerassociates",
@@ -3796,7 +3998,8 @@
         "Menlo Park, CA",
         "Mountain View, CA"
       ],
-      "token": "gavindebeckerassociates"
+      "token": "gavindebeckerassociates",
+      "confidence": "unverified"
     },
     {
       "id": "hyperfine",
@@ -3805,7 +4008,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "hyperfine53"
+      "token": "hyperfine53",
+      "confidence": "unverified"
     },
     {
       "id": "rhombuspowerinc",
@@ -3814,7 +4018,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "rhombuspower"
+      "token": "rhombuspower",
+      "confidence": "unverified"
     },
     {
       "id": "confluera",
@@ -3823,7 +4028,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "confluera"
+      "token": "confluera",
+      "confidence": "unverified"
     },
     {
       "id": "solace",
@@ -3832,7 +4038,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "solace"
+      "token": "solace",
+      "confidence": "unverified"
     },
     {
       "id": "weeeinc",
@@ -3842,7 +4049,8 @@
         "Fremont, CA",
         "Milpitas, CA"
       ],
-      "token": "weee"
+      "token": "weee",
+      "confidence": "unverified"
     },
     {
       "id": "solidcore",
@@ -3853,7 +4061,8 @@
         "Mountain View, CA",
         "San Jose, CA"
       ],
-      "token": "solidcore"
+      "token": "solidcore",
+      "confidence": "unverified"
     },
     {
       "id": "sunsrce",
@@ -3862,7 +4071,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "sunsrce"
+      "token": "sunsrce",
+      "confidence": "unverified"
     },
     {
       "id": "meter",
@@ -3871,7 +4081,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "meter"
+      "token": "meter",
+      "confidence": "unverified"
     },
     {
       "id": "synthego",
@@ -3880,7 +4091,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "synthego"
+      "token": "synthego",
+      "confidence": "unverified"
     },
     {
       "id": "datahub",
@@ -3889,7 +4101,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "acryldata"
+      "token": "acryldata",
+      "confidence": "unverified"
     },
     {
       "id": "alarmcom",
@@ -3898,7 +4111,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "alarmcom"
+      "token": "alarmcom",
+      "confidence": "unverified"
     },
     {
       "id": "altimate",
@@ -3907,7 +4121,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "altimate"
+      "token": "altimate",
+      "confidence": "unverified"
     },
     {
       "id": "boloai",
@@ -3916,7 +4131,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "boloai"
+      "token": "boloai",
+      "confidence": "unverified"
     },
     {
       "id": "neteasegames",
@@ -3925,7 +4141,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "neteasegames"
+      "token": "neteasegames",
+      "confidence": "unverified"
     },
     {
       "id": "itdtech",
@@ -3936,7 +4153,8 @@
         "Sunnyvale, CA",
         "Menlo Park, CA"
       ],
-      "token": "itd"
+      "token": "itd",
+      "confidence": "unverified"
     },
     {
       "id": "smartsheet",
@@ -3945,7 +4163,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "smartsheet"
+      "token": "smartsheet",
+      "confidence": "unverified"
     },
     {
       "id": "rocketship",
@@ -3955,7 +4174,8 @@
         "San Jose, CA",
         "Redwood City, CA"
       ],
-      "token": "rocketship"
+      "token": "rocketship",
+      "confidence": "unverified"
     },
     {
       "id": "eos",
@@ -3967,7 +4187,8 @@
         "Menlo Park, CA",
         "Fremont, CA"
       ],
-      "token": "eositsolutions"
+      "token": "eositsolutions",
+      "confidence": "unverified"
     },
     {
       "id": "coramai",
@@ -3976,7 +4197,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "coram-ai"
+      "token": "coram-ai",
+      "confidence": "unverified"
     },
     {
       "id": "blockstream",
@@ -3985,7 +4207,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "blockstream"
+      "token": "blockstream",
+      "confidence": "unverified"
     },
     {
       "id": "lindawernerassociates",
@@ -3995,7 +4218,8 @@
         "Menlo Park, CA",
         "Sunnyvale, CA"
       ],
-      "token": "lindawernerassociates"
+      "token": "lindawernerassociates",
+      "confidence": "unverified"
     },
     {
       "id": "via",
@@ -4007,7 +4231,8 @@
         "Palo Alto, CA",
         "Silicon Valley, CA"
       ],
-      "token": "via"
+      "token": "via",
+      "confidence": "unverified"
     },
     {
       "id": "mainspringenergy",
@@ -4016,7 +4241,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "mainspringenergy"
+      "token": "mainspringenergy",
+      "confidence": "unverified"
     },
     {
       "id": "lumilens",
@@ -4025,7 +4251,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "lumilens"
+      "token": "lumilens",
+      "confidence": "unverified"
     },
     {
       "id": "normalcomputing",
@@ -4034,7 +4261,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "normalcomputing"
+      "token": "normalcomputing",
+      "confidence": "unverified"
     },
     {
       "id": "periodiclabs",
@@ -4043,7 +4271,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "periodic-labs"
+      "token": "periodic-labs",
+      "confidence": "unverified"
     },
     {
       "id": "bridgebiopharma",
@@ -4052,7 +4281,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "bridgebio"
+      "token": "bridgebio",
+      "confidence": "unverified"
     },
     {
       "id": "rezolutebio",
@@ -4061,7 +4291,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "rezolutebio"
+      "token": "rezolutebio",
+      "confidence": "unverified"
     },
     {
       "id": "zocdoc",
@@ -4070,7 +4301,8 @@
       "sites": [
         "Silicon Valley, CA"
       ],
-      "token": "zocdoc"
+      "token": "zocdoc",
+      "confidence": "unverified"
     },
     {
       "id": "gfiber",
@@ -4079,7 +4311,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "googlefiber"
+      "token": "googlefiber",
+      "confidence": "unverified"
     },
     {
       "id": "espace",
@@ -4089,7 +4322,8 @@
         "Saratoga, CA",
         "Santa Clara, CA"
       ],
-      "token": "espace"
+      "token": "espace",
+      "confidence": "unverified"
     },
     {
       "id": "tsmg",
@@ -4101,7 +4335,8 @@
         "San Jose, CA",
         "Milpitas, CA"
       ],
-      "token": "tsmg"
+      "token": "tsmg",
+      "confidence": "unverified"
     },
     {
       "id": "vaxcyte",
@@ -4110,7 +4345,8 @@
       "sites": [
         "San Carlos, CA"
       ],
-      "token": "vaxcyte"
+      "token": "vaxcyte",
+      "confidence": "unverified"
     },
     {
       "id": "ridealso",
@@ -4119,7 +4355,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "ridealso"
+      "token": "ridealso",
+      "confidence": "unverified"
     },
     {
       "id": "skhynixmemorysolutionsamericainc",
@@ -4128,7 +4365,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "skhynixmemorysolutionsamericainc"
+      "token": "skhynixmemorysolutionsamericainc",
+      "confidence": "unverified"
     },
     {
       "id": "pivotal",
@@ -4137,7 +4375,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "pivotal"
+      "token": "pivotal",
+      "confidence": "unverified"
     },
     {
       "id": "tenex",
@@ -4146,7 +4385,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "tenex"
+      "token": "tenex",
+      "confidence": "unverified"
     },
     {
       "id": "xpeng",
@@ -4155,7 +4395,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "xpengmotors"
+      "token": "xpengmotors",
+      "confidence": "unverified"
     },
     {
       "id": "windbornesystems",
@@ -4164,7 +4405,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "windborne-systems"
+      "token": "windborne-systems",
+      "confidence": "unverified"
     },
     {
       "id": "ethernoviainc",
@@ -4173,7 +4415,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "ethernovia"
+      "token": "ethernovia",
+      "confidence": "unverified"
     },
     {
       "id": "sonatus",
@@ -4182,7 +4425,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "sonatus"
+      "token": "sonatus",
+      "confidence": "unverified"
     },
     {
       "id": "himsandhers",
@@ -4191,7 +4435,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "hims-and-hers"
+      "token": "hims-and-hers",
+      "confidence": "unverified"
     },
     {
       "id": "hackerrankcareers",
@@ -4200,7 +4445,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "hackerrank"
+      "token": "hackerrank",
+      "confidence": "unverified"
     },
     {
       "id": "bluerivertechnology",
@@ -4209,7 +4455,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "bluerivertech"
+      "token": "bluerivertech",
+      "confidence": "unverified"
     },
     {
       "id": "inceptive",
@@ -4218,7 +4465,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "inceptive"
+      "token": "inceptive",
+      "confidence": "unverified"
     },
     {
       "id": "orkes",
@@ -4227,7 +4475,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "orkes"
+      "token": "orkes",
+      "confidence": "unverified"
     },
     {
       "id": "insomniacookies",
@@ -4237,7 +4486,8 @@
         "San Jose, CA",
         "Newark, CA"
       ],
-      "token": "insomniacookies"
+      "token": "insomniacookies",
+      "confidence": "unverified"
     },
     {
       "id": "mashgin",
@@ -4247,7 +4497,8 @@
         "Palo Alto, CA",
         "San Jose, CA"
       ],
-      "token": "mashgin"
+      "token": "mashgin",
+      "confidence": "unverified"
     },
     {
       "id": "a16z",
@@ -4256,7 +4507,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "a16z"
+      "token": "a16z",
+      "confidence": "unverified"
     },
     {
       "id": "chanzuckerberginitiative",
@@ -4265,7 +4517,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "chanzuckerberginitiative"
+      "token": "chanzuckerberginitiative",
+      "confidence": "unverified"
     },
     {
       "id": "payactiv",
@@ -4274,7 +4527,8 @@
       "sites": [
         "Milpitas, CA"
       ],
-      "token": "payactiv"
+      "token": "payactiv",
+      "confidence": "unverified"
     },
     {
       "id": "develophealth",
@@ -4283,7 +4537,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "develop-health"
+      "token": "develop-health",
+      "confidence": "unverified"
     },
     {
       "id": "nebius",
@@ -4292,7 +4547,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "nebius"
+      "token": "nebius",
+      "confidence": "unverified"
     },
     {
       "id": "samayaai",
@@ -4301,7 +4557,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "samayaai"
+      "token": "samayaai",
+      "confidence": "unverified"
     },
     {
       "id": "adamsstreetpartners",
@@ -4310,7 +4567,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "adamsstreetpartners"
+      "token": "adamsstreetpartners",
+      "confidence": "unverified"
     },
     {
       "id": "pointdigitalfinanceinc",
@@ -4319,7 +4577,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "pointdigitalfinance"
+      "token": "pointdigitalfinance",
+      "confidence": "unverified"
     },
     {
       "id": "restaurant365",
@@ -4328,7 +4587,8 @@
       "sites": [
         "Silicon Valley, CA"
       ],
-      "token": "restaurant365"
+      "token": "restaurant365",
+      "confidence": "unverified"
     },
     {
       "id": "darkwolfsolutions",
@@ -4337,7 +4597,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "darkwolfsolutions"
+      "token": "darkwolfsolutions",
+      "confidence": "unverified"
     },
     {
       "id": "merceradvisors",
@@ -4346,7 +4607,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "merceradvisors"
+      "token": "merceradvisors",
+      "confidence": "unverified"
     },
     {
       "id": "radar",
@@ -4355,7 +4617,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "radar"
+      "token": "radar",
+      "confidence": "unverified"
     },
     {
       "id": "skillerszone",
@@ -4364,7 +4627,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "skillerszone"
+      "token": "skillerszone",
+      "confidence": "unverified"
     },
     {
       "id": "lavendo",
@@ -4374,7 +4638,8 @@
         "San Jose, CA",
         "Palo Alto, CA"
       ],
-      "token": "lavendo"
+      "token": "lavendo",
+      "confidence": "unverified"
     },
     {
       "id": "betterhelp",
@@ -4383,7 +4648,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "betterhelpcom"
+      "token": "betterhelpcom",
+      "confidence": "unverified"
     },
     {
       "id": "npowermedicine",
@@ -4392,7 +4658,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "npowermedicine"
+      "token": "npowermedicine",
+      "confidence": "unverified"
     },
     {
       "id": "globalfoundries",
@@ -4411,7 +4678,8 @@
           "51f993b53bda01056e5dbff21f160000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "ffive",
@@ -4429,7 +4697,8 @@
           "7a119632acd0109fda3ee2d1ed9b4bc5"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "greystar",
@@ -4492,7 +4761,8 @@
           "max_sitemaps": 1,
           "location_filter": "client_side"
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "bdx",
@@ -4531,7 +4801,8 @@
           "max_sitemaps": 12,
           "location_filter": "client_side"
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "cooley",
@@ -4549,7 +4820,8 @@
           "4858fb102554108d13cd9fd3e9020adb"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "asml",
@@ -4567,7 +4839,8 @@
           "9d31b5b978021000f11edea15c370000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "hippoinsurance",
@@ -4576,7 +4849,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "hippo70"
+      "token": "hippo70",
+      "confidence": "unverified"
     },
     {
       "id": "ffres",
@@ -4594,7 +4868,8 @@
           "a4a1d84fc756017e14c3b97e228dab11"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "ghr",
@@ -4638,7 +4913,8 @@
           "7515393a5084013b400f84077655669c"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "agilityrobotics",
@@ -4647,7 +4923,8 @@
       "sites": [
         "Fremont, CA"
       ],
-      "token": "agilityrobotics"
+      "token": "agilityrobotics",
+      "confidence": "unverified"
     },
     {
       "id": "flir",
@@ -4669,7 +4946,8 @@
           "06e4ddafd2f3100211b6410de0550000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "generalmotors",
@@ -4692,7 +4970,8 @@
           "983c57f4d0d8014366f17425581d939e"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "scoutmotors",
@@ -4701,7 +4980,8 @@
       "sites": [
         "Fremont, CA"
       ],
-      "token": "scoutmotors"
+      "token": "scoutmotors",
+      "confidence": "unverified"
     },
     {
       "id": "dlapiper",
@@ -4719,7 +4999,8 @@
           "419c4dc69d11102685700456542d0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "brooksauto",
@@ -4737,7 +5018,8 @@
           "0d592b3631264c86bc4924cf452a0821"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "biotechne",
@@ -4758,7 +5040,8 @@
           "2b424d5482a9100169344982fc2c0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "omnissa",
@@ -4777,7 +5060,8 @@
           "3003867489261000c81cb7e7e8870000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "pacbio",
@@ -4795,7 +5079,8 @@
           "bc03a918f13310017de2908955900000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "pillsburylaw",
@@ -4813,7 +5098,8 @@
           "c7750ee21328107610f3e3cccda0950f"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "prologis",
@@ -4831,7 +5117,8 @@
           "2e7b4b083a5b01af2a7ccc1b61a05a48"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "tencent",
@@ -4849,7 +5136,8 @@
           "b32f1ee18078012f1fd236f105740000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "fiserv",
@@ -4882,7 +5170,8 @@
           "max_sitemaps": 1,
           "location_filter": "client_side"
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "centricsoftware",
@@ -4900,7 +5189,8 @@
           "ac2eb2a23c14100183d0387b534e0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "goodwinprocter",
@@ -4918,7 +5208,8 @@
           "78694628534d01262b6074f2e0395101"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "mksinst",
@@ -4936,7 +5227,8 @@
           "25f2bdfa4795013756a95bf84a010fc1"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "erm",
@@ -4958,7 +5250,8 @@
           "4d7d7c99b7b1012e02b09551d2274926"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "foxitsoftware",
@@ -4967,7 +5260,8 @@
       "sites": [
         "Fremont, CA"
       ],
-      "token": "foxitsoftware"
+      "token": "foxitsoftware",
+      "confidence": "unverified"
     },
     {
       "id": "bellpartnersinc",
@@ -4985,7 +5279,8 @@
           "15a2a3afbf741001fc00bb1c92b40000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "astreya",
@@ -5012,7 +5307,8 @@
           "9395315ea536100205a46f0b1b1f0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "nxp",
@@ -5031,7 +5327,8 @@
           "98d67abaaa8a100fa6342da098749341"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "2020companies",
@@ -5067,7 +5364,8 @@
           "97c85c345cc11001f63e0bc06a2f0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "maritz",
@@ -5090,7 +5388,8 @@
           "0296ef60fc7d01014ef81865b9480000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "cvshealth",
@@ -5126,7 +5425,8 @@
           "e75b3cfda6d41000ed8e7e860e0e0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "bakertilly",
@@ -5150,7 +5450,8 @@
           "a455168f4aaf1012a6866add16e20000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "flextronics",
@@ -5170,7 +5471,8 @@
           "5cef661d128401fc4a5698084653c47e"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "gotioninc",
@@ -5179,7 +5481,8 @@
       "sites": [
         "Fremont, CA"
       ],
-      "token": "gotion"
+      "token": "gotion",
+      "confidence": "unverified"
     },
     {
       "id": "fenwick",
@@ -5197,7 +5500,8 @@
           "45970deebaf901f82609dd77833bea1a"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "amainc",
@@ -5215,7 +5519,8 @@
           "9f6ea256305f10051250b14926ce0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "target",
@@ -5255,7 +5560,8 @@
           "daccab9f1d2501857ed305cb3b57f918"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "jadeglobal",
@@ -5273,7 +5579,8 @@
           "8bedb2882e801001b6c6344415de0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "acrisure",
@@ -5313,7 +5620,8 @@
           "max_sitemaps": 12,
           "location_filter": "client_side"
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "alamarbiosciences",
@@ -5322,7 +5630,8 @@
       "sites": [
         "Fremont, CA"
       ],
-      "token": "alamarbiosciences"
+      "token": "alamarbiosciences",
+      "confidence": "unverified"
     },
     {
       "id": "altera",
@@ -5340,7 +5649,8 @@
           "7a5690ab19831000af4c2b33f1260000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "wf",
@@ -5375,7 +5685,8 @@
           "c38dd28885e4010169e5eb742d970000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "jll",
@@ -5405,7 +5716,8 @@
           "9228ce749259100107e66ddc4f5f0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "jj",
@@ -5433,7 +5745,8 @@
           "ed61dc65f74310009a05b25119240000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "velo3d",
@@ -5442,7 +5755,8 @@
       "sites": [
         "Fremont, CA"
       ],
-      "token": "velo3d"
+      "token": "velo3d",
+      "confidence": "unverified"
     },
     {
       "id": "logsite",
@@ -5470,7 +5784,8 @@
           "ae303a29c9e01006166a6abdb4770000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "sec",
@@ -5490,7 +5805,8 @@
           "189767dd6c9201de7df2a581a529d475"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "dickssportinggoods",
@@ -5516,7 +5832,8 @@
           "451b0d7174c41003d339d2c649e80000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "vantagedc",
@@ -5534,7 +5851,8 @@
           "c098296f867a010bbc6230a385d20000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "exos",
@@ -5561,7 +5879,8 @@
           "0dda043196671000b4cca8fbce980000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "hntb",
@@ -5579,7 +5898,8 @@
           "5143093458c901bf3cd9be85ac38b80f"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "livenation",
@@ -5602,7 +5922,8 @@
           "da72f04170c70101b955181a6d310000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "ultimagenomics",
@@ -5611,7 +5932,8 @@
       "sites": [
         "Fremont, CA"
       ],
-      "token": "ultimagenomics"
+      "token": "ultimagenomics",
+      "confidence": "unverified"
     },
     {
       "id": "abb",
@@ -5629,7 +5951,8 @@
           "094a0cd6eed71000b864f85356110000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "whitecap",
@@ -5651,7 +5974,8 @@
           "c56592baef9c1001b729dede4ee80000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "europcar",
@@ -5669,7 +5993,8 @@
           "6e2e7952c91a1008fc71dde687660000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "astrazeneca",
@@ -5691,7 +6016,8 @@
           "567b3426fd9601964310b2bb8d379f5e"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "skyzone",
@@ -5711,7 +6037,8 @@
           "5d30f16e890d1014381aa0e074320000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "vwr",
@@ -5729,7 +6056,8 @@
           "97b68481458401d4d7da99014121b084"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "bmnt",
@@ -5738,7 +6066,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "bmnt"
+      "token": "bmnt",
+      "confidence": "unverified"
     },
     {
       "id": "theirc",
@@ -5756,7 +6085,8 @@
           "21481910a42110021128e08dcc450000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "americancentury",
@@ -5774,7 +6104,8 @@
           "3efa99a4f8ec010162ef1e7599de0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "blueowl",
@@ -5792,7 +6123,8 @@
           "e9af08d6d369101b7c5e654bb2350000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "cbrands",
@@ -5811,7 +6143,8 @@
           "48db5d22e4411000b48432aeb8a10000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "entegris",
@@ -5829,7 +6162,8 @@
           "efc84d2880dc10011198ec9169e50000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "wsc",
@@ -5847,7 +6181,8 @@
           "ea54b24c334f014546ea4e6802014929"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "phihongusa",
@@ -5856,7 +6191,8 @@
       "sites": [
         "Fremont, CA"
       ],
-      "token": "phihong"
+      "token": "phihong",
+      "confidence": "unverified"
     },
     {
       "id": "openartai",
@@ -5865,7 +6201,8 @@
       "sites": [
         "San Carlos, CA"
       ],
-      "token": "openart"
+      "token": "openart",
+      "confidence": "unverified"
     },
     {
       "id": "jerryai",
@@ -5875,7 +6212,8 @@
         "Palo Alto, CA",
         "San Jose, CA"
       ],
-      "token": "jerry.ai"
+      "token": "jerry.ai",
+      "confidence": "unverified"
     },
     {
       "id": "ifs",
@@ -5885,7 +6223,8 @@
         "Palo Alto, CA"
       ],
       "token": "ifs1",
-      "careers_url": "https://careers.smartrecruiters.com/ifs1"
+      "careers_url": "https://careers.smartrecruiters.com/ifs1",
+      "confidence": "unverified"
     },
     {
       "id": "rivianandvolkswagengrouptechnologies",
@@ -5894,7 +6233,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "rivianvw.tech"
+      "token": "rivianvw.tech",
+      "confidence": "unverified"
     },
     {
       "id": "monolithicpower",
@@ -5913,7 +6253,8 @@
           "258d53ff58d310010991e0b6e5d90000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "pivotalsystems",
@@ -5922,7 +6263,8 @@
       "sites": [
         "Fremont, CA"
       ],
-      "token": "pivotalsys"
+      "token": "pivotalsys",
+      "confidence": "unverified"
     },
     {
       "id": "naceai",
@@ -5931,7 +6273,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "nace.ai"
+      "token": "nace.ai",
+      "confidence": "unverified"
     },
     {
       "id": "fanaticscommerce",
@@ -5941,7 +6284,8 @@
         "Redwood City, CA",
         "Santa Clara, CA"
       ],
-      "token": "fanaticscommerce"
+      "token": "fanaticscommerce",
+      "confidence": "unverified"
     },
     {
       "id": "nexthopai",
@@ -5950,7 +6294,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "nexthopai"
+      "token": "nexthopai",
+      "confidence": "unverified"
     },
     {
       "id": "aiprise",
@@ -5959,7 +6304,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "aiprise"
+      "token": "aiprise",
+      "confidence": "unverified"
     },
     {
       "id": "skylotechnologies",
@@ -5968,7 +6314,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "skylo"
+      "token": "skylo",
+      "confidence": "unverified"
     },
     {
       "id": "cheiron",
@@ -5977,7 +6324,8 @@
       "sites": [
         "Los Altos, CA"
       ],
-      "token": "cheiron"
+      "token": "cheiron",
+      "confidence": "unverified"
     },
     {
       "id": "selectorsoftware",
@@ -5986,7 +6334,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "selectorsoftware"
+      "token": "selectorsoftware",
+      "confidence": "unverified"
     },
     {
       "id": "nbcuniversal",
@@ -5996,7 +6345,8 @@
         "San Jose, CA"
       ],
       "token": "nbcuniversal3",
-      "careers_url": "https://careers.smartrecruiters.com/nbcuniversal3"
+      "careers_url": "https://careers.smartrecruiters.com/nbcuniversal3",
+      "confidence": "unverified"
     },
     {
       "id": "automationanywhere",
@@ -6014,7 +6364,8 @@
           "965c71a989d801e84566fb945a01d6b2"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "hark",
@@ -6023,7 +6374,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "hark"
+      "token": "hark",
+      "confidence": "unverified"
     },
     {
       "id": "agilent",
@@ -6041,7 +6393,8 @@
           "c5498d7615fa01b9eeed8d018b0799c3"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "1x",
@@ -6050,7 +6403,8 @@
       "sites": [
         "San Carlos, CA"
       ],
-      "token": "1x"
+      "token": "1x",
+      "confidence": "unverified"
     },
     {
       "id": "baiduusa",
@@ -6060,7 +6414,8 @@
         "Mountain View, CA",
         "Sunnyvale, CA"
       ],
-      "token": "baidu"
+      "token": "baidu",
+      "confidence": "unverified"
     },
     {
       "id": "uareai",
@@ -6069,7 +6424,8 @@
       "sites": [
         "Los Altos, CA"
       ],
-      "token": "uareai"
+      "token": "uareai",
+      "confidence": "unverified"
     },
     {
       "id": "lyten",
@@ -6089,7 +6445,8 @@
           "1caa19001e71101f367715e3b0eb0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "arraylabs",
@@ -6098,7 +6455,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "arraylabs.io"
+      "token": "arraylabs.io",
+      "confidence": "unverified"
     },
     {
       "id": "exponent",
@@ -6120,7 +6478,8 @@
         "page_query": "in_iframe=1",
         "slug_prefilter": true,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "nubank",
@@ -6129,7 +6488,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "nubank"
+      "token": "nubank",
+      "confidence": "unverified"
     },
     {
       "id": "ambientai",
@@ -6138,7 +6498,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "ambient.ai"
+      "token": "ambient.ai",
+      "confidence": "unverified"
     },
     {
       "id": "atomscareerspage",
@@ -6149,7 +6510,8 @@
         "San Jose, CA",
         "Redwood City, CA"
       ],
-      "token": "cssmerge"
+      "token": "cssmerge",
+      "confidence": "unverified"
     },
     {
       "id": "saresregisgroup",
@@ -6172,7 +6534,8 @@
         "page_query": "in_iframe=1",
         "slug_prefilter": true,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "allocate",
@@ -6181,7 +6544,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "allocate"
+      "token": "allocate",
+      "confidence": "unverified"
     },
     {
       "id": "atoms",
@@ -6190,7 +6554,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "atoms"
+      "token": "atoms",
+      "confidence": "unverified"
     },
     {
       "id": "subsense",
@@ -6200,7 +6565,8 @@
         "Palo Alto, CA",
         "Mountain View, CA"
       ],
-      "token": "subsense"
+      "token": "subsense",
+      "confidence": "unverified"
     },
     {
       "id": "alkira",
@@ -6209,7 +6575,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "alkira"
+      "token": "alkira",
+      "confidence": "unverified"
     },
     {
       "id": "grazittiinteractive",
@@ -6218,7 +6585,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "grazittiinteractive"
+      "token": "grazittiinteractive",
+      "confidence": "unverified"
     },
     {
       "id": "brighthaven",
@@ -6228,7 +6596,8 @@
         "San Jose, CA",
         "Milpitas, CA"
       ],
-      "token": "brighthavencommunities"
+      "token": "brighthavencommunities",
+      "confidence": "unverified"
     },
     {
       "id": "litmus",
@@ -6237,7 +6606,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "litmus"
+      "token": "litmus",
+      "confidence": "unverified"
     },
     {
       "id": "bectondickinson",
@@ -6247,7 +6617,8 @@
         "San Jose, CA"
       ],
       "token": "bectondickinson2",
-      "careers_url": "https://careers.smartrecruiters.com/bectondickinson2"
+      "careers_url": "https://careers.smartrecruiters.com/bectondickinson2",
+      "confidence": "unverified"
     },
     {
       "id": "infrrd",
@@ -6256,7 +6627,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "infrrd"
+      "token": "infrrd",
+      "confidence": "unverified"
     },
     {
       "id": "tactiq",
@@ -6265,7 +6637,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "tactiq"
+      "token": "tactiq",
+      "confidence": "unverified"
     },
     {
       "id": "datamundi",
@@ -6274,7 +6647,8 @@
       "sites": [
         "Cupertino, CA"
       ],
-      "token": "datamundi"
+      "token": "datamundi",
+      "confidence": "unverified"
     },
     {
       "id": "sbenergy",
@@ -6283,7 +6657,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "sbenergy"
+      "token": "sbenergy",
+      "confidence": "unverified"
     },
     {
       "id": "gibsondunn",
@@ -6292,7 +6667,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "gibsondunn"
+      "token": "gibsondunn",
+      "confidence": "unverified"
     },
     {
       "id": "esfitness",
@@ -6302,7 +6678,8 @@
         "Warm Springs, CA",
         "Shoreline, CA"
       ],
-      "token": "eosfitness"
+      "token": "eosfitness",
+      "confidence": "unverified"
     },
     {
       "id": "iopextechnologies",
@@ -6311,7 +6688,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "iopex"
+      "token": "iopex",
+      "confidence": "unverified"
     },
     {
       "id": "stealthmodebatterystartup",
@@ -6321,7 +6699,8 @@
         "San Jose, CA",
         "Fremont, CA"
       ],
-      "token": "company"
+      "token": "company",
+      "confidence": "unverified"
     },
     {
       "id": "thinkzone",
@@ -6333,7 +6712,8 @@
         "Campbell, CA",
         "Santa Clara, CA"
       ],
-      "token": "thinkzone"
+      "token": "thinkzone",
+      "confidence": "unverified"
     },
     {
       "id": "pathpeopleassistingthehomeless",
@@ -6342,7 +6722,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "epath"
+      "token": "epath",
+      "confidence": "unverified"
     },
     {
       "id": "voltai",
@@ -6352,7 +6733,8 @@
         "Palo Alto, CA",
         "Menlo Park, CA"
       ],
-      "token": "voltai.careers"
+      "token": "voltai.careers",
+      "confidence": "unverified"
     },
     {
       "id": "cowboyspacecorp",
@@ -6361,7 +6743,8 @@
       "sites": [
         "San Carlos, CA"
       ],
-      "token": "cowboyspace"
+      "token": "cowboyspace",
+      "confidence": "unverified"
     },
     {
       "id": "densityai",
@@ -6371,7 +6754,8 @@
         "Mountain View, CA",
         "Palo Alto, CA"
       ],
-      "token": "densityai"
+      "token": "densityai",
+      "confidence": "unverified"
     },
     {
       "id": "lw",
@@ -6393,7 +6777,8 @@
         "page_query": "in_iframe=1",
         "slug_prefilter": true,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "thinktogether",
@@ -6418,7 +6803,8 @@
         "page_query": "in_iframe=1",
         "slug_prefilter": true,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "astrocade",
@@ -6427,7 +6813,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "astrocade"
+      "token": "astrocade",
+      "confidence": "unverified"
     },
     {
       "id": "siboneinc",
@@ -6437,7 +6824,8 @@
         "San Jose, CA",
         "Santa Clara, CA"
       ],
-      "token": "siboneinc"
+      "token": "siboneinc",
+      "confidence": "unverified"
     },
     {
       "id": "bydnorthamerica",
@@ -6446,7 +6834,8 @@
       "sites": [
         "Cupertino, CA"
       ],
-      "token": "byd"
+      "token": "byd",
+      "confidence": "unverified"
     },
     {
       "id": "techcu",
@@ -6470,7 +6859,8 @@
         "page_query": "in_iframe=1",
         "slug_prefilter": true,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "save",
@@ -6479,7 +6869,8 @@
       "sites": [
         "Fremont, CA"
       ],
-      "token": "save"
+      "token": "save",
+      "confidence": "unverified"
     },
     {
       "id": "bruker",
@@ -6501,7 +6892,8 @@
         "page_query": "in_iframe=1",
         "slug_prefilter": true,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "iridium",
@@ -6523,7 +6915,8 @@
         "page_query": "in_iframe=1",
         "slug_prefilter": true,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "waters",
@@ -6545,7 +6938,8 @@
         "page_query": "in_iframe=1",
         "slug_prefilter": true,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "excelerate",
@@ -6554,7 +6948,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "excelerate"
+      "token": "excelerate",
+      "confidence": "unverified"
     },
     {
       "id": "sazerac",
@@ -6576,7 +6971,8 @@
         "page_query": "in_iframe=1",
         "slug_prefilter": true,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "jetsonhome",
@@ -6585,7 +6981,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "jetsonhome"
+      "token": "jetsonhome",
+      "confidence": "unverified"
     },
     {
       "id": "omnivision",
@@ -6606,7 +7003,8 @@
         "url_pattern": "/ovt/job/[A-Za-z0-9]+",
         "slug_prefilter": false,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "washingtonhospital",
@@ -6627,7 +7025,8 @@
         "url_pattern": "/washingtonhospital/job/[A-Za-z0-9]+",
         "slug_prefilter": false,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "intapp",
@@ -6646,7 +7045,8 @@
           "6577cf18c48101c527c95a53a101e73e"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "verily",
@@ -6665,7 +7065,8 @@
           "668241e92b751000f859db5739380000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "rivos",
@@ -6760,7 +7161,8 @@
       "sites": [
         "Redwood City, CA"
       ],
-      "token": "c3iot"
+      "token": "c3iot",
+      "confidence": "unverified"
     },
     {
       "id": "stanfordhealthcare",
@@ -6887,7 +7289,8 @@
             "cityState"
           ]
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "scu",
@@ -6898,7 +7301,8 @@
       "site": "scu",
       "sites": [
         "Santa Clara, CA"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "vta",
@@ -7057,7 +7461,8 @@
         "url_pattern": "/job/[^/]+/[^/]+/\\d+/\\d+",
         "slug_prefilter": false,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "stanfordchildrens",
@@ -7081,7 +7486,8 @@
         "url_pattern": "/job/[^/]+/[^/]+/\\d+/\\d+",
         "slug_prefilter": false,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "aurorainnovation",
@@ -7126,7 +7532,8 @@
             "searchText"
           ]
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "hippocraticai",
@@ -7135,7 +7542,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "Hippocratic AI"
+      "token": "Hippocratic AI",
+      "confidence": "unverified"
     },
     {
       "id": "nautilusbiotechnology",
@@ -7144,7 +7552,8 @@
       "sites": [
         "San Carlos, CA"
       ],
-      "token": "nautilus biotechnology"
+      "token": "nautilus biotechnology",
+      "confidence": "unverified"
     },
     {
       "id": "weka",
@@ -7153,7 +7562,8 @@
       "sites": [
         "Campbell, CA"
       ],
-      "token": "wekatest"
+      "token": "wekatest",
+      "confidence": "unverified"
     },
     {
       "id": "arlo",
@@ -7171,7 +7581,8 @@
           "4d0acdee4f58100922f3bbd7f5480000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "bloomenergy",
@@ -7191,7 +7602,8 @@
           "e7b6e8138c94018a5e9cfad3cc014b15"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "analogdevices",
@@ -7211,7 +7623,8 @@
           "633b03df4f5d1000e7e6ce198f8e0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "salesforce",
@@ -7230,7 +7643,8 @@
           "d4d9da73f0261001d443ecf6e12a0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "innodata",
@@ -7239,7 +7653,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "innodatainc"
+      "token": "innodatainc",
+      "confidence": "unverified"
     },
     {
       "id": "aisera",
@@ -7248,7 +7663,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "aisera"
+      "token": "aisera",
+      "confidence": "unverified"
     },
     {
       "id": "accenture",
@@ -7270,7 +7686,8 @@
         ],
         "granularity": "city"
       },
-      "max_offset_scoped": 800
+      "max_offset_scoped": 800,
+      "confidence": "unverified"
     },
     {
       "id": "simaai",
@@ -7291,7 +7708,8 @@
         "url_pattern": "/simaai/job/[A-Za-z0-9]+",
         "slug_prefilter": false,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "jabil",
@@ -7309,7 +7727,8 @@
           "4351ec78761e0111a4232fe5a308c6e3"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "semtech",
@@ -7328,7 +7747,8 @@
           "e64f5b61b5ca10015cc20a579e320000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "transperfect",
@@ -7346,7 +7766,8 @@
           "9768080a32ba015f5ee6eb71dc48ae94"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "trimble",
@@ -7364,7 +7785,8 @@
           "0673b6d5d9a7445f84d62c0d0ad4c750"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "grail",
@@ -7373,7 +7795,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "grailbio"
+      "token": "grailbio",
+      "confidence": "unverified"
     },
     {
       "id": "lgelectronics",
@@ -7382,7 +7805,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "lgelectronics"
+      "token": "lgelectronics",
+      "confidence": "unverified"
     },
     {
       "id": "egnyte",
@@ -7403,7 +7827,8 @@
         "url_pattern": "/egnyte/job/[A-Za-z0-9]+",
         "slug_prefilter": false,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "arteris",
@@ -7424,7 +7849,8 @@
         "url_pattern": "/arteris/job/[A-Za-z0-9]+",
         "slug_prefilter": false,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "enphaseenergy",
@@ -7445,7 +7871,8 @@
         "url_pattern": "/enphase-energy/job/[A-Za-z0-9]+",
         "slug_prefilter": false,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "barracudanetworks",
@@ -7467,7 +7894,8 @@
         "url_pattern": "/barracuda-networks-inc/job/[A-Za-z0-9]+",
         "slug_prefilter": false,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "gigamon",
@@ -7488,7 +7916,8 @@
         "url_pattern": "/gigamon/job/[A-Za-z0-9]+",
         "slug_prefilter": false,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "sunpower",
@@ -7509,7 +7938,8 @@
         "url_pattern": "/p/[0-9a-f]{6,}",
         "slug_prefilter": false,
         "max_pages_per_run": 300
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "h2oai",
@@ -7530,7 +7960,8 @@
         "url_pattern": "/apply/[A-Za-z0-9]{6,}/",
         "slug_prefilter": false,
         "max_pages_per_run": 300
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "trellix",
@@ -7548,7 +7979,8 @@
           "c2093d04049a0140ed12fd4c1400de04"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "magicleap",
@@ -7557,7 +7989,8 @@
       "sites": [
         "Sunnyvale, CA"
       ],
-      "token": "magic"
+      "token": "magic",
+      "confidence": "unverified"
     },
     {
       "id": "forescout",
@@ -7578,7 +8011,8 @@
         "url_pattern": "/forescout/job/[A-Za-z0-9]+",
         "slug_prefilter": false,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "groq",
@@ -7587,7 +8021,8 @@
       "sites": [
         "San Jose / Mountain View, CA"
       ],
-      "token": "groq"
+      "token": "groq",
+      "confidence": "unverified"
     },
     {
       "id": "snap",
@@ -7605,7 +8040,8 @@
           "title": "anchor",
           "place_line": -1
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "ey",
@@ -7639,7 +8075,8 @@
         "links": {
           "pattern": "/job/[^/]+/(\\d+)/"
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "denodo",
@@ -7658,7 +8095,8 @@
         "links": {
           "pattern": "/job/[^/]+/(\\d+)/"
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "quantumscape",
@@ -7675,7 +8113,8 @@
         "links": {
           "pattern": "/job/[^/]+/(\\d+)/"
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "bostonscientific",
@@ -7694,7 +8133,8 @@
         "links": {
           "pattern": "/job/[^/]+/(\\d+)/"
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "ayarlabs",
@@ -7710,7 +8150,8 @@
           "pattern": "jobID=([0-9a-f]{20,})",
           "text_regex": "^(?<location>[A-Z][A-Z .]+?)\\s+(?<title>[A-Z][a-z].*)$"
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "credo",
@@ -7726,7 +8167,8 @@
           "pattern": "/jobs/([0-9a-f-]{36})/apply",
           "title": "context"
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "8x8",
@@ -7737,7 +8179,8 @@
       "site": "8x8_external_careers",
       "sites": [
         "Campbell, CA"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "ambarella",
@@ -7748,7 +8191,8 @@
       "site": "ambarella",
       "sites": [
         "Santa Clara, CA"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "calix",
@@ -7759,7 +8203,8 @@
       "site": "external",
       "sites": [
         "San Jose, CA"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "cerence",
@@ -7770,7 +8215,8 @@
       "site": "cerence",
       "sites": [
         "Sunnyvale, CA"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "ciena",
@@ -7781,7 +8227,8 @@
       "site": "careers",
       "sites": [
         "San Jose, CA"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "nevro",
@@ -7792,7 +8239,8 @@
       "site": "NVRO_Careers",
       "sites": [
         "Redwood City, CA"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "yahoo",
@@ -7803,7 +8251,8 @@
       "site": "careers",
       "sites": [
         "Sunnyvale, CA"
-      ]
+      ],
+      "confidence": "unverified"
     },
     {
       "id": "onsemi",
@@ -7867,7 +8316,8 @@
             "ShortDescriptionStr"
           ]
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "endorlabs",
@@ -7876,7 +8326,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "endorlabs"
+      "token": "endorlabs",
+      "confidence": "unverified"
     },
     {
       "id": "opusclip",
@@ -7885,7 +8336,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "opusclip"
+      "token": "opusclip",
+      "confidence": "unverified"
     },
     {
       "id": "globalityinc",
@@ -7894,7 +8346,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "globalityinc"
+      "token": "globalityinc",
+      "confidence": "unverified"
     },
     {
       "id": "capitalone",
@@ -7914,7 +8367,8 @@
           "3b0d3024e0af103d6c209ca2d6351077"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "mmc",
@@ -7936,7 +8390,8 @@
           "5097737908000103284e32880d4cb40d"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "tempus",
@@ -7954,7 +8409,8 @@
           "a8e87182ea3a1000a622b5c7c4470000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "ceritypartners",
@@ -7976,7 +8432,8 @@
           "520017046d0b1001fa9460ddb6740000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "eltropyinc",
@@ -7985,7 +8442,8 @@
       "sites": [
         "Santa Clara, CA"
       ],
-      "token": "eltropyinc"
+      "token": "eltropyinc",
+      "confidence": "unverified"
     },
     {
       "id": "careers2aegisliving",
@@ -8007,7 +8465,8 @@
         "page_query": "in_iframe=1",
         "slug_prefilter": true,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "elcaminohealth",
@@ -8027,7 +8486,8 @@
           "9f5e4f5b7bce01647eb688691d516323"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "mydpr",
@@ -8048,7 +8508,8 @@
           "bb144f07e0944d7c85a6c88464ab29a2"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "usbank",
@@ -8089,7 +8550,8 @@
           "6d6402a368351001ecff7e86f7190000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "unconventionalinc",
@@ -8098,7 +8560,8 @@
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "unconventionalinc"
+      "token": "unconventionalinc",
+      "confidence": "unverified"
     },
     {
       "id": "colliers",
@@ -8119,7 +8582,8 @@
           "05461e819e071000236eb2f09e4b0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "delart",
@@ -8129,7 +8593,8 @@
         "Sunnyvale, CA",
         "Menlo Park, CA"
       ],
-      "token": "delartech"
+      "token": "delartech",
+      "confidence": "unverified"
     },
     {
       "id": "fehrpeers",
@@ -8138,7 +8603,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "fehrandpeers"
+      "token": "fehrandpeers",
+      "confidence": "unverified"
     },
     {
       "id": "westernalliancebank",
@@ -8156,7 +8622,8 @@
           "f274cff773e801099326b639000147ef"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "propark",
@@ -8179,7 +8646,8 @@
         "page_query": "in_iframe=1",
         "slug_prefilter": true,
         "max_pages_per_run": 400
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "instrumentalinc",
@@ -8188,7 +8656,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "instrumental-inc-"
+      "token": "instrumental-inc-",
+      "confidence": "unverified"
     },
     {
       "id": "nclusion",
@@ -8197,7 +8666,8 @@
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "nclusion"
+      "token": "nclusion",
+      "confidence": "unverified"
     },
     {
       "id": "voltaicom",
@@ -8206,7 +8676,8 @@
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "voltai-com"
+      "token": "voltai-com",
+      "confidence": "unverified"
     },
     {
       "id": "coupasoftwareincats1",
@@ -8215,7 +8686,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "coupa-software-inc-ats-1"
+      "token": "coupa-software-inc-ats-1",
+      "confidence": "unverified"
     },
     {
       "id": "photalabscom",
@@ -8224,7 +8696,8 @@
       "sites": [
         "San Jose, CA"
       ],
-      "token": "photalabs-com"
+      "token": "photalabs-com",
+      "confidence": "unverified"
     },
     {
       "id": "deeproute",
@@ -8233,7 +8706,8 @@
       "sites": [
         "Fremont, CA"
       ],
-      "token": "deeproute-dot-a-i"
+      "token": "deeproute-dot-a-i",
+      "confidence": "unverified"
     },
     {
       "id": "expedia",
@@ -8251,7 +8725,8 @@
           "224ce31cd34310005ee2350cbe2d0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "latticesemi",
@@ -8269,7 +8744,8 @@
           "77c6e4a1b3f710017f08b888b0560000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "fourseasons",
@@ -8287,7 +8763,8 @@
           "fe6819949649414a8539c76ec355ebc8"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "nextracker",
@@ -8309,7 +8786,8 @@
           "bccc5d1d81bd10011711771664910000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "onto",
@@ -8327,7 +8805,8 @@
           "01520ce93805013fae6895699012071b"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "csdautismservices",
@@ -8362,7 +8841,8 @@
           "44d918a1dbf710020f5de1c8e6740000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "rosendin",
@@ -8380,7 +8860,8 @@
           "84477939527510019b80148a75790000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "connorgp",
@@ -8398,7 +8879,8 @@
           "6c0be935975910015479c636263f0000"
         ],
         "granularity": "city"
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "personalisinc",
@@ -8407,7 +8889,8 @@
       "sites": [
         "Fremont, CA"
       ],
-      "token": "personalisinc"
+      "token": "personalisinc",
+      "confidence": "unverified"
     },
     {
       "id": "sutterhealth",
@@ -8508,7 +8991,8 @@
             "jobUrl"
           ]
         }
-      }
+      },
+      "confidence": "unverified"
     },
     {
       "id": "siemenshealthineers",
@@ -8632,7 +9116,8 @@
             "cityState"
           ]
         }
-      }
+      },
+      "confidence": "unverified"
     }
   ]
 }
