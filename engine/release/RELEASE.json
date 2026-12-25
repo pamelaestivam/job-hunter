@@ -994,7 +994,7 @@
     {
       "path": ".github/workflows/harvest.yml",
       "kind": "workspace",
-      "sha256": "5a99e75d424306c93c7af723d6c5b14eefada54ec076f6e0c501f1e2ee6c9fa2"
+      "sha256": "6d776f77894f27a3f04210ee0da85d58a2a59eede03b3638f444d09a89405b43"
     },
     {
       "path": ".github/workflows/verify-market.yml",
@@ -1109,7 +1109,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "3f76ed363eb6dd7c1b28773f762a4af0f5b38059b9acf946f42673c96b5a55d2"
+      "sha256": "11d977c5b27bbcff36ef192e099a095d3f811e89f4fbfbd98d397fa953d1deb9"
     },
     {
       "path": "engine/market-public.mjs",

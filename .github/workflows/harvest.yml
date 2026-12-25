@@ -229,4 +229,4 @@ jobs:
             gh release upload market-lake market-integrity.json market-integrity.md --repo "$REPO" --clobber
             cat data/market/integrity.md >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [ "$rc" != "0" ]; then echo "::error title=Harvest counters disagree::shard rows written differ from merge rows in, or a planned shard never reported (market-health.json harvest.consistency)"; exit 1; fi
+          if [ "$rc" != "0" ]; then echo "::error title=Harvest counters failed::no system answered at all, shard rows written differ from merge rows in, or a planned shard never reported (market-health.json, harvest.silent_systems and harvest.consistency)"; exit 1; fi
