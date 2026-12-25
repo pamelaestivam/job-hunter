@@ -436,6 +436,18 @@ export function classifyLiveness(r = {}, { nowISO = null, markupIsNorm = false }
  * drifting. None of those is evidence about the job, and the whole file argues that treating
  * them as evidence would quietly delete live work.
  */
+/**
+ * Workday's answer for a requisition it no longer publishes: HTTP 403 with errorCode S22 ("permission denied") on the detail route.
+ * A body signature, like CLOSED_PHRASES, not a status rule: every other 403 stays unknown. Control-tested before it was adopted
+ * (2026-12-24 and 12-25, one request per page, 8 to 9 s apart): 22 held rows absent from boards read in full answered S22 on 7 tenants
+ * (Applied Materials, General Motors, CrowdStrike, BD, Accenture, HP, Yahoo), and 7 of 7 present controls on the same tenants, same
+ * minutes answered 200 with the posting. Measured on Workday's shared domain (wdN.myworkdaysite.com); on the employer's own host, General
+ * Motors (a closed and a live pair) and Applied Materials (R2518319) answered the same code and the same 200, so the code means the same on
+ * both. A retitled posting with a stale handle answers 404 S21, not S22 (review 2026-12-25). The Market lake's census read 8 more (docs/46).
+ * Ledger `workday-s22-closed-signature`.
+ */
+export const WORKDAY_CLOSED_CODE = 'S22';
+
 export function classifyAtsVerdict(result, { error = null } = {}) {
   if (error) {
     if (error.robots_declined) {
@@ -447,6 +459,9 @@ export function classifyAtsVerdict(result, { error = null } = {}) {
     const status = Number.isFinite(error.status) ? error.status : null;
     if (status === 404 || status === 410) {
       return { state: GONE, reason: `the ATS detail route answered HTTP ${status} for this requisition`, status, evidence: `ATS HTTP ${status}` };
+    }
+    if (status === 403 && error.adapter === 'workday' && error.error_code === WORKDAY_CLOSED_CODE) {
+      return { state: GONE, reason: `Workday's detail route answered HTTP 403 errorCode ${WORKDAY_CLOSED_CODE}, its answer for a posting it no longer publishes`, status, evidence: `ATS HTTP 403 ${WORKDAY_CLOSED_CODE}` };
     }
     return {
       state: UNKNOWN,

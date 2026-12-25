@@ -10,6 +10,7 @@
  *   node engine/verify-live.mjs --kits                 every finished-but-unsent kit in data/pipeline.json
  *   node engine/verify-live.mjs --feed <file> --stale  the SHARED half: every posting of a shared feed file (no person's rows), written to liveness.json in the data directory
  *   node engine/verify-live.mjs --limit 200            cap the work (default 400)
+ *   node engine/verify-live.mjs --keys a,b --workday-shared-route   ask a refused Workday tenant on its shared domain, only while no feed run reads
  *
  * ## Why
  *
@@ -32,7 +33,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolvePick, jobKey, DATA_DIR } from './lib/store.mjs';
 import { classifyLiveness, classifyAtsVerdict, isFresh, markupRateByCompany, markupIsNormFor, LIVE, GONE, CLOSED, UNKNOWN } from './lib/liveness.mjs';
-import { ADAPTERS, SCOUT_UA } from './lib/feeds.mjs';
+import { ADAPTERS, SCOUT_UA, setWorkdaySharedRoute, WORKDAY_SHARED_HOST } from './lib/feeds.mjs';
+import { feedRunActive } from './lib/feed-guard.mjs';
+import { scheduler } from './lib/politeness.mjs';
+import { FEED_REPO } from './lib/paths.mjs';
 import { checkRobots } from './lib/robots.mjs';
 import { netFetch, VERIFY_PACE_MS } from './lib/net-client.mjs';
 import { extractJsonLdJobs } from './lib/endpoint-discovery.mjs';
@@ -449,6 +453,32 @@ export function emptySelection(args, corpusSize) {
 const PAUSE_MS = VERIFY_PACE_MS;
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
+/**
+ * The shared-domain switch for one run. ON only after the runner's public run list says no feed run is queued, waiting or in progress
+ * (lib/feed-guard.mjs); re-asked every RECHECK_MS, so a feed run that starts mid-check turns it OFF within that time. While ON the
+ * scheduler has a deadline, so the shared lane WAITS its 8 s turn instead of skipping a row (review 2026-12-25: without one, about one row
+ * per 8 s window was asked and the rest read unknown). `end()` turns both off; main calls it in a finally.
+ */
+export const SHARED_RECHECK_MS = 90_000;
+export function sharedRouteGuard({ check = () => feedRunActive({ repo: FEED_REPO }), setRoute = setWorkdaySharedRoute, sched = scheduler,
+  now = () => Date.now(), log = console.log, deadlineMs = 6 * 3600_000 } = {}) {
+  let on = false; let last = -Infinity;
+  const apply = v => { on = v; setRoute(v); sched.setDeadline(v ? now() + deadlineMs : null); };
+  return {
+    get on() { return on; },
+    async check(when) {
+      if (when !== 'start' && now() - last < SHARED_RECHECK_MS) return on;
+      last = now();
+      const g = await check();
+      const want = g.active === false;
+      if (want !== on || when === 'start') log(`Workday shared domain ${want ? 'ON' : 'OFF'} (${when}): ${g.why}`);
+      apply(want);
+      return on;
+    },
+    end() { apply(false); },
+  };
+}
+
 export async function main(argv = process.argv.slice(2)) {
   const opt = (name, dflt = '') => {
     const eq = argv.find(a => a.startsWith(`--${name}=`));
@@ -498,6 +528,11 @@ export async function main(argv = process.argv.slice(2)) {
   }
 
   const work = rows.slice(0, limit);
+  // Workday's shared domain (ledger verify-live-shared-route, 2026-12-25): a held row whose employer's own Workday address refuses this
+  // machine is asked on wdN.myworkdaysite.com. Only with --workday-shared-route, and only while no feed run is reading (sharedRouteGuard).
+  const wantShared = flag('workday-shared-route');
+  const guard = wantShared ? sharedRouteGuard({}) : null;
+  if (guard) await guard.check('start');
   console.log(`verifying ${work.length} requisition(s)${rows.length > work.length ? ` of ${rows.length} selected (--limit ${limit})` : ''}\n`);
 
   const counts = { [LIVE]: 0, [GONE]: 0, [CLOSED]: 0, [UNKNOWN]: 0 };
@@ -514,12 +549,16 @@ export async function main(argv = process.argv.slice(2)) {
   // Gate 4: a counter for the new markup-anomaly downgrade, so a sweep that never exercises it
   // is visible as such rather than silently doing nothing.
   let downgradedByMarkupAnomaly = 0;
+  let decidedByWorkdayS22 = 0;
+  try {
   for (const [i, job] of work.entries()) {
+    if (guard) await guard.check(`row ${i}`);
     const markupIsNorm = markupIsNormFor(job.company_id, markupRates);
     const v = await verifyOne(job, { nowISO, company: byCompany.get(job.company_id) ?? null, board, markupIsNorm });
     liveness.checks[job.key] = v;
     counts[v.state] = (counts[v.state] ?? 0) + 1;
     if (v.via === 'ats') decidedByAts++;
+    if (v.state === GONE && /\bS22\b/.test(v.evidence ?? '')) decidedByWorkdayS22++;
     if ((v.attempts?.length ?? 0) > 1 && v.state !== UNKNOWN) decidedBySecondIdentity++;   // one identity since 2026-12-23: stays 0 unless a caller passes two
     if (v.state === UNKNOWN && /anomalous for this employer/.test(v.reason ?? '')) downgradedByMarkupAnomaly++;
     if (v.state === GONE || v.state === CLOSED) {
@@ -528,6 +567,9 @@ export async function main(argv = process.argv.slice(2)) {
     }
     if (i < work.length - 1) await pause(PAUSE_MS);
   }
+  } finally {
+    if (guard) guard.end();
+  }
 
   liveness.generated_at = nowISO;
   liveness.last_batch = {
@@ -535,12 +577,16 @@ export async function main(argv = process.argv.slice(2)) {
     decided_by_ats: decidedByAts,
     decided_by_second_identity: decidedBySecondIdentity,
     downgraded_by_markup_anomaly: downgradedByMarkupAnomaly,
+    decided_by_workday_s22: decidedByWorkdayS22,
+    ...(guard ? { workday_shared_host: { ...WORKDAY_SHARED_HOST } } : {}),
   };
   await mkdir(dirname(OUT), { recursive: true });
   await writeFileAtomic(OUT, `${JSON.stringify(liveness, null, 2)}\n`);
 
   console.log(`\n${counts[LIVE]} live, ${counts[GONE]} gone, ${counts[CLOSED]} closed, ${counts[UNKNOWN]} unknown`);
   console.log(`${decidedByAts} of those were decided by the ATS detail route after the posting page could not.`);
+  console.log(`${decidedByWorkdayS22} were decided by Workday's closed-posting code (403 S22).`);
+  if (guard) console.log(`Workday shared domain: ${JSON.stringify(WORKDAY_SHARED_HOST)}`);
   console.log(`${decidedBySecondIdentity} were decided by the second identity after the first was refused.`);
   console.log(`${downgradedByMarkupAnomaly} were downgraded from the generic length fallback because this `
     + 'employer\'s own history says a live row normally carries declared JobPosting markup and this one did not.');

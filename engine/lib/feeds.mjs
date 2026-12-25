@@ -37,6 +37,7 @@ import { feedIndex, readFeed } from './feed.mjs';
 // The identity, timeout, retry constants and the Retry-After reader live in lib/net-client.mjs (plan 94 action 9). They are
 // re-exported here so every existing import of them from this file keeps resolving.
 import { scheduler, familyOf, workdaySharedApiUrl, workdaySharedLaneKey } from './politeness.mjs';
+import { WORKDAY_CLOSED_CODE } from './liveness.mjs';
 import { planPageReads, sitemapComplete, MIN_PAGES_AFTER_CLOCK } from './workday-incremental.mjs';
 import { parseSitemap as parseWorkdaySitemap, slugText, candidatesFromSitemap, workdayPathKey, titleFromTail } from './workday-pages.mjs';
 import { SCOUT_UA, RETRY_AFTER_CAP_MS, WALK_WAIT_BUDGET_MS, retryAfterMs, requestJson, makeTextFetcher, robotsGate, gatedFetchText } from './net-client.mjs';
@@ -93,7 +94,7 @@ export function employerElapsedMs(now, startedAt, laneWaitMs = 0) {
 }
 
 /** Requests sent to Workday's shared domain this run, for health. */
-export const WORKDAY_SHARED_HOST = { asked: 0, answered: 0, after_refusal: 0, robots_declined: 0, not_sent: 0 };
+export const WORKDAY_SHARED_HOST = { asked: 0, answered: 0, answered_closed: 0, after_refusal: 0, robots_declined: 0, not_sent: 0 };
 /** The route is the sweep's: scout.mjs switches it on. Diagnostic tools (boards, coverage, probe-candidates, verify-employer) leave it off, so
  *  what they record about an employer's own address was said by that address. */
 let sharedRouteOn = false;
@@ -181,6 +182,12 @@ async function req(url, { method = 'GET', body, headers = {}, waitSink = null } 
       if (r.skipped_for_cooldown) { WORKDAY_SHARED_HOST.not_sent++; return r.spaced ? r : null; }
       WORKDAY_SHARED_HOST.asked++;
       if (r.ok) { WORKDAY_SHARED_HOST.answered++; return r; }
+      // Workday's closed-posting answer on a DETAIL path is an answer about the requisition, not a refusal of this machine, so it is
+      // kept (review 2026-12-25: without it the shared route could confirm a posting live and never closed). Searches never take it.
+      if (r.status === 403 && /\/job\//.test(shared) && new RegExp(`"errorCode"\\s*:\\s*"${WORKDAY_CLOSED_CODE}"`).test(String(r.raw ?? ''))) {
+        WORKDAY_SHARED_HOST.answered_closed = (WORKDAY_SHARED_HOST.answered_closed ?? 0) + 1;
+        return { ...r, closed_answer: true };
+      }
       return null;
     };
     // Used only while the shared host's lane has had no refusal in this run, so no employer ever waits on a cooling shared lane and the
@@ -191,12 +198,12 @@ async function req(url, { method = 'GET', body, headers = {}, waitSink = null } 
     // When the employer's own lane already refused, a request spaced out on the shared host is NOT sent to the employer's own address instead:
     // that would add refused requests the route exists to avoid (second review 2026-12-24). It ends as not sent, and the caller keeps what it has.
     // An employer whose own address already answered in this run is still asked there (it works); one that never answered is not.
-    if (shared && !scheduler.healthy(url, 'search')) { const s = await viaShared(); if (s?.ok || (s?.spaced && !scheduler.answeredOwn(url, 'search'))) return s; }
+    if (shared && !scheduler.healthy(url, 'search')) { const s = await viaShared(); if (s?.ok || s?.closed_answer || (s?.spaced && !scheduler.answeredOwn(url, 'search'))) return s; }
     const r = await paced(url);
     // Measured 2026-12-24: the challenge arrives as HTTP 429 (net-client.mjs keeps the refusal headers on that branch only).
     if (shared && r.status === 429) {
       const s = await viaShared();
-      if (s?.ok) { WORKDAY_SHARED_HOST.after_refusal++; return s; }   // a spaced skip keeps the employer's own refusal
+      if (s?.ok || s?.closed_answer) { WORKDAY_SHARED_HOST.after_refusal++; return s; }   // a spaced skip keeps the employer's own refusal
     }
     return r;
   }
@@ -2404,6 +2411,10 @@ function enrichFailure(adapter, r) {
    */
   e.status = r.status ?? 0;
   e.adapter = adapter;
+  // The server's own error code, when its body names one (Workday answers a closed posting 403 {"errorCode":"S22"}): read by
+  // liveness.classifyAtsVerdict, which alone decides what a code means (2026-12-25).
+  const code = /"errorCode"\s*:\s*"([A-Za-z0-9_]+)"/.exec(String(r.raw ?? ''));
+  if (code) e.error_code = code[1];
   return e;
 }
 
