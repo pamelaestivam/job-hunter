@@ -1,5 +1,5 @@
 {
-  "version": "0.6.3",
+  "version": "0.6.4",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -24,7 +24,7 @@
     {
       "path": "engine/ci/dispatch-public.mjs",
       "kind": "file",
-      "sha256": "6e858b035505f143968002257cdbfe4456e948d1a0bb76d6eb84e869134ed41a"
+      "sha256": "727e0b371482cd3284cbd1df896dac5f5c3605a8e0fef602b33a72b4cd76cc89"
     },
     {
       "path": "engine/ci/public-repo-guard.mjs",
@@ -64,7 +64,7 @@
     {
       "path": "engine/export-runner-shells.mjs",
       "kind": "file",
-      "sha256": "1457662bf16d5b88e7199de5c069fea4bfb31daee7db283ae75737ca48086d69"
+      "sha256": "09fd8802845df7636d386d294ecb2da899d09f744e5645f495d5e2457283ed80"
     },
     {
       "path": "engine/feed-pull.mjs",
@@ -659,7 +659,7 @@
     {
       "path": "engine/package-toolkit.mjs",
       "kind": "file",
-      "sha256": "fd26c8f31e66968c2c80dd0d7483978c19ab2e3d5be39ce5b22bc4e31018defd"
+      "sha256": "e8c29f855fa2bf7a8c524bdf9a5a2028fcf52e4c6ec4a20b1d9495f007e4ac68"
     },
     {
       "path": "engine/package.json",
@@ -954,7 +954,7 @@
     {
       "path": "README.md",
       "kind": "workspace",
-      "sha256": "e8f7fe2602b98c06cad180a719b6baccfb4f693a282d80a5f8f6bdffe01b8bd7"
+      "sha256": "9b3fd88b8879a4c630e684811e620565702b8ee338e514d529c7a3d1c5aa0bad"
     },
     {
       "path": "engine/profile/feed.json",
@@ -990,6 +990,131 @@
       "path": ".github/workflows/gap-probe.yml",
       "kind": "workspace",
       "sha256": "ae5fc1203a373f5a07a805cadabdf0d3d77aa1c366ae2bae64d7efb3ded97a62"
+    },
+    {
+      "path": ".github/workflows/harvest.yml",
+      "kind": "workspace",
+      "sha256": "5a99e75d424306c93c7af723d6c5b14eefada54ec076f6e0c501f1e2ee6c9fa2"
+    },
+    {
+      "path": ".github/workflows/verify-market.yml",
+      "kind": "workspace",
+      "sha256": "6878284572bb7ef82b6fb5d2a0305d8dd0528e49dc2c148539ee67eb194d8478"
+    },
+    {
+      "path": "engine/lake-integrity.mjs",
+      "kind": "workspace",
+      "sha256": "595dd05fe0292344ead8b5e0d1bdaed08d4266d79d9ea2c920cfc02925123faa"
+    },
+    {
+      "path": "engine/lib/board-readers.mjs",
+      "kind": "workspace",
+      "sha256": "8fb217243f38217a4084d7cea0aaa5706ceb8fe3b6fca79c1a7dc506db5cbcdb"
+    },
+    {
+      "path": "engine/lib/market/body.mjs",
+      "kind": "workspace",
+      "sha256": "b9c696580c23b35f1f286679896fec7959e934c7da07550c315dadc3c5147353"
+    },
+    {
+      "path": "engine/lib/market/build-log.mjs",
+      "kind": "workspace",
+      "sha256": "d34ef512ffe3092cd855245e091c2f5f128158d8ae4b80d42a438c3963c50d92"
+    },
+    {
+      "path": "engine/lib/market/events.mjs",
+      "kind": "workspace",
+      "sha256": "75acb1e6fdf5b0311fc2c5cd8bb06d0b553f9ca63b5a4a4bb5b30d728260a92d"
+    },
+    {
+      "path": "engine/lib/market/false-open.mjs",
+      "kind": "workspace",
+      "sha256": "320aa9e3250164eed6d182a73830cd71159b302a72ea257f9bbae3eb5c0c8667"
+    },
+    {
+      "path": "engine/lib/market/families.mjs",
+      "kind": "workspace",
+      "sha256": "33dc16cac53570b11f70acaa767d1f7deeca755e23f0c0121e9e0f41299aaf8f"
+    },
+    {
+      "path": "engine/lib/market/harvest.mjs",
+      "kind": "workspace",
+      "sha256": "c703efe45fae524a982f62808a010745cf66571bc728e730cc44abec4df59807"
+    },
+    {
+      "path": "engine/lib/market/identity.mjs",
+      "kind": "workspace",
+      "sha256": "8a64ed233bff8ebbd369c324f11f9f6f418878dd6ef1f3a570142b5e5edf40d1"
+    },
+    {
+      "path": "engine/lib/market/ingest.mjs",
+      "kind": "workspace",
+      "sha256": "865abdc67b3a0c1baa9baeb701903e3aeabb0ceb052029076c498d11d8af4270"
+    },
+    {
+      "path": "engine/lib/market/integrity-page.mjs",
+      "kind": "workspace",
+      "sha256": "9895059bf3f7909bcb68a155ae13232abcdd5d9e2063ed59c0d687dc6ea1104d"
+    },
+    {
+      "path": "engine/lib/market/integrity.mjs",
+      "kind": "workspace",
+      "sha256": "63458a2187c75244cb12d88e0461c804beecbaed3e2ee4af28b1ba2cee40d662"
+    },
+    {
+      "path": "engine/lib/market/lake-path.mjs",
+      "kind": "workspace",
+      "sha256": "ac977daa958889a843e48c4a0cff57fd4e8e542640ec86020c1946c27719e0b6"
+    },
+    {
+      "path": "engine/lib/market/ndjson.mjs",
+      "kind": "workspace",
+      "sha256": "92fa8c388e3f248acf3e4ce323391cef05663749853b58f5a37cd18c09b62294"
+    },
+    {
+      "path": "engine/lib/market/norm.mjs",
+      "kind": "workspace",
+      "sha256": "0a80f4ae9ce9f93045b3f35390e2de872cba5ac6ee23fc8fe6ef00d74b9b06b6"
+    },
+    {
+      "path": "engine/lib/market/public-lake.mjs",
+      "kind": "workspace",
+      "sha256": "48d9e56d95d3686b7694fe7007c02602a0d7ffde7cbf4d715a0f130845345f8c"
+    },
+    {
+      "path": "engine/lib/market/schema.mjs",
+      "kind": "workspace",
+      "sha256": "0c22921a2de40d25923f4b97762651479ccd0290881c74bfcf67d02ca5364be1"
+    },
+    {
+      "path": "engine/lib/market/sweep-keys.mjs",
+      "kind": "workspace",
+      "sha256": "71ba50dd1c7809c0d8f34ae8d66a1dd79a5bb8c51ea68892843293e63a20f3a4"
+    },
+    {
+      "path": "engine/lib/market/verify-queue.mjs",
+      "kind": "workspace",
+      "sha256": "3bca22aa3299163e79ee5d674115e52e2c7301bf162c771662e1ac54ea18f362"
+    },
+    {
+      "path": "engine/lib/market/voided-closures.json",
+      "kind": "workspace",
+      "sha256": "8a750625bdf25fd7d77501f60a9ec107e2fde93df8ac3ed9f2176d28c478dab1"
+    },
+    {
+      "path": "engine/lib/market/workday-sitemap.mjs",
+      "kind": "workspace",
+      "sha256": "7cc492fed543f0f607a96b5ad47193cc429e79d34af05d61260d2335ad3609f3"
+    },
+    {
+      "path": "engine/market-harvest.mjs",
+      "kind": "workspace",
+      "sha256": "3f76ed363eb6dd7c1b28773f762a4af0f5b38059b9acf946f42673c96b5a55d2"
+    },
+    {
+      "path": "engine/market-public.mjs",
+      "kind": "workspace",
+      "sha256": "445d6eaf414085bc8b5959e51d203e7ee04d932de557a6be026823484324032f"
     },
     {
       "path": ".nvmrc",

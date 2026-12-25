@@ -1,0 +1,12 @@
+{
+  "about": "Lake closures made on an invalid basis. events.mjs voidClosures reopens every row whose last lifecycle event is one of these (same run and reason), once, with a reopened event (reason closure_voided). Add an entry only with the measured evidence; never remove one.",
+  "voided": [
+    {
+      "run": "h-51268921869",
+      "reason": "unlisted_on_complete_read",
+      "rows": 1401,
+      "why": "The Workday sitemap census closed 1,401 rows on 368 boards whose sitemap count matched the sweep's independent CXS count. A page check on 2026-12-23 of 12 random closures, with 6 open rows of the same boards as the control (all 6 read live), found 8 closed (HTTP 403 errorCode S22), 2 unread (429), and 2 live: acquireai R12207 (a standing pooling requisition the sitemap does not list) and healthonellc 'JR - 118' (re-keyed: the census minted a second key). Equal counts are not equal sets, so the census no longer closes (workday-sitemap.mjs) and these closures are void.",
+      "voided_on": "2026-12-23"
+    }
+  ]
+}

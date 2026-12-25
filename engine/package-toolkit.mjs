@@ -102,7 +102,7 @@ export function workedEmployers(dataDir = DATA_DIR) {
   return [...new Set(Object.values(loadDataOrSync('pipeline', {}, dataDir) ?? {}).map(r => String(r?.company ?? '').toLowerCase()).filter(c => c.length >= 3))];
 }
 
-const relImports = src => {
+export const relImports = src => {
   const stat = [], dyn = [];
   for (const m of src.matchAll(/(?:^|\n)\s*(?:import|export)\s[^'"]*?from\s*['"](\.[^'"]+)['"]|(?:^|\n)\s*import\s+['"](\.[^'"]+)['"]/g)) stat.push(m[1] || m[2]);
   for (const m of src.matchAll(/import\(\s*['"](\.[^'"]+)['"]\s*\)/g)) dyn.push(m[1]);

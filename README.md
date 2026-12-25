@@ -10,8 +10,11 @@ A shared job search engine and a daily feed of public job postings in the San Fr
 - `engine/profile/feed.json` and `feed.box.json`: the broad job families and the Bay Area box the shared feed keeps.
 - `.github/workflows/feed.yml`: reads every employer and publishes `postings.json.gz` on the release `feed-latest`.
   It uses no secret and opens no other repository.
-- The other workflows are runner shells for an existing private search: at run time each checks out that private repository
-  with a token stored here, runs there, and saves its results and logs there. They are being retired in favour of the feed.
+- `.github/workflows/harvest.yml`: once a day reads every posting on tens of thousands of employers' own public job boards and
+  publishes them as one SQLite file, `lake-merged-<run>.sqlite.gz` on the release `market-lake`, with `market-health.json` and
+  `market-integrity.md` beside it.
+
+No workflow here uses a stored key, and none may: anyone with write access to a repository can use every key stored in it.
 
 ## How a person uses it
 
@@ -27,5 +30,5 @@ Nothing personal is ever sent here.
 
 ## Contributing
 
-Anyone may open a pull request (a new employer, a reader fix). Only the maintainers merge. The files here are generated from the
+Anyone may open a pull request (a new employer, a reader fix); people with write access may merge one. The files here are generated from the
 maintainers' private repository and overwritten from it, so an accepted change is made there too.

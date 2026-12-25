@@ -1,101 +1,67 @@
 name: verify-market
 
+# How many postings in the public lake are open here and already gone at the employer (docs/46): a seeded, stratified sample of open postings
+# is drawn from the newest lake, each one's own page is fetched once (one request per host per eight seconds, robots-gated), and the sample and
+# its results are published beside the lake, where the next harvest's integrity report reads them. It says nothing about any person's search.
+
 on:
   workflow_dispatch:
     inputs:
-      ref:
-        description: 'Branch of the data repository to run against (blank = its default branch)'
+      n:
+        description: 'Postings to sample when a new sample is drawn'
+        default: '400'
         required: false
-      top:
-        description: 'Verify the best N view rows by fit (default 500, at most 2000)'
-        default: '500'
-        required: false
-      false_open_sample:
-        description: 'true = instead check the committed false-open sample of lake rows (data/market/false-open-sample.json), one request per host per 8 s, and write data/market/false-open-results.json (lake integrity round 6)'
-        default: 'false'
-        required: false
+      new_sample:
+        description: 'true = draw a new sample; false = finish the one already published'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
 
 concurrency:
-  group: youwork-liveness-write
+  group: market-sample
   cancel-in-progress: false
 
 defaults:
   run:
-    shell: node engine/ci/quiet-shell.mjs {0}
+    shell: bash
 
 jobs:
-  verify:
+  sample:
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 110
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      NODE_NO_WARNINGS: '1'
     steps:
-      - name: Decide where this run reads and writes
-        shell: bash
-        env:
-          DATA_REPO: ${{ secrets.DATA_REPO }}
-          INPUT_REF: ${{ inputs.ref }}
-        run: |
-          if [ -n "$DATA_REPO" ]; then
-            echo "QUIET_LOGS=1" >> "$GITHUB_ENV"
-            echo "DATA_BRANCH=${INPUT_REF:-master}" >> "$GITHUB_ENV"
-          else
-            if [ "$GITHUB_REPOSITORY" = "pamelaestivam/job-hunter" ]; then
-              echo "::error::No data repository is reachable: the DATA_REPO secret is not set, so there is nothing to read or write. Stopping instead of running on nothing."
-              exit 1
-            fi
-            echo "QUIET_LOGS=" >> "$GITHUB_ENV"
-            echo "DATA_BRANCH=${INPUT_REF:-$GITHUB_REF_NAME}" >> "$GITHUB_ENV"
-          fi
-
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: ${{ secrets.DATA_REPO || github.repository }}
-          token: ${{ secrets.DATA_TOKEN || github.token }}
-          ref: ${{ env.DATA_BRANCH }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with: { node-version-file: '.nvmrc' }
+        with:
+          node-version-file: '.nvmrc'
 
-      - name: Select and verify the rows
+      - name: Draw or restore the sample
         env:
-          TOP: ${{ inputs.top }}
-          SAMPLE: ${{ inputs.false_open_sample }}
+          N: ${{ inputs.n }}
+          NEW: ${{ inputs.new_sample }}
         run: |
-          if [ "$SAMPLE" = "true" ]; then
-            node engine/market.mjs false-open-run --sample data/market/false-open-sample.json --out data/market/false-open-results.json | tee /tmp/verify.log
+          mkdir -p .market
+          if [ "$NEW" = "true" ]; then
+            base=$(gh api "repos/${REPO}/releases/tags/market-lake" --jq '[.assets[]|select(.name|startswith("lake-merged-"))]|sort_by(.created_at)|last|.name // empty')
+            if [ -z "$base" ]; then echo "::error::the release market-lake holds no lake-merged-* file"; exit 1; fi
+            gh release download market-lake --repo "$REPO" --pattern "$base" --dir .market --clobber
+            gunzip -c ".market/${base}" > .market/lake.sqlite
+            node engine/market-public.mjs sample-draw --lake .market/lake.sqlite --n "${N:-400}" --out .market/false-open-sample.json
           else
-            node engine/market.mjs verify-select --top "${TOP:-500}" --out /tmp/keys.txt | tee /tmp/select.log
-            node engine/market.mjs verify --runner --keys-file /tmp/keys.txt | tee /tmp/verify.log
+            gh release download market-lake --repo "$REPO" --pattern false-open-sample.json --dir .market --clobber
+            gh release download market-lake --repo "$REPO" --pattern false-open-results.json --dir .market --clobber || echo "no results yet"
           fi
 
-      - name: Commit the verdicts
+      - name: Fetch each sampled posting's own page
+        run: node engine/market-public.mjs sample-run --sample .market/false-open-sample.json --out .market/false-open-results.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the sample and its results
         if: ${{ always() }}
         run: |
-          git config user.name  "youwork-market-verify"
-          git config user.email "market-verify@users.noreply.github.com"
-          git add -A data/liveness.json
-          if [ -f data/market/false-open-results.json ]; then git add -A data/market/false-open-results.json; fi
-          if git diff --staged --quiet; then
-            echo "No change in liveness evidence."
-            exit 0
-          fi
-          git commit -m "market: rows verified $(date -u '+%Y-%m-%d %H:%M UTC') [skip ci]"
-          pushed=""
-          for i in 1 2 3 4; do
-            if git push origin "HEAD:${DATA_BRANCH}"; then pushed=yes; break; fi
-            echo "push failed, retrying in $((2**i))s"; sleep $((2**i))
-            if ! git pull --rebase --autostash origin "${DATA_BRANCH}"; then
-              echo "::warning title=Rebase conflicted::aborting and retrying from our own commit"
-              git rebase --abort || true
-            fi
-          done
-          if [ -z "$pushed" ]; then
-            echo "::error title=Verdicts were not committed::4 push attempts failed. The verdicts exist only in this run's log."
-            exit 1
-          fi
-
-      - name: Save the quiet logs in the data repository
-        if: ${{ always() && env.QUIET_LOGS == '1' }}
-        shell: bash
-        run: node engine/ci/save-logs.mjs
+          for f in false-open-sample.json false-open-results.json; do if [ -s ".market/$f" ]; then gh release upload market-lake ".market/$f" --repo "$REPO" --clobber; fi; done

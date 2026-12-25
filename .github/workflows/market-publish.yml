@@ -1,0 +1,97 @@
+name: market-publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch of the data repository to run against (blank = its default branch)'
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-harvest
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: node engine/ci/quiet-shell.mjs {0}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Decide where this run reads and writes
+        shell: bash
+        env:
+          DATA_REPO: ${{ secrets.DATA_REPO }}
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          if [ -n "$DATA_REPO" ]; then
+            echo "QUIET_LOGS=1" >> "$GITHUB_ENV"
+            echo "DATA_BRANCH=${INPUT_REF:-master}" >> "$GITHUB_ENV"
+          else
+            if [ "$GITHUB_REPOSITORY" = "pamelaestivam/job-hunter" ]; then
+              echo "::error::No data repository is reachable: the DATA_REPO secret is not set, so there is nothing to read or write. Stopping instead of running on nothing."
+              exit 1
+            fi
+            echo "QUIET_LOGS=" >> "$GITHUB_ENV"
+            echo "DATA_BRANCH=${INPUT_REF:-$GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: ${{ secrets.DATA_REPO || github.repository }}
+          token: ${{ secrets.DATA_TOKEN || github.token }}
+          ref: ${{ env.DATA_BRANCH }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Refuse a second start
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if held=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/market-lake" --jq '[.assets[]|select(.name|startswith("lake-merged-"))]|length' 2>held.err); then
+            if [ "$held" != "0" ]; then echo "::error title=The public lake exists::nothing was changed"; exit 1; fi
+          elif ! grep -q "HTTP 404" held.err; then
+            echo "::error title=Could not ask whether a public lake exists::nothing was changed"; exit 1
+          fi
+          rm -f held.err
+
+      - name: Split the lake
+        env:
+          GH_TOKEN: ${{ secrets.DATA_TOKEN || github.token }}
+          DATA_SLUG: ${{ secrets.DATA_REPO || github.repository }}
+        run: |
+          mkdir -p .market
+          base=$(gh api "repos/${DATA_SLUG}/releases/tags/market-lake" --jq '[.assets[]|select(.name|startswith("lake-merged-"))]|sort_by(.created_at)|last|.id // empty')
+          if [ -z "$base" ]; then echo "no private lake"; exit 1; fi
+          gh api -H "Accept: application/octet-stream" "repos/${DATA_SLUG}/releases/assets/${base}" > .market/base.sqlite.gz
+          gunzip -c .market/base.sqlite.gz > .market/lake.sqlite
+          rm -f .market/base.sqlite.gz
+          node engine/market-split.mjs split --lake .market/lake.sqlite --out .market/split
+          node engine/market-public.mjs check --lake .market/split/public.sqlite --seed
+          gzip -c .market/split/public.sqlite > "lake-merged-${GITHUB_RUN_ID}.sqlite.gz"
+          gzip -c .market/split/layer.sqlite > "private-layer-${GITHUB_RUN_ID}.sqlite.gz"
+          ls -l ./*.sqlite.gz .market/split
+
+      - name: Keep the client's own part in the private release store
+        env:
+          GH_TOKEN: ${{ secrets.DATA_TOKEN || github.token }}
+          DATA_SLUG: ${{ secrets.DATA_REPO || github.repository }}
+        run: gh release upload market-lake "private-layer-${GITHUB_RUN_ID}.sqlite.gz" --repo "$DATA_SLUG" --clobber
+
+      - name: Publish the public part
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view market-lake --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create market-lake --repo "$GITHUB_REPOSITORY" --prerelease --title "The job market" --notes "Every posting read from employers' own public job boards, and when each was read. A SQLite file. No person's data."
+          gh release upload market-lake "lake-merged-${GITHUB_RUN_ID}.sqlite.gz" --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Save the quiet logs in the data repository
+        if: ${{ always() && env.QUIET_LOGS == '1' }}
+        shell: bash
+        run: node engine/ci/save-logs.mjs
