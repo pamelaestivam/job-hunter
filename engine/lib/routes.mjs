@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { ROOT } from './paths.mjs';
 
 /** Does this checkout hold the workflow? */
-export const hasWorkflow = (file, root = ROOT) => existsSync(join(root, '.github', 'workflows', file));
+export const hasWorkflow = (file, root = ROOT) => Boolean(file) && existsSync(join(root, '.github', 'workflows', file));
 
 const REGION = { normal: '', remote: ' --region remote', extended: ' --region extended' };
 

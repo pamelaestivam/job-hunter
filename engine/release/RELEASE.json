@@ -1,5 +1,5 @@
 {
-  "version": "0.6.2",
+  "version": "0.6.3",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -289,7 +289,7 @@
     {
       "path": "engine/lib/geo.mjs",
       "kind": "file",
-      "sha256": "b9aaf48b25fd609ba397a1d3ab1bf760728d0d926ad78f3edff328d312068728"
+      "sha256": "b23a170c1157410399b148cd2214b96215b19ec7eb8f896ecb3bf7d43ddbc39d"
     },
     {
       "path": "engine/lib/employer-name.mjs",
@@ -392,9 +392,14 @@
       "sha256": "e88e7dd4548be29f2fc202270b2d34270b9f0b38a08067fced3bb65697cf3eeb"
     },
     {
+      "path": "engine/lib/list-vs-page.mjs",
+      "kind": "file",
+      "sha256": "3fa741f50766e0980e5c36518ac4c496d51aa7f0feba5409992d7a7631c4a613"
+    },
+    {
       "path": "engine/lib/liveness-store.mjs",
       "kind": "file",
-      "sha256": "40a018f03cca885941b7a506d03ae73fdafc201f8da344938caa7838bfb86f62"
+      "sha256": "8aa0ec9676c28e248970c48912142b6b53f7f418f40d336cf010b20a0507c7b4"
     },
     {
       "path": "engine/lib/liveness.mjs",
@@ -524,7 +529,7 @@
     {
       "path": "engine/lib/routes.mjs",
       "kind": "file",
-      "sha256": "959878c780f035fa57bb37d9e3dc54235c67115391d246fdbc7153b8117e3cdc"
+      "sha256": "6e9027a670907f6e90b1615cd87ae42e92f35142ee83562e10af85c312c47c6b"
     },
     {
       "path": "engine/lib/rules.mjs",
@@ -589,7 +594,7 @@
     {
       "path": "engine/lib/sweep-stages.mjs",
       "kind": "file",
-      "sha256": "9c58425bc6c4a15ed5b2b7ef4a489c58151336242c9b7d24657f3caee6922617"
+      "sha256": "371b60b7ff9b8a4bfa8db5db81844cc0513cd6384b211237838cdee2bd80a107"
     },
     {
       "path": "engine/lib/term-accounting.mjs",
@@ -609,7 +614,7 @@
     {
       "path": "engine/lib/top20-tables.mjs",
       "kind": "file",
-      "sha256": "e67887c4c9c38ccddc270d50cf811e51a8dbcc47ddbb8c6845889f6a3b5346d5"
+      "sha256": "e6b283649e26b9e37661df89e126077fcbac5758db7c85b2c016d11acbfcaaed"
     },
     {
       "path": "engine/lib/tracker.mjs",
@@ -824,12 +829,12 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "a9f8e84d4881a980b83ba92c9f45e63c3a2db65311aab4ee4d82e3ca720790d1"
+      "sha256": "2afa8c3d542d29b5f0ef20f18ca47fabd5e7e92b365fda331cc2e449929b36ad"
     },
     {
       "path": "engine/shortlist.mjs",
       "kind": "file",
-      "sha256": "88a1eb4c7ca536f3d2ed2e54ce0e913fc01edbe4d42baa75ba1ec8873732e446"
+      "sha256": "9bd4eafa0dbc1eb1fb753eb3f407999a94f88fa93db4dd8ca7cd8ee1555e65f6"
     },
     {
       "path": "engine/today.mjs",
@@ -839,7 +844,7 @@
     {
       "path": "engine/top20-pool.mjs",
       "kind": "file",
-      "sha256": "c66470e6f470e7856dbbd9cc79d96fcefc2133a2ae2deddf23b98b7835d4e466"
+      "sha256": "43b540a071e90b69ce48129ae5bd08bf37268dc37320c4f524bab4abe86492d4"
     },
     {
       "path": "engine/vendor-canary.mjs",
@@ -964,7 +969,7 @@
     {
       "path": ".github/workflows/feed.yml",
       "kind": "workspace",
-      "sha256": "c0d569ea4663ec91da4288d1df96c0b1a45cddf22e90e7118adbf03e58748e33"
+      "sha256": "f9437e7188523681050a6cfb57c410c6e903778c9b4e0b8523b8d189d6fbfd29"
     },
     {
       "path": ".github/workflows/verify-feed.yml",

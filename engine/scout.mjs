@@ -59,6 +59,8 @@ import { loadRegistry, isMergedRow } from './lib/registry.mjs';
 import { STALE_CARRIED_DAYS, PUBLISHED_BASIS } from './lib/census-agreement.mjs';
 import { createEnrichBreaker } from './lib/enrich-breaker.mjs';
 import { createStageRecorder } from './lib/stage.mjs';
+import { listVsPage } from './lib/list-vs-page.mjs';
+import { pruneVerdicts } from './lib/liveness-store.mjs';
 import { titleFilterStage, locationGateStage, enrichStage, regateStage, heldCorpusStage, fillHeldBodies, livenessDropStage, scoreStage, bandStage, pulseMergeStage, payloadRowsStage, backlogEmployers } from './lib/sweep-stages.mjs';
 import { scheduler as politeness, familyOf } from './lib/politeness.mjs';
 import { installStoredCooldowns, cooldownDocument } from './lib/cooldown-store.mjs';
@@ -1272,7 +1274,7 @@ export function workdayExpectedFrom(companies, universeSweep) {
 
 export function heldCorpus({
   previousJobs = [], results = [], fetchedKeys = new Set(), readKeys = new Set(), seen = {}, heldFrom = null,
-  nowISO = null, maxHeldDays = 45, freshJobs = [],
+  nowISO = null, maxHeldDays = 45, freshJobs = [], pageOpenKeys = new Set(),
 } = {}) {
   /**
    * A bound, so holding cannot become hoarding.
@@ -1300,7 +1302,7 @@ export function heldCorpus({
   const jobs = [];
   const stats = {
     held: 0, by_reason: {}, off_board: 0, already_closed: 0, no_employer: 0, read_in_full: 0, aged_out: 0, duplicate_keys: 0,
-    superseded: 0, reread_this_run: 0, unproven_location: 0,
+    superseded: 0, reread_this_run: 0, unproven_location: 0, page_open: 0,
     by_company: {},
   };
   const offBoardSample = [];
@@ -1320,7 +1322,9 @@ export function heldCorpus({
     heldKeys.add(row.key);
     const r = byId.get(row.company_id);
     if (!r) { stats.no_employer++; continue; }               // employer left the registry
-    if (readInFullResult(r)) { stats.read_in_full++; continue; } // its absence is real
+    // Absence from a board read in full is real, unless this run opened the requisition's own page and it is open (lib/list-vs-page.mjs).
+    const pageOpen = pageOpenKeys.has(row.key);
+    if (readInFullResult(r) && !pageOpen) { stats.read_in_full++; continue; }
     if (seen[row.key]?.closed) { stats.already_closed++; continue; }
 
     // Its last CONFIRMED sighting, not the last time we held it forward. `last_seen` advances on
@@ -1380,7 +1384,7 @@ export function heldCorpus({
       // source_url would be comparing two different address spaces. An entry we cannot resolve
       // to a board address is HELD, never dropped: we cannot tell, so we do not close it.
       const boardUrl = row.source_url ?? row.apply_url;
-      if (boardUrl && !board.has(boardUrl)) {
+      if (boardUrl && !board.has(boardUrl) && !pageOpen) {
         stats.off_board++;
         if (offBoardSample.length < 5) offBoardSample.push(`${row.company_id}: ${row.title}`);
         continue;
@@ -1395,7 +1399,9 @@ export function heldCorpus({
     // `pulse_added_at` is a statement about ONE pulse and is not carried into a sweep's corpus.
     // `read_route` and `held_reason` are provenance of THIS run (docs/36 5.4): the previous row's are never carried.
     const { fit, pick_id, rescued, location, pulse_added_at, read_route: _route, held_reason: _reason, ...rest } = row;
-    const reason = heldReasonFor(r, confirmedAt, now);
+    // Kept on the page's word alone: this board was read whole and does not list it. Named, so a board that keeps doing this is seen.
+    const reason = pageOpen ? 'page_open' : heldReasonFor(r, confirmedAt, now);
+    if (reason === 'page_open') { stats.page_open++; (stats.page_open_by ??= {})[row.company_id] = (stats.page_open_by[row.company_id] ?? 0) + 1; }
     jobs.push({
       ...rest,
       ats_id: row.key.slice(row.company_id.length + 1),
@@ -2603,8 +2609,23 @@ async function main() {
    * A pulse is excluded because it already carries the whole previous corpus verbatim in its
    * own additive merge at step 6a, and holding on top of that would double every row.
    * See heldCorpus for why this exists at all. */
+  const liveness = await loadLiveness();   // read here because step 4b2 asks it too; the drop in 5 uses the same copy
+  // 4b2: a list read whole that dropped a job whose page was open lately is checked against that page, now (lib/list-vs-page.mjs). Only a
+  // run that reads employers asks: a search over the shared feed takes the feed's own answer, and a pulse closes nothing.
+  let pageOpenKeys = new Set();
+  if (!PULSE && !DRY && !FIXTURES && !process.env.YOUWORK_FEED) {
+    const { verifyOne, makeBoardCache } = await import('./verify-live.mjs');
+    const again = await listVsPage({
+      previousJobs: previousRun.jobs ?? [], results, freshJobs: gated, seen: seenForFetch, checks: liveness.checks, nowISO, byId,
+      jobKey, readInFull: readInFullResult, isSecondBoard: isSecondBoardRead, verifyOne, board: makeBoardCache(), budgetMs: Number(opt('list-vs-page-budget-ms', '240000')),
+    });
+    pageOpenKeys = again.keep;
+    health.list_vs_page = again.stats;
+    if (again.stats.nominated) console.error(`▸ ${again.stats.nominated} role(s) left their employer's list though their page was open lately; opened the pages again: ${JSON.stringify(again.stats)}`);
+    if (again.stats.check_failed) console.error(`::warning title=List against page::${again.stats.check_failed} page check(s) crashed in our own code, so the list decided: ${again.first_error}`);
+  }
   const heldRun = stages.run('held_corpus', heldCorpusStage, gated, {
-    PULSE, heldCorpus, previousRun, results, seenForFetch, nowISO, jobKey, funnel,
+    PULSE, heldCorpus, previousRun, results, seenForFetch, nowISO, jobKey, funnel, pageOpenKeys,
   });
   Object.assign(health, heldRun.health);
   replaceInPlace(gated, heldRun.rows);
@@ -2686,8 +2707,8 @@ async function main() {
    * runs it is the exact failure gate 5 is about, and a merge is how it got there. There is now
    * a gate check that every exported guard in this file has a caller.
    */
-  const liveness = await loadLiveness();
-  const liveRun = stages.run('liveness_drop', livenessDropStage, gated, { liveness, dropDeadRows, jobKey });
+  // Not in the shared sweep: its rows already reached the feed, and dropping them here would mark them lost in its ledger (lostFromFeedKey).
+  const liveRun = stages.run('liveness_drop', livenessDropStage, gated, { liveness: flag('emit-feed') ? { generated_at: liveness.generated_at, checks: {} } : liveness, dropDeadRows, jobKey });
   Object.assign(health, liveRun.health);
   replaceInPlace(gated, liveRun.rows);
 
@@ -3252,6 +3273,7 @@ async function main() {
 
     // One publish: every file fully written before any of them moves. See commitAll.
     await commitAll(files);
+    if (process.env.YOUWORK_FEED) await pruneVerdicts(DATA_DIR, k => Object.hasOwn(seen, k) || Object.hasOwn(pipeline ?? {}, k)).catch(e => console.error(`▸ page checks not trimmed: ${e.message}`));
 
     // Bound the dated archive. After the publish, and only on a sweep: a pulse writes a dated
     // digest too, and pruning is bookkeeping that belongs to the run that owns expiry.

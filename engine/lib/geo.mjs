@@ -954,3 +954,6 @@ export function classifyAcrossBoxes(places) {
 export function scopingIsLocationEvidence(granularity) {
   return granularity === 'city' || granularity === 'site';
 }
+
+/** The words a tool prints in front of a command that must run in another box's corpus. Here because this file alone names the variable. */
+export const boxPrefix = (box, dir) => (box && box !== 'normal' ? `YOUWORK_BOX=${box} YOUWORK_DATA_DIR=${dir} ` : '');
