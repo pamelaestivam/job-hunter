@@ -48,7 +48,7 @@ import { classifyLocation, VERDICT } from './lib/geo.mjs';
 import { listViaJsonLd } from './lib/jsonld-feed.mjs';
 import { listViaBoqResults } from './lib/boq-results-feed.mjs';
 import { mergeProbeResults } from './lib/probe-merge.mjs';
-import { surveyRobots, ROBOTS_QUESTIONS, closureQuestions } from './lib/robots-survey.mjs';
+import { surveyRobots, ROBOTS_QUESTIONS, closureQuestions, holdLostRefusals } from './lib/robots-survey.mjs';
 import { searchTermsFor } from './scout.mjs';
 import { dataPath } from './lib/store.mjs';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
@@ -1458,6 +1458,8 @@ export function eightfoldProbeDescriptor(c, { route = null } = {}) {
    *
    * health.per_company[].eightfold_route records what scout used, so that is the authority,
    * with the registry field and then the primary behind it.
+   * A search over the shared feed records no route, and the public run has no health file at all, so a tenant that refuses the primary carries
+   * `eightfold_route` in the registry (netflix, 2026-12-25: the first public monthly run asked pcsx and got 403).
    */
   const useRoute = route ?? c.eightfold_route ?? 'pcsx';
   const query = {
@@ -1985,7 +1987,7 @@ export async function main(argv = process.argv.slice(2)) {
     robots_disallowed: blocked.map(r => r.id),
     // Open robots questions, surveyed every round. See ROBOTS_QUESTIONS: the SmartRecruiters
     // closure was reasoned from ONE origin and applied to four, and robots.txt is per origin.
-    robots_survey: robotsSurvey,
+    robots_survey: holdLostRefusals(robotsSurvey, prior?.robots_survey),
     results: results.map(r => ({ ...r, asked_at: stamp })),
   };
   /**

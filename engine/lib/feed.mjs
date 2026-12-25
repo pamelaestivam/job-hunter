@@ -33,7 +33,7 @@ export const FEED_REGIONS = Object.freeze(['bay-area', 'remote', 'extended']);
  * KEEP is an allowlist, so a registry field added later stays private until someone decides it is operational; tier, tracks,
  * notes and evidence never leave (a client's own judgment). Prose keys are removed at every depth of a descriptor.
  */
-const KEEP = ['id', 'name', 'ats', 'host', 'tenant', 'site', 'sites', 'token', 'domain', 'careers_url', 'descriptor', 'search_template',
+const KEEP = ['id', 'name', 'ats', 'host', 'tenant', 'site', 'sites', 'token', 'domain', 'eightfold_route', 'careers_url', 'descriptor', 'search_template',
   'location_facets', 'locations', 'radius_miles', 'max_offset', 'max_offset_scoped', 'max_pages', 'max_ms', 'page_pause_ms',
   'merged_into', 'terminal', 'second_board'];
 const FACET_KEEP = ['param', 'values', 'granularity'];
