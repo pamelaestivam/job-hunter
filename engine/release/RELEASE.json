@@ -274,7 +274,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "b632d6959132298da21f5ce649de4f0420374bcd3e075cc5e4ea7de9d76304f1"
+      "sha256": "313df279b1a36b0114536ba700c0ef5ff3bb90a3958022d86a2a97e7cf552120"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -419,7 +419,7 @@
     {
       "path": "engine/lib/net-client.mjs",
       "kind": "file",
-      "sha256": "37ea9de46f02ac8e2c76943ddd1a02c7736985de8d59dc39ffd9a4b723a396df"
+      "sha256": "15b64b4fefedfd97d932a0935ea818b900dc9094fb1ddce93e6941a02712a4ec"
     },
     {
       "path": "engine/lib/openings.mjs",
@@ -594,7 +594,7 @@
     {
       "path": "engine/lib/sweep-stages.mjs",
       "kind": "file",
-      "sha256": "371b60b7ff9b8a4bfa8db5db81844cc0513cd6384b211237838cdee2bd80a107"
+      "sha256": "fdda5fc9beed6724279dba5599ff2833ebbdb75c0ee9a44605190d1bc70d0c3f"
     },
     {
       "path": "engine/lib/term-accounting.mjs",
@@ -829,7 +829,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "2afa8c3d542d29b5f0ef20f18ca47fabd5e7e92b365fda331cc2e449929b36ad"
+      "sha256": "0c86434892cdb58fc7064d0c5231acd23b74028437ca5662aff7a8df60daa5fc"
     },
     {
       "path": "engine/shortlist.mjs",

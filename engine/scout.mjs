@@ -26,7 +26,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { netStats } from './lib/net-client.mjs';
-import { listJobs, enrichJob, enrichWouldFetch, feedMode, WORKDAY_SHARED_HOST, setWorkdaySharedRoute } from './lib/feeds.mjs';
+import { listJobs, enrichJob, enrichWouldFetch, feedMode, WORKDAY_SHARED_HOST, setWorkdaySharedRoute, setWorkdaySharedOnly } from './lib/feeds.mjs';
 import { closeRenderer } from './lib/render-board.mjs';
 import { settleRemoteCountry } from './lib/remote-body.mjs';
 import { classifyLocation, VERDICT, companyHasInBoxSite, placeMayBeInBox, mandatoryOfficeOutOfBox, BOX_MODE, scopingIsLocationEvidence } from './lib/geo.mjs';
@@ -1612,6 +1612,9 @@ export function sharedWorkdayRouteFor(args) {
   if (!args.includes('--emit-feed')) return false;
   return (args.find(a => a.startsWith('--feed-region='))?.split('=')[1] ?? 'bay-area') === 'bay-area';
 }
+/** When the spaced refill must be over: SPACED_REFILL_END_MS into the process (the feed job's 240 min limit less 40 to publish). */
+export const SPACED_REFILL_END_MS = 200 * 60 * 1000;
+export function spacedRefillEndAt(nowMs, uptimeMs) { return nowMs + SPACED_REFILL_END_MS - uptimeMs; }
 export const ENRICH_PER_COMPANY = Number(process.env.ENRICH_PER_COMPANY || 3);
 
 /* ──────────────────────────────────────────────────── enrichment scheduling */
@@ -2586,6 +2589,14 @@ async function main() {
     byId, previousRun, extraBodies: flag('emit-feed') ? (previousFeedBodies(join(DATA_DIR, 'feed', 'previous.json.gz')) ?? previousFeedBodies(join(DATA_DIR, 'feed', FEED_FILE))) : null, PULSE, CONCURRENCY, ENRICH_PER_COMPANY,
     ENRICH_BUDGET_MS: Number(opt('enrich-budget-ms', String(5 * 60 * 1000))),
     ENRICH_RETRY_BUDGET_MS: Number(opt('enrich-retry-budget-ms', String(2 * 60 * 1000))),
+    // Only where the shared Workday route is on (the shared feed's bay-area job): there the spaced-out rows exist. 40 min fits the job's
+    // headroom (about 2.5 h of a 4 h limit, feed runs of 2026-12-24); the pass also ends by SPACED_REFILL_END_AT, an absolute time 200 min
+    // into this process, so the job keeps 40 of its 240 min to publish (a job killed by its limit publishes nothing). The process clock
+    // misses the job's steps before it (checkout, state download), a few minutes inside that margin.
+    SPACED_REFILL_MS: sharedWorkdayRouteFor(process.argv) ? Number(opt('spaced-refill-ms', String(40 * 60 * 1000))) : 0,
+    SPACED_REFILL_END_AT: spacedRefillEndAt(Date.now(), process.uptime() * 1000),
+    setPaceDeadline: at => politeness.setDeadline(at),
+    setSharedOnly: on => setWorkdaySharedOnly(on),
     enrichJob, jobKey, pool, interleaveByCompany, makeCompanyLimiter, noteEnrichTiming, slowestEnrichers,
     bodyCoverageByCompany, enrichFailuresByCompany, createEnrichBreaker, carryHeldBodies,
   });

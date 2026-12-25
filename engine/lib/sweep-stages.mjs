@@ -177,13 +177,14 @@ export function locationGateStage(titled, { funnel, classifyLocation, VERDICT })
  * Touches: the rows, the per-employer breaker, and the network through ctx.enrichJob. Reads previousRun for held bodies and pulse keys.
  * Health keys, in the order the old inline code wrote them: body_not_refreshed, [body_not_refreshed_by_company], [enrich_throttled],
  * [pulse_enrich_skipped_carried], [enrich_budget_spent], body_coverage_by_company, [bodyless_employers],
- * [pulse_enrich_failed_on_carried], [enrich_failed_by_company]. Bracketed keys are written only when their condition holds.
+ * [pulse_enrich_failed_on_carried], [enrich_failed_by_company], with [spaced_refill] first when the pass ran. Bracketed keys are written only when their condition holds.
  */
 export async function enrichStage(gated, {
   byId, previousRun, extraBodies = null, PULSE, CONCURRENCY, ENRICH_BUDGET_MS, ENRICH_RETRY_BUDGET_MS, ENRICH_PER_COMPANY,
   enrichJob, jobKey, pool, interleaveByCompany, makeCompanyLimiter, noteEnrichTiming, slowestEnrichers,
   bodyCoverageByCompany, enrichFailuresByCompany, createEnrichBreaker, carryHeldBodies, log = console.error,
   RETRY_GAP_MS = 8000, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)),
+  SPACED_REFILL_MS = 0, SPACED_REFILL_END_AT = Infinity, setPaceDeadline = null, setSharedOnly = null,
 }) {
   const health = {};
   const enrichStarted = Date.now();
@@ -254,6 +255,53 @@ export async function enrichStage(gated, {
     await enrichJob(byId[j.company_id], j);
     breaker.settle(j.company_id, j, !j.enrich_failed);
   }
+  /**
+   * SPACED REFILL (2026-12-25, measured on feed run 51669189947): on Workday's shared domain a request inside the host's 8 s gap is not
+   * sent (politeness.mjs, 'spacing'), and the pool above asks hundreds of rows a second, so 2035 of the Bay Area feed's 2208 rows without
+   * a description had never been ASKED: no answer, no refusal. Here the rows that have no body from any run and were spaced out are
+   * asked again, one lane after another in order, with the scheduler given a deadline so each WAITS its turn (still one request per
+   * gap on that host; a refusal still stops the lane). Bounded by SPACED_REFILL_MS; bodies carry to the next run, so the backlog
+   * clears over runs. Counted in health.spaced_refill (wanted, asked, filled, still_empty, out_of_time).
+   */
+  const SPACED = /\b(\S+) spaced \(one request per gap on that host\), not sent/;
+  const spacedRows = gated.filter(j => SPACED.test(j.enrich_error ?? '') && needsBody(j) && !breaker.gaveUp(j.company_id) && !breaker.isPaused(j.company_id));
+  if (SPACED_REFILL_MS > 0 && setPaceDeadline && spacedRows.length) {
+    // The end is an absolute time the caller computed (the job's limit less time to publish), taken here when the pass STARTS, so the
+    // main pass and the retry above cannot push it past that end (review 2026-12-25).
+    const deadline = Math.min(now() + SPACED_REFILL_MS, SPACED_REFILL_END_AT);
+    const report = { wanted: spacedRows.length, asked: 0, filled: 0, still_empty: 0, out_of_time: 0, lanes: {} };
+    if (deadline - now() < 10_000) { report.out_of_time = spacedRows.length; report.skipped = 'no time left before the job must publish'; }
+    else {
+      const byLane = new Map();
+      for (const j of spacedRows) { const k = SPACED.exec(j.enrich_error)[1]; if (!byLane.has(k)) byLane.set(k, []); byLane.get(k).push(j); }
+      setPaceDeadline(deadline); setSharedOnly?.(true);
+      try {
+        await Promise.all([...byLane].map(async ([lane, list]) => {
+          const r = report.lanes[lane] = { wanted: list.length, asked: 0, filled: 0, out_of_time: 0, stopped: null };
+          const rows = interleaveByCompany(list);
+          for (let i = 0; i < rows.length; i++) {
+            const j = rows[i];
+            // A lane that stopped (not sent, or the host refused) leaves the rest for the next run, still marked as spaced out.
+            if (r.stopped || now() >= deadline) { r.out_of_time++; report.out_of_time++; continue; }
+            const before = j.enrich_error;
+            delete j.enrich_failed; delete j.enrich_error;
+            await enrichJob(byId[j.company_id], j);
+            if (!needsBody(j)) { r.asked++; report.asked++; r.filled++; report.filled++; continue; }
+            if (/not sent/.test(j.enrich_error ?? '')) {
+              // Not an answer and nothing was sent (time budget, or the shared host refused earlier): put the row back as it was.
+              j.enrich_failed = true; j.enrich_error = before;
+              r.out_of_time++; report.out_of_time++; r.stopped = 'not sent'; continue;
+            }
+            r.asked++; report.asked++; report.still_empty++;
+            if (/HTTP (429|5\d\d)|timed? ?out|refus|challenge/i.test(j.enrich_error ?? '')) r.stopped = j.enrich_error.slice(0, 120);
+          }
+        }));
+      } finally { setPaceDeadline(null); setSharedOnly?.(false); }
+    }
+    health.spaced_refill = report;
+    log(`▸ spaced refill: ${report.filled} of ${report.wanted} role(s) with no description got one (${report.asked} asked, ${report.out_of_time} left for the next run)`);
+  }
+
   /**
    * A role whose detail fetch failed, was deferred or was never attempted (budget) ships with the list endpoint's teaser or nothing.
    * The corpus already holds a real body for the same requisition from an earlier run, and that is better than an empty one

@@ -119,11 +119,11 @@ export function retryAfterMs(value, nowMs = Date.now()) {
 /* ───────────────────────────────────────────────────────── the scout's JSON transport */
 
 /** Fetch with timeout, retry and honest error surfacing. The network half of feeds.mjs `req()`. */
-export async function requestJson(url, { method = 'GET', body, headers = {}, noRetry429 = false } = {}) {
+export async function requestJson(url, { method = 'GET', body, headers = {}, noRetry429 = false, retries = RETRIES } = {}) {
   let lastErr;
   let lastStatus = 0;
   let lastRetryAfterMs = null;
-  for (let attempt = 0; attempt <= RETRIES; attempt++) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
     if (attempt > 0) await new Promise(r => setTimeout(r, lastRetryAfterMs ?? 400 * 2 ** attempt));
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
@@ -210,7 +210,7 @@ export async function requestJson(url, { method = 'GET', body, headers = {}, noR
     ok: false,
     status: lastStatus,
     error: lastStatus
-      ? `${lastErr?.message ?? `HTTP ${lastStatus}`}${lastRetryAfterMs != null ? `, server asked for ${Math.round(lastRetryAfterMs / 1000)}s` : ''} (gave up after ${RETRIES + 1} attempts)`
+      ? `${lastErr?.message ?? `HTTP ${lastStatus}`}${lastRetryAfterMs != null ? `, server asked for ${Math.round(lastRetryAfterMs / 1000)}s` : ''} (gave up after ${retries + 1} attempts)`
       : (lastErr?.message || 'network error'),
     transient: lastStatus === 429 || lastStatus >= 500,
     ...(lastRetryAfterMs != null ? { retry_after_ms: lastRetryAfterMs } : {}),
