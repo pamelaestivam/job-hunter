@@ -5,17 +5,15 @@
  *   node engine/ci/public-repo-guard.mjs [--repo owner/name]   read only; exit 1 when a protection is missing
  *   node engine/ci/public-repo-guard.mjs --access              may somebody outside the owners be given a role on the FEED repository?
  *
- * A client may PROPOSE a pull request to a shared owners' repository; only the owners' side merges it, which since 2026-12-13 is an
- * owner's Claude session after its review (the owners never merge by hand, CLAUDE.md section 7). GitHub enforces that two ways,
- * and this reads both through public endpoints (it changes nothing; the owners flip the settings):
+ * Since 2026-12-25 (owners) the second client's team gets write access to the feed repository, so what protects it is that it stores no key and that
+ * every change reaches main as a pull request with its history kept. This reads both through public endpoints (it changes nothing; the owners flip the settings):
  *   1. the rules on the default branch: a pull request is required, force pushes and deletion are blocked, so every change reaches
  *      main through a reviewed pull request. No APPROVAL is required (owners' ruling, 2026-12-13):
- *      the reviewing session merges its own pull request and GitHub does not let an author approve it. Clients are kept out by
- *      never being collaborators.
- *   2. no workflow starts on an event a stranger can cause (engine/export-runner-shells.mjs strangerTriggers), because every
- *      workflow there holds a token that reaches the private repository.
- * What it cannot read through this session's proxy: the collaborator list. The owners confirm in the repository's settings that
- * no client is a collaborator, and the report says so every time.
+ *      the reviewing session merges its own pull request and GitHub does not let an author approve it. Whoever may
+ *      write may merge one.
+ *   2. no workflow starts on an event a stranger can cause (engine/export-runner-shells.mjs strangerTriggers), and none names a stored
+ *      key (a workflow on any branch can use one).
+ * What it cannot read through this session's proxy: the collaborator list and whether a key is still stored. The report says so every time.
  */
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -92,7 +90,7 @@ function main(argv) {
     console.log(`  ${accessVerdict(repo, problems.length, stored)}`);
     return problems.length || stored !== 0 ? 1 : 0;
   }
-  console.log('  Not readable here: the collaborator list. An owner confirms in Settings, Collaborators that no client has write access.');
+  console.log('  Not readable here: the collaborator list. An owner sees it in Settings, Collaborators; a repository that stores a key must have nobody on it but the owners.');
   return problems.length ? 1 : 0;
 }
 

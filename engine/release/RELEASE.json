@@ -29,7 +29,7 @@
     {
       "path": "engine/ci/public-repo-guard.mjs",
       "kind": "file",
-      "sha256": "4fa1fe3bf3bd09f2a2bbfbb358b66a4a55814cc2967343ec0a53e5808b1c5caf"
+      "sha256": "9480173e6f17419056f841b4a2b080373dcaa8342773eb91e3ce4ede1bd9fed7"
     },
     {
       "path": "engine/coverage.mjs",
@@ -874,7 +874,7 @@
     {
       "path": "engine/rules/shared.md",
       "kind": "rules",
-      "sha256": "ff7f1b196cdb85d13181274e9b61db61ee95e6a8cb9f62f281b5399339fb8156"
+      "sha256": "3e5e34cd623dcfd69a6a1fe558c7a2caf31758d9db5203c782d3c0bc139ddeeb"
     },
     {
       "path": "engine/release/starter/.claude/settings.json.tmpl",
