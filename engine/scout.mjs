@@ -53,7 +53,7 @@ import { makeOpt } from './lib/cli-opt.mjs';
 import { readSecondBoard, needsSecondBoard } from './lib/second-board.mjs';
 import { computeCompleteness, degradedLayers } from './lib/completeness.mjs';
 import { replacementFor, sameRequisitionReplacement } from './lib/supersede.mjs';
-import { isQuietIncremental } from './lib/run-state.mjs';
+import { boardCount, isQuietIncremental } from './lib/run-state.mjs';
 import { stripEmDashes } from './lib/house-style.mjs';
 import { loadRegistry, isMergedRow } from './lib/registry.mjs';
 import { STALE_CARRIED_DAYS, PUBLISHED_BASIS } from './lib/census-agreement.mjs';
@@ -1274,7 +1274,7 @@ export function workdayExpectedFrom(companies, universeSweep) {
 
 export function heldCorpus({
   previousJobs = [], results = [], fetchedKeys = new Set(), readKeys = new Set(), seen = {}, heldFrom = null,
-  nowISO = null, maxHeldDays = 45, freshJobs = [], pageOpenKeys = new Set(),
+  nowISO = null, maxHeldDays = 45, freshJobs = [], pageOpenKeys = new Map(),
 } = {}) {
   /**
    * A bound, so holding cannot become hoarding.
@@ -1323,7 +1323,7 @@ export function heldCorpus({
     const r = byId.get(row.company_id);
     if (!r) { stats.no_employer++; continue; }               // employer left the registry
     // Absence from a board read in full is real, unless this run opened the requisition's own page and it is open (lib/list-vs-page.mjs).
-    const pageOpen = pageOpenKeys.has(row.key);
+    const pageOpen = pageOpenKeys.get(row.key);   // why it stays, or nothing
     if (readInFullResult(r) && !pageOpen) { stats.read_in_full++; continue; }
     if (seen[row.key]?.closed) { stats.already_closed++; continue; }
 
@@ -1400,8 +1400,8 @@ export function heldCorpus({
     // `read_route` and `held_reason` are provenance of THIS run (docs/36 5.4): the previous row's are never carried.
     const { fit, pick_id, rescued, location, pulse_added_at, read_route: _route, held_reason: _reason, ...rest } = row;
     // Kept on the page's word alone: this board was read whole and does not list it. Named, so a board that keeps doing this is seen.
-    const reason = pageOpen ? 'page_open' : heldReasonFor(r, confirmedAt, now);
-    if (reason === 'page_open') { stats.page_open++; (stats.page_open_by ??= {})[row.company_id] = (stats.page_open_by[row.company_id] ?? 0) + 1; }
+    const reason = pageOpen || heldReasonFor(r, confirmedAt, now);
+    if (pageOpen) { stats.page_open++; (stats.page_open_by ??= {})[row.company_id] = (stats.page_open_by[row.company_id] ?? 0) + 1; }
     jobs.push({
       ...rest,
       ats_id: row.key.slice(row.company_id.length + 1),
@@ -2345,7 +2345,7 @@ async function main() {
     // The remote box reads only whole-board employers; who it could not read is named so a table can say so.
     ...(BOX_MODE === 'remote' ? { remote_unread: registry.remote_unread ?? [], remote_counts: registry.remote_counts ?? null } : {}),
     companies_skipped: results.filter(r => r.skipped).map(r => ({ company: r.company, reason: r.skipped })),
-    companies_empty: results.filter(r => r.ok && !r.skipped && !(r.jobs ?? []).length).map(r => r.company),
+    companies_empty: results.filter(r => r.ok && !r.skipped && boardCount(r) === 0).map(r => r.company),
     failures: results.filter(r => !r.ok).map(r => ({
       company: r.company,
       error: r.error,
@@ -2381,7 +2381,7 @@ async function main() {
        * mode flips from silent loss to visible growth.
        */
       ...Object.fromEntries(Object.entries(r).filter(([k]) => !PER_COMPANY_OMIT.has(k))),
-      company: r.company, ok: r.ok, count: r.jobs?.length ?? 0,
+      company: r.company, ok: r.ok, count: boardCount(r),
       // The length of the omitted board_urls, so the row still says how much of the employer's
       // board this run saw even though the list itself is too big to commit.
       board_urls_count: Array.isArray(r.board_urls) ? r.board_urls.length : null,
@@ -2624,7 +2624,7 @@ async function main() {
   // 4b2: a list read whole that dropped a job whose page was open lately is checked against that page, now (lib/list-vs-page.mjs). A
   // search over the shared feed asks too, about every job leaving this client's list, because the closure it would write is this client's own
   // and permanent. A pulse closes nothing.
-  let pageOpenKeys = new Set();
+  let pageOpenKeys = new Map();
   if (!PULSE && !DRY && !FIXTURES) {
     const { verifyOne, makeBoardCache } = await import('./verify-live.mjs');
     const again = await listVsPage({

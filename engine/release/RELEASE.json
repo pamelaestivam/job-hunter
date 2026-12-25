@@ -1,5 +1,5 @@
 {
-  "version": "0.6.5",
+  "version": "0.6.6",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -34,7 +34,7 @@
     {
       "path": "engine/coverage.mjs",
       "kind": "file",
-      "sha256": "36f9c1e09cb4909d2f7b1286000d8fd712c27f68f0e8c6d67b12b8c9d90c9d5f"
+      "sha256": "b5120c88041b52f0d9df65ad44ee3b4b00ff9dcd0f6154fa418e2f976269d166"
     },
     {
       "path": "engine/customize.mjs",
@@ -239,7 +239,7 @@
     {
       "path": "engine/lib/employer-state.mjs",
       "kind": "file",
-      "sha256": "6fe42dc77acd232bf89b928cac2e9da05952956dee3e35bcdaf894da48d3b258"
+      "sha256": "bceff1ba41e4ac886ef0a3b393949a51f25f6f2f8a361e74df5bf33577e025fb"
     },
     {
       "path": "engine/lib/endpoint-discovery.mjs",
@@ -264,7 +264,7 @@
     {
       "path": "engine/lib/feed.mjs",
       "kind": "file",
-      "sha256": "8ad0c12eaa6abc9b996e040194248729bd1730824e24e87a23e03d79d4bc799c"
+      "sha256": "a2f97c74021f3176b8adbadad16e46fb44d3a4b2fc449301bba3bba60d2f1a0a"
     },
     {
       "path": "engine/lib/feed-guard.mjs",
@@ -394,7 +394,7 @@
     {
       "path": "engine/lib/list-vs-page.mjs",
       "kind": "file",
-      "sha256": "e9d7446a49af4aa0ac85e6887432919ad72475ddb48281cfbb03b584cfa3a37d"
+      "sha256": "6d570c36c4f0553c79c4aceb9a66e9fa71826676c6d45b588b9356f7dd934714"
     },
     {
       "path": "engine/lib/liveness-store.mjs",
@@ -539,7 +539,7 @@
     {
       "path": "engine/lib/run-state.mjs",
       "kind": "file",
-      "sha256": "f118392efd2870551a24e992d101a39992edbdf7b123017e0fd2ed6e77b0ab67"
+      "sha256": "1f1b8af32268019253663e225684cc8576174e0222005f1f7e26497a29db8976"
     },
     {
       "path": "engine/lib/score.mjs",
@@ -594,7 +594,7 @@
     {
       "path": "engine/lib/sweep-stages.mjs",
       "kind": "file",
-      "sha256": "fdda5fc9beed6724279dba5599ff2833ebbdb75c0ee9a44605190d1bc70d0c3f"
+      "sha256": "dc994326d525d2f0b3ab5a5523fdb9b9ace1e59d89d4fc19b328a601724325f7"
     },
     {
       "path": "engine/lib/term-accounting.mjs",
@@ -829,7 +829,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "8da181ada85ea132dc9035d59fd0e8f7bc844fd6e8cd86c6ab590b27e2953c8a"
+      "sha256": "24533d90b4056d0eb615f1b46399ce1e57b9906b72ebdbb0c0ca9544f63afb6e"
     },
     {
       "path": "engine/shortlist.mjs",
