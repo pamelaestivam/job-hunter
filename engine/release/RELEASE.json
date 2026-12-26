@@ -1,5 +1,5 @@
 {
-  "version": "0.7.4",
+  "version": "0.7.5",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -374,7 +374,7 @@
     {
       "path": "engine/lib/jsonld-feed.mjs",
       "kind": "file",
-      "sha256": "5d856a4532d923d77d05ae3ca40e6ce996a2c1c682a64b141a7bb5c0ad3c7828"
+      "sha256": "a841486d6f7b1f0ed644c800e0e81958cefc2dd7a94f153c8e3f9905d4440fc1"
     },
     {
       "path": "engine/lib/kpi-trend.mjs",
@@ -1189,7 +1189,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "708e8166ff4b34c9f7f61f0a38a5c6b5a1ffb80251fde1932e518067f60ca788"
+      "sha256": "b2af1fbca56713334646db805379ad0f689a049db107600e65efd9961dc1fe1f"
     },
     {
       "path": "engine/registry/extended-companies.json",
