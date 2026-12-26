@@ -1,5 +1,5 @@
 {
-  "version": "0.7.0",
+  "version": "0.7.1",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -389,7 +389,7 @@
     {
       "path": "engine/lib/leak-scan.mjs",
       "kind": "file",
-      "sha256": "1cc2ec83ff53414b50ba6867795153914ec0e680f6e5ac48fa895fb512e3e429"
+      "sha256": "41a7dce5dec0f769e5a4bf69b850f3bec111d49c00e17968d637871ae10591ea"
     },
     {
       "path": "engine/lib/learned-answers.mjs",
@@ -629,7 +629,7 @@
     {
       "path": "engine/lib/top20-tables.mjs",
       "kind": "file",
-      "sha256": "96f4c535390084dcbdea8adb1e143b041918b5c685360b45a320ed20f7130f1b"
+      "sha256": "382847f18870260d69c564eb73dca2289f87fa30b5ae6cc82c2a3e901b27b9f8"
     },
     {
       "path": "engine/lib/tracker.mjs",
@@ -674,7 +674,7 @@
     {
       "path": "engine/package-toolkit.mjs",
       "kind": "file",
-      "sha256": "e8c29f855fa2bf7a8c524bdf9a5a2028fcf52e4c6ec4a20b1d9495f007e4ac68"
+      "sha256": "b21107d3f12c7b7af76a5a0ecb069d3c6e9edbab1d6e21885e174715a108719f"
     },
     {
       "path": "engine/package.json",
@@ -849,7 +849,7 @@
     {
       "path": "engine/shortlist.mjs",
       "kind": "file",
-      "sha256": "1fd9b840a2ec7b0e36df231f8567f292f15e3eacfbb5e04217066ce9c18544d3"
+      "sha256": "f9e6f24ed1b5085da9c60c07e193cb364f282835556f3c60fb93c71482354d10"
     },
     {
       "path": "engine/today.mjs",

@@ -227,7 +227,7 @@ export function main(argv = process.argv.slice(2), root = ROOT) {
       const text = existsSync(src) ? readFileSync(src, 'utf8') : '';
       const terms = /\.md$/.test(f) ? mdTerms : codeTerms;
       text.split('\n').forEach((ln, i) => {
-        const hit = scanForLeaks(ln, terms).length ? [...terms.keys()].find(t => scanForLeaks(ln, new Map([[t, 'x']])).length) : null;
+        const hit = scanForLeaks(ln, terms).length ? [...terms.keys()].find(t => scanForLeaks(ln, new Map([[t, terms.get(t)]])).length) : null;
         const story = !/\.md$/.test(f) && applicationStories(ln, workedEmployers()).length ? 'employer beside a pick code' : null;
         if (hit || story || ln.includes(DASH)) console.log(`    ${f}:${i + 1} [${hit ?? story ?? 'em dash'}] ${ln.trim().slice(0, 140)}`);
       });

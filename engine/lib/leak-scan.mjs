@@ -73,9 +73,12 @@ export function leakTerms(bank, layout = {}, { publicAddress = '', places = true
   return terms;
 }
 
+// An employer from the pipeline matches as a whole word at any length: a company name can sit inside an ordinary word,
+// which refused four shipped files on 2026-12-26. Everything else of 6 characters or more still matches anywhere.
+const WHOLE_WORD = new Set(['an employer the client worked']);
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** The sections (never the strings) whose protected values appear in the text. */
 export function scanForLeaks(text, terms) {
   const hay = String(text).toLowerCase();
-  return [...terms].filter(([t]) => t.length >= SHORT ? hay.includes(t) : new RegExp(`(^|[^a-z0-9])${esc(t)}($|[^a-z0-9])`).test(hay)).map(([, sec]) => sec);
+  return [...terms].filter(([t, sec]) => t.length >= SHORT && !WHOLE_WORD.has(sec) ? hay.includes(t) : new RegExp(`(^|[^a-z0-9])${esc(t)}($|[^a-z0-9])`).test(hay)).map(([, sec]) => sec);
 }
