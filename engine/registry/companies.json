@@ -7963,7 +7963,8 @@
         "link_pages": {
           "urls": [
             "https://sunpower.breezy.hr/"
-          ]
+          ],
+          "states_empty": "we don't currently have any open positions"
         },
         "url_pattern": "/p/[0-9a-f]{6,}",
         "slug_prefilter": false,
@@ -8704,11 +8705,11 @@
     {
       "id": "voltaicom",
       "name": "Voltai Com",
-      "ats": "ashby",
+      "ats": "merged",
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "voltai.careers",
+      "merged_into": "voltai",
       "confidence": "unverified"
     },
     {

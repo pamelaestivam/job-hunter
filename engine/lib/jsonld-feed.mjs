@@ -231,6 +231,9 @@ export async function publishedList(c, fetchText) {
  * `descriptor.link_pages` is `{ url, start, max_pages }` where `{page}` in `url` is the page counter, or
  * `{ urls: [...] }` for fixed pages. Paging stops on the first page that adds no new link, so `complete` means the
  * board ran out, not that a cap bound. A page that fails to fetch is noted and makes the read incomplete.
+ *
+ * `states_empty` is the employer's own sentence for "no openings", copied from its page. A list page that answers, holds no job link and
+ * carries that sentence is a successful read of zero, not a failed read (2026-12-26: SunPower and Cursor counted as never read for that).
  */
 export function extractLinks(html, baseUrl, urlPattern) {
   const re = urlPattern ? new RegExp(urlPattern) : null;
@@ -254,12 +257,14 @@ export async function collectLinkPages(spec, fetchText, { urlPattern }) {
   const pages = spec.urls ?? Array.from({ length: maxPages }, (_, i) => spec.url.replace('{page}', String((spec.start ?? 0) + i * (spec.step ?? 1))));
   let ranOut = false;
   let read = 0;
+  let statedEmpty = false;
   for (const url of pages) {
     const r = await fetchText(url);
     if (!r.ok) { notes.push(`${url} → ${r.error ?? `HTTP ${r.status}`}`); break; }
     read++;
     const before = seen.size;
     for (const loc of extractLinks(r.text, url, urlPattern)) if (!seen.has(loc)) seen.set(loc, { loc });
+    if (!seen.size && spec.states_empty && r.text.includes(spec.states_empty)) statedEmpty = true;
     if (seen.size === before) { ranOut = true; break; }
   }
   if (spec.urls) ranOut = notes.length === 0;
@@ -267,7 +272,7 @@ export async function collectLinkPages(spec, fetchText, { urlPattern }) {
   // empty body looks like, and `complete` authorises expiry by absence, which is sticky and silent. A fixed list of
   // pages (one request, the whole board on it) can vouch for itself; a paged one leaves closure to the liveness fetch.
   const complete = Boolean(spec.urls) && notes.length === 0 && ranOut;
-  return { entries: [...seen.values()], notes, sitemapsRead: read, complete,
+  return { entries: [...seen.values()], notes, sitemapsRead: read, complete, statedEmpty: statedEmpty && !seen.size && !notes.length,
     incompleteWhy: complete ? null : notes.length ? notes.slice(0, 3).join('; ') : 'a paged list cannot say it is whole' };
 }
 
@@ -507,6 +512,11 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
     sitemapAttempts++;
   }
   const { entries, notes, sitemapsRead, complete: sitemapComplete, incompleteWhy = null } = got;
+  if (!entries.length && got.statedEmpty) {
+    // The employer's page says it has no openings. Nothing is closed on the strength of that alone: held rows are left to the page check.
+    return { ok: true, jobs: [], robots: gate, incremental: true, truncated: false, board_urls: [], board_complete: false,
+      board_incomplete_why: 'the employer\'s page states it has no openings; held jobs are closed only by their own pages', urls_known: 0, urls_fetched: 0, states_empty: true };
+  }
   if (!entries.length) {
     return {
       ok: false, status: 0, robots: gate,
