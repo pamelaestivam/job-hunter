@@ -42,11 +42,11 @@ export async function readSecondBoard({ c, primary, listJobs, opts = {}, log = (
   if (!needsSecondBoard(c, primary)) return primary;
   const entry = secondBoardEntry(c);
   const origin = entry.descriptor.origin ?? '';
-  // Cold start per BOARD: an employer with history on its primary system has none on this one, and an incremental read of an unknown
-  // board would see every page as unchanged and publish nothing (lib/sitemap.mjs). The read log still stops it re-reading what it read.
+  // Cold start per BOARD, for the report: an employer with history on its primary system has none on this one. Which pages are read is
+  // decided page by page (lib/page-memory.mjs), so an unknown board is read and a known one is not read twice.
   const known = opts.knownUrls ?? new Set();
   let boardKnown = false;
-  for (const u of known) { if (origin && String(u).startsWith(origin)) { boardKnown = true; break; } }
+  for (const u of known.keys()) { if (origin && String(u).startsWith(origin)) { boardKnown = true; break; } }
   const r2 = await listJobs(entry, { ...opts, hasHistory: boardKnown });
   log(`  ↪ ${c.id}: primary ${c.ats} failed (${String(primary.error ?? 'no reason').slice(0, 80)}); second board ${origin} ${r2.ok ? `${r2.jobs?.length ?? 0} postings` : `failed: ${String(r2.error ?? '').slice(0, 80)}`}`);
   if (!r2.ok) return { ...primary, second_board_error: r2.error ?? 'failed', second_board_origin: origin };

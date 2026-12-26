@@ -12,8 +12,15 @@
  * difference is what "no answer" means: with a recent proof the job stays, without one the list stands, or a dead job would never leave.
  * TOO MANY REQUESTS (HTTP 429) is not an answer in either case: we were not let in, so the job counts as not asked and stays for the next run
  * (2026-12-25: one refresh closed 47 jobs on it, while 8 of the 12 pages that did answer were open). After three in a row the site is left alone.
+ *
+ * AN OPEN PAGE ALSO SAYS WHERE THE JOB IS. A row held with no place ("2 Locations", or nothing) takes the places its page names, and when they
+ * are all outside the area the row is not kept: the list left it out for that reason. Measured 2026-12-25: an eBay job in Bengaluru and one in
+ * Austin had stayed on a Bay Area list for eight days as "location unclear", re-opened and kept every run, and the page said the place each time.
+ * A list that counts more offices than the page names ("3 Locations", New York) has not been answered: the job stays, unclear (lib/geo.mjs).
  */
 import { isFresh, LIVE, UNKNOWN } from './liveness.mjs';
+import { boardsOfRecord } from './page-memory.mjs';
+import { classifyLocation, joinPlaces, namesNoPlace, officesUnnamed, VERDICT } from './geo.mjs';
 
 /** How old a check may be and still nominate. Longer than any gap between two page checks, so a job kept today is asked about again. */
 export const NOMINATE_HOURS = 7 * 24;
@@ -73,10 +80,13 @@ export async function recheck(rows, { verify, silenceKeeps = () => true, budgetM
   }));
   const unasked = r => !verdicts[r.key] && !crashed.has(r.key);
   // Why each job stays, which is also what the list says beside it: its page is open, it gave no answer after a recent proof, or nobody got to ask.
-  const reason = r => { const v = verdicts[r.key]; return unasked(r) || throttled(v) ? 'page_not_asked' : provesOpen(v) ? 'page_open' : v?.state === UNKNOWN && silenceKeeps(r) ? 'page_silent' : null; };
+  const placed = r => provesOpen(verdicts[r.key]) && officesUnnamed(r.location) && !namesNoPlace(verdicts[r.key].places);
+  const places = new Map(rows.filter(placed).map(r => { const v = verdicts[r.key]; return [r.key, joinPlaces(r.location, v.places, { complete: v.places_complete === true })]; }));
+  const elsewhere = new Set([...places].filter(([, p]) => classifyLocation(p).verdict === VERDICT.OUT_OF_BOX).map(([k]) => k));
+  const reason = r => { const v = verdicts[r.key]; return unasked(r) || throttled(v) ? 'page_not_asked' : elsewhere.has(r.key) ? null : provesOpen(v) ? 'page_open' : v?.state === UNKNOWN && silenceKeeps(r) ? 'page_silent' : null; };
   const keep = new Map(rows.map(r => [r.key, reason(r)]).filter(([, why]) => why));
   const n = f => Object.values(verdicts).filter(f).length;
-  return { keep, verdicts, first_error, stats: { nominated: rows.length, asked: n(() => true), open: n(provesOpen), no_answer: n(v => v.state === UNKNOWN && !throttled(v)), throttled: n(throttled),
+  return { keep, places, elsewhere, verdicts, first_error, stats: { nominated: rows.length, asked: n(() => true), open: n(provesOpen), outside_area: elsewhere.size, no_answer: n(v => v.state === UNKNOWN && !throttled(v)), throttled: n(throttled),
     list_was_right: n(v => v.state !== UNKNOWN && !provesOpen(v)), check_failed: crashed.size, not_reached: rows.filter(unasked).length } };
 }
 
@@ -86,7 +96,7 @@ export async function recheck(rows, { verify, silenceKeeps = () => true, budgetM
  */
 export async function listVsPage({ previousJobs, results = [], freshJobs = [], seen, checks, nowISO, byId = {}, jobKey, readInFull, isSecondBoard, verifyOne, board = null, everyDropped = false, ...limits }) {
   const byResult = new Map(results.filter(r => r?.company).map(r => [r.company, r]));
-  const boards = new Map(results.filter(r => r?.board_complete && Array.isArray(r.board_urls) && !isSecondBoard(r)).map(r => [r.company, new Set(r.board_urls)]));
+  const boards = boardsOfRecord(results, isSecondBoard);
   const readNow = results.flatMap(r => (Array.isArray(r?.jobs) ? r.jobs : []).filter(j => String(j?.title ?? '').trim()));
   const rows = nominate({
     previousJobs, freshJobs, seen, checks, nowISO, everyDropped, skipKeys: new Set([...freshJobs, ...readNow].map(j => jobKey(j))),
@@ -95,5 +105,5 @@ export async function listVsPage({ previousJobs, results = [], freshJobs = [], s
       return Boolean(r) && (readInFull(r) || Boolean(urls && !urls.has(row.source_url ?? row.apply_url)));
     },
   });
-  return recheck(rows, { ...limits, silenceKeeps: row => !everyDropped || recentProof(checks[row.key], nowISO), verify: row => verifyOne(row, { nowISO, company: byId[row.company_id] ?? null, board }) });
+  return recheck(rows, { ...limits, silenceKeeps: row => !everyDropped || recentProof(checks[row.key], nowISO), verify: row => verifyOne(row, { nowISO, company: byId[row.company_id] ?? null, board, wantPlaces: officesUnnamed(row.location) }) });
 }

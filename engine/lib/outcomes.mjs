@@ -146,7 +146,7 @@ export function everReached(entry, state) {
  * which is why `stale_risk` is flagged rather than left for her to discover on the form.
  */
 export function stalledKits(pipeline, nowISO, days = 3, { jobs = null, liveness = null } = {}) {
-  const inCorpus = jobs ? new Set((jobs.jobs ?? []).map(j => j.key)) : null;
+  const inCorpus = jobs ? new Map((jobs.jobs ?? []).map(j => [j.key, j])) : null;
   const out = [];
   for (const e of entriesOf(pipeline)) {
     if (e.state !== 'kit_ready') continue;
@@ -169,7 +169,8 @@ export function stalledKits(pipeline, nowISO, days = 3, { jobs = null, liveness 
       days_waiting: age,
       // 30 days is well inside the window where a Bay Area req is commonly refilled or pulled.
       stale_risk: age >= 30,
-      ...requisitionStanding(e.key, { inCorpus, liveness, nowISO }),
+      // The list's row first: its address is the one the posting has now. A check that found an earlier address dead says nothing about it.
+      ...requisitionStanding(e.key, { inCorpus, liveness, nowISO, row: inCorpus?.get(e.key) ?? e }),
     });
   }
   return out.sort((a, b) => b.days_waiting - a.days_waiting);
@@ -234,9 +235,9 @@ export function sameCompanyApplications(pipeline, key) {
  * answers a different question (how long has this been rotting) and it is still the right
  * answer when no corpus is at hand.
  */
-export function requisitionStanding(key, { inCorpus = null, liveness = null, nowISO = null } = {}) {
+export function requisitionStanding(key, { inCorpus = null, liveness = null, nowISO = null, row = null } = {}) {
   if (!inCorpus && !liveness) return {};
-  const verdict = liveness ? showable(key, liveness, { nowISO }) : null;
+  const verdict = liveness ? showable(key, liveness, { nowISO, row }) : null;
   const held = inCorpus ? inCorpus.has(key) : null;
 
   if (verdict && (verdict.state === 'gone' || verdict.state === 'closed')) {

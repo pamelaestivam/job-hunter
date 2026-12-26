@@ -30,7 +30,7 @@
  * one every single time just to notice that something new appeared.
  */
 
-import { robotsGate } from './net-client.mjs';
+import { robotsGate, retryAfterSeconds } from './net-client.mjs';
 import { scheduler as politeness } from './politeness.mjs';
 import {
   extractJsonLdJobs, extractMicrodataJobs, extractNextDataJobPost, extractSitemaps, extractEmbeddedState, extractAfInitData,
@@ -43,6 +43,8 @@ import { classifyLocation, VERDICT } from './geo.mjs';
 import {
   sitemapKind, parseSitemapIndex, parseUrlset, rankJobSitemaps, selectJobUrls, maybeGunzip,
 } from './sitemap.mjs';
+import { boardSet } from './page-memory.mjs';
+import { addressKey } from './liveness.mjs';
 
 /**
  * Resolve the sitemap(s) that list this employer's requisitions.
@@ -128,7 +130,7 @@ async function resolveSitemaps(c, fetchText) {
  * and an unbounded walk over an employer's whole site is exactly the kind of crawl this
  * programme has no business doing. One level covers every real-world jobs sitemap.
  */
-async function collectUrls(sitemapUrls, fetchText, { maxSitemaps = 4, urlPattern }) {
+export async function collectUrls(sitemapUrls, fetchText, { maxSitemaps = 4, urlPattern }) {
   const entries = [];
   const visited = new Set();
   const notes = [];
@@ -153,6 +155,7 @@ async function collectUrls(sitemapUrls, fetchText, { maxSitemaps = 4, urlPattern
     const kind = sitemapKind(xml);
     if (kind === 'index' && !followedIndex) {
       followedIndex = true;
+      if (!/<\/sitemapindex\s*>/i.test(xml)) notes.push(`${sm} was cut before its end (no closing </sitemapindex>)`);
       const jobShaped = rankJobSitemaps(parseSitemapIndex(xml)).filter(x => x.score > 0);
       if (jobShaped.length > maxSitemaps) childrenTruncated = true;
       const children = jobShaped.slice(0, maxSitemaps).map(x => x.loc);
@@ -169,6 +172,9 @@ async function collectUrls(sitemapUrls, fetchText, { maxSitemaps = 4, urlPattern
     }
     if (kind === 'urlset') {
       entries.push(...parseUrlset(xml));
+      // A file cut in the middle still answers HTTP 200 and still parses: its pages are read, and the list is not whole (it closed 46 jobs
+      // in a reproduction, review 2026-12-25).
+      if (!/<\/urlset\s*>/i.test(xml)) notes.push(`${sm} was cut before its end (no closing </urlset>)`);
       continue;
     }
     notes.push(`${sm} was neither a sitemapindex nor a urlset`);
@@ -182,9 +188,36 @@ async function collectUrls(sitemapUrls, fetchText, { maxSitemaps = 4, urlPattern
    * `maxSitemaps` lets us follow, or the 20,000-entry ceiling binding.
    */
   const complete = notes.length === 0 && entries.length <= 20_000 && !childrenTruncated;
-  return { entries, notes, sitemapsRead: visited.size, complete };
+  // WHY it is not complete, for health.json: an employer whose list is never complete never retires a posting by its list, and until
+  // 2026-12-25 nothing said so (Meta: a second list that always answers HTTP 403 kept 150 closed postings of 1,087 in the shared list).
+  const incompleteWhy = complete ? null
+    : notes.length ? notes.slice(0, 3).join('; ')
+      : childrenTruncated ? `the index names more job lists than the ${maxSitemaps} this reader follows` : 'more than 20,000 addresses';
+  return { entries, notes, sitemapsRead: visited.size, complete, incompleteWhy };
 }
 
+
+/**
+ * The addresses of an employer's open postings, as its own published list gives them now: `{ size, has(url) }` (lib/page-memory.mjs boardSet).
+ * For a page check (verify-live.mjs) of a posting whose page answered and carried no posting. Throws with the reason when the list cannot
+ * speak: none is published, robots.txt declines it, it was not read whole, or it holds no job address (Meta's list answered with 170 general
+ * pages and no job on 2 of 8 runs in November 2026). Its answer closes a job, so a mere difference in spelling (a final slash, a tracking
+ * parameter) counts as "on the list".
+ */
+export async function publishedList(c, fetchText) {
+  const d = c?.descriptor ?? {};
+  if (d.link_pages) throw new Error('this employer publishes no list of addresses');
+  const found = await resolveSitemaps(c, fetchText);
+  if (!found.sitemaps.length) throw new Error(found.error ?? 'no list could be found');
+  const gate = await robotsGate(found.sitemaps[0], { fetchText });
+  if (gate.verdict === 'disallowed') throw new Error(`robots.txt declines it, ${gate.reason}`);
+  const got = await collectUrls(found.sitemaps, fetchText, { maxSitemaps: d.max_sitemaps ?? 4, urlPattern: d.url_pattern });
+  if (!got.complete) throw new Error(`it was not read whole: ${got.incompleteWhy}`);
+  const urls = selectJobUrls(got.entries, { urlPattern: d.url_pattern }).board;
+  if (!urls.length) throw new Error('it holds no job address');
+  const list = boardSet(urls); const loose = new Set(urls.map(addressKey));
+  return { size: list.size, has: u => list.has(u) || loose.has(addressKey(u)) };
+}
 
 /**
  * Requisition URLs read from the employer's HTML LISTING pages, for boards that publish no sitemap.
@@ -231,7 +264,9 @@ export async function collectLinkPages(spec, fetchText, { urlPattern }) {
   // A PAGED list is never `complete`. "A page added nothing new" is also what a page that answered 200 with a thinned or
   // empty body looks like, and `complete` authorises expiry by absence, which is sticky and silent. A fixed list of
   // pages (one request, the whole board on it) can vouch for itself; a paged one leaves closure to the liveness fetch.
-  return { entries: [...seen.values()], notes, sitemapsRead: read, complete: Boolean(spec.urls) && notes.length === 0 && ranOut };
+  const complete = Boolean(spec.urls) && notes.length === 0 && ranOut;
+  return { entries: [...seen.values()], notes, sitemapsRead: read, complete,
+    incompleteWhy: complete ? null : notes.length ? notes.slice(0, 3).join('; ') : 'a paged list cannot say it is whole' };
 }
 
 /**
@@ -419,7 +454,7 @@ export function jsonBlockDepth(html) {
  * Fetch one employer's requisitions via sitemap + JSON-LD.
  *
  * @param {object}   c          registry entry with `descriptor`
- * @param {object}   opts       { knownUrls: Set, since: ISO string }
+ * @param {object}   opts       { knownUrls: the page memory (lib/page-memory.mjs pageMemory; a plain Set of addresses still works), pageMisses: { url: { on, times } }, since: ISO string }
  * @param {Function} fetchText  injectable fetcher, so this is testable with no network
  * @param {Function} job        the shared Job normaliser from feeds.mjs
  */
@@ -464,7 +499,7 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
     got = await collect();
     sitemapAttempts++;
   }
-  const { entries, notes, sitemapsRead, complete: sitemapComplete } = got;
+  const { entries, notes, sitemapsRead, complete: sitemapComplete, incompleteWhy = null } = got;
   if (!entries.length) {
     return {
       ok: false, status: 0, robots: gate,
@@ -488,16 +523,25 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
     // Gated on the same `slug_prefilter` opt-in, and it only ever drops a place the classifier
     // positively rules OUT of box, so an employer whose URLs carry no city is unaffected.
     placeFilter: d.slug_prefilter ? (opts.placeInBox ?? null) : null,
-    // Cold start: an employer we have never read must ignore the incremental window entirely,
-    // or its whole board reads as "unchanged" and it publishes zero forever. See the note in
-    // sitemap.mjs. Google was resolved by probe and then published nothing for exactly this.
+    // Only for the report: a first read of this employer is labelled one (which pages are read is decided page by page).
     hasHistory: opts.hasHistory !== false,
     // The URLs the cumulative census already confirms are inside her commute box. They are read
     // before anything else, because on a recovery run they are the whole point. See sitemap.mjs.
     priority: opts.priorityUrls ?? new Set(),
-    // Pages that must be read again whatever the window says (scout.mjs reopenedPagesToRead).
+    // Pages that must be read again whatever the memory says (scout.mjs reopenedPagesToRead).
     mustRead: opts.mustReadUrls ?? new Set(),
+    // Pages that failed lately wait before they are asked again (lib/page-memory.mjs missWaitDays).
+    misses: opts.pageMisses ?? {},
+    today: opts.nowMs ? new Date(opts.nowMs).toISOString() : new Date().toISOString(),
   });
+  // Which rule took or left each listed page, reported on BOTH ways out of this function: a read that fetched something used to say
+  // nothing about the pages it left, so an employer with a backlog looked like one with none.
+  const selection = {
+    total: sel.total, pattern_dropped: sel.pattern_dropped ?? 0, slug_dropped: sel.slug_dropped ?? 0, place_dropped: sel.place_dropped ?? 0,
+    listed_twice: sel.listed_twice ?? 0, must_read: sel.must_read ?? 0, never_read: sel.never_read ?? 0, relisted: sel.relisted ?? 0,
+    edited: sel.edited ?? 0, skipped_known: sel.skipped_known ?? 0, skipped_waiting: sel.skipped_waiting ?? 0,
+    rebuilt_stamps: sel.rebuilt_stamps ?? 0, asked: sel.selected.length,
+  };
 
   // The url_pattern matched NOTHING, while the sitemap plainly had entries. That is a wrong
   // pattern, not an employer with no jobs, and the two must never report the same way.
@@ -524,7 +568,7 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
     // recorded on 2026-08-16, and a zero with no explanation is the precise silent absence
     // this programme exists to remove. There are four different reasons the selection can be
     // empty and they want four different fixes: a wrong url_pattern, a slug prefilter that is
-    // too strict, an incremental window that excluded everything, or a board we have already
+    // too strict, pages that failed lately and are waiting, or a board we have already
     // read in full. Reporting one number for all four is reporting nothing.
     const why = [
       `${sel.total} URL(s) in the sitemap`,
@@ -537,23 +581,16 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
         ? `${sel.slug_dropped} dropped by the slug title prefilter`
           + `${sel.slug_dropped_sample?.length ? ` (e.g. ${sel.slug_dropped_sample.slice(0, 3).join('; ')})` : ''}`
         : null,
-      sel.skipped_known ? `${sel.skipped_known} already held` : null,
-      sel.skipped_unchanged ? `${sel.skipped_unchanged} unchanged since ${opts.since ?? 'the last run'}` : null,
+      sel.skipped_known ? `${sel.skipped_known} already read and unchanged since` : null,
+      sel.skipped_waiting ? `${sel.skipped_waiting} failed lately and wait before they are asked again` : null,
     ].filter(Boolean).join('; ');
     return {
       ok: true, jobs: [], robots: gate, incremental: true,
       truncated: false,
       board_urls: sel.board,
       board_complete: sitemapComplete,
-      selection: {
-        total: sel.total,
-        pattern_dropped: sel.pattern_dropped ?? 0,
-        slug_dropped: sel.slug_dropped ?? 0,
-        place_dropped: sel.place_dropped ?? 0,
-        skipped_known: sel.skipped_known ?? 0,
-        skipped_unchanged: sel.skipped_unchanged ?? 0,
-        must_read: sel.must_read ?? 0,
-      },
+      ...(incompleteWhy ? { board_incomplete_why: incompleteWhy } : {}),
+      selection: { ...selection, never_read_left: sel.waiting_never_read ?? 0 },
       slug_dropped_lane: sel.slug_dropped_lane ?? 0,
       slug_dropped_lane_sample: sel.slug_dropped_lane_sample ?? [],
       slug_dropped_track: sel.slug_dropped_track ?? {},
@@ -617,12 +654,15 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
   // Every requisition page this run actually read, for the incremental ledger. A gated
   // requisition already lands in seen.json; this is the other 90%, which had no memory at all.
   const readUrls = [];
+  // The pages asked that did not give their posting, with why: they wait before they are asked again (store.mjs updateReadLog).
+  const missed = [];
+  let neverReadAnswered = 0;
   for (const e of sel.selected) {
     if (Date.now() - startedAt > DEADLINE_MS) { ranOutOfTime = true; break; }
     // Per-page, not just per-sitemap. robots.mjs caches per origin so this is one lookup, and
     // an employer may allow the sitemap while disallowing the requisition pages themselves.
     const pageGate = await robotsGate(e.loc, { fetchText });
-    if (pageGate.verdict === 'disallowed') { blocked++; detail.robots_declined++; continue; }
+    if (pageGate.verdict === 'disallowed') { blocked++; detail.robots_declined++; missed.push({ url: e.loc, why: 'robots' }); continue; }
     // `page_query` is fetched but never published: iCIMS serves the posting itself only inside its iframe document
     // (`?in_iframe=1`), and the clean URL is the shell around it, with no markup. The posting keeps the clean URL.
     if (!politeness.healthy(e.loc, 'page')) {
@@ -630,11 +670,12 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
       if (!adm.ok) { refusalStop = adm.why; break; }
     }
     const r = await fetchText(d.page_query ? `${e.loc}${e.loc.includes('?') ? '&' : '?'}${d.page_query}` : e.loc);
-    politeness.note(e.loc, 'page', r.ok ? 200 : (r.status ?? 0), r.retryAfterSec ?? null, r.status === 429 || r.status === 403 ? { headers: r.headers, head: r.head } : null);
+    politeness.note(e.loc, 'page', r.ok ? 200 : (r.status ?? 0), retryAfterSeconds(r.headers?.['retry-after']), r.status === 429 || r.status === 403 ? { headers: r.headers, head: r.head } : null);
     if (!r.ok) {
       // A requisition URL that answers 404 or 410 has been taken down: CLOSED, not a failed read.
-      // It is not retried as a failure and it does not make the employer partial. (It is also not
-      // written to the read log, so a transient 404 is looked at again next run.)
+      // It is not retried as a failure and it does not make the employer partial. It is not written
+      // to the read log as read either: it is a miss, asked again next run and then after a growing wait.
+      missed.push({ url: e.loc, why: r.status || 'no answer' });
       if (r.status === 404 || r.status === 410) { detail.closed++; continue; }
       failed++;
       detail.refused++;
@@ -662,6 +703,7 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
      * stays retryable rather than being remembered as read.
      */
     readUrls.push(e.loc);
+    if (sel.never_read_urls.has(e.loc)) neverReadAnswered++;
     // The page's postings, by whichever format it publishes. One definition, shared with the
     // relevance audit (engine/audit-sample.mjs), so the two can never read a page differently.
     const { postings, via } = readPostingsFromPage(r.text, e.loc, d);
@@ -791,7 +833,7 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
   }
   if (failStop) reasons.push(`the first ${FAIL_STOP} requisition pages failed with no answer at all, so reading stopped after ${FAIL_STOP} requests; the rest are read next run`);
   if (blocked) reasons.push(`${blocked} requisition page(s) declined by robots.txt, and those stay unread by design`);
-  if (sel.capped) reasons.push(`${sel.capped} changed requisition(s) past the per-run cap of ${cap}, raise max_pages_per_run`);
+  if (sel.capped) reasons.push(`${sel.capped} page(s) due to be read are past the per-run cap of ${cap}, raise max_pages_per_run`);
   // Named, counted and sampled, exactly like the title prefilter. A geo filter that runs before
   // the fetch can never be allowed to cut quietly: the dropped page is never fetched, so no row
   // exists downstream for anyone to notice missing.
@@ -821,7 +863,11 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
     ok: true,
     jobs,
     robots: gate,
-    incremental: Boolean(opts.since),
+    // A read that left any listed page unread is a DELTA, with or without a date window. Until 2026-12-25 this was `Boolean(opts.since)`, so on a
+    // run with no window (the run that finds the title words changed) an employer whose known pages were skipped counted as "read in full",
+    // and every requisition behind a skipped page was closed as absent (scout.mjs readInFullResult, expiryInputs). A page our title or place
+    // filter left unfetched is unread in the same way.
+    incremental: Boolean(opts.since) || selection.skipped_known > 0 || selection.skipped_waiting > 0 || selection.slug_dropped > 0 || selection.place_dropped > 0,
     sitemaps_read: sitemapsRead,
     /**
      * The whole board this employer publishes, and whether we are sure we saw all of it.
@@ -839,11 +885,15 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
      */
     board_urls: sel.board,
     board_complete: sitemapComplete,
+    ...(incompleteWhy ? { board_incomplete_why: incompleteWhy } : {}),
+    // `never_read_left` is the number this reader is judged by: pages of the employer's own list that nothing has read yet.
+    selection: { ...selection, never_read_left: sel.never_read - neverReadAnswered + (sel.waiting_never_read ?? 0) },
     urls_known: sel.shaped,
     urls_fetched: sel.selected.length,
     urls_prioritised: sel.prioritised ?? 0,
     urls_must_read: sel.must_read_selected ?? 0,
     read_urls: readUrls,
+    missed_urls: missed,
     slug_dropped: sel.slug_dropped ?? 0,
     slug_dropped_lane: sel.slug_dropped_lane ?? 0,
     slug_dropped_lane_sample: sel.slug_dropped_lane_sample ?? [],

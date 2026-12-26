@@ -125,7 +125,7 @@ export function main(args = process.argv.slice(2)) {
   // `num(p.id)` because master rekeyed byId on the NUMBER: the letter is a band that moves.
   const verdicts = picks.map(p => {
     const j = byId.get(num(p.id));
-    return { p, j, v: showable(j.key, liveness) };
+    return { p, j, v: showable(j.key, liveness, { row: j }) };
   });
   const deadRows = verdicts.filter(x => x.v.state === 'gone' || x.v.state === 'closed');
   const uncheckedRows = verdicts.filter(x => !x.v.ok && x.v.state !== 'gone' && x.v.state !== 'closed');

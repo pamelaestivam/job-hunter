@@ -50,6 +50,7 @@ import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { loadDataOr, readJsonFile as readJson } from './lib/loaders.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { PROFILE_ID, profilePath } from './lib/paths.mjs';
+import { rowVerdict } from './lib/liveness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..');
@@ -127,7 +128,9 @@ export function rerender({ jobs, pipeline, health, profile, registry, nowISO, li
    */
   for (const j of rows) {
     const v = liveness.checks?.[j.key];
-    if (v) j.liveness = { state: v.state, checked_at: v.checked_at };
+    if (!v) continue;
+    const stamp = rowVerdict(v, j);   // null when the only verdict is about an address this posting no longer has
+    if (stamp) j.liveness = stamp; else delete j.liveness;
   }
   const T = jobs.thresholds ?? profile.thresholds;
 

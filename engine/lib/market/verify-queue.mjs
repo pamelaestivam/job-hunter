@@ -5,6 +5,7 @@
  * is followed and no board is walked.
  */
 import { verifyOne, makeBoardCache } from '../../verify-live.mjs';
+import { keepsKnownVerdict } from '../liveness.mjs';
 
 /** A published key is company:requisition (company is the first part, as verify-live defines it); a harvested key is ats:token:id (the board token is the second part). */
 const tokenOf = key => { const p = String(key).split(':'); return p.length >= 3 ? p[1] : p[0]; };
@@ -20,7 +21,8 @@ export async function verifyRows(rows, liveness, { nowISO = new Date().toISOStri
     const company = companies.get(String(r.key).split(':')[0]) ?? null;
     let v = await verify(job, { nowISO, fetchImpl, company, board, markupIsNorm: false });
     if (!company && v.state === 'live' && !/declares live JobPosting markup/i.test(v.reason ?? '')) v = { ...v, state: 'unknown', reason: `${v.reason}; only the length fallback, which a generic page also satisfies, so no apply link is earned (no employer descriptor and no declared posting markup)` };
-    liveness.checks[r.key] = v; counts[v.state] = (counts[v.state] ?? 0) + 1;
+    if (!keepsKnownVerdict(liveness.checks[r.key], v)) liveness.checks[r.key] = v;   // an unknown never wipes a fresh known verdict (lib/liveness.mjs)
+    counts[v.state] = (counts[v.state] ?? 0) + 1;
     if (pauseMs && i < rows.length - 1) await new Promise(res => setTimeout(res, pauseMs));
   }
   liveness.generated_at = nowISO;

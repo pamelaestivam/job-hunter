@@ -10,8 +10,8 @@
  *
  * Reading requisitions this way costs one request PER REQUISITION, against one request per
  * page of results for a JSON API. Naively that is unaffordable. But `<lastmod>` turns it into
- * an incremental feed: fetch the sitemap (one request), keep only entries changed since our
- * last run, and fetch only those. Steady state is then one request plus the genuinely new
+ * an incremental feed: fetch the sitemap (one request), keep only the entries nothing has read yet
+ * or that changed since we read them (lib/page-memory.mjs), and fetch only those. Steady state is then one request plus the genuinely new
  * postings, which makes this **better** suited to the hourly pulse than a search API, not
  * worse, because a search API has to re-read page one every time to notice a new posting.
  *
@@ -20,6 +20,7 @@
  */
 
 import { gunzipSync } from 'node:zlib';
+import { pageDecision, pageKey, pageKeys, rebuildStamps, storableAddress } from './page-memory.mjs';
 
 /** Pull the text of the first matching child tag. */
 function tag(xml, name) {
@@ -56,7 +57,7 @@ export function parseSitemapIndex(xml) {
   const out = [];
   for (const m of String(xml ?? '').matchAll(/<sitemap[\s>][\s\S]*?<\/sitemap>/gi)) {
     const loc = tag(m[0], 'loc');
-    if (loc) out.push({ loc, lastmod: tag(m[0], 'lastmod') });
+    if (loc) out.push({ loc: storableAddress(loc), lastmod: tag(m[0], 'lastmod') });
   }
   return out;
 }
@@ -66,7 +67,7 @@ export function parseUrlset(xml) {
   const out = [];
   for (const m of String(xml ?? '').matchAll(/<url[\s>][\s\S]*?<\/url>/gi)) {
     const loc = tag(m[0], 'loc');
-    if (loc) out.push({ loc, lastmod: tag(m[0], 'lastmod') });
+    if (loc) out.push({ loc: storableAddress(loc), lastmod: tag(m[0], 'lastmod') });
   }
   return out;
 }
@@ -129,7 +130,7 @@ export function rankJobSitemaps(entries) {
  * generation` is a title. The test is that something survives once the leading id is stripped.
  */
 function wordsOf(segment) {
-  const words = String(segment ?? '').replace(/^\d+[-_]?/, '').replace(/[-_]+/g, ' ').trim();
+  const words = String(segment ?? '').replace(/%E2%80%94|\u2014/gi, ' ').replace(/^\d+[-_]?/, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (words.length < 3) return null;
   // A segment of nothing but digits and separators is an id however long it is.
   return /[a-z]{2}/i.test(words) ? words : null;
@@ -318,28 +319,19 @@ function pathOf(loc) {
 export function selectJobUrls(entries, {
   urlPattern, since = null, known = new Set(), cap = 300, titleFilter = null, hasHistory = true,
   placeFilter = null, priority = new Set(), laneWatch = null, trackWatch = null, mustRead = new Set(),
+  misses = {}, today = null,
 } = {}) {
   const re = urlPattern ? new RegExp(urlPattern) : null;
   const matchesPattern = re ? urlMatcher(re, urlPattern) : null;
   /**
-   * The incremental window applies ONLY to an employer we have already read.
+   * Whether a page is due is decided PER PAGE, by lib/page-memory.mjs, and no longer by one date window for the whole employer.
    *
-   * This was a silent, permanent zero and it is the worst bug in the programme so far.
-   *
-   * On a sweep, `since` is the last run's timestamp. A newly added rung-3 employer has a
-   * sitemap full of requisitions whose `lastmod` is older than that, because they were posted
-   * before we started watching. Every one is therefore classified "unchanged", nothing is
-   * selected, and the adapter returns `ok: true, jobs: []`. The funnel shows `fetched: 0`, no
-   * failure is recorded, and the employer looks perfectly healthy.
-   *
-   * And it never recovers. The next run has an even later `since`, so the same thing happens
-   * forever, until the employer happens to EDIT a requisition. Google was added, resolved by
-   * probe with 5 of 5 mapped, and then published exactly zero for this reason.
-   *
-   * "We have never read this employer" and "nothing changed since we last read it" produce the
-   * same empty set and mean opposite things. The caller knows which it is, so it says.
+   * The window (`since`, the last run) was a silent, permanent zero twice. First (2026-08) for a newly added employer: every page was
+   * posted before we started watching, so every page looked "unchanged" and the employer published nothing for ever; `hasHistory: false`
+   * was the patch. Then (2026-12-25) for single pages of employers we do read: a page missed on the run it appeared was "unchanged" on
+   * every run after it. "Nothing has ever read it" and "it did not change" are opposite facts, so the memory of the page decides, and
+   * `since` only helps to tell that a page we HAVE read was edited. `hasHistory` is kept for the report (cold_start).
    */
-  const sinceMs = hasHistory && since ? Date.parse(since) : NaN;
 
   const patternShaped = entries.filter(e => !matchesPattern || matchesPattern(e.loc));
   const patternDropped = entries.length - patternShaped.length;
@@ -408,26 +400,31 @@ export function selectJobUrls(entries, {
     : shaped;
   const placeDropped = shaped.length - boxed.length;
 
-  // Counted separately, because they mean different things and the numbers are read by a
-  // human deciding whether an employer is healthy. Collapsing them reported "skipped_known: 2"
-  // when exactly one URL was known and the other was merely unchanged, which would send
-  // someone hunting for a de-duplication bug that does not exist.
-  let skippedKnown = 0;
-  let skippedUnchanged = 0;
+  // Every page of her box, told apart by what we remember of it (lib/page-memory.mjs pageDecision), and every answer is counted: the
+  // counters are read by a person deciding whether an employer is healthy, and a page that is not read must say which rule left it out.
   // A page the caller MUST read again (scout.mjs reopenedPagesToRead: a requisition a second-board read had closed by mistake) is read
-  // whatever the read log or the date window says: it is unchanged on the board, and that is exactly why the window would skip it
-  // (measured 2026-12-24, feed run 51502743204: Cisco 604 known and 679 unchanged, 0 read). It still passes the pattern, title and place filters.
-  let mustReadKept = 0;
+  // whatever the memory says (measured 2026-12-24, feed run 51502743204: Cisco 604 known and 679 unchanged, 0 read). It still passes the
+  // pattern, title and place filters, and a page that failed lately still waits its turn: must-read never means asked on every run.
+  const must = pageKeys(mustRead);
+  const first = pageKeys(priority);
+  const rebuilt = rebuildStamps(patternShaped);
+  const decided = { must_read: 0, never_read: 0, relisted: 0, edited: 0, waiting: 0, known: 0 };
+  const whyOf = new Map();
+  const listed = new Set();
+  let waitingNeverRead = 0;   // failed lately and nothing has ever read it: still unread, and counted as such (jsonld-feed.mjs)
+  let listedTwice = 0;     // one address on two of the employer's lists is one page (Abbott lists 226 of its 2,191 twice)
   const fresh = boxed.filter(e => {
-    if (mustRead.has(e.loc)) { mustReadKept++; return true; }
-    if (known.has(e.loc)) { skippedKnown++; return false; }
-    // No lastmod means we cannot tell, so we must look. Treating "unknown" as "unchanged"
-    // would silently freeze an employer whose sitemap omits the field.
-    if (!Number.isFinite(sinceMs) || !e.lastmod) return true;
-    const t = Date.parse(e.lastmod);
-    const changed = !Number.isFinite(t) || t >= sinceMs;
-    if (!changed) skippedUnchanged++;
-    return changed;
+    const k = pageKey(e.loc);
+    if (listed.has(k)) { listedTwice++; return false; }
+    listed.add(k);
+    const answer = pageDecision(e, { known, misses, since, today, rebuilt });
+    const why = must.has(k) && answer !== 'waiting' ? 'must_read' : answer;
+    decided[why]++;
+    if (why === 'waiting' && !known.has(k) && !known.has(e.loc)) waitingNeverRead++;
+    if (why === 'waiting' || why === 'known') return false;
+    // Then a page nothing has read, ahead of one that was edited: the first may hide a job, the second can only change one we hold.
+    whyOf.set(e, { why, first: first.has(k), rank: why === 'must_read' ? 0 : first.has(k) ? 1 : why === 'edited' ? 3 : 2 });
+    return true;
   });
 
   // Newest first, so a cap that binds keeps the postings most likely to be new to her.
@@ -461,19 +458,11 @@ export function selectJobUrls(entries, {
    * is exactly the set a recovery run exists to re-read. Nothing else changes: the same entries
    * are eligible, the same cap binds, and an employer with no census rows behaves as before.
    */
-  fresh.sort((a, b) => {
-    const ma = mustRead.has(a.loc) ? 1 : 0;
-    const mb = mustRead.has(b.loc) ? 1 : 0;
-    if (ma !== mb) return mb - ma;
-    const pa = priority.has(a.loc) ? 1 : 0;
-    const pb = priority.has(b.loc) ? 1 : 0;
-    if (pa !== pb) return pb - pa;
-    return stamp(b) - stamp(a);
-  });
+  fresh.sort((a, b) => whyOf.get(a).rank - whyOf.get(b).rank || (stamp(b) === stamp(a) ? 0 : stamp(b) - stamp(a)));
 
   const selected = fresh.slice(0, cap);
-  const prioritised = selected.filter(e => priority.has(e.loc)).length;
-  const mustReadSelected = selected.filter(e => mustRead.has(e.loc)).length;
+  const prioritised = selected.filter(e => whyOf.get(e).first).length;
+  const mustReadSelected = selected.filter(e => whyOf.get(e).why === 'must_read').length;
   return {
     selected,
     /**
@@ -493,7 +482,11 @@ export function selectJobUrls(entries, {
      */
     board: patternShaped.map(e => e.loc),
     prioritised,
-    must_read: mustReadKept, must_read_selected: mustReadSelected,
+    must_read: decided.must_read, must_read_selected: mustReadSelected,
+    never_read: decided.never_read, relisted: decided.relisted, edited: decided.edited,
+    // The addresses nothing has read before this run, so the reader can say how many are left after it (jsonld-feed.mjs).
+    never_read_urls: new Set(fresh.filter(e => whyOf.get(e).why === 'never_read').map(e => e.loc)),
+    listed_twice: listedTwice,
     slug_dropped: slugDropped,
     slug_dropped_sample: slugDroppedSample,
     slug_dropped_lane: slugDroppedLaneCount,
@@ -505,8 +498,10 @@ export function selectJobUrls(entries, {
     total: entries.length,
     shaped: boxed.length,
     pattern_dropped: patternDropped,
-    skipped_known: skippedKnown,
-    skipped_unchanged: skippedUnchanged,
+    skipped_known: decided.known,
+    skipped_waiting: decided.waiting,
+    waiting_never_read: waitingNeverRead,
+    rebuilt_stamps: rebuilt.size,
     cold_start: !hasHistory,
     capped: fresh.length > cap ? fresh.length - cap : 0,
   };

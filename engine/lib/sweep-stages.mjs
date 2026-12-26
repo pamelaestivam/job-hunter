@@ -14,6 +14,13 @@
  * Nothing here reads a clock, the network or a file, except where a stage's comment says so.
  */
 
+import { rowVerdict } from './liveness.mjs';
+import { fullestPlaces, namesNoPlace, officeCount } from './geo.mjs';
+import { carryHeldPlaces } from './outage.mjs';
+import { familyOf } from './politeness.mjs';
+import { workdayHandleFromLink } from './workday-pages.mjs';
+import { NOT_FILLED } from './career-site-bodies.mjs';
+
 /** The stage map. Kept as data so a test and the doc comment in scout.mjs cannot drift apart. */
 export const STAGE_MAP = [
   { name: 'title_filter', status: 'extracted' },
@@ -175,16 +182,17 @@ export function locationGateStage(titled, { funnel, classifyLocation, VERDICT })
  * In: the gated rows. Out: the SAME rows, mutated in place (`description`, `enrich_failed`, `location_raw`, `location_resolved`...);
  * enrichment drops nothing, a role that misses its detail fetch ships on the list endpoint's text or its previous body.
  * Touches: the rows, the per-employer breaker, and the network through ctx.enrichJob. Reads previousRun for held bodies and pulse keys.
- * Health keys, in the order the old inline code wrote them: body_not_refreshed, [body_not_refreshed_by_company], [enrich_throttled],
+ * Health keys, in the order the old inline code wrote them: body_not_refreshed, [body_not_refreshed_by_company], [places_not_refreshed], [enrich_throttled],
  * [pulse_enrich_skipped_carried], [enrich_budget_spent], body_coverage_by_company, [bodyless_employers],
- * [pulse_enrich_failed_on_carried], [enrich_failed_by_company], with [spaced_refill] first when the pass ran. Bracketed keys are written only when their condition holds.
+ * [pulse_enrich_failed_on_carried], [enrich_failed_by_company], with [career_site_bodies] and [spaced_refill] first when the pass ran. Bracketed keys are written only when their condition holds.
  */
 export async function enrichStage(gated, {
-  byId, previousRun, extraBodies = null, PULSE, CONCURRENCY, ENRICH_BUDGET_MS, ENRICH_RETRY_BUDGET_MS, ENRICH_PER_COMPANY,
+  byId, previousRun, extraBodies = null, extraPlaces = null, PULSE, CONCURRENCY, ENRICH_BUDGET_MS, ENRICH_RETRY_BUDGET_MS, ENRICH_PER_COMPANY,
   enrichJob, jobKey, pool, interleaveByCompany, makeCompanyLimiter, noteEnrichTiming, slowestEnrichers,
   bodyCoverageByCompany, enrichFailuresByCompany, createEnrichBreaker, carryHeldBodies, log = console.error,
   RETRY_GAP_MS = 8000, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)),
   SPACED_REFILL_MS = 0, SPACED_REFILL_END_AT = Infinity, setPaceDeadline = null, setSharedOnly = null,
+  careerSiteFor = null, applyDetail = null, enrichWouldFetch = () => true,
 }) {
   const health = {};
   const enrichStarted = Date.now();
@@ -193,6 +201,10 @@ export async function enrichStage(gated, {
   // The shared sweep also carries the bodies its own previous FEED held (2026-12-13): its jobs.json keeps only the rows its
   // neutral profile banded, so without this every other posting's description was read again from scratch, or not at all.
   for (const [k, d] of extraBodies ?? []) if (!prevBodyByKey.has(k) && String(d ?? '').length >= 200) prevBodyByKey.set(k, d);
+  // And the places read with those bodies, for a job whose employer's list names none ("41 Locations"), or whose page named the first office
+  // only: see lib/outage.mjs carryHeldPlaces.
+  const prevPlaceByKey = new Map((previousRun.jobs ?? []).filter(r => !namesNoPlace(r.location)).map(r => [r.key, r.location]));
+  for (const [k, l] of extraPlaces ?? []) if (!prevPlaceByKey.has(k) && !namesNoPlace(l)) prevPlaceByKey.set(k, l);
   const enrichTiming = {};
   const companyLimit = makeCompanyLimiter(ENRICH_PER_COMPANY);
   /**
@@ -213,12 +225,16 @@ export async function enrichStage(gated, {
    * still asked for, and within each group the order is the one the caller gave.
    */
   const needsBody = j => !prevBodyByKey.has(jobKey(j)) && String(j.description ?? '').length < 200;
-  const bodilessFirst = rows => [...rows.filter(needsBody), ...rows.filter(j => !needsBody(j))];
+  const bestPlaces = j => fullestPlaces(j.location_raw, prevPlaceByKey.get(jobKey(j)));
+  const needsPlace = j => !bestPlaces(j).settled;
+  const bodilessFirst = rows => [...rows.filter(needsBody), ...rows.filter(j => !needsBody(j) && needsPlace(j)), ...rows.filter(j => !needsBody(j) && !needsPlace(j))];
   { const n = gated.filter(needsBody).length; if (n) log(`▸ enrichment: ${n} of ${gated.length} role(s) with no description from any earlier run are asked for first`); }
   await pool(interleaveByCompany(bodilessFirst(gated)), CONCURRENCY, (j) => companyLimit(j.company_id, async () => {
     if (Date.now() - enrichStarted > ENRICH_BUDGET_MS) {
       enrichSkipped++;
-      // The budget ran out before this role's detail page was asked for; carryHeldBodies below keeps its previous body.
+      // The budget ran out before this role's detail page was asked for; carryHeldBodies below keeps its previous body. A role with none from
+      // any run says so on the row (2026-12-25): it shipped with an empty description and no reason, which reads as a thin posting.
+      if (needsBody(j) && enrichWouldFetch(byId[j.company_id], j)) { j.enrich_failed = true; j.enrich_error ??= 'not asked: the time this run gives to descriptions was spent before its turn'; }
       return null;
     }
     if (pulseCarried?.has(jobKey(j))) { pulseEnrichSkipped++; return null; }
@@ -280,47 +296,130 @@ export async function enrichStage(gated, {
     const cr = CLUSTER_REFUSED.exec(e);
     return cr ? `workday:${cr[1]}:site` : null;
   };
+  const answersNow = j => !breaker.gaveUp(j.company_id) && !breaker.isPaused(j.company_id);
   const refillCandidates = gated.filter(j => refillLane(j) && needsBody(j));
-  const spacedRows = refillCandidates.filter(j => !breaker.gaveUp(j.company_id) && !breaker.isPaused(j.company_id));
+  const spacedRows = refillCandidates.filter(answersNow);
   const refillBreakerExcluded = refillCandidates.length - spacedRows.length;
-  if (SPACED_REFILL_MS > 0 && setPaceDeadline && spacedRows.length) {
+  /**
+   * AND THE ROWS WITH A DESCRIPTION BUT NO PLACE (2026-12-25): kept text, and a list that says "41 Locations" or nothing. 1,567 of them on feed
+   * run 51775136720, 525 at Accenture alone, each shown as "location unclear" to every client. Only the job's own page names the offices, so they
+   * are asked for after every row without a description, on the same lanes and in the same time; once read, carryHeldPlaces keeps the answer.
+   * AND, LAST, THE ROWS WITH SOME OF THEIR OFFICES NAMED (same day, run 51846420357): where the employer's own Workday address answers, the page was
+   * read and named the first office of "3 Locations", and 67 jobs Capital One offers in San Jose or Santa Clara read as New York or McLean. Only
+   * the detail route names them all. Nothing refused those rows, so their lane comes from the employer's own host and not from an error.
+   * The lane is taken here, before any read changes what a row says of itself.
+   */
+  const placeLane = j => {
+    const c = byId[j.company_id], family = c?.ats === 'workday' && c.host && !j.second_board ? familyOf(c.host) : '';
+    return family.startsWith('workday:') ? (family.endsWith(':site') ? family : `${family}:site`) : null;
+  };
+  const laneRows = new Map();
+  for (const j of gated) {
+    const lane = refillLane(j) ?? (!needsBody(j) && needsPlace(j) ? placeLane(j) : null);
+    if (!lane || !answersNow(j) || !(needsBody(j) || needsPlace(j))) continue;
+    if (!laneRows.has(lane)) laneRows.set(lane, []);
+    laneRows.get(lane).push(j);
+  }
+  /**
+   * THE EMPLOYER'S OWN CAREERS SITE, BESIDE THE WORKDAY LANES (2026-12-25, lib/career-site-bodies.mjs). On feed run 51775136720 one Workday
+   * lane was asked for 1,224 descriptions and had time for 300, while HPE, Cisco, Abbott and Palo Alto Networks (605 of the 1,232 postings
+   * without one) publish the same text on sites of their own, each on another host. A row whose requisition has a page there is read there, one
+   * request per gap per host, at the same time as the Workday lanes; a row that has no page, or whose page did not give its text, stays with
+   * (or goes back to) its Workday lane. Any row without a body at such an employer is a candidate, whatever refused it on Workday.
+   */
+  const siteRows = new Map();
+  if (SPACED_REFILL_MS > 0 && careerSiteFor && applyDetail) for (const j of gated) {
+    if (j.second_board || !needsBody(j)) continue;   // a row read FROM the careers site already had its page read
+    if (!siteRows.has(j.company_id)) siteRows.set(j.company_id, { reader: careerSiteFor(byId[j.company_id]), rows: [] });
+    if (siteRows.get(j.company_id).reader) siteRows.get(j.company_id).rows.push(j);
+  }
+  for (const [id, s] of siteRows) if (!s.reader) siteRows.delete(id);
+  if (SPACED_REFILL_MS > 0 && setPaceDeadline && (laneRows.size || siteRows.size)) {
     // The end is an absolute time the caller computed (the job's limit less time to publish), taken here when the pass STARTS, so the
     // main pass and the retry above cannot push it past that end (review 2026-12-25).
     const deadline = Math.min(now() + SPACED_REFILL_MS, SPACED_REFILL_END_AT);
-    const report = { wanted: spacedRows.length, asked: 0, filled: 0, still_empty: 0, out_of_time: 0, lanes: {},
+    const report = { wanted: 0, asked: 0, filled: 0, still_empty: 0, out_of_time: 0, lanes: {},
       from_spaced: spacedRows.filter(j => SPACED.test(j.enrich_error ?? '')).length,
       from_cluster_not_asked: spacedRows.filter(j => !SPACED.test(j.enrich_error ?? '')).length,
-      breaker_excluded: refillBreakerExcluded };
-    if (deadline - now() < 10_000) { report.out_of_time = spacedRows.length; report.skipped = 'no time left before the job must publish'; }
+      breaker_excluded: refillBreakerExcluded,
+      places: { wanted: 0, asked: 0, filled: 0, still_empty: 0, out_of_time: 0, lanes: {} } };
+    const sites = {};
+    if (deadline - now() < 10_000) {
+      report.wanted = report.out_of_time = spacedRows.length; report.skipped = 'no time left before the job must publish';
+      report.places.wanted = report.places.out_of_time = [...laneRows.values()].flat().filter(j => !needsBody(j)).length;
+      for (const [id, s] of siteRows) sites[id] = { ...s.reader.report, wanted: s.rows.length, out_of_time: s.rows.length };
+    }
     else {
-      const byLane = new Map();
-      for (const j of spacedRows) { const k = refillLane(j); if (!byLane.has(k)) byLane.set(k, []); byLane.get(k).push(j); }
+      const stopped = new Map(), askedHere = new Set();
+      /**
+       * Ask one Workday lane for these rows, in order. `needs` says what a row still lacks and `book` is where it is counted (descriptions in the
+       * report itself, places beside them). A lane that stopped, because nothing was sent or the host refused, stays stopped for both.
+       */
+      const askLane = async (lane, list, needs, book) => {
+        if (!list.length) return;
+        const r = book.lanes[lane] ??= { wanted: 0, asked: 0, filled: 0, out_of_time: 0, stopped: stopped.get(lane) ?? null };
+        const count = (k, n = 1) => { book[k] += n; if (k in r) r[k] += n; };
+        const stop = why => { stopped.set(lane, why); r.stopped = why; };
+        count('wanted', list.length);
+        for (const j of interleaveByCompany(list)) {
+          // What a stopped lane did not reach is left for the next run, still marked as spaced out.
+          if (stopped.has(lane) || now() >= deadline) { count('out_of_time'); continue; }
+          const before = { enrich_failed: j.enrich_failed, enrich_error: j.enrich_error }, hadBody = !needsBody(j);
+          delete j.enrich_failed; delete j.enrich_error;
+          askedHere.add(j);
+          await enrichJob(byId[j.company_id], j, { wantPlaces: needsPlace(j) });
+          if (!needs(j)) { count('asked'); count('filled'); continue; }
+          const said = j.enrich_error ?? '', unsent = /not sent/.test(said);
+          // Nothing was sent (time budget, or the shared host refused earlier), or the row has its description and only its offices were asked for:
+          // it goes back exactly as it was, so a question about places never marks a good description as failed.
+          if (unsent || hadBody) for (const [k, v] of Object.entries(before)) { if (v === undefined) delete j[k]; else j[k] = v; }
+          if (unsent) { count('out_of_time'); stop('not sent'); continue; }
+          count('asked'); count('still_empty');
+          if (/HTTP (429|5\d\d)|timed? ?out|refus|challenge/i.test(said)) stop(said.slice(0, 120));
+        }
+      };
       setPaceDeadline(deadline); setSharedOnly?.(true);
       try {
-        await Promise.all([...byLane].map(async ([lane, list]) => {
-          const r = report.lanes[lane] = { wanted: list.length, asked: 0, filled: 0, out_of_time: 0, stopped: null };
-          const rows = interleaveByCompany(list);
-          for (let i = 0; i < rows.length; i++) {
-            const j = rows[i];
-            // A lane that stopped (not sent, or the host refused) leaves the rest for the next run, still marked as spaced out.
-            if (r.stopped || now() >= deadline) { r.out_of_time++; report.out_of_time++; continue; }
-            const before = j.enrich_error;
-            delete j.enrich_failed; delete j.enrich_error;
-            await enrichJob(byId[j.company_id], j);
-            if (!needsBody(j)) { r.asked++; report.asked++; r.filled++; report.filled++; continue; }
-            if (/not sent/.test(j.enrich_error ?? '')) {
-              // Not an answer and nothing was sent (time budget, or the shared host refused earlier): put the row back as it was.
-              j.enrich_failed = true; j.enrich_error = before;
-              r.out_of_time++; report.out_of_time++; r.stopped = 'not sent'; continue;
-            }
-            r.asked++; report.asked++; report.still_empty++;
-            if (/HTTP (429|5\d\d)|timed? ?out|refus|challenge/i.test(j.enrich_error ?? '')) r.stopped = j.enrich_error.slice(0, 120);
-          }
-        }));
+        // A careers site that breaks our reader costs its own rows a turn, never the run: the error is recorded and they stay with Workday.
+        const failed = (id, s, e) => {
+          const r = s.reader.report, counted = ['filled', 'no_page', 'list_unread', ...NOT_FILLED].reduce((n, k) => n + (r[k] ?? 0), 0);
+          sites[id] = { ...r, wanted: s.rows.length, reader_failed: s.rows.length - counted, error: String(e?.message ?? e).slice(0, 200) }; log(`▸ ${id}: its careers site could not be read for descriptions: ${sites[id].error}`); };
+        const onSite = new Set();   // rows with a page on their employer's site, known once that site's list is read
+        const siteOpen = new Map([...siteRows].map(([id, s]) => [id, (async () => {
+          try { const { matched } = await s.reader.open(s.rows); for (const m of matched) onSite.add(m.j); return matched; } catch (e) { failed(id, s, e); return null; }
+        })()]));
+        const siteDone = new Map([...siteRows].map(([id, s]) => [id, siteOpen.get(id).then(async (matched) => {
+          if (!matched) return;
+          try {
+            await s.reader.readAll(matched, (j, out) => { delete j.enrich_failed; delete j.enrich_error; applyDetail(byId[j.company_id], j, out); });
+            sites[id] = s.reader.report;
+          } catch (e) { failed(id, s, e); }
+        })]));
+        const sitesDone = Promise.all(siteDone.values());
+        // The lanes run at the same time, each through its own lists: no description at an employer with no careers site, then what a site does
+        // not list, then what a site listed and did not give, then the places. No lane waits for another's list to end, and a lane waits only
+        // for the careers sites that hold its own rows (review 2026-12-25: every lane waited for every site before its first request).
+        await Promise.all([sitesDone, ...[...laneRows].map(async ([lane, rows]) => {
+          const mine = [...new Set(rows.map(j => j.company_id))].filter(id => siteRows.has(id));
+          await askLane(lane, rows.filter(j => needsBody(j) && !siteRows.has(j.company_id)), needsBody, report);
+          await Promise.all(mine.map(id => siteOpen.get(id)));
+          await askLane(lane, rows.filter(j => needsBody(j) && siteRows.has(j.company_id) && !onSite.has(j)), needsBody, report);
+          await Promise.all([...new Set(rows.filter(j => onSite.has(j)).map(j => j.company_id))].map(id => siteDone.get(id)));
+          await askLane(lane, rows.filter(j => needsBody(j) && onSite.has(j)), needsBody, report);
+          // No office known, then one (what a page names), then several. Taken before any of them is asked, because an answer moves a row.
+          const known = new Map(rows.filter(j => !needsBody(j) && needsPlace(j) && !askedHere.has(j)).map(j => [j, Math.min(2, officeCount(bestPlaces(j).places).named)]));
+          for (const n of [0, 1, 2]) await askLane(lane, [...known].filter(([, k]) => k === n).map(([j]) => j), needsPlace, report.places);
+        })]);
       } finally { setPaceDeadline(null); setSharedOnly?.(false); }
+    }
+    if (Object.keys(sites).length) {
+      const sum = k => Object.values(sites).reduce((n, r) => n + (r[k] ?? 0), 0);
+      health.career_site_bodies = { wanted: sum('wanted'), matched: sum('matched_by_number') + sum('matched_by_title'), pages_asked: sum('pages_asked'), filled: sum('filled'), out_of_time: sum('out_of_time'), sites };
+      log(`▸ careers sites: ${sum('filled')} of ${sum('wanted')} role(s) with no description got one from the employer's own site (${Object.entries(sites).map(([id, r]) => `${id} ${r.filled} of ${r.wanted}`).join(', ')})`);
     }
     health.spaced_refill = report;
     log(`▸ spaced refill: ${report.filled} of ${report.wanted} role(s) with no description got one (${report.asked} asked, ${report.out_of_time} left for the next run)`);
+    if (report.places.wanted) log(`▸ spaced refill: ${report.places.filled} of ${report.places.wanted} role(s) with offices not named, or not all, got them (${report.places.asked} asked, ${report.places.out_of_time} left for the next run)`);
   }
 
   /**
@@ -335,6 +434,11 @@ export async function enrichStage(gated, {
   if (heldBodies.carried) {
     health.body_not_refreshed_by_company = heldBodies.by_company;
     log(`▸ ${heldBodies.carried} role(s) kept their previous full body because this run could not read the detail page`);
+  }
+  const heldPlaces = carryHeldPlaces(gated, prevPlaceByKey, jobKey);
+  if (heldPlaces.carried || heldPlaces.still_unknown || heldPlaces.partly_named) {
+    health.places_not_refreshed = heldPlaces;
+    log(`▸ ${heldPlaces.carried} role(s) kept the places an earlier run read, because the employer's list names none or not all; ${heldPlaces.still_unknown} still have no place, ${heldPlaces.partly_named} have offices nobody named`);
   }
   const softReport = breaker.softReport?.() ?? {};
   if (Object.keys(softReport).length) log(`▸ detail pages refused with 403 by a route that answered this run, retried once: ${Object.entries(softReport).map(([id, c]) => `${id} ${c.recovered} of ${c.refused} recovered, ${c.still_failed} refused again, ${c.not_retried} not retried`).join('; ')}`);
@@ -462,6 +566,9 @@ export function regateStage(gated, { funnel, BOX_MODE, VERDICT, classifyLocation
       funnel.bump(j.company_id, 'out_of_box');
       continue;
     }
+    // The employer's own list, limited to the area, offered this job (scout.mjs buildBoxCensus `by_scoping`): a page that names some of its other
+    // offices does not take that back (2026-12-25, Capital One).
+    if (geo.verdict === VERDICT.AMBIGUOUS && j.geo.by_scoping) { regated.push(j); continue; }
     if (j.geo.verdict === VERDICT.AMBIGUOUS && geo.verdict === VERDICT.IN_BOX) {
       resolvedIn++;
       funnel.bump(j.company_id, 'ambiguous', -1);
@@ -523,7 +630,7 @@ export function regateStage(gated, { funnel, BOX_MODE, VERDICT, classifyLocation
  * including the rows it declined to carry because they are gone from the employer's board (`off_board`, in health.held_corpus).
  * Touches: funnel (`held`). Health key: [held_corpus], sweep only.
  */
-export function heldCorpusStage(gated, { PULSE, heldCorpus, previousRun, results, seenForFetch, nowISO, jobKey, funnel, pageOpenKeys = new Map(), log = console.error }) {
+export function heldCorpusStage(gated, { PULSE, heldCorpus, previousRun, results, seenForFetch, nowISO, jobKey, funnel, pageOpenKeys = new Map(), pagePlaces = new Map(), log = console.error }) {
   if (PULSE) return { rows: gated, dropped: {}, added: 0, health: {} };
   const health = {};
   const holdResult = heldCorpus({
@@ -538,6 +645,7 @@ export function heldCorpusStage(gated, { PULSE, heldCorpus, previousRun, results
     nowISO,
     freshJobs: gated,
     pageOpenKeys,
+    pagePlaces,
   });
   const heldStats = holdResult.stats;
   for (const j of holdResult.jobs) funnel.bump(j.company_id, 'held');
@@ -579,19 +687,25 @@ export async function fillHeldBodies(rows, {
   // only as `ats_handle` (payloadRowsStage). Restored here, because without it an adapter's enrich returns nothing WITHOUT
   // making a request. Measured on the first runner proof, 2026-12-13 (run 49073646475): 14 held Workday rows "attempted", none
   // filled, no request sent.
-  for (const j of empty) if (j._enrich == null && j.ats_handle != null) j._enrich = j.ats_handle;
-  const noHandle = empty.filter(j => j._enrich == null);
-  const noRoute = empty.filter(j => !noHandle.includes(j) && !enrichWouldFetch(byId[j.company_id], j));
+  // The shared list's rows carried no handle at all until 2026-12-25 (lib/feed.mjs feedRow), so this step asked for NONE of the 1,829 carried
+  // rows without a description that three regions held on feed run 51775136720: a Workday row's is read off its own link instead.
+  for (const j of empty) if (j._enrich == null) { const h = j.ats_handle ?? workdayHandleFromLink(j, byId[j.company_id]); if (h != null) j._enrich = h; }
+  const noRoute = empty.filter(j => !enrichWouldFetch(byId[j.company_id], j));
+  const noHandle = empty.filter(j => !noRoute.includes(j) && j._enrich == null);
   const throttled = empty.filter(j => !noHandle.includes(j) && !noRoute.includes(j) && skipCompanies.has(j.company_id));
   const want = empty.filter(j => !noHandle.includes(j) && !noRoute.includes(j) && !throttled.includes(j));
+  // Not asked is said on the row too, never only in the run's report: rows went out with no description and no reason (2026-12-25).
+  for (const j of noHandle) { j.enrich_failed = true; j.enrich_error ??= 'carried from an earlier list, with no address its description could be asked at'; }
+  for (const j of throttled) { j.enrich_failed = true; j.enrich_error ??= 'carried from an earlier list; its employer refused or did not answer this run, so its description was not asked for'; }
   const breaker = createEnrichBreaker ? createEnrichBreaker() : null;
   const started = Date.now();
   const limit = makeCompanyLimiter(ENRICH_PER_COMPANY);
   let attempted = 0, out_of_time = 0, breaker_deferred = 0;
   const filled = [];
   await pool(want, CONCURRENCY, (j) => limit(j.company_id, async () => {
-    if (Date.now() - started > BUDGET_MS) { out_of_time++; return null; }
-    if (breaker?.isPaused(j.company_id)) { breaker_deferred++; return null; }
+    const notAsked = why => { j.enrich_failed = true; j.enrich_error ??= `carried from an earlier list; ${why}, so its description was not asked for this run`; return null; };
+    if (Date.now() - started > BUDGET_MS) { out_of_time++; return notAsked("this step's time ran out"); }
+    if (breaker?.isPaused(j.company_id)) { breaker_deferred++; return notAsked('its employer stopped answering'); }
     attempted++;
     const before = { f: j.enrich_failed, e: j.enrich_error };
     delete j.enrich_failed; delete j.enrich_error;
@@ -838,7 +952,8 @@ export function payloadRowsStage(merged, { seen, liveness, PULSE, previous }) {
       key: j.key, pick_id: j.pick_id, title: j.title, company: j.company,
       ...(j.rescued ? { rescued: true } : {}),
       ...(j.stretch ? { stretch: true } : {}),
-      company_id: j.company_id, location: j.location_raw, geo: j.geo,
+      // An employer's record may name one city once per office there (lib/geo.mjs officeCount); a person reads it once.
+      company_id: j.company_id, location: Array.isArray(j.location_raw) ? [...new Set(j.location_raw)] : j.location_raw, geo: j.geo,
       apply_url: j.apply_url, posted_at: j.posted_at,
       // Whether that date is a date or a bound. Without it every consumer is back to reading a
       // floored "30+ days ago" as though the employer had written it, which was true of 60 of
@@ -888,14 +1003,14 @@ export function payloadRowsStage(merged, { seen, liveness, PULSE, previous }) {
        * So the only states that reach a reader are live and undecided, which is exactly the
        * distinction a label has to carry.
        */
-      ...(liveness.checks[j.key]
-        ? { liveness: { state: liveness.checks[j.key].state, checked_at: liveness.checks[j.key].checked_at } }
-        : {}),
+      // (Nor is a dead verdict about an address this posting no longer has: rowVerdict, lib/liveness.mjs.)
+      ...(rowVerdict(liveness.checks[j.key], j) ? { liveness: rowVerdict(liveness.checks[j.key], j) } : {}),
       ...(j._enrich ?? j.ats_handle ? { ats_handle: j._enrich ?? j.ats_handle } : {}),
       ...(j._position_id ?? j.ats_position_id ? { ats_position_id: j._position_id ?? j.ats_position_id } : {}),
       ...(j.remote_basis ? { remote_basis: j.remote_basis } : {}),
       ...(j.location_proof ? { location_proof: j.location_proof } : {}),
       ...(j.held_from ? { held_from: j.held_from } : {}),
+      ...(j.from_feed && j.held_from ? { from_feed: true } : {}),
       // Provenance (docs/36 5.4): which route read this row this run, and for a carried row why it was not read. Never empty.
       read_route: j.held_from ? 'held' : (j.read_route ?? 'list'),
       ...(j.held_from ? { held_reason: j.held_reason ?? 'partial_read' } : {}),
@@ -949,21 +1064,4 @@ export function payloadRowsStage(merged, { seen, liveness, PULSE, previous }) {
     });
   }
   return { rows: jobs, dropped: {} };
-}
-
-/**
- * Employers whose LAST run stopped at a per-run cap or a time budget, so part of their board was never read and, because the
- * sitemap window only moves forward, would look "unchanged since" forever (found 2026-12-13: Google 2,314, Lam 1,257, Kaiser 942,
- * Meta 573, Rivian 306 requisitions stranded behind a cap). Such an employer is read as if we had never seen it (the cold-start path,
- * `hasHistory: false`), newest first, until a run finishes without a cap. Added reads only: nothing is closed by it. One definition,
- * read by scout.mjs. A refusal is NOT a backlog (Uber answered 429 on 94 pages: slow down, never read harder), so only the two
- * wordings the readers write for a cap and a budget count.
- */
-export const BACKLOG_REASON = /per-run cap of \d+|employer budget ran out/;
-export function backlogEmployers(previousHealth) {
-  const out = new Set();
-  for (const d of previousHealth?.truncated_detail ?? []) {
-    if (d?.company && BACKLOG_REASON.test(String(d.reason ?? ''))) out.add(d.company);
-  }
-  return out;
 }

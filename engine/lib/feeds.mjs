@@ -18,7 +18,7 @@
 import { readFileSync } from 'node:fs';
 import { htmlToText, extractProseBody } from './html.mjs';
 export { htmlToText };
-import { classifyLocation, VERDICT, enclosesCommuteBox } from './geo.mjs';
+import { classifyLocation, VERDICT, enclosesCommuteBox, fullestPlaces, joinPlaces, namesNoPlace, officeCount } from './geo.mjs';
 import { listViaDescriptor, enrichViaDescriptor } from './httpjson.mjs';
 import { checkRobots, robotsFetchImpl } from './robots.mjs';
 import { listViaBambooHr, enrichViaBambooHr, liveIdsViaBambooHr } from './bamboohr-feed.mjs';
@@ -26,7 +26,7 @@ import { listViaGem, liveIdsViaGem } from './gem-feed.mjs';
 import { listViaRendered, enrichViaPostingPage } from './rendered-feed.mjs';
 import { renderBoard } from './render-board.mjs';
 import { jobPostingBody, jobPostingLocations } from './endpoint-discovery.mjs';
-import { listViaJsonLd, readPostingsFromPage } from './jsonld-feed.mjs';
+import { listViaJsonLd, readPostingsFromPage, publishedList } from './jsonld-feed.mjs';
 import { newTermLedger, employerBudget } from './term-accounting.mjs';
 import { listViaSrCareerSite, srRunState } from './sr-careersite.mjs';
 import { extractJsonLdJobs } from './endpoint-discovery.mjs';
@@ -37,7 +37,8 @@ import { feedIndex, readFeed } from './feed.mjs';
 // The identity, timeout, retry constants and the Retry-After reader live in lib/net-client.mjs (plan 94 action 9). They are
 // re-exported here so every existing import of them from this file keeps resolving.
 import { scheduler, familyOf, workdaySharedApiUrl, workdaySharedLaneKey } from './politeness.mjs';
-import { WORKDAY_CLOSED_CODE } from './liveness.mjs';
+import { WORKDAY_CLOSED_CODE, workdayPageFlag } from './liveness.mjs';
+import { storableAddress } from './page-memory.mjs';
 import { planPageReads, sitemapComplete, MIN_PAGES_AFTER_CLOCK } from './workday-incremental.mjs';
 import { parseSitemap as parseWorkdaySitemap, slugText, candidatesFromSitemap, workdayPathKey, titleFromTail } from './workday-pages.mjs';
 import { SCOUT_UA, RETRY_AFTER_CAP_MS, WALK_WAIT_BUDGET_MS, retryAfterMs, requestJson, makeTextFetcher, robotsGate, gatedFetchText } from './net-client.mjs';
@@ -181,7 +182,7 @@ async function req(url, { method = 'GET', body, headers = {}, waitSink = null } 
       if (sharedTried) return null;
       sharedTried = true;
       if ((await sharedRobots(shared)).verdict === 'disallowed') { WORKDAY_SHARED_HOST.robots_declined++; return null; }
-      const r = await paced(shared, sharedKey);
+      const r = await paced(shared, sharedKey, { retries: 0 });   // one request per slot: a retry inside the slot would break the 8 s gap (review 2026-12-25)
       if (r.skipped_for_cooldown) { WORKDAY_SHARED_HOST.not_sent++; return r.spaced ? r : null; }
       WORKDAY_SHARED_HOST.asked++;
       if (r.ok) { WORKDAY_SHARED_HOST.answered++; return r; }
@@ -202,11 +203,13 @@ async function req(url, { method = 'GET', body, headers = {}, waitSink = null } 
     // skip under a deadline ('time_budget') or a shared refusal fell through to the employer's own walled address. One request per slot
     // (no in-slot retry of a 5xx or a timeout); anything that is not an answer comes back marked not sent.
     if (sharedOnly) {
+      // An employer whose own address is on the shared host (Santa Clara University) is asked there as itself.
+      const target = shared ?? (family.endsWith(':site') ? url : null), targetKey = sharedKey ?? target;
       const notSent = why => ({ ok: false, status: 0, error: `skipped: shared host only in this pass, ${why}, not sent`, transient: true, skipped_for_cooldown: true, not_sent: true });
-      if (!shared) return notSent('no shared address for this request');
-      if (!scheduler.healthy(sharedKey, 'search')) return notSent('the shared host refused earlier');
-      if ((await sharedRobots(shared)).verdict === 'disallowed') { WORKDAY_SHARED_HOST.robots_declined++; return notSent('robots.txt declines it'); }
-      const r = await paced(shared, sharedKey, { retries: 0 });
+      if (!target) return notSent('no shared address for this request');
+      if (!scheduler.healthy(targetKey, 'search')) return notSent('the shared host refused earlier');
+      if ((await sharedRobots(target)).verdict === 'disallowed') { WORKDAY_SHARED_HOST.robots_declined++; return notSent('robots.txt declines it'); }
+      const r = await paced(target, targetKey, { retries: 0 });
       if (r.skipped_for_cooldown) { WORKDAY_SHARED_HOST.not_sent++; return { ...r, ...notSent(r.error ?? 'skipped') }; }
       WORKDAY_SHARED_HOST.asked++;
       if (r.ok) WORKDAY_SHARED_HOST.answered++;
@@ -294,7 +297,7 @@ export function job(company, fields) {
      * unit test passed while the fix would have done nothing in production.
      */
     posted_at_precision: fields.posted_at_precision ?? (fields.posted_at ? PRECISION.EXACT : null),
-    apply_url: fields.apply_url,
+    apply_url: storableAddress(fields.apply_url),   // a long dash in an address is percent-encoded: our files store the bare one as a hyphen, which is another address (dead)
     description: fields.description ?? '',    // filled by enrich()
     compensation: fields.compensation ?? null,
     // which reader proved the row's place (the SmartRecruiters career site, 2026-12-23): the held corpus carries such a row only with it
@@ -1006,6 +1009,34 @@ export function truncationReason({
 //                   tenant: "adobe", site: "external_experienced" }
 
 /**
+ * The posting a Workday job page carries, or null when it carries none. A page whose own flag says no posting is available at this address
+ * throws instead (lib/liveness.mjs workdayPageFlag): some closed pages still carry a JobPosting block with an EMPTY title and the company's
+ * general text, and that text was stored as the job's description and read by the page check as "live" (Logitech 148196 and 148454, 2026-12-25).
+ */
+function workdayPosting(html, c) {
+  if (workdayPageFlag(html).available === false) {
+    const e = new Error(`workday job page: no posting is available at this address (postingAvailable: false), ${c.id}`);
+    e.status = 200; e.adapter = 'workday'; e.posting_unavailable = true;
+    throw e;
+  }
+  const jp = extractJsonLdJobs(html)[0];
+  if (!String(jp?.title ?? '').trim()) return null;   // markup that names no job is not a posting
+  const text = jobPostingBody(jp) || htmlToText(jp.description ?? '');
+  if (!text || text.length < 200) return null;
+  return { text, locations: jp.locations ?? [], posted_at_raw: jp.datePosted ?? null };
+}
+
+/**
+ * Where a posting read from its own page is, when no list was read beside it. The page names the first office only and nothing on it says there are
+ * others, so an earlier run's fuller account stands, and so does the count that run's list gave.
+ */
+export function pageOffices(named, slug, held) {
+  const counts = [held].flat().filter(p => p && namesNoPlace(p));
+  const more = counts.length ? counts : officeCount(held).named > 1 ? ['Multiple Locations'] : [];
+  return fullestPlaces(joinPlaces(more, named?.length ? named : [slugText(slug)]), held).places;
+}
+
+/**
  * The text reader for the Workday job-page surface: robots-gated, admitted by the scheduler as its own surface, paced to one request per
  * 1.2 s per cluster (reserved synchronously, so six tenants of one cluster queue instead of bursting), and every answer noted.
  */
@@ -1126,7 +1157,7 @@ const workday = {
       const j = job(c, {
         ats_id: st?.ats_id ?? e.req ?? e.path,
         title: jp.title,
-        location_raw: jp.locations?.length ? jp.locations : [slugText(e.slug)],
+        location_raw: pageOffices(jp.locations, e.slug, opts.heldPlaces?.get(`${c.id}:${st?.ats_id ?? e.req ?? e.path}`)),
         ...(jp.datePosted ? { posted_at: Number.isNaN(Date.parse(jp.datePosted)) ? null : new Date(jp.datePosted).toISOString(), posted_at_precision: Number.isNaN(Date.parse(jp.datePosted)) ? null : 'exact' } : { posted_at: null, posted_at_precision: null }),
         apply_url: `https://${c.host}/${c.site}${e.path}`,
         description: jobPostingBody(jp) || jp.description || '',
@@ -1170,7 +1201,7 @@ const workday = {
       const j = job(c, {
         ats_id: st.ats_id ?? path,
         title: jp.title,
-        location_raw: jp.locations?.length ? jp.locations : [slugText(path.split('/').pop() ?? '')],
+        location_raw: pageOffices(jp.locations, path.split('/').pop() ?? '', opts.heldPlaces?.get(`${c.id}:${st.ats_id ?? path}`)),
         ...(jp.datePosted ? { posted_at: Number.isNaN(Date.parse(jp.datePosted)) ? null : new Date(jp.datePosted).toISOString(), posted_at_precision: Number.isNaN(Date.parse(jp.datePosted)) ? null : 'exact' } : { posted_at: null, posted_at_precision: null }),
         apply_url: url,
         description: jobPostingBody(jp) || jp.description || '',
@@ -1185,11 +1216,14 @@ const workday = {
   async _enrichFromPage(c, j, fetchText = politeText) {
     const r = await fetchText(`https://${c.host}/${c.site}${j._enrich}`, { accept: 'text/html' });
     if (r.status !== 200 || !r.text) return null;
-    const jp = extractJsonLdJobs(r.text)[0];
-    const text = jp ? (jobPostingBody(jp) || htmlToText(jp.description ?? '')) : '';
-    if (!text || text.length < 200) return null;
-    return { text, locations: jp.locations ?? [], posted_at_raw: jp.datePosted ?? null };
+    return workdayPosting(r.text, c);
   },
+
+  /**
+   * The detail interface alone, for a caller that has ALREADY asked the job page in this run (verify-live): a page that has just refused is not
+   * asked a second time for the same row, which `enrich` below would do.
+   */
+  async verifyDetail(c, j) { return j._enrich ? workday._detail(c, j) : null; },
 
   async _listSearch(c, opts = {}) {
     // Two passes at most: scoped by location facet if the registry has one, then unscoped
@@ -1634,6 +1668,9 @@ const workday = {
     // In the shared-only refill the page was already tried this run and the employer's own page host is not asked again.
     const page = sharedOnly ? null : await workday._enrichFromPage(c, j);
     if (page) return page;
+    return workday._detail(c, j);
+  },
+  async _detail(c, j) {
     const r = await req(`https://${c.host}/wday/cxs/${c.tenant}/${c.site}${j._enrich}`);
     // Workday is 28 of the registry's employers, so this is the largest single instance of the
     // bug class: a 403 or a 500 on one requisition's detail endpoint was recorded as a posting
@@ -1644,7 +1681,7 @@ const workday = {
     // this, a Fort Collins and a London req both arrive as unresolvable and score
     // ABOVE the confirmed in-box roles, which is worse than not finding them at all.
     const locations = [info.location, ...(info.additionalLocations ?? [])].filter(Boolean);
-    return { text: htmlToText(info.jobDescription), locations };
+    return { text: htmlToText(info.jobDescription), locations, places_complete: true };
   },
 };
 
@@ -2150,6 +2187,7 @@ const httpjson = {
 // registry entry: { ats: "srcareersite", token: "<career site slug>" }
 
 const srcareersite = {
+  detailIsPage: true,   // the detail route is the posting page itself, so it is no second route for a page check
   async list(c, opts = {}) {
     // `opts.placeInBox` is scout's OWN commute-box predicate, the same one the rung-3 slug
     // prefilter receives. It decides which city groups are worth expanding, and passing it
@@ -2268,6 +2306,8 @@ const jsonld = {
     if (c?.descriptor?.page_format !== 'af_initdata') return null;
     return enrichViaBoqPosting(c, j, makeFetchText(BROWSERISH), { htmlToText, classifyLocation, VERDICT });
   },
+  /** The employer's own list of open postings, for a page check whose page answered without a posting (verify-live.mjs viaPublishedList). */
+  async publishedList(c) { return publishedList(c, makeFetchText()); },
 };
 
 // ─────────────────────────────────────────────────────────── boqresults (rung 2.5)
@@ -2336,6 +2376,7 @@ let RENDERER = renderBoard;
 export function _setRenderer(fn) { RENDERER = fn ?? renderBoard; }
 const rendered = {
   completeDescriptions: false,
+  detailIsPage: true,   // the detail route is the posting page itself, so it is no second route for a page check
   async list(c) { const ft = makeFetchText(BROWSERISH); return listViaRendered(c, { render: (u, o) => RENDERER(u, o), fetchPage: async u => { const r = await ft(u); return { ok: r.ok, status: r.status, text: r.text, final_url: r.final_url ?? null, error: r.error }; }, checkRobots: u => robotsGate(u, { fetchText: ft }), job }); },
   async enrich(c, j) {
     return enrichViaPostingPage(j, { fetchText: makeFetchText(BROWSERISH), readPostingsFromPage, jobPostingBody, jobPostingLocations, htmlToText });
@@ -2466,6 +2507,7 @@ function enrichFailure(adapter, r) {
    */
   e.status = r.status ?? 0;
   e.adapter = adapter;
+  if (r.not_sent) e.not_sent = true;   // nothing was asked, which a page check must not record as an answer
   // The server's own error code, when its body names one (Workday answers a closed posting 403 {"errorCode":"S22"}): read by
   // liveness.classifyAtsVerdict, which alone decides what a code means (2026-12-25).
   const code = /"errorCode"\s*:\s*"([A-Za-z0-9_]+)"/.exec(String(r.raw ?? ''));
@@ -2495,8 +2537,53 @@ export function enrichWouldFetch(company, j) {
   return true;
 }
 
-/** Stage 2: pull the full description for a single surviving job. */
-export async function enrichJob(company, j) {
+/**
+ * A description read that came back with no description says so with a reason, never with a bare flag. An adapter that found nothing to ask with
+ * and one whose answer carried no text both return nothing, so the two are told apart by what the row itself can address.
+ */
+function noText(company, j) {
+  j.enrich_failed = true;
+  const asked = j._enrich != null || j.ats_handle != null || j.apply_url;
+  j.enrich_error = asked ? `the ${company?.ats ?? 'employer'} description route returned no description for this posting` : 'this row carries no address its description could be asked at';
+}
+
+/**
+ * Put what a description read returned onto the row: `{ text, locations, posted_at_raw, body_via }`. One definition for the hiring system's own
+ * detail route (enrichJob below) and for the employer's careers site (lib/career-site-bodies.mjs, sweep-stages.mjs enrichStage).
+ */
+export function applyDetail(company, j, out, { needsText = true } = {}) {
+  /**
+   * The success and failure branches are ONE if/else, and nothing may be inserted between
+   * them.
+   *
+   * On 2026-08-26 the `body_via` line below was written between this `if` and its `else if`,
+   * which silently re-bound the `else` to the new condition. Every adapter that does not set
+   * `body_via` (workday, httpjson, eightfold, all of them but the career-site reader) then
+   * took the failure branch on a PERFECT description: adobe 84 of 84 roles flagged at a
+   * median of 7,556 characters, nvidia 128 of 128 at 4,556, cisco 18 of 18 at 8,412.
+   * Eighteen healthy employers went amber on the coverage dashboard.
+   *
+   * The suite did not catch it because every test here asserted that a FAILURE is flagged
+   * and not one asserted that a SUCCESS is not. That gap is closed now, and it is the more
+   * useful half of the fix.
+   */
+  if (out.text) j.description = out.text;
+  else if (needsText) noText(company, j);
+  // Which rung supplied the body, carried onto the job so a run can report that an employer
+  // is being read by a heuristic rather than by declared markup. Silent degradation is a
+  // reader nobody can audit. Deliberately AFTER the if/else above, never inside it.
+  if (out.body_via) j.body_via = out.body_via;
+  // A date only the detail route states (BambooHR's list carries none): taken when the list gave none, as a pair with its precision.
+  if (out.posted_at_raw && !j.posted_at) Object.assign(j, postedFields(out.posted_at_raw, Date.now()));
+  if (out.locations?.length) {
+    j.location_raw = joinPlaces(j.location_raw, out.locations, { complete: out.places_complete === true });
+    j.location_resolved = true;
+  }
+  return j;
+}
+
+/** Stage 2: pull the full description for a single surviving job. `wantPlaces`: ask for its offices too, whatever its place verdict says. */
+export async function enrichJob(company, j, { wantPlaces = false } = {}) {
   // The shared feed already holds the description the shared sweep read; a client's search never fetches it again.
   if (!enrichWouldFetch(company, j)) return j;
   const adapter = ADAPTERS[adapterIdFor(company, j)];
@@ -2516,7 +2603,7 @@ export async function enrichJob(company, j) {
   // any length, so a declared-summary list is always enriched.
   const listIsSummary = company.descriptor?.list_description === 'summary';
   const needsText = !j.description || j.description.length <= 400 || listIsSummary;
-  const needsLocation = j.geo?.verdict === 'ambiguous';
+  const needsLocation = wantPlaces || j.geo?.verdict === 'ambiguous';
   if (!needsText && !needsLocation) return j;
   try {
     const out = await adapter.enrich(company, j);
@@ -2525,41 +2612,14 @@ export async function enrichJob(company, j) {
       // both left `description` empty, the body score went to 0, and the role quietly
       // sank below the review threshold with nothing recorded anywhere. Mark it, so the
       // digest can say "we could not read this one" instead of pretending it scored.
-      if (needsText) j.enrich_failed = true;
+      // And say WHY (2026-12-25): this was the one failure with no reason, 708 Sutter Health roles in one run reading only "failed on 708 role(s)".
+      if (needsText) noText(company, j);
       return j;
     }
     if (typeof out === 'string') {
       if (out) j.description = out;
-      else if (needsText) j.enrich_failed = true;
-    } else {
-      /**
-       * The success and failure branches are ONE if/else, and nothing may be inserted between
-       * them.
-       *
-       * On 2026-08-26 the `body_via` line below was written between this `if` and its `else if`,
-       * which silently re-bound the `else` to the new condition. Every adapter that does not set
-       * `body_via` (workday, httpjson, eightfold, all of them but the career-site reader) then
-       * took the failure branch on a PERFECT description: adobe 84 of 84 roles flagged at a
-       * median of 7,556 characters, nvidia 128 of 128 at 4,556, cisco 18 of 18 at 8,412.
-       * Eighteen healthy employers went amber on the coverage dashboard.
-       *
-       * The suite did not catch it because every test here asserted that a FAILURE is flagged
-       * and not one asserted that a SUCCESS is not. That gap is closed now, and it is the more
-       * useful half of the fix.
-       */
-      if (out.text) j.description = out.text;
-      else if (needsText) j.enrich_failed = true;
-      // Which rung supplied the body, carried onto the job so a run can report that an employer
-      // is being read by a heuristic rather than by declared markup. Silent degradation is a
-      // reader nobody can audit. Deliberately AFTER the if/else above, never inside it.
-      if (out.body_via) j.body_via = out.body_via;
-      // A date only the detail route states (BambooHR's list carries none): taken when the list gave none, as a pair with its precision.
-      if (out.posted_at_raw && !j.posted_at) Object.assign(j, postedFields(out.posted_at_raw, Date.now()));
-      if (out.locations?.length) {
-        j.location_raw = [...new Set([...(Array.isArray(j.location_raw) ? j.location_raw : [j.location_raw]), ...out.locations])].filter(Boolean);
-        j.location_resolved = true;
-      }
-    }
+      else if (needsText) noText(company, j);
+    } else applyDetail(company, j, out, { needsText });
   } catch (e) {
     // Same reasoning, a thrown enrich is a read we did not get, not an empty posting.
     if (needsText) j.enrich_failed = true;

@@ -62,6 +62,8 @@ import {
 import { readJsonFileExact } from './lib/loaders.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { verifyCommand } from './lib/routes.mjs';
+import { addressKey, workdayPageFlag } from './lib/liveness.mjs';
+import { workdayPathKey } from './lib/workday-pages.mjs';
 import { PROFILE_ID, profilePath, HARK_DIR_REL, roleName } from './lib/paths.mjs';
 /** Names come from the team in youwork.json; the code names roles, never people. */
 const CAND = roleName('candidate'), COACH = roleName('coach');
@@ -395,6 +397,16 @@ export async function readRequisition(rawUrl, {
       notes.push(capture
         ? `the page itself answered ${r.status || r.error} to this session, so the ${capture.source === 'hark_capture' ? 'Hark capture' : 'rendered read'} is the only copy of the page`
         : `the page itself answered ${r.status || r.error}, so only the API rung was read`);
+    } else if (workdayPageFlag(r.body).available === false) {
+      // The page itself says no posting is published at this address (lib/liveness.mjs workdayPageFlag). Some of these pages still carry a
+      // JobPosting block with an empty title and the company's general text, which used to be read here as the posting (2026-12-25).
+      const why = 'the page itself says no posting is published at this address any more (Workday)';
+      notes.push(why);
+      if (!atsPosting && !capture) {
+        return { ok: false, posting_unavailable: true, requests, robots: gate, http_status: status, notes,
+          error: 'No posting is published at that address any more: the job closed, or the employer renamed it and it has a new link.',
+          hint: 'Look for the same requisition number in the stored lists (run this command with the number alone) before calling it closed.' };
+      }
     } else {
       // JSON-LD first, then the same schema.org vocabulary as microdata attributes. Both are
       // the employer's own published markup; only the carrier differs.
@@ -875,6 +887,16 @@ export function canonicalLink(u) {
 }
 export const sameRequisitionLink = (a, b) => canonicalLink(a) === canonicalLink(b);
 
+/**
+ * Is a pasted link the address a stored row already has? A pasted Workday link often carries a language folder or `/apply` that the stored
+ * one does not, and a dead posting was then answered from the store as open (review 2026-12-25): the part from `/job/` on names the posting.
+ */
+export function sameJobAddress(stored, pasted) {
+  if (addressKey(stored) === addressKey(pasted)) return true;
+  const a = workdayPathKey(stored), b = workdayPathKey(pasted);
+  try { return Boolean(a) && a === b && new URL(stored).host.toLowerCase() === new URL(pasted).host.toLowerCase(); } catch { return false; }
+}
+
 async function readStdin() {
   const chunks = [];
   for await (const c of process.stdin) chunks.push(c);
@@ -1200,9 +1222,12 @@ export async function main(argv = process.argv.slice(2)) {
       }
     }
   }
-  if (!read.ok && search?.status === 'hit' && search.hit.readable && !search.hit.liveness.closed) {
+  // A page that says its address is dead was read, not failed: the stored copy helps only when the list has the requisition at ANOTHER address.
+  const storedElsewhere = !read.posting_unavailable || !sameJobAddress(search?.hit?.row?.apply_url, url);
+  if (!read.ok && search?.status === 'hit' && search.hit.readable && !search.hit.liveness.closed && storedElsewhere) {
     // The live read failed but a stored copy of this very requisition exists: use it rather than stopping.
-    console.log(`· the live read failed (${read.error}); using the stored copy instead.`);
+    console.log(read.posting_unavailable ? '· that address is dead, but the stored list has the same requisition at a newer one; using that.'
+      : `· the live read failed (${read.error}); using the stored copy instead.`);
     return await answerFromStore(search, { url, profile, registryAll, nowISO: nowISO0, dryRun: flag('dry-run') });
   }
   if (!read.ok) {

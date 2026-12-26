@@ -25,6 +25,7 @@ import { BOX_NAMES } from './geo.mjs';
 import { resolveLinkInRows, rowIdTokens } from './ingest.mjs';
 import { dispositionOf } from './campaign.mjs';
 import { loadData } from './loaders.mjs';
+import { deadForRow, rowVerdict } from './liveness.mjs';
 
 /** Searched in this order, and the order is the precedence: the first lane that holds the requisition wins. */
 export const LANES = [...BOX_NAMES];
@@ -69,10 +70,11 @@ const stampTime = s => (s?.checked_at ? Date.parse(s.checked_at) : 0) || 0;
 
 /** The liveness picture of one stored row: its stamp, its age, and whether the sighting ledger closed it. */
 export function livenessOf(lane, row, nowISO) {
-  const stamp = stampOf(lane, row);
+  const raw = stampOf(lane, row);
+  const stamp = rowVerdict(raw, row) ? raw : null;   // a dead verdict about this posting's OLD address says nothing about the one it has now
   const seen = lane.seen?.[row.key] ?? null;
   const ageH = stamp?.checked_at ? (Date.parse(nowISO) - Date.parse(stamp.checked_at)) / 3.6e6 : null;
-  const closed = Boolean(seen?.closed) || stamp?.state === 'gone' || stamp?.state === 'closed';
+  const closed = Boolean(seen?.closed) || deadForRow(stamp, row);
   return {
     state: stamp?.state ?? null,
     checked_at: stamp?.checked_at ?? null,

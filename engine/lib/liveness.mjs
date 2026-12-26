@@ -33,6 +33,8 @@
  * trust with her time.
  */
 
+import { stripEmDashes } from './house-style.mjs';
+
 /** How long a liveness verdict is worth anything. */
 export const FRESH_HOURS = 36;
 
@@ -195,6 +197,65 @@ export function redirectedOffPosting(requestedUrl, finalUrl) {
   return looksLikeBoardRoot(b.pathname);
 }
 
+/**
+ * What a Workday job PAGE says about itself: `window.workday = { tenant, siteId, ..., postingAvailable: true | false }` (2026-12-25).
+ *
+ * `true`: a posting is published at this address. `false`: this career site publishes no posting at this ADDRESS. `null` (a board's landing
+ * page, or a page that is not Workday's) says nothing. Every page answers HTTP 200 either way, and at some employers a closed page still
+ * carries a JobPosting block with an EMPTY title and the company's own general text as the description: Logitech 148196 and 148454 both
+ * read "live, 1,480 characters of description" that way, on a text that is the same for every job.
+ *
+ * MEASURED 2026-12-25, one request per page, 8 s or more apart, on the employer's own address and on Workday's shared one:
+ *   closed by another signal first (S22, or absent from a board read whole): HP, Palo Alto Networks, CrowdStrike, General Motors, Applied
+ *   Materials, KLA, Guardant Health, Cooley, Accenture, Yahoo, Johnson & Johnson, Logitech: `false` every time (18 pages, 12 employers);
+ *   open the same day: CrowdStrike, General Motors, Accenture, Applied Materials, Cooley, Guardant Health, HP: `true` every time (7 of 7).
+ * THE CONTROL THAT SETS WHAT `false` MEANS: three OPEN jobs asked for under a wrong title in the address (what an old link becomes when the
+ * employer renames a posting) also said `false`. So `false` proves the address is dead, exactly like an HTTP 404, and never on its own that
+ * the job closed: see `address_only` below. A career site that does not exist answers HTTP 404 on the shared address and carries no block.
+ *
+ * @returns {{available: boolean|null, tenant: string|null, site: string|null}}
+ */
+export function workdayPageFlag(html) {
+  const m = /\bwindow\.workday\s*=([\s\S]{0,20000}?)\bpostingAvailable\s*:\s*(true|false|null)\b/.exec(String(html ?? ''));
+  if (!m) return { available: null, tenant: null, site: null };
+  const field = k => new RegExp(`\\b${k}\\s*:\\s*["']([^"']*)["']`).exec(m[1])?.[1] ?? null;
+  return { available: m[2] === 'null' ? null : m[2] === 'true', tenant: field('tenant'), site: field('siteId') };
+}
+
+/** One address, comparable: no query, fragment or trailing slash, lower-case host, and a long dash read as the hyphen our files store it as. */
+export function addressKey(url) {
+  const s = stripEmDashes(String(url ?? '').trim());
+  try { const u = new URL(s); return `${u.host.toLowerCase()}${stripEmDashes(safeDecodePath(u.pathname)).replace(/\/+$/, '')}`; } catch { return s; }
+}
+function safeDecodePath(p) { try { return decodeURIComponent(p); } catch { return p; } }
+
+/**
+ * Does this verdict say THIS row is dead?
+ *
+ * A dead verdict is about one of two things. About the REQUISITION: the employer's words ("no longer accepting applications"), a passed
+ * validThrough, Workday's closed code, absence from the employer's own complete list. Or only about the ADDRESS that was opened (marked
+ * `address_only`): an HTTP 404 or 410, a redirect off the posting, Workday's "no posting at this address". An employer that renames a posting
+ * kills the old address and keeps the job open at a new one, under the same requisition number, so an address verdict stops applying the
+ * moment the row carries a different address: the row is unchecked again, not dead. Verdicts written before 2026-12-25 carry no mark and
+ * keep applying to the requisition, as they always did.
+ */
+export function deadForRow(entry, row = null) {
+  if (!entry || (entry.state !== GONE && entry.state !== CLOSED)) return false;
+  if (!entry.address_only || !entry.url || !row) return true;
+  const mine = [row.apply_url, row.source_url].filter(Boolean).map(addressKey);
+  return !mine.length || mine.includes(addressKey(entry.url));
+}
+
+/**
+ * The verdict as it is stamped on a row (`{ state, checked_at }`), or null when there is none ABOUT THIS ROW. A dead verdict about the posting's
+ * old address is not one: stamped as `gone` it would make kit.mjs refuse a live, renamed posting and the digest call it closed.
+ */
+export function rowVerdict(entry, row = null) {
+  if (!entry?.state) return null;
+  if ((entry.state === GONE || entry.state === CLOSED) && !deadForRow(entry, row)) return null;
+  return { state: entry.state, checked_at: entry.checked_at };
+}
+
 /** Does the page carry JobPosting markup at all? */
 export function hasJobPosting(jsonLd) {
   for (const node of Array.isArray(jsonLd) ? jsonLd : [jsonLd].filter(Boolean)) {
@@ -311,7 +372,7 @@ export function classifyLiveness(r = {}, { nowISO = null, markupIsNorm = false }
     return { state: UNKNOWN, reason: `no response (${r.error ?? 'network error'})`, status: null, evidence: null };
   }
   if (status === 404 || status === 410) {
-    return { state: GONE, reason: `HTTP ${status} on ${url}`, status, evidence: `HTTP ${status}` };
+    return { state: GONE, reason: `HTTP ${status} on ${url}`, status, evidence: `HTTP ${status}`, address_only: true };
   }
   // 401/403/429 and the 5xx family are the employer refusing or failing, never the posting
   // answering. Calling any of them dead is how a bot wall silently empties her corpus.
@@ -340,6 +401,8 @@ export function classifyLiveness(r = {}, { nowISO = null, markupIsNorm = false }
    * schema). So the visible text wins when the two disagree.
    */
   const text = normaliseText(r.body);
+  // Workday's own flag first: a page that says no posting is available here is never read as open, whatever text or markup it carries.
+  if (workdayPageFlag(r.body).available === false) return workdayAddressDead(status);
   const phrase = CLOSED_PHRASES.find(p => text.includes(p));
   if (phrase) {
     return { state: CLOSED, reason: `the page says "${phrase}"`, status, evidence: phrase };
@@ -366,6 +429,7 @@ export function classifyLiveness(r = {}, { nowISO = null, markupIsNorm = false }
       reason: `redirected off the posting to ${r.final_url}, which no longer carries the requisition id`,
       status,
       evidence: r.final_url,
+      address_only: true,
     };
   }
 
@@ -447,9 +511,22 @@ export function classifyLiveness(r = {}, { nowISO = null, markupIsNorm = false }
  * Ledger `workday-s22-closed-signature`.
  */
 export const WORKDAY_CLOSED_CODE = 'S22';
+/**
+ * OWNERS' DECISION, NOT MADE YET (ledger `meta-unlisted-pages-no-markup`): may a page that answered WITHOUT a posting, at an employer whose own
+ * complete list of open jobs no longer has that job, be read as closed? While this is false the verdict stays `unknown`, the evidence is written
+ * beside it (`off_list`) and counted, and no list loses a row. An owner's yes in chat is the only reason to change it (verify-live.mjs
+ * viaPublishedList; both positions are tested).
+ */
+export const OFF_LIST_MEANS_CLOSED = false;
+/** The verdict for a Workday page whose own flag says no posting is available at this address (workdayPageFlag). */
+export function workdayAddressDead(status = 200) {
+  return { state: GONE, reason: 'the job page itself says no posting is available at this address (Workday postingAvailable: false): the job closed, or was renamed and moved to a new address',
+    status, evidence: 'postingAvailable: false', address_only: true };
+}
 
 export function classifyAtsVerdict(result, { error = null } = {}) {
   if (error) {
+    if (error.not_sent) return { state: UNKNOWN, reason: `the ATS detail route was not asked (${error.message})`, status: null, evidence: null, not_sent: true };
     if (error.robots_declined) {
       return { state: UNKNOWN, reason: `the ATS detail route is declined by robots.txt (${error.message})`, status: null, evidence: null };
     }
@@ -457,8 +534,9 @@ export function classifyAtsVerdict(result, { error = null } = {}) {
       return { state: UNKNOWN, reason: `the ATS detail route answered but its shape changed, which is our descriptor drifting rather than the job closing (${error.message})`, status: error.status ?? null, evidence: null };
     }
     const status = Number.isFinite(error.status) ? error.status : null;
+    if (error.posting_unavailable) return workdayAddressDead(status ?? 200);
     if (status === 404 || status === 410) {
-      return { state: GONE, reason: `the ATS detail route answered HTTP ${status} for this requisition`, status, evidence: `ATS HTTP ${status}` };
+      return { state: GONE, reason: `the ATS detail route answered HTTP ${status} for this requisition`, status, evidence: `ATS HTTP ${status}`, address_only: true };
     }
     if (status === 403 && error.adapter === 'workday' && error.error_code === WORKDAY_CLOSED_CODE) {
       return { state: GONE, reason: `Workday's detail route answered HTTP 403 errorCode ${WORKDAY_CLOSED_CODE}, its answer for a posting it no longer publishes`, status, evidence: `ATS HTTP 403 ${WORKDAY_CLOSED_CODE}` };
@@ -511,10 +589,11 @@ export function isFresh(entry, { nowISO = null, hours = FRESH_HOURS } = {}) {
  * conservative on both unverified and stale: a verdict from last week says the posting was alive
  * last week.
  */
-export function showable(key, liveness, { nowISO = null, hours = FRESH_HOURS } = {}) {
+export function showable(key, liveness, { nowISO = null, hours = FRESH_HOURS, row = null } = {}) {
   const entry = (liveness?.checks ?? liveness ?? {})[key];
   if (!entry) return { ok: false, state: 'unverified', why: 'nothing has fetched this requisition, so nothing knows it is still open' };
   if (entry.state === GONE || entry.state === CLOSED) {
+    if (!deadForRow(entry, row)) return { ok: false, state: 'unverified', why: 'this posting moved to a new address since the last check, and nothing has opened the new one' };
     return { ok: false, state: entry.state, why: entry.reason ?? entry.state };
   }
   if (!isFresh(entry, { nowISO, hours })) {
@@ -538,11 +617,22 @@ export function deadRowsInCorpus(jobs, liveness) {
   const dead = [];
   for (const j of jobs?.jobs ?? []) {
     const e = checks[j.key];
-    if (e && (e.state === GONE || e.state === CLOSED)) {
+    if (deadForRow(e, j)) {
       dead.push({ key: j.key, company_id: j.company_id, title: j.title, state: e.state, reason: e.reason, checked_at: e.checked_at });
     }
   }
   return dead;
+}
+
+/**
+ * An unknown says something about the server and nothing about the job, so it never replaces a live or dead verdict about the same address
+ * that was still inside FRESH_HOURS when the unknown was read (review 2026-12-25: 114 of 131 jobs read live at 19:33 were "unknown" in the
+ * public file after the next run, 113 of them a 429). One rule for a merge and for a check writing its own answer.
+ */
+export function keepsKnownVerdict(known, later) {
+  if (later?.state !== UNKNOWN || ![LIVE, GONE, CLOSED].includes(known?.state)) return false;
+  if (later.url && known.url && addressKey(later.url) !== addressKey(known.url)) return false;
+  return isFresh(known, { nowISO: later.checked_at });
 }
 
 /**
@@ -556,7 +646,9 @@ export function mergeLiveness(local, incoming) {
   for (const [k, v] of Object.entries(incoming?.checks ?? {})) {
     const mine = out.checks[k];
     if (!mine) { out.checks[k] = v; c.added++; continue; }
-    if ((Date.parse(v?.checked_at ?? '') || 0) > (Date.parse(mine?.checked_at ?? '') || 0)) { out.checks[k] = v; c.taken++; } else c.kept++;
+    const newer = (Date.parse(v?.checked_at ?? '') || 0) > (Date.parse(mine?.checked_at ?? '') || 0);
+    const [older, later] = newer ? [mine, v] : [v, mine];
+    if ((keepsKnownVerdict(older, later) ? older : later) === v) { out.checks[k] = v; c.taken++; } else c.kept++;
   }
   return { doc: out, counters: c };
 }
