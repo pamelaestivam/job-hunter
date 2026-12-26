@@ -173,10 +173,40 @@ export function readFeed(path) {
 export function feedRowsAsJobs(doc) {
   const out = [];
   for (const r of doc?.rows ?? []) {
-    if (!r?.company_id || r.ats_id === undefined) continue;
+    // A borrowed row is never held forward: it is taken again from the other region's newest list each run, so it cannot outlive it.
+    if (!r?.company_id || r.ats_id === undefined || r.borrowed_from) continue;
     out.push({ ...r, key: `${r.company_id}:${r.ats_id}`, location: r.location_raw });
   }
   return out;
+}
+
+/**
+ * An employer this region could not read in full, and another region of the same shared sweep did: its jobs from there are added.
+ *
+ * Found 2026-12-26: the extended job was refused (HTTP 403, before its first answer) by NVIDIA, KLA, Qualcomm, Broadcom and others, while the
+ * Bay Area job of the same hours had read them in full. The extended area contains the Bay Area one, so every Bay Area row belongs to it.
+ * Only for a region that CONTAINS the other. The employer keeps its own state (failed or partial), so a client treats the read as short and
+ * expires nothing; each row is marked `borrowed_from`. Counted per employer. Pure: returns a new document.
+ */
+export const BORROWS_FROM = Object.freeze({ extended: 'bay-area' });
+
+export function borrowFromSibling(doc, sibling) {
+  const none = { doc, borrowed: {} };
+  if (!doc || !sibling || BORROWS_FROM[doc.region] !== sibling.region) return none;
+  // A list older than a list is allowed to be (or with no date) is not borrowed from: its jobs may be long closed.
+  if (!(Date.parse(doc.generated_at) - Date.parse(sibling.generated_at) <= FEED_STALE_HOURS * 36e5)) return none;
+  const have = new Set(doc.rows.map(r => `${r.company_id}:${r.ats_id}`));
+  const added = [], borrowed = {};
+  for (const r of sibling.rows ?? []) {
+    const state = doc.employers?.[r.company_id]?.state;
+    if ((state !== 'failed' && state !== 'partial' && state !== 'skipped') || have.has(`${r.company_id}:${r.ats_id}`) || r.borrowed_from) continue;
+    have.add(`${r.company_id}:${r.ats_id}`);
+    added.push({ ...r, borrowed_from: sibling.region });
+    borrowed[r.company_id] = (borrowed[r.company_id] ?? 0) + 1;
+  }
+  const rows = [...doc.rows, ...added];
+  const counts = { ...doc.counts, rows: rows.length, borrowed: added.length, no_description: rows.filter(r => String(r.description ?? '').length < 200).length };
+  return { doc: { ...doc, rows, counts }, borrowed };
 }
 
 /** Parse a feed from its bytes (plain or gzipped JSON), refusing another feed version. */
@@ -216,6 +246,8 @@ export function feedIndex(doc) {
 
 /** How old a feed may be before a search over it is named stale: the same 48 hours /top20 allows a corpus (lib/liveness.mjs). */
 export const FEED_STALE_HOURS = 48;
+/** The shared list is replaced every 6 hours (feed.yml). Older than this means a shared read since did not finish, which is otherwise silent. */
+export const FEED_MISSED_HOURS = 10;
 
 /**
  * The contract between a feed and the client scoring it (2026-12-13). A feed built for another region is REFUSED: its sweep's
@@ -232,6 +264,8 @@ export function feedContract(meta, { region = null, now = Date.now() } = {}) {
   const age = Number.isFinite(at) ? Math.round((now - at) / 36e5) : null;
   const stale = age === null || age > FEED_STALE_HOURS;
   if (stale) notes.push(age === null ? 'the feed carries no generated_at, so its age is unknown' : `the feed is ${age} hours old, older than ${FEED_STALE_HOURS}`);
+  const missed = age !== null && age > FEED_MISSED_HOURS;
+  if (missed && !stale) notes.push(`this list was read ${age} hours ago and it is replaced every 6 hours, so at least one shared read since did not finish; the shared repository's feed runs say why`);
   return { refuse, stale, age_hours: age, notes };
 }
 

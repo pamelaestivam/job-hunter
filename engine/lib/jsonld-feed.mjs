@@ -37,6 +37,7 @@ import {
   describeAfInitData,
 } from './endpoint-discovery.mjs';
 import { extractBoqPosting } from './boq-posting.mjs';
+import { extractAvaturePosting } from './avature-page.mjs';
 import { describeJobPostingShape, describeShapeLine } from './microdata.mjs';
 import { htmlToText, jsonLdBlocks } from './html.mjs';
 import { classifyLocation, VERDICT } from './geo.mjs';
@@ -249,7 +250,8 @@ export async function collectLinkPages(spec, fetchText, { urlPattern }) {
   const seen = new Map();
   const notes = [];
   const maxPages = spec.max_pages ?? 15;
-  const pages = spec.urls ?? Array.from({ length: maxPages }, (_, i) => spec.url.replace('{page}', String((spec.start ?? 0) + i)));
+  // `step` is for a list addressed by offset (Avature: jobOffset=0, 20, 40) rather than by page number.
+  const pages = spec.urls ?? Array.from({ length: maxPages }, (_, i) => spec.url.replace('{page}', String((spec.start ?? 0) + i * (spec.step ?? 1))));
   let ranOut = false;
   let read = 0;
   for (const url of pages) {
@@ -374,6 +376,11 @@ export function readPostingsFromPage(html, url, descriptor = {}) {
   if (!postings.length && descriptor?.page_format === 'next_data_job_post') {
     const one = extractNextDataJobPost(html, descriptor.post_path);
     if (one.length) { postings = one; via = 'next_data'; }
+  }
+  // An Avature job page carries no markup at all; its title, places and text are read from the page's own layout. Declared per employer.
+  if (!postings.length && descriptor?.page_format === 'avature') {
+    const one = extractAvaturePosting(html, url);
+    if (one.length) { postings = one; via = 'avature'; }
   }
   return { postings, via };
 }
@@ -656,6 +663,10 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
   const readUrls = [];
   // The pages asked that did not give their posting, with why: they wait before they are asked again (store.mjs updateReadLog).
   const missed = [];
+  // A host that answers and then starts refusing (Abbott, 2026-12-26: 979 pages read, then 231 pages in a row answered 403 "Request blocked",
+  // every one of them asked) is not asked again in this run.
+  const BLOCK_STOP = 5;
+  let blockStreak = 0;
   let neverReadAnswered = 0;
   for (const e of sel.selected) {
     if (Date.now() - startedAt > DEADLINE_MS) { ranOutOfTime = true; break; }
@@ -690,8 +701,11 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
       if (failures.length < 5) failures.push(`${e.loc} → ${r.error ?? `HTTP ${r.status}`}`);
       failStreak++;
       if (!answeredAny && failStreak >= FAIL_STOP) { failStop = true; break; }
+      blockStreak = r.status === 403 || r.status === 429 ? blockStreak + 1 : 0;
+      if (answeredAny && blockStreak >= BLOCK_STOP) { refusalStop = `HTTP ${r.status} on ${BLOCK_STOP} pages in a row`; break; }
       continue;
     }
+    blockStreak = 0;
     failStreak = 0;
     answeredAny = true;
     /**

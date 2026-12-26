@@ -225,8 +225,15 @@ export function workdayPageFlag(html) {
 /** One address, comparable: no query, fragment or trailing slash, lower-case host, and a long dash read as the hyphen our files store it as. */
 export function addressKey(url) {
   const s = stripEmDashes(String(url ?? '').trim());
-  try { const u = new URL(s); return `${u.host.toLowerCase()}${stripEmDashes(safeDecodePath(u.pathname)).replace(/\/+$/, '')}`; } catch { return s; }
+  try {
+    const u = new URL(s);
+    // A few hiring pages name the job only after the "?" (ayarlabs.com/careers/?gni=..., stripe.com/jobs/search?gh_jid=...): without it every job
+    // of such an employer had one address (found 2026-12-26). Only these names count; everything else after "?" is tracking.
+    const id = [...u.searchParams].filter(([k, v]) => JOB_ID_PARAMS.test(k) && !u.pathname.includes(v)).map(([k, v]) => `${k.toLowerCase()}=${v}`).sort().join('&');
+    return `${u.host.toLowerCase()}${stripEmDashes(safeDecodePath(u.pathname)).replace(/\/+$/, '')}${id ? `?${id}` : ''}`;
+  } catch { return s; }
 }
+const JOB_ID_PARAMS = /^(?:gh_jid|gni|jobid|job_id|jid|pid)$/i;
 function safeDecodePath(p) { try { return decodeURIComponent(p); } catch { return p; } }
 
 /**

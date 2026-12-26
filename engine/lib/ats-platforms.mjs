@@ -590,7 +590,7 @@ export function descriptorFor(platform, params = {}) {
       };
     }
     /**
-     * Breezy, Rippling and JazzHR (captures plat-breezy-sunpower, plat-rippling-aerospike, plat-jazzhr-ouster, 2026-10-25) show
+     * Breezy and JazzHR (captures plat-breezy-sunpower, plat-rippling-aerospike, plat-jazzhr-ouster, 2026-10-25) show
      * server-rendered or Next.js pages whose list is links, and no list JSON call. Each posting page is the employer's own
      * JobPosting markup, so they take the same route as iCIMS and Jobvite: the links on the list page are the board and the
      * generic JSON-LD reader reads each posting. The route is a hypothesis the probe grades, and it names which stage failed.
@@ -602,20 +602,6 @@ export function descriptorFor(platform, params = {}) {
         origin: `https://${token}.breezy.hr`,
         link_pages: { urls: [`https://${token}.breezy.hr/`] },
         url_pattern: '/p/[0-9a-f]{6,}',
-        slug_prefilter: false,
-        max_pages_per_run: 300,
-      };
-    }
-    case 'rippling': {
-      if (!token) return null;
-      return {
-        kind: 'jsonld', descriptor_kind: 'jsonld',
-        origin: 'https://ats.rippling.com',
-        link_pages: { urls: [`https://ats.rippling.com/${token}/jobs`] },
-        url_pattern: `/${token}/jobs/[0-9a-f-]{20,}`,
-        // The posting page has no ld+json; its Next.js blob holds the posting here (observed in the probe of 2026-10-26).
-        page_format: 'next_data_job_post',
-        post_path: 'props.pageProps.apiData.jobPost',
         slug_prefilter: false,
         max_pages_per_run: 300,
       };
@@ -687,6 +673,7 @@ export const PLATFORM_READERS = {
   phenom: { required: ['host'], key: p => p.host },
   eightfold: { required: ['host', 'domain'], key: p => p.host },
   breezy: { required: ['token'], key: p => p.token },
+  // Rippling's public board API (lib/rippling-feed.mjs); read by its own adapter: the hosted pages answer a bot challenge (2026-12-26).
   rippling: { required: ['token'], key: p => p.token },
   jazzhr: { required: ['token'], key: p => p.token },
   // Radancy TalentBrew career sites (captures + a runner observation 2026-10-28: Jabil, PG&E and Stanford Children's list their jobs as server-rendered links under a search-jobs page, and every posting page carries a JobPosting block).
@@ -715,7 +702,7 @@ export function rowForPlatform(cand, platform = {}) {
   if (kind === 'eightfold') {
     return { ok: true, row: { ...base, ats: 'eightfold', host: platform.host, domain: platform.domain } };
   }
-  if (kind === 'gem') return { ok: true, row: { ...base, ats: 'gem', token: platform.token } };
+  if (kind === 'gem' || kind === 'rippling') return { ok: true, row: { ...base, ats: kind, token: platform.token } };
   const descriptor = descriptorFor(kind, platform);
   if (!descriptor) return { ok: false, error: `descriptorFor(${kind}) returned nothing for ${JSON.stringify(platform)}` };
   return { ok: true, row: { ...base, ats: descriptor.kind === 'jsonld' ? 'jsonld' : 'httpjson', descriptor } };

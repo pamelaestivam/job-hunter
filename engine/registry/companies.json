@@ -929,13 +929,27 @@
     {
       "id": "ea",
       "name": "Electronic Arts",
-      "ats": "eightfold",
-      "host": "jobs.ea.com",
+      "ats": "jsonld",
       "sites": [
         "Redwood City, CA"
       ],
-      "domain": "ea.com",
-      "careers_url": "https://www.ea.com/careers"
+      "careers_url": "https://www.ea.com/careers",
+      "descriptor": {
+        "kind": "jsonld",
+        "descriptor_kind": "jsonld",
+        "origin": "https://jobs.ea.com",
+        "link_pages": {
+          "url": "https://jobs.ea.com/en_US/careers/SearchJobs/?jobRecordsPerPage=20&jobOffset={page}",
+          "start": 0,
+          "step": 20,
+          "max_pages": 40
+        },
+        "url_pattern": "/careers/JobDetail/[^/]+/[0-9]+",
+        "page_format": "avature",
+        "slug_prefilter": false,
+        "max_pages_per_run": 400
+      },
+      "confidence": "unverified"
     },
     {
       "id": "oracle",
@@ -2953,13 +2967,11 @@
     {
       "id": "23andme",
       "name": "23andMe",
-      "ats": "workday",
-      "host": "23andme.wd5.myworkdayjobs.com",
-      "tenant": "23andme",
-      "site": "23",
+      "ats": "rippling",
       "sites": [
         "Palo Alto"
       ],
+      "token": "23andme",
       "confidence": "unverified"
     },
     {
@@ -3173,25 +3185,11 @@
     {
       "id": "aerospike",
       "name": "Aerospike",
-      "ats": "jsonld",
+      "ats": "rippling",
       "sites": [
         "Mountain View"
       ],
-      "descriptor": {
-        "kind": "jsonld",
-        "descriptor_kind": "jsonld",
-        "origin": "https://ats.rippling.com",
-        "link_pages": {
-          "urls": [
-            "https://ats.rippling.com/aerospike-inc/jobs"
-          ]
-        },
-        "url_pattern": "/aerospike-inc/jobs/[0-9a-f-]{20,}",
-        "page_format": "next_data_job_post",
-        "post_path": "props.pageProps.apiData.jobPost",
-        "slug_prefilter": false,
-        "max_pages_per_run": 300
-      },
+      "token": "aerospike-inc",
       "confidence": "unverified"
     },
     {
@@ -4554,11 +4552,11 @@
     {
       "id": "payactiv",
       "name": "Payactiv",
-      "ats": "lever",
+      "ats": "manual_search",
       "sites": [
         "Milpitas, CA"
       ],
-      "token": "payactiv",
+      "careers_url": "https://www.payactiv.com/careers/",
       "confidence": "unverified"
     },
     {
@@ -6387,7 +6385,8 @@
       "tenant": "automationanywhere",
       "site": "automationanywherejobs",
       "sites": [
-        "San Jose, CA"
+        "San Jose, CA",
+        "Palo Alto, CA"
       ],
       "location_facets": {
         "param": "locations",
@@ -7690,11 +7689,11 @@
     {
       "id": "aisera",
       "name": "Aisera",
-      "ats": "bamboohr",
+      "ats": "merged",
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "aisera",
+      "merged_into": "automationanywhere",
       "confidence": "unverified"
     },
     {
@@ -8170,16 +8169,25 @@
     {
       "id": "ayarlabs",
       "name": "Ayar Labs",
-      "ats": "rendered",
+      "ats": "embedded",
       "sites": [
         "San Jose, CA"
       ],
       "descriptor": {
-        "kind": "rendered",
         "url": "https://ayarlabs.com/careers/",
-        "links": {
-          "pattern": "jobID=([0-9a-f]{20,})",
-          "text_regex": "^(?<location>[A-Z][A-Z .]+?)\\s+(?<title>[A-Z][a-z].*)$"
+        "variable": "__AYAR_CAREER_JOBS__",
+        "fields": {
+          "id": "id",
+          "title": "title",
+          "url": "url",
+          "place": [
+            "city",
+            "state",
+            "country"
+          ],
+          "description": "summary",
+          "posted": "datePosted",
+          "department": "department"
         }
       },
       "confidence": "unverified"
@@ -8187,18 +8195,11 @@
     {
       "id": "credo",
       "name": "Credo Semiconductor",
-      "ats": "rendered",
+      "ats": "ashby",
       "sites": [
         "San Jose, CA"
       ],
-      "descriptor": {
-        "kind": "rendered",
-        "url": "https://credosemi.com/about-credo/careers/",
-        "links": {
-          "pattern": "/jobs/([0-9a-f-]{36})/apply",
-          "title": "context"
-        }
-      },
+      "token": "credo",
       "confidence": "unverified"
     },
     {
@@ -8703,11 +8704,11 @@
     {
       "id": "voltaicom",
       "name": "Voltai Com",
-      "ats": "gem",
+      "ats": "ashby",
       "sites": [
         "Menlo Park, CA"
       ],
-      "token": "voltai-com",
+      "token": "voltai.careers",
       "confidence": "unverified"
     },
     {

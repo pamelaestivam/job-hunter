@@ -186,6 +186,9 @@ export function locationGateStage(titled, { funnel, classifyLocation, VERDICT })
  * [pulse_enrich_skipped_carried], [enrich_budget_spent], body_coverage_by_company, [bodyless_employers],
  * [pulse_enrich_failed_on_carried], [enrich_failed_by_company], with [career_site_bodies] and [spaced_refill] first when the pass ran. Bracketed keys are written only when their condition holds.
  */
+/** Server errors or time-outs in a row that stop a slow-refill lane (a 429, a refusal or a challenge stops it at once). */
+export const LANE_STOP_ERRORS = 3;
+
 export async function enrichStage(gated, {
   byId, previousRun, extraBodies = null, extraPlaces = null, PULSE, CONCURRENCY, ENRICH_BUDGET_MS, ENRICH_RETRY_BUDGET_MS, ENRICH_PER_COMPANY,
   enrichJob, jobKey, pool, interleaveByCompany, makeCompanyLimiter, noteEnrichTiming, slowestEnrichers,
@@ -350,7 +353,7 @@ export async function enrichStage(gated, {
       for (const [id, s] of siteRows) sites[id] = { ...s.reader.report, wanted: s.rows.length, out_of_time: s.rows.length };
     }
     else {
-      const stopped = new Map(), askedHere = new Set();
+      const stopped = new Map(), askedHere = new Set(), errorsInARow = new Map();
       /**
        * Ask one Workday lane for these rows, in order. `needs` says what a row still lacks and `book` is where it is counted (descriptions in the
        * report itself, places beside them). A lane that stopped, because nothing was sent or the host refused, stays stopped for both.
@@ -368,14 +371,21 @@ export async function enrichStage(gated, {
           delete j.enrich_failed; delete j.enrich_error;
           askedHere.add(j);
           await enrichJob(byId[j.company_id], j, { wantPlaces: needsPlace(j) });
-          if (!needs(j)) { count('asked'); count('filled'); continue; }
+          if (!needs(j)) { errorsInARow.set(lane, 0); count('asked'); count('filled'); continue; }
           const said = j.enrich_error ?? '', unsent = /not sent/.test(said);
           // Nothing was sent (time budget, or the shared host refused earlier), or the row has its description and only its offices were asked for:
           // it goes back exactly as it was, so a question about places never marks a good description as failed.
           if (unsent || hadBody) for (const [k, v] of Object.entries(before)) { if (v === undefined) delete j[k]; else j[k] = v; }
           if (unsent) { count('out_of_time'); stop('not sent'); continue; }
           count('asked'); count('still_empty');
-          if (/HTTP (429|5\d\d)|timed? ?out|refus|challenge/i.test(said)) stop(said.slice(0, 120));
+          // A host that says "stop" is not asked again. One server error or time-out is one page's trouble, not the host's answer: the lane stops
+          // only when several come in a row (2026-12-26: one HTTP 504 left 199 of 436 rows of a lane unasked).
+          if (/HTTP 429|refus|challenge/i.test(said)) stop(said.slice(0, 120));
+          else if (/HTTP 5\d\d|timed? ?out/i.test(said)) {
+            const n = (errorsInARow.get(lane) ?? 0) + 1;
+            errorsInARow.set(lane, n); r.server_errors = (r.server_errors ?? 0) + 1; book.server_errors = (book.server_errors ?? 0) + 1;
+            if (n >= LANE_STOP_ERRORS) stop(`${n} in a row, last: ${said}`.slice(0, 120));
+          } else errorsInARow.set(lane, 0);
         }
       };
       setPaceDeadline(deadline); setSharedOnly?.(true);
@@ -515,9 +525,17 @@ export function regateStage(gated, { funnel, BOX_MODE, VERDICT, classifyLocation
   const remoteBody = { considered: 0, us: 0, office_list: 0, foreign: 0, onsite: 0, silent: 0 };
   let remoteBodyIn = 0, remoteBodyOut = 0;
   let officeOut = 0, officeOutFromInBox = 0, officeOutFromAmbiguous = 0;
+  let carriedResolvedOut = 0, carriedRemoteOut = 0;
   const officeOutPlaces = {};
   const regated = [];
   for (const j of gated) {
+    // A job carried from an earlier list was never counted by this run's area check (it is counted under `held`), so it moves no counter here;
+    // and the shared list stores only the employer's own fields, so it has no verdict yet. Without this the re-check of one carried job threw
+    // and the whole region's read was lost (feed run 51935695170, 2026-12-26).
+    const counted = !j.held_from;
+    const bump = counted ? (...a) => funnel.bump(...a) : () => {};
+    const unjudged = !j.geo;
+    if (unjudged) j.geo = classifyLocation(j.location_raw);
     /**
      * The body can also OVERRULE the location field, and this is the only stage that has it.
      *
@@ -531,10 +549,10 @@ export function regateStage(gated, { funnel, BOX_MODE, VERDICT, classifyLocation
     if (insisted && j.geo?.verdict !== VERDICT.OUT_OF_BOX) {
       const wasAmbiguous = j.geo?.verdict === VERDICT.AMBIGUOUS;
       officeOut++;
-      if (wasAmbiguous) officeOutFromAmbiguous++; else officeOutFromInBox++;
+      if (counted) { if (wasAmbiguous) officeOutFromAmbiguous++; else officeOutFromInBox++; }
       (officeOutPlaces[j.company_id] ??= new Set()).add(insisted.city);
-      funnel.bump(j.company_id, wasAmbiguous ? 'ambiguous' : 'in_box', -1);
-      funnel.bump(j.company_id, 'out_of_box');
+      bump(j.company_id, wasAmbiguous ? 'ambiguous' : 'in_box', -1);
+      bump(j.company_id, 'out_of_box');
       continue;
     }
     /* Remote box only (plan 93 phase 3): "remote, country not stated" is settled by the posting body when a sentence says so.
@@ -544,35 +562,37 @@ export function regateStage(gated, { funnel, BOX_MODE, VERDICT, classifyLocation
       remoteBody.considered++; remoteBody[settled.outcome] = (remoteBody[settled.outcome] ?? 0) + 1;
       if (settled.outcome === 'us' || settled.outcome === 'office_list') {
         j.geo = { ...j.geo, verdict: VERDICT.IN_BOX, matched: ['remote (United States)'], reason: settled.outcome === 'us' ? 'remote, and the posting body says United States' : 'remote, country inferred from a United States office in the location list (not stated by the posting)', settled_by: settled.outcome === 'us' ? 'body' : 'office_list', ...(settled.outcome === 'office_list' ? { country_unconfirmed: true } : {}), settled_evidence: settled.evidence.slice(0, 240) };
-        funnel.bump(j.company_id, 'ambiguous', -1);
-        funnel.bump(j.company_id, 'in_box');
-        remoteBodyIn++;
+        bump(j.company_id, 'ambiguous', -1);
+        bump(j.company_id, 'in_box');
+        if (counted) remoteBodyIn++;
         regated.push(j); continue; // settled by the body: the location field cannot say more, so do not re-classify it
       } else if (settled.outcome === 'foreign' || settled.outcome === 'onsite') {
-        funnel.bump(j.company_id, 'ambiguous', -1);
-        funnel.bump(j.company_id, 'out_of_box');
+        bump(j.company_id, 'ambiguous', -1);
+        bump(j.company_id, 'out_of_box');
         remoteBodyOut++;
+        if (!counted) carriedRemoteOut++;
         continue;
       }
     }
     if (!j.location_resolved) { regated.push(j); continue; }
-    const geo = classifyLocation(j.location_raw);
+    const geo = unjudged ? j.geo : classifyLocation(j.location_raw);
     if (geo.verdict === VERDICT.OUT_OF_BOX) {
       resolvedOut++;
       // Keep the funnel consistent with the re-gate: this posting was counted as unclear
       // before enrichment resolved it to Colorado. A funnel whose stages stop being strict
       // subsets of each other is worse than no funnel, because it reads as authoritative.
-      funnel.bump(j.company_id, j.geo.verdict === VERDICT.AMBIGUOUS ? 'ambiguous' : 'in_box', -1);
-      funnel.bump(j.company_id, 'out_of_box');
+      bump(j.company_id, j.geo.verdict === VERDICT.AMBIGUOUS ? 'ambiguous' : 'in_box', -1);
+      bump(j.company_id, 'out_of_box');
+      if (!counted) carriedResolvedOut++;
       continue;
     }
     // The employer's own list, limited to the area, offered this job (scout.mjs buildBoxCensus `by_scoping`): a page that names some of its other
     // offices does not take that back (2026-12-25, Capital One).
     if (geo.verdict === VERDICT.AMBIGUOUS && j.geo.by_scoping) { regated.push(j); continue; }
     if (j.geo.verdict === VERDICT.AMBIGUOUS && geo.verdict === VERDICT.IN_BOX) {
-      resolvedIn++;
-      funnel.bump(j.company_id, 'ambiguous', -1);
-      funnel.bump(j.company_id, 'in_box');
+      if (counted) resolvedIn++;
+      bump(j.company_id, 'ambiguous', -1);
+      bump(j.company_id, 'in_box');
     }
     j.geo = geo;
     regated.push(j);
@@ -580,17 +600,17 @@ export function regateStage(gated, { funnel, BOX_MODE, VERDICT, classifyLocation
   if (remoteBody.considered) {
     log(`▸ remote body settle: ${remoteBody.considered} unclear → ${remoteBody.us} United States by the body, ${remoteBody.office_list} United States by the office list, ${remoteBody.foreign} other country, ${remoteBody.onsite} hybrid or on-site, ${remoteBody.silent} still unclear`);
     health.remote_body_settle = remoteBody;
-    adjust.ambiguous -= (remoteBodyIn + remoteBodyOut);
+    adjust.ambiguous -= (remoteBodyIn + remoteBodyOut - carriedRemoteOut);
     adjust.in_box += remoteBodyIn;
-    adjust.out_of_box += remoteBodyOut;
+    adjust.out_of_box += remoteBodyOut - carriedRemoteOut;
   }
   if (resolvedOut || resolvedIn) {
     log(`▸ re-gate after enrichment: ${resolvedIn} unclear → in box, ${resolvedOut} unclear → dropped`);
     health.resolved_in = resolvedIn;
     health.resolved_out = resolvedOut;
-    adjust.ambiguous -= (resolvedIn + resolvedOut);
+    adjust.ambiguous -= (resolvedIn + resolvedOut - carriedResolvedOut);
     adjust.in_box += resolvedIn;
-    adjust.out_of_box += resolvedOut;
+    adjust.out_of_box += resolvedOut - carriedResolvedOut;
   }
   /**
    * A COUNTER ON BOTH SIDES OF THE NEW GATE (CLAUDE.md 6a, gate 4). A role dropped silently is
@@ -607,7 +627,7 @@ export function regateStage(gated, { funnel, BOX_MODE, VERDICT, classifyLocation
       Object.entries(officeOutPlaces).map(([id, c]) => [id, [...c]]));
     adjust.ambiguous -= officeOutFromAmbiguous;
     adjust.in_box -= officeOutFromInBox;
-    adjust.out_of_box += officeOut;
+    adjust.out_of_box += officeOutFromInBox + officeOutFromAmbiguous;
   }
   return {
     rows: regated,
