@@ -57,7 +57,7 @@ import { replacementFor, sameRequisitionReplacement } from './lib/supersede.mjs'
 import { boardCount, isQuietIncremental } from './lib/run-state.mjs';
 import { stripEmDashes } from './lib/house-style.mjs';
 import { bandOrder } from './lib/band-order.mjs';
-import { loadRegistry, isMergedRow } from './lib/registry.mjs';
+import { loadRegistry, isMergedRow, manualSearchUrl } from './lib/registry.mjs';
 import { STALE_CARRIED_DAYS, PUBLISHED_BASIS } from './lib/census-agreement.mjs';
 import { createEnrichBreaker } from './lib/enrich-breaker.mjs';
 import { createStageRecorder } from './lib/stage.mjs';
@@ -3000,10 +3000,12 @@ async function main() {
       const track = profile.tracks.find(t => t.id === trackId);
       if (!track) return null;
       const q = track.title_exact[0];
+      const url = manualSearchUrl(m, q);
+      if (!url) return null;
       return {
         track: trackId,
         label: `${track.label}, "${q}"`,
-        url: (m.search_template ?? m.careers_url).replace('{q}', encodeURIComponent(q)),
+        url,
       };
     }).filter(Boolean),
   }));

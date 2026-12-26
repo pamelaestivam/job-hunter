@@ -36,6 +36,9 @@ async function read(c, { fetchText, checkRobots, robotsFetch }) {
   if (blocked) return { ok: false, status: 0, robots: blocked, error: `robots.txt disallows this path: ${blocked.reason}` };
   const r = await fetchText(d.url);
   if (!r.ok) return { ok: false, status: r.status ?? 0, error: r.error ?? `HTTP ${r.status}` };
+  // A 2xx that is not 200 is a bot-check page, not the careers page: the public runner got HTTP 202 on 2026-12-26 where the same request
+  // elsewhere got 200 with 81 jobs. That is the site refusing this address, and saying "shape changed" sent the reader hunting for a bug.
+  if (r.status && r.status !== 200) return { ok: false, status: r.status, error: `HTTP ${r.status}: a check page instead of the careers page (the site refused this address)` };
   const rows = embeddedArray(r.text, d.variable);
   if (!rows) return { ok: false, status: r.status ?? 200, error: `the page carries no window.${d.variable} list (shape changed)` };
   return { ok: true, status: r.status ?? 200, rows, fields: d.fields };

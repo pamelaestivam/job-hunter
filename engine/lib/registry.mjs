@@ -76,6 +76,15 @@ export function loadCoreRegistrySync(fallback, path = CORE_REGISTRY_PATH) {
 export async function loadExtendedRegistry(fallback, path = EXTENDED_REGISTRY_PATH) { return readRegistryFile(path, fallback); }
 
 /**
+ * The one link a person opens for a feedless employer and one search phrase, or null when the row names no address at all. The sweep and the
+ * re-render both build their links here; one row with neither field used to crash the whole run (2026-12-26).
+ */
+export function manualSearchUrl(company, q) {
+  const at = company?.search_template ?? company?.careers_url;
+  return at ? at.replace('{q}', encodeURIComponent(q)) : null;
+}
+
+/**
  * The employers the remote box reads: tier 1 and 2 (the coach, 2026-10-22: "top or high tier"), on a board
  * that is fetched WHOLE.
  *

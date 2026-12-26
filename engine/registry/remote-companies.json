@@ -185,11 +185,11 @@
     {
       "id": "abnormalsecurity",
       "name": "Abnormalsecurity",
-      "ats": "greenhouse",
+      "ats": "ashby",
       "sites": [
         "(remote only: no office in the commute box or San Francisco)"
       ],
-      "token": "abnormalsecurity",
+      "token": "Abnormal.ai",
       "confidence": "unverified"
     },
     {
