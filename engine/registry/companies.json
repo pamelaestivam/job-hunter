@@ -192,7 +192,7 @@
         "kind": "jsonld",
         "descriptor_kind": "jsonld",
         "origin": "https://careers.servicenow.com",
-        "url_pattern": "/jobs/\\d+/",
+        "url_pattern": "/jobs/(?:jbr)?\\d+/",
         "slug_prefilter": true,
         "max_pages_per_run": 60,
         "max_sitemaps": 4,
@@ -1035,6 +1035,9 @@
         "url_pattern": "/profile/job_details/\\d+",
         "max_pages_per_run": 900,
         "max_sitemaps": 4,
+        "sitemaps": [
+          "https://www.metacareers.com/jobsearch/sitemap.xml"
+        ],
         "sitemap_retry": {
           "attempts": 2,
           "delay_ms": 20000
@@ -3136,6 +3139,32 @@
           "apply_url": [
             "applyUrl",
             "jobUrl"
+          ]
+        },
+        "detail": {
+          "url": "https://jobs-us.pwc.com/widgets",
+          "method": "POST",
+          "headers": {
+            "accept": "*/*",
+            "content-type": "application/json",
+            "origin": "https://jobs-us.pwc.com",
+            "referer": "https://jobs-us.pwc.com/us/en/search-results"
+          },
+          "body": {
+            "lang": "en_us",
+            "deviceType": "desktop",
+            "country": "us",
+            "pageName": "job-detail",
+            "ddoKey": "jobDetail",
+            "jobId": "{ats_id}",
+            "pageType": "jobDetail"
+          },
+          "root": "jobDetail.data.job",
+          "description": [
+            "description"
+          ],
+          "location": [
+            "cityState"
           ]
         }
       },
@@ -8991,6 +9020,32 @@
           "apply_url": [
             "applyUrl",
             "jobUrl"
+          ]
+        },
+        "detail": {
+          "url": "https://jobs.sutterhealth.org/widgets",
+          "method": "POST",
+          "headers": {
+            "accept": "*/*",
+            "content-type": "application/json",
+            "origin": "https://jobs.sutterhealth.org",
+            "referer": "https://jobs.sutterhealth.org/us/en/search-results"
+          },
+          "body": {
+            "lang": "en_us",
+            "deviceType": "desktop",
+            "country": "us",
+            "pageName": "job-detail",
+            "ddoKey": "jobDetail",
+            "jobId": "{ats_id}",
+            "pageType": "jobDetail"
+          },
+          "root": "jobDetail.data.job",
+          "description": [
+            "description"
+          ],
+          "location": [
+            "cityState"
           ]
         }
       },

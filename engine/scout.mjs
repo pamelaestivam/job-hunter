@@ -25,11 +25,12 @@ import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
-import { netStats } from './lib/net-client.mjs';
-import { listJobs, enrichJob, enrichWouldFetch, feedMode, WORKDAY_SHARED_HOST, setWorkdaySharedRoute, setWorkdaySharedOnly } from './lib/feeds.mjs';
+import { netStats, robotsGate, retryAfterSeconds } from './lib/net-client.mjs';
+import { listJobs, enrichJob, applyDetail, enrichWouldFetch, feedMode, makeFetchText, WORKDAY_SHARED_HOST, setWorkdaySharedRoute, setWorkdaySharedOnly } from './lib/feeds.mjs';
+import { careerSiteReader, hasCareerSite } from './lib/career-site-bodies.mjs';
 import { closeRenderer } from './lib/render-board.mjs';
 import { settleRemoteCountry } from './lib/remote-body.mjs';
-import { classifyLocation, VERDICT, companyHasInBoxSite, placeMayBeInBox, mandatoryOfficeOutOfBox, BOX_MODE, scopingIsLocationEvidence } from './lib/geo.mjs';
+import { classifyLocation, namesNoPlace, VERDICT, companyHasInBoxSite, placeMayBeInBox, mandatoryOfficeOutOfBox, BOX_MODE, scopingIsLocationEvidence } from './lib/geo.mjs';
 import { scoreJob, titleTokensMatch } from './lib/score.mjs';
 import { laneOf, buildLaneReport, laneWatchFn, trackWatchFn } from './lib/lane.mjs';
 import { languageAdmits } from './lib/language-seat.mjs';
@@ -62,7 +63,9 @@ import { createEnrichBreaker } from './lib/enrich-breaker.mjs';
 import { createStageRecorder } from './lib/stage.mjs';
 import { listVsPage } from './lib/list-vs-page.mjs';
 import { pruneVerdicts } from './lib/liveness-store.mjs';
-import { titleFilterStage, locationGateStage, enrichStage, regateStage, heldCorpusStage, fillHeldBodies, livenessDropStage, scoreStage, bandStage, pulseMergeStage, payloadRowsStage, backlogEmployers } from './lib/sweep-stages.mjs';
+import { deadForRow } from './lib/liveness.mjs';
+import { titleFilterStage, locationGateStage, enrichStage, regateStage, heldCorpusStage, fillHeldBodies, livenessDropStage, scoreStage, bandStage, pulseMergeStage, payloadRowsStage } from './lib/sweep-stages.mjs';
+import { boardsOfRecord, pageKey, pageKeys, pageMemory, withholdShrunkBoards } from './lib/page-memory.mjs';
 import { scheduler as politeness, familyOf } from './lib/politeness.mjs';
 import { installStoredCooldowns, cooldownDocument } from './lib/cooldown-store.mjs';
 import { createPageClock, heldReasonFor, rollupWorkdayPages, WORKDAY_REREAD_DAYS } from './lib/workday-incremental.mjs';
@@ -920,11 +923,8 @@ export function mergeCensus({
 
   // WP-0.2a: the age of a carried row, from the artifact's own clock, and the board's evidence.
   const nowMs = Date.parse(generatedAt);
-  const boards = new Map();
-  for (const r of results ?? []) {
-    // A second board's address list is not the employer's board of record (isSecondBoardRead): never a reason to drop a held row.
-    if (r?.board_complete && Array.isArray(r.board_urls) && !isSecondBoardRead(r)) boards.set(r.company, new Set(r.board_urls));
-  }
+  // A second board's address list is not the employer's board of record (isSecondBoardRead): never a reason to drop a held row.
+  const boards = boardsOfRecord(results, isSecondBoardRead);
   for (const row of merged.values()) {
     const e = (employers[row.company_id] ??= blank());
     e.in_box_cumulative = (e.in_box_cumulative ?? 0) + (row.verdict === 'in_box' ? 1 : 0);
@@ -1028,7 +1028,7 @@ export function mergeCensus({
  * @param {object[]} results this run's per-employer fetch results
  * @param {object}   seen    the sightings ledger
  */
-export function expiryInputs({ results = [], seen = {} } = {}) {
+export function expiryInputs({ results = [], seen = {}, openElsewhere = [] } = {}) {
   const okCompanies = new Set(results.filter(readInFullResult).map(r => r.company));
   // Every key the feeds returned this run, BEFORE the title prefilter and the geo gate.
   // Expiry is judged against this, so "closed" means the employer took the req down, not that
@@ -1039,13 +1039,15 @@ export function expiryInputs({ results = [], seen = {} } = {}) {
 
   // A shared feed carries only the postings inside its area and names the rest of each board by id (lib/feed.mjs listedOnly).
   for (const r of results) if (readInFullResult(r)) for (const id of r.listed_only ?? []) liveKeys.add(jobKey({ company_id: r.company, ats_id: id }));
+  // And a job whose own page was open this run and names only places outside the area: it leaves the list, and it has not closed (lib/list-vs-page.mjs).
+  for (const key of openElsewhere) liveKeys.add(key);
 
   let boardExpired = 0;
+  // A second board's list is not the employer's board of record (isSecondBoardRead): it closes nothing.
+  const boards = boardsOfRecord(results, isSecondBoardRead);
   for (const r of results) {
-    if (readInFullResult(r)) continue;
-    if (isSecondBoardRead(r)) continue;   // its board is not the employer's board of record: it closes nothing (isSecondBoardRead)
-    if (!r.ok || !r.board_complete || !Array.isArray(r.board_urls)) continue;
-    const board = new Set(r.board_urls);
+    const board = readInFullResult(r) ? null : boards.get(r.company);
+    if (!board) continue;
     okCompanies.add(r.company);
     for (const j of r.jobs ?? []) liveKeys.add(jobKey(j));
     for (const [k, v] of Object.entries(seen)) {
@@ -1134,7 +1136,8 @@ export function expiryInputs({ results = [], seen = {} } = {}) {
 
 /**
  * In the shared sweep (emit-feed) an open ledger entry is LOST when it was read and then not carried into the feed: it is flagged
- * `filtered_out`, or no held row carries its key. The read log and the ledger call such a page known, so without this it is never read again.
+ * `filtered_out`, or no held row carries its key. The ledger entry then does not make its page known (lib/page-memory.mjs pageMemory), so a
+ * page nothing else remembers is read, and one the read log holds is read again once per loss (lostPagesToReadOnce).
  * Measured 2026-12-16: Google (1,146 filtered_out entries) and Meta (34 of 43 hers open, unflagged, held nowhere).
  */
 export function lostFromFeedKey(key, entry, heldKeys, emitFeed) {
@@ -1196,7 +1199,7 @@ export function reopenedPagesToRead({ seen, readLogUrls = [], companies = [], no
   }
   return out;
 }
-/** The pages a sweep reads whatever the read log or the date window says: reopened closures, and in the shared sweep pages lost from the feed. */
+/** The pages a sweep reads whatever the page memory says: reopened closures, and in the shared sweep pages lost from the feed. */
 export function mustReadPages({ reopenPages = new Set(), lostFromFeed = new Set(), emitFeed = false } = {}) {
   return emitFeed ? new Set([...reopenPages, ...lostFromFeed]) : reopenPages;
 }
@@ -1215,15 +1218,11 @@ export function lostPagesToReadOnce({ seen, heldKeys, readLogUrls = {}, emitFeed
     const loss = String(v.filtered_at ?? v.last_seen ?? '').slice(0, 10);
     if (!loss) continue;
     for (const u of [v.source_url, v.apply_url]) {
-      const d = u ? readLogUrls[u] : null;
+      const d = u ? readLogUrls[pageKey(u)] ?? readLogUrls[u] : null;   // the log keeps page keys (lib/page-memory.mjs)
       if (d && String(d).slice(0, 10) <= loss) out.add(u);
     }
   }
   return out;
-}
-
-export function lostFromFeedUrls({ seen, heldKeys, emitFeed }) {
-  return new Set(Object.entries(seen ?? {}).filter(([k, v]) => lostFromFeedKey(k, v, heldKeys, emitFeed)).flatMap(([, v]) => [v.source_url, v.apply_url]).filter(Boolean));
 }
 
 /**
@@ -1251,7 +1250,7 @@ export function dropDeadRows(rows, liveness, { keyOf = null } = {}) {
   for (const row of rows) {
     const key = keyOf ? keyOf(row) : row.key;
     const e = key ? checks[key] : null;
-    if (e && (e.state === 'gone' || e.state === 'closed')) {
+    if (deadForRow(e, row)) {   // a verdict about an old ADDRESS does not follow the posting to its new one (lib/liveness.mjs)
       dropped.push({ key, company_id: row.company_id, title: row.title, state: e.state, reason: e.reason, checked_at: e.checked_at });
       by_company[row.company_id] = (by_company[row.company_id] ?? 0) + 1;
       continue;
@@ -1278,7 +1277,7 @@ export function workdayExpectedFrom(companies, universeSweep) {
 
 export function heldCorpus({
   previousJobs = [], results = [], fetchedKeys = new Set(), readKeys = new Set(), seen = {}, heldFrom = null,
-  nowISO = null, maxHeldDays = 45, freshJobs = [], pageOpenKeys = new Map(),
+  nowISO = null, maxHeldDays = 45, freshJobs = [], pageOpenKeys = new Map(), pagePlaces = new Map(),
 } = {}) {
   /**
    * A bound, so holding cannot become hoarding.
@@ -1297,11 +1296,8 @@ export function heldCorpus({
   const now = nowISO ? Date.parse(nowISO) : NaN;
   const ageCutoff = Number.isFinite(now) ? now - maxHeldDays * 864e5 : null;
   const byId = new Map((results ?? []).map(r => [r.company, r]));
-  const boards = new Map();
-  for (const r of results ?? []) {
-    // A second board's address list is not the employer's board of record (isSecondBoardRead): never a reason to drop a held row.
-    if (r?.board_complete && Array.isArray(r.board_urls) && !isSecondBoardRead(r)) boards.set(r.company, new Set(r.board_urls));
-  }
+  // A second board's address list is not the employer's board of record (isSecondBoardRead): never a reason to drop a held row.
+  const boards = boardsOfRecord(results, isSecondBoardRead);
 
   const jobs = [];
   const stats = {
@@ -1406,13 +1402,16 @@ export function heldCorpus({
     // Kept on the page's word alone: this board was read whole and does not list it. Named, so a board that keeps doing this is seen.
     const reason = pageOpen || heldReasonFor(r, confirmedAt, now);
     if (pageOpen) { stats.page_open++; (stats.page_open_by ??= {})[row.company_id] = (stats.page_open_by[row.company_id] ?? 0) + 1; }
+    const named = pagePlaces.get(row.key);   // read off its page this run, for a row that had no place at all
     jobs.push({
       ...rest,
       ats_id: row.key.slice(row.company_id.length + 1),
-      location_raw: location,
+      location_raw: named ?? location,
+      ...(named ? { geo: classifyLocation(named) } : {}),
       held_from: heldFrom ?? null,
       read_route: 'held',
       held_reason: reason,
+      ...(_route === 'feed' ? { from_feed: true } : {}),   // carried from the shared feed: a parity run must not count it as her own read
     });
     stats.by_reason[reason] = (stats.by_reason[reason] ?? 0) + 1;
     stats.held++;
@@ -1462,6 +1461,7 @@ export const PER_COMPANY_OMIT = new Set([
   'jobs',        // the corpus itself, megabytes
   'listed_only', // the shared feed's ids of postings it did not carry: a per-run input to expiry (expiryInputs), counted in health.ledger
   'read_urls',   // superseded by read_pages, which is its length
+  'missed_urls', // superseded by missed_pages; the pages themselves are in the read log's `misses`
   // Every requisition URL the employer's sitemap lists. Meta's is 883 of them, 61KB in one
   // row, and it took health.json from 110KB to 1.58MB on the first live run that produced it.
   // It is a per-run input to expiry, not a diagnostic: `urls_known` is its length and
@@ -1566,17 +1566,6 @@ export function searchTermPlan(profile) {
 }
 
 /**
- * The incremental window for the rung-3 (sitemap) readers: the timestamp of the last run, or null for "read
- * everything you do not already hold".
- *
- * Null on a pulse (a pulse must notice anything the last sweep did not have) and, since 2026-10-25, on the run
- * that DETECTS a vocabulary change. The read log is discarded on that run so every page is re-read once; the
- * window must be lifted with it, or a sitemap URL that the old vocabulary dropped on its slug (so it has no
- * read-log entry) and whose lastmod predates the last run is classified "unchanged" and skipped, and the
- * widened track still cannot see it. The change is consumed by that run, so the miss is permanent unless the
- * window is lifted in the same run.
- */
-/**
  * A pulse never opens a browser. The pulse workflow does not install Chromium, so a browser row would fail on every pulse and write that failure into
  * health.json, where the scout's own self-test reads it as a stuck employer nobody investigates and refuses the next daily scout (found on the first
  * master scout after the rendered reader landed, 2026-10-29). The daily sweep reads these employers; a pulse is additive and skips them, saying so.
@@ -1586,6 +1575,10 @@ export function pulseSkipReason(company, pulse) {
   return 'a pulse does not open a browser; the daily sweep reads this employer, and none of its postings were expired';
 }
 
+/**
+ * The last run's time for the page readers, which use it only to see that a page already read was EDITED since (lib/page-memory.mjs).
+ * Null on a pulse and on the run that detects a vocabulary change: the read log is discarded on that run, so every page is read again once.
+ */
 export function incrementalSince({ pulse = false, vocabChanged = false, previousGeneratedAt = null } = {}) {
   if (pulse || vocabChanged) return null;
   return previousGeneratedAt ?? null;
@@ -1600,14 +1593,20 @@ export function searchTermsFor(profile) {
 /** More than this share of the roles skipped by the enrichment budget refuses the write (corpusWriteVerdict, rule C). */
 export const ENRICH_SKIP_REFUSE_SHARE = 0.5;
 /** In-flight detail fetches allowed per employer. */
-/** key -> description for every posting the previous shared feed held with a read body (the shared sweep only). */
-export function previousFeedBodies(path) {
+/**
+ * What the previous shared feed already knew of each posting's own page (the shared sweep only): its description where that is a whole one, and
+ * the places it named. Null when there is no such file.
+ */
+export function previousFeedRead(path) {
   if (!existsSync(path)) return null;
   try {
-    const doc = readFeed(path);
-    return new Map((doc.rows ?? []).filter(r => String(r.description ?? '').length >= 200).map(r => [`${r.company_id}:${r.ats_id}`, r.description]));
+    const rows = (readFeed(path).rows ?? []).map(r => [`${r.company_id}:${r.ats_id}`, r]);
+    return {
+      bodies: new Map(rows.filter(([, r]) => String(r.description ?? '').length >= 200).map(([k, r]) => [k, r.description])),
+      places: new Map(rows.filter(([, r]) => !namesNoPlace(r.location_raw)).map(([k, r]) => [k, r.location_raw])),
+    };
   } catch (e) {
-    console.error(`▸ previous feed unreadable, its bodies are not carried: ${e.message}`);
+    console.error(`▸ previous feed unreadable, its descriptions and places are not carried: ${e.message}`);
     return null;
   }
 }
@@ -1934,24 +1933,26 @@ async function main() {
   const readLog = await loadReadLog();
   const vocabFingerprint = vocabularyFingerprint(profile);
   // The shared sweep (--emit-feed) keeps no scored corpus, so a ledger entry marked `filtered_out` there is a posting that was read
-  // and then NOT carried into the feed: it is unread as far as the feed is concerned, whatever the ledger and the read log say.
+  // and then NOT carried into the feed: it is unread as far as the feed is concerned, whatever the ledger says.
   // Measured 2026-12-16: all 1,146 open Google entries and 1,136 of the 1,146 pages in the read log were in that state.
   // A second kind of loss, measured 2026-12-16 on Meta: 34 of her 43 Meta rows sat in the ledger as open, unflagged entries and in the read log, yet no
   // row for them existed anywhere (the feed held 8 Meta rows). An open entry whose key no held row carries was read and then not carried, so it is lost too.
-  const lostFromFeed = lostFromFeedUrls({ seen: seenForFetch, heldKeys: new Set((previousRun.jobs ?? []).map(j => j.key).filter(Boolean)), emitFeed: flag('emit-feed') });
-  const isLost = (k, v) => lostFromFeedKey(k, v, new Set((previousRun.jobs ?? []).map(j => j.key).filter(Boolean)), flag('emit-feed'));
+  const heldNow = new Set((previousRun.jobs ?? []).map(j => j.key).filter(Boolean));
+  const isLost = (k, v) => lostFromFeedKey(k, v, heldNow, flag('emit-feed'));
+  const lostOnce = lostPagesToReadOnce({ seen: seenForFetch, heldKeys: heldNow, readLogUrls: readLog.urls ?? {}, emitFeed: flag('emit-feed') });
   // Reopened second-board closures are read again in every sweep, the shared one and hers (reopenedPagesToRead).
   const reopenPages = reopenedPagesToRead({ seen: seenForFetch, readLogUrls: Object.keys(readLog.urls ?? {}), companies: registry.companies, nowISO });
-  const knownUrls = new Set([
-    ...Object.entries(seenForFetch).filter(([k, v]) => !isLost(k, v)).flatMap(([, v]) => [v.source_url, v.apply_url]).filter(u => u && !reopenPages.has(u)),
+  // What we remember of every page, by address: when it was last read and when its requisition was closed (lib/page-memory.mjs).
+  const knownUrls = pageMemory({
+    seen: seenForFetch, isLost, except: pageKeys(reopenPages),
     // A vocabulary change invalidates every decision the log encodes, so the log is not
     // consulted on the run that discovers one. updateReadLog clears it at the end of the run;
     // this is the same condition applied at the start, so the re-read happens THIS run rather
     // than one run late.
-    ...(readLog.profile_fingerprint === vocabFingerprint ? Object.keys(readLog.urls ?? {}).filter(u => !lostFromFeed.has(u) && !reopenPages.has(u)) : []),
-  ]);
+    readUrls: readLog.profile_fingerprint === vocabFingerprint ? readLog.urls ?? {} : {},
+  });
   if (reopenPages.size) console.error(`▸ ${reopenPages.size} page(s) of reopened second-board closures are read again`);
-  if (lostFromFeed.size) console.error(`▸ shared sweep: ${lostFromFeed.size} page(s) were read but never carried into the feed; they are read again`);
+  if (lostOnce.size) console.error(`▸ shared sweep: ${lostOnce.size} page(s) were read but never carried into the feed; they are read again once`);
   const vocabChanged = Boolean(readLog.profile_fingerprint) && readLog.profile_fingerprint !== vocabFingerprint;
   if (vocabChanged) {
     console.error('▸ the candidate\'s track vocabulary changed since the last run, so the rung-3 read log is '
@@ -1961,9 +1962,6 @@ async function main() {
   // Which employers we already hold at least one posting for. See the cold-start note where
   // this is used: it is what separates "nothing changed" from "we have never looked".
   const historyByCompany = new Set((previousRun.jobs ?? []).map(j => j.company_id).filter(Boolean));
-  // Employers the last run stopped at a cap or time budget: read from scratch again, so the rest of the board is not stranded as "unchanged".
-  const backlogCompanies = backlogEmployers(previousHealthForOrder);
-  if (backlogCompanies.size) console.error(`▸ ${backlogCompanies.size} employer(s) were stopped by a cap or budget last run and are read as new (${[...backlogCompanies].join(', ')})`);
 
   /**
    * Requisitions the CUMULATIVE census already confirms are inside her commute box.
@@ -1990,14 +1988,15 @@ async function main() {
 
   const universeSweep = (await readJsonFile(join(DATA_DIR, 'universe', 'board-sweep.json'), null))?.results ?? {};
   const noBodyKeys = new Set((previousRun.jobs ?? []).filter(j => j?.key && String(j.description ?? '').length < MIN_BODY).map(j => j.key));
+  // What the shared sweep's own previous list knew of each posting's page: its description and its places (previousFeedRead).
+  const before = flag('emit-feed') ? previousFeedRead(join(DATA_DIR, 'feed', 'previous.json.gz')) ?? previousFeedRead(join(DATA_DIR, 'feed', FEED_FILE)) : null;
   const fetchOpts = {
-    // Pages of reopened second-board closures: read whatever the read log or the date window says (lib/sitemap.mjs mustRead).
-    // In the shared sweep, so are pages that were read and never carried into the feed: they were taken out of the known set so they
-    // would be read again, but the date window still skipped them as unchanged, so they never were (measured 2026-12-24 on feed run
-    // 51629748902's state: 1,231 such pages qualify once, careers.cisco.com 176 and careers.hpe.com 106, covering 14 of her 25
-    // missing Cisco and HPE rows). Once per loss: lostPagesToReadOnce.
-    mustReadUrls: mustReadPages({ reopenPages, emitFeed: flag('emit-feed'),
-      lostFromFeed: lostPagesToReadOnce({ seen: seenForFetch, heldKeys: new Set((previousRun.jobs ?? []).map(j => j.key).filter(Boolean)), readLogUrls: readLog.urls ?? {}, emitFeed: flag('emit-feed') }) }),
+    // Pages of reopened second-board closures, and in the shared sweep pages that were read and never carried into the feed: read whatever
+    // the page memory says (lib/sitemap.mjs mustRead). Measured 2026-12-24 on feed run 51629748902's state: 1,231 such pages qualify once,
+    // careers.cisco.com 176 and careers.hpe.com 106. Once per loss: lostPagesToReadOnce.
+    mustReadUrls: mustReadPages({ reopenPages, emitFeed: flag('emit-feed'), lostFromFeed: lostOnce }),
+    // Pages that failed lately, with how often: they wait before they are asked again (lib/page-memory.mjs missWaitDays).
+    pageMisses: readLog.misses ?? {},
     // The run's clock, so an adapter that has to compute a date from a relative phrase
     // ("Posted 5 Days Ago") uses the same instant as sighting, scoring, naming and
     // persistence. Every other stage already shares nowISO; the feed adapters did not.
@@ -2013,6 +2012,8 @@ async function main() {
       }
       return m;
     })(),
+    // Where each stored posting is, by key: a Workday page read without its list names the first office only (lib/feeds.mjs pageOffices).
+    heldPlaces: new Map([...(before?.places ?? []), ...(previousRun.jobs ?? []).filter(j => j?.key && !namesNoPlace(j.location)).map(j => [j.key, j.location])]),
     // The board's own posting count per Workday employer, for the complete-sitemap rule (docs/36 5.2). Unknown means incomplete.
     workdayExpected: workdayExpectedFrom(registry.companies, universeSweep),
     workdayPageClock: createPageClock(),
@@ -2050,11 +2051,7 @@ async function main() {
      * foreign posting. An inferred verdict is therefore read here as "unknown", never as "no".
      */
     placeInBox: placeMayBeInBox,
-    // A vocabulary change lifts the incremental window as well as the read log. The log is discarded on a change
-    // (above) so that "every requisition page is re-read once"; but the window marks any URL whose lastmod is
-    // older than the last run as UNCHANGED, which for a URL the old vocabulary rejected before it was ever
-    // fetched means "never read, and never will be". Measured 2026-10-25: eight Google policy seats admitted by
-    // the lanes round sat in that state after the sweep that detected the change. See incrementalSince.
+    // The last run, for the page readers: a page read before it and edited since is read again (incrementalSince).
     since: incrementalSince({ pulse: PULSE, vocabChanged, previousGeneratedAt: previousRun.generated_at }),
   };
   const fetchStarted = Date.now();
@@ -2125,18 +2122,16 @@ async function main() {
     /**
      * Whether we hold ANY posting for this employer already.
      *
-     * Per employer, not global. `knownUrls` is a single set across the whole corpus, so it
-     * cannot answer "have we ever read Cisco". An adapter that filters incrementally needs
-     * that answer or a new employer's entire board reads as unchanged on its first run and
-     * it publishes zero permanently.
+     * Per employer, not global: `knownUrls` spans the whole corpus, so it cannot answer "have we ever read Cisco". Until 2026-12-25
+     * the page reader needed this to read a new employer at all; now each page's own memory decides (lib/page-memory.mjs) and this only
+     * labels a first read in the report.
      */
-    // A recrawled employer is read as if we had never seen it: no `lastmod` window (that is
-    // what hasHistory:false means to selectJobUrls) and no read-log memory of its pages.
+    // A recrawled employer is read as if we had never seen it: no memory of its pages at all.
     const recrawl = RECRAWL.has(c.id);
     const r = await listJobs(c, {
       ...fetchOpts,
-      hasHistory: recrawl || backlogCompanies.has(c.id) ? false : historyByCompany.has(c.id),
-      ...(recrawl ? { knownUrls: new Set() } : {}),
+      hasHistory: recrawl ? false : historyByCompany.has(c.id),
+      ...(recrawl ? { knownUrls: new Set(), pageMisses: {} } : {}),
     });
     const mark = r.ok ? (r.truncated ? '~' : '✓') : '✗';
     // Say WHICH kind of partial read this was. "TRUNCATED" alone sent the last session
@@ -2177,7 +2172,7 @@ async function main() {
       const left = fetchStarted + RUN_BUDGET_MS - Date.now();
       if (left < 30_000) return { ...r, second_board_error: 'run budget spent before the second board was read' };
       return readSecondBoard({ c: { ...c, max_ms: Math.min(c.max_ms ?? 150_000, left - 15_000) }, primary: r, listJobs, log: m => console.error(m),
-        opts: { ...fetchOpts, knownUrls: RECRAWL.has(c.id) ? new Set() : (fetchOpts.knownUrls ?? knownUrls) } });
+        opts: { ...fetchOpts, ...(RECRAWL.has(c.id) ? { knownUrls: new Set(), pageMisses: {} } : {}) } });
     },
   });
   const readEmployerAndSecond = earlySecond.wrap(readEmployer);
@@ -2247,7 +2242,7 @@ async function main() {
         if (Date.now() - fetchStarted > RUN_BUDGET_MS) return { i, r: { ...results[i], second_board_error: 'run budget spent before the second board was read' } };
         const recrawl = RECRAWL.has(c.id);
         const r = await readSecondBoard({ c, primary: results[i], listJobs, log: m => console.error(m),
-          opts: { ...fetchOpts, knownUrls: recrawl ? new Set() : (fetchOpts.knownUrls ?? knownUrls) } });
+          opts: { ...fetchOpts, ...(recrawl ? { knownUrls: new Set(), pageMisses: {} } : {}) } });
         return { i, r };
       });
       for (const { i, r } of outcome) results[i] = r;
@@ -2289,6 +2284,9 @@ async function main() {
   }
   // A rendered row may have started the one shared Chromium; close it so the process can exit (lib/render-board.mjs).
   await closeRenderer().catch(() => {});
+  // Before anything reads the employers' own lists: a list that would retire most of an employer at once is not believed the first time.
+  const boardsWithheld = withholdShrunkBoards(results, { seen: seenForFetch, previousHealth: previousHealthForOrder, isSecondBoard: isSecondBoardRead });
+  for (const w of boardsWithheld) console.error(`▸ ${w.company}: its list of ${w.listed} would retire ${w.absent} of ${w.open} open postings; nothing is retired unless the next run says the same`);
 
   // Three states, not two. A skipped employer is not a healthy one, and an employer that
   // answered with zero postings is the signature of a board token that resolves but is
@@ -2438,6 +2436,7 @@ async function main() {
        */
       incremental: r.incremental ?? null,
       read_pages: (r.read_urls ?? []).length || null,
+      missed_pages: (r.missed_urls ?? []).length || null,
       /**
        * Search terms this employer's sweep never asked, as a COUNT, with the full accounting
        * (`term_accounting`: planned, queried, unreached by track, per-term cost, the budget
@@ -2590,19 +2589,29 @@ async function main() {
    * Losing the run is a stale digest for everybody.
    */
   const byId = Object.fromEntries(feedCompanies.map(c => [c.id, c]));
+  // An employer's own careers site, read for descriptions only (lib/career-site-bodies.mjs): the sweep's transport, robots.txt first, and the same
+  // politeness scheduler as every other paced read. Under the pass's deadline `pace` waits for the host's turn.
+  const siteText = makeFetchText();
+  const careerSiteDeps = {
+    fetchText: siteText, robots: url => robotsGate(url, { fetchText: siteText }), turn: url => politeness.pace(url, 'page'),
+    note: (url, r) => politeness.note(url, 'page', r.ok ? 200 : (r.status ?? 0), retryAfterSeconds(r.headers?.['retry-after']), r.status === 429 || r.status === 403 ? { headers: r.headers, head: r.head } : null),
+  };
   const enrichRun = await stages.runAsync('enrich', enrichStage, gated, {
-    byId, previousRun, extraBodies: flag('emit-feed') ? (previousFeedBodies(join(DATA_DIR, 'feed', 'previous.json.gz')) ?? previousFeedBodies(join(DATA_DIR, 'feed', FEED_FILE))) : null, PULSE, CONCURRENCY, ENRICH_PER_COMPANY,
+    byId, previousRun, extraBodies: before?.bodies, extraPlaces: before?.places, PULSE, CONCURRENCY, ENRICH_PER_COMPANY,
     ENRICH_BUDGET_MS: Number(opt('enrich-budget-ms', String(5 * 60 * 1000))),
     ENRICH_RETRY_BUDGET_MS: Number(opt('enrich-retry-budget-ms', String(2 * 60 * 1000))),
-    // Only where the shared Workday route is on (the shared feed's bay-area job): there the spaced-out rows exist. 40 min fits the job's
-    // headroom (about 2.5 h of a 4 h limit, feed runs of 2026-12-24); the pass also ends by SPACED_REFILL_END_AT, an absolute time 200 min
-    // into this process, so the job keeps 40 of its 240 min to publish (a job killed by its limit publishes nothing). The process clock
-    // misses the job's steps before it (checkout, state download), a few minutes inside that margin.
-    SPACED_REFILL_MS: sharedWorkdayRouteFor(process.argv) ? Number(opt('spaced-refill-ms', String(40 * 60 * 1000))) : 0,
+    // Only where the shared Workday route is on (the shared feed's bay-area job): there the spaced-out rows exist, and one job is one asker per
+    // host. 100 min (40 until 2026-12-25): on feed run 51775136720 the pass began 97 min into the job and its 40 min gave two lanes 300
+    // descriptions each while 1,168 waited, so the list shipped 1,232 postings with none. A body is carried from run to run, so this is a backlog
+    // paid once and later runs ask only for what is new. The pass also ends by SPACED_REFILL_END_AT, an absolute time 200 min into this
+    // process, so the job keeps 40 of its 240 min to publish (a job killed by its limit publishes nothing). The process clock misses the job's
+    // steps before it (checkout, state download), a few minutes inside that margin.
+    SPACED_REFILL_MS: sharedWorkdayRouteFor(process.argv) ? Number(opt('spaced-refill-ms', String(100 * 60 * 1000))) : 0,
     SPACED_REFILL_END_AT: spacedRefillEndAt(Date.now(), process.uptime() * 1000),
     setPaceDeadline: at => politeness.setDeadline(at),
     setSharedOnly: on => setWorkdaySharedOnly(on),
-    enrichJob, jobKey, pool, interleaveByCompany, makeCompanyLimiter, noteEnrichTiming, slowestEnrichers,
+    careerSiteFor: c => (hasCareerSite(c) ? careerSiteReader(c, careerSiteDeps) : null),
+    enrichJob, applyDetail, enrichWouldFetch, jobKey, pool, interleaveByCompany, makeCompanyLimiter, noteEnrichTiming, slowestEnrichers,
     bodyCoverageByCompany, enrichFailuresByCompany, createEnrichBreaker, carryHeldBodies,
   });
   Object.assign(health, enrichRun.health);
@@ -2629,7 +2638,7 @@ async function main() {
   // 4b2: a list read whole that dropped a job whose page was open lately is checked against that page, now (lib/list-vs-page.mjs). A
   // search over the shared feed asks too, about every job leaving this client's list, because the closure it would write is this client's own
   // and permanent. A pulse closes nothing.
-  let pageOpenKeys = new Map();
+  let pageOpenKeys = new Map(), pagePlaces = new Map(), openElsewhere = new Set();
   if (!PULSE && !DRY && !FIXTURES) {
     const { verifyOne, makeBoardCache } = await import('./verify-live.mjs');
     const again = await listVsPage({
@@ -2637,13 +2646,13 @@ async function main() {
       jobKey, readInFull: readInFullResult, isSecondBoard: isSecondBoardRead, verifyOne, board: makeBoardCache(), everyDropped: Boolean(process.env.YOUWORK_FEED),
       budgetMs: Number(opt('list-vs-page-budget-ms', process.env.YOUWORK_FEED ? '150000' : '240000')),
     });
-    pageOpenKeys = again.keep;
+    ({ keep: pageOpenKeys, places: pagePlaces, elsewhere: openElsewhere } = again);
     health.list_vs_page = again.stats;
     if (again.stats.nominated) console.error(`▸ ${again.stats.nominated} role(s) left their employer's list; opened their pages again: ${JSON.stringify(again.stats)}`);
     if (again.stats.check_failed) console.error(`::warning title=List against page::${again.stats.check_failed} page check(s) crashed in our own code, so the list decided: ${again.first_error}`);
   }
   const heldRun = stages.run('held_corpus', heldCorpusStage, gated, {
-    PULSE, heldCorpus, previousRun, results, seenForFetch, nowISO, jobKey, funnel, pageOpenKeys,
+    PULSE, heldCorpus, previousRun, results, seenForFetch, nowISO, jobKey, funnel, pageOpenKeys, pagePlaces,
   });
   Object.assign(health, heldRun.health);
   replaceInPlace(gated, heldRun.rows);
@@ -2730,12 +2739,13 @@ async function main() {
   Object.assign(health, liveRun.health);
   replaceInPlace(gated, liveRun.rows);
 
-  const { okCompanies, liveKeys, boardExpired } = expiryInputs({ results, seen });
+  const { okCompanies, liveKeys, boardExpired } = expiryInputs({ results, seen, openElsewhere });
   if (boardExpired) {
     console.error(`▸ ${boardExpired} ledger entr(ies) are gone from their employer's own sitemap `
       + 'and will be closed against it, rather than against an incremental delta');
   }
   health.board_expiry_candidates = boardExpired;
+  health.board_expiry_withheld = boardsWithheld;
   // A pulse never expires anything. `okCompanies` is the sole input that authorises closing
   // a requisition, so handing recordSightings an empty set is the enforcement, not a
   // convention someone has to remember. See the PULSE comment at the top of this file.
@@ -2995,12 +3005,16 @@ async function main() {
    */
   const readThisRun = results.flatMap(r => r.read_urls ?? []);
   const readLogUpdate = updateReadLog(readLog, {
-    read: readThisRun, nowISO, fingerprint: vocabFingerprint,
+    read: readThisRun, missed: results.flatMap(r => r.missed_urls ?? []), nowISO, fingerprint: vocabFingerprint,
   });
-  health.read_log = readLogUpdate.stats;
-  if (readThisRun.length) {
+  // The number the page readers are judged by: pages of the employers' own lists that nothing has read yet, by employer.
+  const neverReadLeft = Object.fromEntries(results.filter(r => r.selection?.never_read_left > 0)
+    .map(r => [r.company, r.selection.never_read_left]).sort((a, b) => b[1] - a[1]));
+  health.read_log = { ...readLogUpdate.stats, never_read_left: Object.values(neverReadLeft).reduce((a, b) => a + b, 0), never_read_left_by: neverReadLeft };
+  if (readThisRun.length || readLogUpdate.stats.missed) {
     console.error(`▸ read log: ${readLogUpdate.stats.added} page(s) read this run, `
-      + `${readLogUpdate.stats.held} held, ${readLogUpdate.stats.expired} aged out`);
+      + `${readLogUpdate.stats.held} held, ${readLogUpdate.stats.expired} aged out, ${readLogUpdate.stats.missed} asked without an answer; `
+      + `${health.read_log.never_read_left} listed page(s) nothing has read yet${health.read_log.never_read_left ? ` (${Object.entries(neverReadLeft).slice(0, 5).map(([c, n]) => `${c} ${n}`).join(', ')})` : ''}`);
   }
 
   /* 8 ─ persist */

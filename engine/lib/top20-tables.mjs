@@ -283,7 +283,7 @@ export const officeOf = (job) => {
 function describeRow(job, ctx) {
   const { liveness, seen, pipeline, tracker, nowMs, tierOf } = ctx;
   const nowISO = new Date(nowMs).toISOString();
-  const verdict = showable(job.key, liveness, { nowISO });
+  const verdict = showable(job.key, liveness, { nowISO, row: job });
   const checked = (liveness?.checks ?? liveness ?? {})[job.key]?.checked_at ?? null;
   const confirmed = seen?.[job.key]?.last_confirmed ?? seen?.[job.key]?.last_seen ?? null;
   const listedAge = ageHours(confirmed, nowMs);

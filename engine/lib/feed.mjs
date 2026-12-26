@@ -67,6 +67,13 @@ export function feedRow(j) {
     if (k.startsWith('_') || DERIVED.has(k)) continue;
     out[k] = v;
   }
+  // The handle the employer's detail route needs. Private to the adapter in the pipeline (`_enrich`), public in the published shape
+  // (`ats_handle`, payloadRowsStage), and dropped here until 2026-12-25: every row a client took from the shared list answered "this row predates
+  // ats_handle" on the page check's second route (7,372 Bay Area verdicts that day, 175 of them on her own list). A client never fetches with it
+  // during a search (feeds.mjs enrichWouldFetch is false when a feed is read); verify-live does, one posting at a time.
+  const handle = j._enrich ?? j.ats_handle, position = j._position_id ?? j.ats_position_id;
+  if (handle != null) out.ats_handle = handle;
+  if (position != null) out.ats_position_id = position;
   if (out.location_raw === undefined && j.location !== undefined) out.location_raw = j.location;
   if (out.ats_id === undefined && typeof j.key === 'string' && j.company_id) out.ats_id = j.key.slice(j.company_id.length + 1);
   return out;

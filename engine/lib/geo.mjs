@@ -156,6 +156,56 @@ const VAGUE_TOKENS = [
   'on site', 'on-site', 'hybrid', 'field', 'unspecified',
 ];
 
+/**
+ * Whether a location names no place at all: an empty field, or the count a hiring system writes for a job with several offices ("41 Locations").
+ * Only the job's own page names them, so a row like this waits for that read and keeps what an earlier read said (lib/outage.mjs carryHeldPlaces).
+ * "United States" names one, vague as it is.
+ */
+const NO_PLACE = /^(?:\d+\s+locations?|(?:multiple|various)(?:\s+locations?)?|locations?)$/i;
+const placeParts = raw => [raw].flat().flatMap(p => String(p ?? '').split(/[|;]/)).map(p => p.trim()).filter(Boolean);
+export const namesNoPlace = raw => placeParts(raw).every(p => NO_PLACE.test(p));
+
+/**
+ * How many offices a location counts ("3 Locations" is 3, `exact`; "Multiple" and "Various" say at least 2) and how many it names. Names are
+ * counted as given, repeats included: a bank's detail record names Salinas three times for three branches, and its list counts all three
+ * (measured 2026-12-25: 10 entries, 9 different, for "10 Locations"; 18 entries, 14 different, for "18 Locations").
+ */
+export function officeCount(raw) {
+  const parts = placeParts(raw), counts = parts.filter(p => NO_PLACE.test(p));
+  const numbers = counts.map(p => Number(/^\d+/.exec(p)?.[0] ?? (/^(?:multiple|various)/i.test(p) ? 2 : 1)));
+  return { counted: Math.max(0, ...numbers), exact: counts.some(p => /^\d/.test(p)), named: parts.length - counts.length };
+}
+
+/**
+ * Whether a location leaves offices unnamed: it names none, or fewer than it counts. A Workday job PAGE names the first office only; its detail
+ * route names them all. Measured 2026-12-25 on feed run 51846420357: 67 of the 111 jobs Capital One's own site offers in San Jose or Santa Clara
+ * were dropped because their page named New York (R1007059: "3 Locations", page New York, detail route New York, McLean and San Jose).
+ */
+export const officesUnnamed = raw => { const { counted, named } = officeCount(raw); return named === 0 || counted > named; };
+
+/**
+ * What a row says of its offices once a read has named some. A read of all of them (`complete`) that accounts for the count replaces it, and
+ * whatever one office a page had put beside it. Any other read is added to what is there, and while the count stays above the names
+ * classifyLocation answers "unclear", never "outside".
+ */
+export function joinPlaces(known, named, { complete = false } = {}) {
+  const names = [named].flat().filter(Boolean), { counted } = officeCount(known);
+  return complete && counted && names.length >= counted ? names : [...new Set([known, names].flat())].filter(Boolean);
+}
+
+/**
+ * A job's offices as far as any run has read them: what this run says, or an earlier run's names where this one leaves offices unnamed and that
+ * one named more. `settled` is false while the list's count and the names disagree, and then the job's page is worth asking again.
+ */
+export function fullestPlaces(now, held) {
+  const n = officeCount(now), h = officeCount(held), useHeld = officesUnnamed(now) && h.named > n.named;
+  const named = useHeld ? h.named : n.named, count = n.counted ? n : useHeld ? h : n;
+  const settled = named > 0 && (count.exact && useHeld ? named === count.counted : named >= count.counted);
+  if (!useHeld) return { places: now, held: false, settled };
+  const names = [held].flat().filter(p => !namesNoPlace(p)), counts = [n.counted ? now : held].flat().filter(p => p && namesNoPlace(p));
+  return { places: [...(settled ? [] : counts), ...names], held: true, settled };
+}
+
 /** Tokens that indicate the role is onsite/hybrid, good signal, she wants in-person. */
 const ONSITE_TOKENS = ['hybrid', 'on-site', 'onsite', 'on site', 'in office', 'in-office'];
 
@@ -625,6 +675,15 @@ export function classifyLocation(rawLocation) {
      */
     if (EXTENDED) result.tier = [...inHits].every(h => EXTENSION.includes(h)) ? 'extension' : 'core';
     return result;
+  }
+
+  // 1b. Offices counted and not named ("3 Locations", New York): none of the named ones is in the area, and nobody has said where the others are.
+  const offices = officeCount(rawLocation);
+  if (offices.named && offices.counted > offices.named) {
+    return {
+      verdict: VERDICT.AMBIGUOUS, matched: [], rejected: [...outHits], remote, onsite,
+      reason: `names ${offices.named} of its ${offices.counted} offices, none of them in the area, and not where the others are`, evaluated,
+    };
   }
 
   // 2. Remote-only, with no in-box city → out. She will not work remote.

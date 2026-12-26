@@ -33,11 +33,12 @@
  * regression of a structural property.
  */
 
+import { deadForRow } from './liveness.mjs';
+
 export const STALE_CARRIED_DAYS = 30;
 /** The marker that says `employers[id].published` means corpus rows including held ones. */
 export const PUBLISHED_BASIS = 'corpus_rows_including_held';
 
-const DEAD = new Set(['gone', 'closed']);
 const ms = (iso) => Date.parse(iso);
 
 /**
@@ -114,7 +115,7 @@ export function checkCensusAgreesWithCorpus({ inventory, jobs, liveness = null, 
     const e = get(r.company_id);
     e.flagged++;
     if (corpusKeys.has(r.key)) continue;
-    if (DEAD.has(liveness?.checks?.[r.key]?.state)) e.explained_dead++;
+    if (deadForRow(liveness?.checks?.[r.key], r)) e.explained_dead++;
     else e.vanished.push(r.key);
   }
 

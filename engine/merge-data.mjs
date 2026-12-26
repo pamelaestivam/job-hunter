@@ -128,11 +128,21 @@ export function unionReadLog(a, b) {
       if (!urls[u] || Date.parse(at) > Date.parse(urls[u])) urls[u] = at;
     }
   }
+  // Pages that failed and wait before they are asked again: the later failure wins, and a page read after it is no longer a failure.
+  const misses = {};
+  for (const side of [A.misses, B.misses]) {
+    for (const [u, m] of Object.entries(side ?? {})) {
+      const held = misses[u];
+      if (!held || m.at > held.at || (m.at === held.at && (m.n ?? 0) > (held.n ?? 0))) misses[u] = m;
+    }
+  }
+  for (const [u, m] of Object.entries(misses)) if (urls[u] && String(urls[u]).slice(0, 10) > m.at) delete misses[u];
   return {
     log: {
       profile_fingerprint: A.profile_fingerprint ?? B.profile_fingerprint ?? null,
       updated_at: (A.updated_at ?? '') > (B.updated_at ?? '') ? A.updated_at : B.updated_at,
       urls,
+      ...(Object.keys(misses).length ? { misses } : {}),
     },
     note: fpMatch
       ? `read log: ${Object.keys(urls).length} URL(s) unioned`

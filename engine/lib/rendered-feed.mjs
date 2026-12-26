@@ -219,6 +219,29 @@ export async function listViaRendered(c, deps) {
 }
 
 /**
+ * The text of the page block that holds the posting: every balanced `<main>` and `<article>`, and of those the SMALLEST that still holds
+ * most (60 percent) of the longest one's text, so the menu above it and the footer below it stay out.
+ *
+ * Until 2026-12-25 this was one pattern from the first `<main>` or `<article>` to the first closing tag of EITHER, so a page whose main block
+ * contains an article was cut at the end of the first inner one. Snap Inc. nests six: all 79 of its roles carried the site menu and the job's
+ * header as their description (348 characters at most) while the posting's own block held 6,347.
+ */
+export function mainBlockText(html, htmlToText) {
+  const src = String(html ?? '').replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/gi, ' ');
+  const open = [], blocks = [];
+  for (const m of src.matchAll(/<(\/?)(main|article)\b[^>]*>/gi)) {
+    const tag = m[2].toLowerCase();
+    if (!m[1]) { open.push({ tag, from: m.index + m[0].length }); continue; }
+    const at = open.map(o => o.tag).lastIndexOf(tag);
+    if (at < 0) continue;
+    blocks.push(htmlToText(src.slice(open[at].from, m.index)));
+    open.length = at;
+  }
+  const longest = Math.max(0, ...blocks.map(b => b.length));
+  return blocks.filter(b => b.length >= longest * 0.6).sort((a, b) => a.length - b.length)[0] ?? '';
+}
+
+/**
  * The description (and place) of one posting from its OWN page with the plain request: JSON-LD JobPosting first, then microdata (both through
  * `readPostingsFromPage`), then the page's prose. Returns { text, locations, body_via } or null when the page gives nothing.
  * `deps`: { fetchText, readPostingsFromPage, jobPostingBody, jobPostingLocations, htmlToText }.
@@ -232,8 +255,7 @@ export async function enrichViaPostingPage(j, deps) {
   const node = rp.postings?.[0] ?? null;
   const body = node ? deps.jobPostingBody(node) : null;
   if (body) return { text: body, locations: deps.jobPostingLocations(node.jobLocation) ?? [], body_via: rp.via ?? 'jsonld' };
-  const main = /<(?:main|article)\b[^>]*>([\s\S]*?)<\/(?:main|article)>/i.exec(html)?.[1];
-  const prose = main ? deps.htmlToText(main) : '';
+  const prose = mainBlockText(html, deps.htmlToText);
   if (prose.length > 200) return { text: prose, locations: [], body_via: 'prose' };
   return null;
 }

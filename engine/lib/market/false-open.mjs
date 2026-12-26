@@ -12,6 +12,7 @@ import { verifyOne, makeBoardCache, IDENTITIES } from '../../verify-live.mjs';
 import { BOARD_URL } from '../board-readers.mjs';
 import { ROW_PARSERS } from './harvest.mjs';
 import { checkRobots } from '../robots.mjs';
+import { ADAPTERS } from '../feeds.mjs';
 import { netFetch } from '../net-client.mjs';
 import { readJsonFileSync } from '../loaders.mjs';
 import { writeJsonAtomicSync } from '../atomic-write.mjs';
@@ -113,7 +114,9 @@ export async function runSample(rows, { gapMs = HOST_GAP_MS, liveness = { checks
   const shared = makeBoardCache(); const started = clock(); let stopped = false;   // one board cache for the whole run, not one per row
   const pacedFetch = base => async (u, init) => { await pace(hostOf(String(u))); return (base ?? netFetch)(u, init); };
   // robots.txt is cached per origin by checkRobots: only a real GET of it goes through `pace`, so a cached answer costs no wait
-  const real = verify ?? ((job, o) => verifyOneImpl(job, { ...o, identities: SAMPLE_IDENTITIES, board: shared, fetchImpl: pacedFetch(o.fetchImpl), robotsImpl: u => robotsImpl(u, { fetchImpl: pacedFetch(o.fetchImpl) }) }));
+  // The detail route (a second request to the hiring system) waits its turn like every other request of this run; it used to go out unpaced.
+  const pacedDetail = o => async (company, job) => { await pace(company?.host ?? hostOf(job.apply_url)); const a = ADAPTERS[company.ats]; return (a.verifyDetail ?? a.enrich).call(a, company, job); };
+  const real = verify ?? ((job, o) => verifyOneImpl(job, { ...o, identities: SAMPLE_IDENTITIES, board: shared, enrichImpl: pacedDetail(o), fetchImpl: pacedFetch(o.fetchImpl), robotsImpl: u => robotsImpl(u, { fetchImpl: pacedFetch(o.fetchImpl) }) }));
   const control = makeListControl({ robotsImpl, fetchVia: pacedFetch(null), listFetch });
 
   while (queue.length) {

@@ -54,6 +54,18 @@ export function withoutIdentity(headers = {}) {
 export const LIST_READER_UA = 'youwork-scout/1.0';
 export const TIMEOUT_MS = 25_000;
 export const RETRIES = 2;
+/**
+ * The longest a body may take once the answer's headers are in. The request timer above is cleared at that point, so until 2026-12-26 nothing
+ * bounded the body: a server that sends headers and then stalls hung the run past every deadline (review 2026-12-25).
+ */
+export const BODY_TIMEOUT_MS = 60_000;
+let bodyTimeoutMs = BODY_TIMEOUT_MS;
+export function setBodyTimeoutForTest(ms) { bodyTimeoutMs = ms ?? BODY_TIMEOUT_MS; }
+/** Read a body under its own timer on the request's controller. */
+export async function withBody(ctl, read) {
+  const timer = setTimeout(() => ctl.abort(), bodyTimeoutMs);
+  try { return await read(); } finally { clearTimeout(timer); }
+}
 /** The longest we will sleep because a server said so; a larger ask is reported, not obeyed. */
 export const RETRY_AFTER_CAP_MS = 10_000;
 /** Total time one Eightfold walk may spend pausing to retry; past it the walk reports a partial read. */
@@ -118,6 +130,18 @@ export function retryAfterMs(value, nowMs = Date.now()) {
 
 /* ───────────────────────────────────────────────────────── the scout's JSON transport */
 
+/**
+ * What a request that got no answer says. Node's fetch reports every one of them as "fetch failed" and keeps the reason in `cause`, so a
+ * wrong host name, a refused connection and a host that never answered read the same in health.json (measured 2026-12-25: 14 iCIMS
+ * employers failing in all three regions with those two words). The network's own code is added; the words stay for whoever matches them
+ * (lib/outage.mjs errorSignature, lib/board-darkness.mjs). `timeoutMs` is how long that caller waited.
+ */
+export function networkErrorText(e, timeoutMs = TIMEOUT_MS) {
+  const msg = e?.name === 'AbortError' ? `timeout, no answer in ${Math.round(timeoutMs / 1000)}s` : String(e?.message || 'network error');
+  const code = e?.cause?.code ?? (typeof e?.code === 'string' ? e.code : null);
+  return code && !msg.includes(code) ? `${msg} (${code})` : msg;
+}
+
 /** Fetch with timeout, retry and honest error surfacing. The network half of feeds.mjs `req()`. */
 export async function requestJson(url, { method = 'GET', body, headers = {}, noRetry429 = false, retries = RETRIES } = {}) {
   let lastErr;
@@ -152,7 +176,7 @@ export async function requestJson(url, { method = 'GET', body, headers = {}, noR
         // Say WHO refused and in what words, so a refusal can be investigated and not only counted (docs/41 refusal forensics).
         const kept = {}; for (const k of REFUSAL_HEADERS) { const v = res.headers.get(k); if (v) kept[k] = v.slice(0, 160); }
         for (const [k, v] of res.headers) if (/^(x-ratelimit|ratelimit|x-rate)/i.test(k)) kept[k] = String(v).slice(0, 80);
-        let head = ''; try { head = (await res.text()).replace(/\s+/g, ' ').slice(0, 160); } catch { /* body not needed */ }
+        let head = ''; try { head = (await withBody(ctl, () => res.text())).replace(/\s+/g, ' ').slice(0, 160); } catch { /* body not needed */ }
         return { ok: false, status: 429, error: 'rate limited (not retried: slow down)', transient: true, refusal: { headers: kept, head }, ...(Number.isFinite(sec) && sec != null ? { retry_after_sec: sec } : {}) };
       }
       if (res.status === 429 || res.status >= 500) {
@@ -187,10 +211,10 @@ export async function requestJson(url, { method = 'GET', body, headers = {}, noR
         // dropped: an API that answers 401 with `{"error":"missing csrf header"}` was
         // recorded as a bare "HTTP 401".
         let errText = '';
-        try { errText = (await res.text()).slice(0, 400); } catch { /* body already consumed */ }
+        try { errText = (await withBody(ctl, () => res.text())).slice(0, 400); } catch { /* body already consumed */ }
         return { ok: false, status: res.status, error: `HTTP ${res.status}`, raw: errText, ...meta };
       }
-      const text = await res.text();
+      const text = await withBody(ctl, () => res.text());
       try {
         return { ok: true, status: res.status, data: JSON.parse(text), raw: text, ...meta };
       } catch {
@@ -211,7 +235,7 @@ export async function requestJson(url, { method = 'GET', body, headers = {}, noR
     status: lastStatus,
     error: lastStatus
       ? `${lastErr?.message ?? `HTTP ${lastStatus}`}${lastRetryAfterMs != null ? `, server asked for ${Math.round(lastRetryAfterMs / 1000)}s` : ''} (gave up after ${retries + 1} attempts)`
-      : (lastErr?.message || 'network error'),
+      : networkErrorText(lastErr),
     transient: lastStatus === 429 || lastStatus >= 500,
     ...(lastRetryAfterMs != null ? { retry_after_ms: lastRetryAfterMs } : {}),
   };
@@ -285,10 +309,10 @@ export function makeTextFetcher({ headers = {}, redirect = null } = {}) {
         return { ok: false, status: res.status, error: `HTTP ${res.status}`, headers: kept, head, ...(location ? { location } : {}) };
       }
       clearTimeout(timer);
-      const buffer = Buffer.from(await res.arrayBuffer());
+      const buffer = Buffer.from(await withBody(ctl, () => res.arrayBuffer()));
       return { ok: true, status: res.status, buffer, text: buffer.toString('utf8') };
     } catch (e) {
-      return { ok: false, status: 0, error: e.message };
+      return { ok: false, status: 0, error: networkErrorText(e) };
     }
   };
 }
@@ -342,11 +366,11 @@ export async function gatedFetchJson(url, { method = 'GET', body = null, headers
       if (res.status === 429 && !retryOn429) return { status: 429, error: 'HTTP 429', retryAfter: res.headers.get('retry-after'), retryAfterSec: retryAfterSeconds(res.headers.get('retry-after')), fail_evidence: ev, ...meta };
       if (res.status === 429 || res.status >= 500) { last = { status: res.status, error: `HTTP ${res.status}`, retryAfter: res.headers.get('retry-after'), retryAfterSec: retryAfterSeconds(res.headers.get('retry-after')), ...(ev ? { fail_evidence: ev } : {}), ...meta }; continue; }
       if (!res.ok) return { status: res.status, error: `HTTP ${res.status}`, fail_evidence: ev, ...meta };
-      const text = await res.text();
+      const text = await withBody(ctl, () => res.text());
       try { return { status: res.status, data: JSON.parse(text), ...meta }; } catch { return { status: res.status, error: 'response was not JSON', fail_evidence: { headers: {}, head: text.slice(0, 1000) }, ...meta }; }
     } catch (e) {
       clearTimeout(timer);
-      last = { status: 0, error: String(e?.name === 'AbortError' ? 'timeout' : e?.message ?? e) };
+      last = { status: 0, error: networkErrorText(e, timeoutMs) };
     }
   }
   return last;
@@ -361,7 +385,7 @@ export async function gatedFetchText(url, { timeoutMs = 25_000, accept = 'text/h
   try {
     const res = await netFetch(url, { signal: ctl.signal, headers: { 'user-agent': SCOUT_UA, accept } });
     clearTimeout(timer);
-    const body = await res.text();
+    const body = await withBody(ctl, () => res.text());
     let refusal = null;
     if (res.status === 429 || res.status === 403) {
       const kept = {}; for (const k of REFUSAL_HEADERS) { const v = res.headers.get(k); if (v) kept[k] = v.slice(0, 160); }
@@ -372,6 +396,6 @@ export async function gatedFetchText(url, { timeoutMs = 25_000, accept = 'text/h
   } catch (e) {
     clearTimeout(timer);
     const code = e?.cause?.code ?? e?.code ?? null;
-    return { status: 0, error: String(e?.name === 'AbortError' ? 'timeout' : e?.message ?? e), ...(code ? { code } : {}), ...(['ENOTFOUND', 'EAI_AGAIN'].includes(code) ? { dns: true } : {}) };
+    return { status: 0, error: networkErrorText(e, timeoutMs), ...(code ? { code } : {}), ...(['ENOTFOUND', 'EAI_AGAIN'].includes(code) ? { dns: true } : {}) };
   }
 }

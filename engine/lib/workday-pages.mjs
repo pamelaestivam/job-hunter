@@ -2,7 +2,7 @@
  * The pure reading of a Workday sitemap and job URLs: no network, no board-sweep import (feeds.mjs reads it, and board-sweep imports feeds).
  * One definition for the Market harvest (market/workday-sitemap.mjs re-exports it) and the sweep (feeds.mjs workday._listViaSitemap).
  */
-import { classifyLocation, remoteSeatScope } from './geo.mjs';
+import { classifyLocation, namesNoPlace, remoteSeatScope } from './geo.mjs';
 
 /**
  * The requisition id at the end of a Workday job URL tail: `_` then an optional letter prefix (joined by `_` or `-`) and a part that starts with a digit.
@@ -38,7 +38,7 @@ export function candidatesFromSitemap(entries) {
     const text = slugText(e.slug);
     const g = classifyLocation(text);
     if (g.verdict === 'in_box') { c.in_box++; keep.push({ ...e, why: 'in_box' }); continue; }
-    if (/^(\d+\s+locations?|multiple|various|locations?)$/i.test(text) || /\blocations?$/i.test(text)) { c.multi++; keep.push({ ...e, why: 'multi' }); continue; }
+    if ((text && namesNoPlace(text)) || /\blocations?$/i.test(text)) { c.multi++; keep.push({ ...e, why: 'multi' }); continue; }
     const scope = remoteSeatScope(text);
     if (scope === 'us') { c.remote++; keep.push({ ...e, why: 'remote' }); continue; }
     c.skipped++;
@@ -55,6 +55,29 @@ export function candidatesFromSitemap(entries) {
 export function workdayPathKey(url) {
   const m = String(url ?? '').match(/\/job\/([^/?#]+)\/([^/?#]+)/);
   return m ? `/job/${m[1]}/${m[2]}` : null;
+}
+
+/**
+ * A Workday posting's detail address, read off its own published link (2026-12-25).
+ *
+ * The reader builds that link as `https://{host}/{site}{externalPath}` and the detail route is `/wday/cxs/{tenant}/{site}{externalPath}`, so the part
+ * from `/job/` on IS the handle: 167 of 169 handles her last own sweep stored are exactly that text, and the other two are the same with
+ * Workday's own `/apply` on the end. This is not the id-as-handle guess the note in adapterJobFor forbids: nothing is made up, it is the address the
+ * employer published and the one she would click. Needed because a row that came through the shared list carries no handle at all (6,569 of
+ * 6,569 Workday rows that day), so the second route answered "this row predates ats_handle" for every one of them, and the sweep's own step that
+ * asks again for a carried row's missing description asked for none (`held_bodies.no_detail_handle`: 1,829 rows in three regions, `wanted` 0).
+ * `workdayPathKey` above is the comparison key of any job URL; this one is an address to send, so the host and the career site must be ours.
+ */
+export function workdayHandleFromLink(row, company) {
+  if (company?.ats !== 'workday') return null;
+  let u; try { u = new URL(row.apply_url); } catch { return null; }
+  if (u.host.toLowerCase() !== String(company.host ?? '').toLowerCase()) return null;   // a career-site link names no Workday address
+  const at = u.pathname.indexOf('/job/');
+  if (at < 0) return null;
+  // The detail route is built from the registry's career site, so the link must name that same site: on another one the route would answer 404
+  // for an open job, which reads as gone. All 6,800 Workday links of the shared list name the registry's site (measured 2026-12-25).
+  if (u.pathname.slice(0, at).split('/').pop().toLowerCase() !== String(company.site ?? '').toLowerCase()) return null;
+  return u.pathname.slice(at).replace(/\/(?:apply)?\/?$/, '') || null;
 }
 
 /** A readable title from the last path segment (`Product-Marketing-Manager_REQ-123` becomes "Product Marketing Manager"), for the title prefilter only. */

@@ -21,6 +21,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { BOX_MODE } from './geo.mjs';
+import { pageKey } from './page-memory.mjs';
 
 // fileURLToPath, not URL.pathname: the raw pathname keeps percent-encoding, so a checkout
 // under a directory with a space in it resolved to a path that does not exist.
@@ -204,7 +205,7 @@ export const saveBoxInventory = v => writeJson(paths.boxInventory(), v);
  *
  * ## The bug it exists to fix, measured on the 2026-08-20 corpus
  *
- * `knownUrls`, the set that stops rung 3 re-fetching a page whose posting we already hold,
+ * the page memory (lib/page-memory.mjs), which stops rung 3 re-fetching a page whose posting we already hold,
  * was built from `seen.json`. But `seen.json` only ever receives requisitions that survived
  * the TITLE PREFILTER and the commute box, because `recordSightings` is handed `gated`. So a
  * page we fetched, read, and correctly discarded left no trace anywhere, and the next run
@@ -274,7 +275,7 @@ export const saveReadLog = v => writeJson(paths.readLog(), v);
  *
  * Pure, so the suite can assert every branch of it without a filesystem.
  */
-export function updateReadLog(log, { read = [], nowISO, fingerprint, ttlDays = 30 } = {}) {
+export function updateReadLog(log, { read = [], missed = [], nowISO, fingerprint, ttlDays = 30 } = {}) {
   const now = Date.parse(nowISO);
   const changed = Boolean(log?.profile_fingerprint) && log.profile_fingerprint !== fingerprint;
   const urls = changed ? {} : { ...(log?.urls ?? {}) };
@@ -294,12 +295,30 @@ export function updateReadLog(log, { read = [], nowISO, fingerprint, ttlDays = 3
   // Backwards compatible on purpose: `Date.parse` reads both forms, so an existing log written
   // with full timestamps keeps working and converts itself as entries are re-read.
   const day = String(nowISO).slice(0, 10);
-  for (const u of read) if (u) urls[u] = day;
+  // Keys as lib/page-memory.mjs spells them, so an address with a long dash is one page here and in the lookup.
+  for (const u of read) if (u) urls[pageKey(u)] = day;
+  /**
+   * The pages that were asked and did not give their posting (404, a refusal, no answer, declined by robots.txt), each with how many times
+   * running and the last day. Needed since a page nothing has read is always due (page-memory.mjs): without it a dead page still on the
+   * employer's list would be asked on every run. It is only a wait, never a closure, and a page read since leaves the list.
+   */
+  const misses = {};
+  for (const [u, m] of Object.entries(log?.misses ?? {})) {
+    const t = Date.parse(m?.at);
+    if (Number.isFinite(t) && t >= cutoff) misses[u] = m;
+  }
+  for (const { url, why = null } of missed) {
+    if (!url) continue;
+    const k = pageKey(url);
+    misses[k] = { n: (misses[k]?.n ?? 0) + 1, at: day, why };
+  }
+  for (const u of read) if (u) delete misses[pageKey(u)];
   return {
-    log: { profile_fingerprint: fingerprint, updated_at: nowISO, urls },
+    log: { profile_fingerprint: fingerprint, updated_at: nowISO, urls, ...(Object.keys(misses).length ? { misses } : {}) },
     // Reported, never silent: this is a gate that decides what is never fetched, and the house
     // rule is a counter on both sides of one.
-    stats: { held: Object.keys(urls).length, added: read.length, expired, reset_on_vocabulary_change: changed },
+    stats: { held: Object.keys(urls).length, added: read.length, expired, reset_on_vocabulary_change: changed,
+      missed: missed.length, misses_held: Object.keys(misses).length },
   };
 }
 

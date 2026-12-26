@@ -3,14 +3,17 @@
  *
  * The 2026-11-14 pulse ran while Workday answered HTTP 521 for 87 employers. Detail fetches failed, rows were published with
  * the list endpoint's empty body, and from that moment the delivery gate and two suite tests failed on master for a reason no
- * code change caused. Two pure functions, no network and no clock, so the suite proves them with plain arrays:
+ * code change caused. Three pure functions, no network and no clock, so the suite proves them with plain arrays:
  *
  *   carryHeldBodies   a row whose detail fetch failed (or was never attempted) keeps the full body the corpus already held for the
  *                     same requisition, marked `body_not_refreshed`, instead of publishing the empty one. The row is still
  *                     counted, by employer, so a stale body is a number in health.json and not a silent substitution.
+ *   carryHeldPlaces   the same for the places read with that body, when the employer's list names none, or counts more than this run named.
  *   classifyOutages   when several employers fail with the same error class in one run, that is ONE outage at a host and not N
  *                     employer problems. It is named in health.json with the employers it covers.
  */
+
+import { fullestPlaces, namesNoPlace, officesUnnamed } from './geo.mjs';
 
 /** A body shorter than this is a list teaser or nothing, never a posting (the same floor `bodyCoverageByCompany` uses). */
 export const FULL_BODY_CHARS = 200;
@@ -49,6 +52,33 @@ export function carryHeldBodies(rows, prevBody, keyOf, { minChars = FULL_BODY_CH
     if (!c.sample_error && err) c.sample_error = err;
   }
   return { carried, by_company };
+}
+
+/**
+ * The places an earlier run read on a job's own page, kept when this run could not name them: the employer's list names none ("41 Locations", or
+ * nothing), or it counts more offices than this run named. The description had been kept since 2026-11-13 and the places read in the same answer
+ * were dropped, so on feed run 51775136720 (2026-12-25) 1,567 jobs shipped with their text and no place, and 32 of her jobs with a known office
+ * read "location unclear". A place this run did read is never replaced, unless the earlier read named more of the offices the list counts (a
+ * Workday page names the first one only). Mutates the rows. `still_unknown` is what neither run could place at all, `partly_named` what has some
+ * of its offices named and not others.
+ */
+export function carryHeldPlaces(rows, prevPlaces, keyOf) {
+  const by_company = {};
+  let carried = 0, still_unknown = 0, partly_named = 0;
+  for (const j of rows ?? []) {
+    if (!officesUnnamed(j.location_raw)) continue;
+    const best = fullestPlaces(j.location_raw, prevPlaces?.get?.(keyOf(j)));
+    if (best.held) {
+      j.location_raw = best.places;
+      j.location_resolved = true;          // the commute gate reads the place again (sweep-stages.mjs regateStage)
+      j.location_not_refreshed = true;
+      carried++;
+      by_company[j.company_id] = (by_company[j.company_id] ?? 0) + 1;
+    }
+    if (namesNoPlace(j.location_raw)) still_unknown++;
+    else if (officesUnnamed(j.location_raw)) partly_named++;
+  }
+  return { carried, still_unknown, partly_named, by_company };
 }
 
 /** The error class of one failed employer read: what it has in common with the others that failed the same way. */
