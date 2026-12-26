@@ -45,7 +45,7 @@ import { countRedundant } from './lib/openings.mjs';
 import { assignPickIds } from './lib/store.mjs';
 import { verifyData } from './verify-data.mjs';
 import { dropDeadRows } from './scout.mjs';
-import { loadRegistry } from './lib/registry.mjs';
+import { loadRegistry, manualSearchUrl } from './lib/registry.mjs';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { loadDataOr, readJsonFile as readJson } from './lib/loaders.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
@@ -75,10 +75,12 @@ export function manualLinks(registry, profile) {
         const track = (profile.tracks ?? []).find(t => t.id === trackId);
         if (!track) return null;
         const q = track.title_exact[0];
+        const url = manualSearchUrl(m, q);
+        if (!url) return null;
         return {
           track: trackId,
           label: `${track.label} - "${q}"`,
-          url: (m.search_template ?? m.careers_url).replace('{q}', encodeURIComponent(q)),
+          url,
         };
       }).filter(Boolean),
     }));

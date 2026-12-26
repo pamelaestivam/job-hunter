@@ -4053,11 +4053,11 @@
     {
       "id": "confluera",
       "name": "Confluera",
-      "ats": "lever",
+      "ats": "manual_search",
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "confluera",
+      "careers_url": "https://xmcyber.com/",
       "confidence": "unverified"
     },
     {
