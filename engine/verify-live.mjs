@@ -217,7 +217,7 @@ export function makeBoardCache() {
  *
  * See classifyAtsVerdict for what either one is allowed to conclude.
  */
-export async function verifyViaAts(row, company, { enrichImpl = null, board = null, liveIdsImpl = null, listImpl = null, page = null, siblings = [], wantPlaces = false, offListCloses = OFF_LIST_MEANS_CLOSED } = {}) {
+export async function verifyViaAts(row, company, { enrichImpl = null, board = null, liveIdsImpl = null, listImpl = null, page = null, siblings = [], wantPlaces = false, offListCloses = OFF_LIST_MEANS_CLOSED.has(company?.id) } = {}) {
   const adapter = ADAPTERS[company?.ats];
   const key = String(row.key ?? '');
   const atsId = key.slice(key.indexOf(':') + 1);
@@ -288,10 +288,11 @@ export async function verifyViaAts(row, company, { enrichImpl = null, board = nu
  * with an empty page were not. Neither signal is enough alone: a page can come back empty for a machine it does not like, and a list can answer
  * wrong (Meta's did on 2 runs of 8 in November 2026). So three things have to hold: the page carries no posting, the list, read whole, no
  * longer has its address, AND that list still has at least half of the jobs we hold there (`siblings`), which a wrong or re-addressed list
- * would not. WHETHER THAT MEANS CLOSED IS THE OWNERS' DECISION (lib/liveness.mjs OFF_LIST_MEANS_CLOSED): until they make it, the answer is
- * `unknown` with the evidence beside it. On a yes it is about the address only (deadForRow): a posting that moved is asked at its new one.
+ * would not. WHETHER THAT MEANS CLOSED IS THE OWNERS' DECISION, employer by employer (lib/liveness.mjs OFF_LIST_MEANS_CLOSED, Meta since
+ * 2026-12-26); elsewhere the answer is `unknown` with the evidence beside it. Closed is about the address only (deadForRow): a posting that
+ * moved is asked at its new one.
  */
-async function viaPublishedList(row, company, { board, siblings, read, closes = OFF_LIST_MEANS_CLOSED }) {
+async function viaPublishedList(row, company, { board, siblings, read, closes = OFF_LIST_MEANS_CLOSED.has(company?.id) }) {
   const unsettled = reason => ({ state: UNKNOWN, reason, status: 200, evidence: null });
   const { ids: list, error } = await board(company, { liveIdsImpl: read });
   if (error) return unsettled(`the employer's own list of open jobs could not settle it: ${error.message}`);
@@ -300,7 +301,7 @@ async function viaPublishedList(row, company, { board, siblings, read, closes = 
   if (!on || on * 2 < siblings.length) return unsettled(`it is not on the employer's own list of ${list.size} open jobs, but only ${on} of the ${siblings.length} jobs we hold there are, so that list settles nothing`);
   const why = `its page carries no posting, and the employer's own complete list of ${list.size} open jobs no longer has it`;
   const off_list = { list: list.size, held: siblings.length, held_on_list: on };
-  if (!closes) return { ...unsettled(`${why} (whether those two together mean closed is the owners' decision, so it stays unknown)`), off_list };
+  if (!closes) return { ...unsettled(`${why} (the owners' decision to read those two together as closed does not cover this employer, so it stays unknown)`), off_list };
   return { state: GONE, reason: why, status: 200, evidence: `absent from ${list.size}`, address_only: true, via: 'page+list', off_list };
 }
 
@@ -312,7 +313,7 @@ async function viaPublishedList(row, company, { board, siblings, read, closes = 
  * when the page could not decide, which is what the fallback is for and is also what keeps the
  * request count honest: 269 of the first 400 never reach it.
  */
-export async function verifyOne(job, { nowISO, fetchImpl, robotsImpl = checkRobots, company = null, enrichImpl = null, board = null, liveIdsImpl = null, listImpl = null, siblings = [], markupIsNorm = false, identities = IDENTITIES, pageRefused = null, wantPlaces = false, offListCloses = OFF_LIST_MEANS_CLOSED } = {}) {
+export async function verifyOne(job, { nowISO, fetchImpl, robotsImpl = checkRobots, company = null, enrichImpl = null, board = null, liveIdsImpl = null, listImpl = null, siblings = [], markupIsNorm = false, identities = IDENTITIES, pageRefused = null, wantPlaces = false, offListCloses = OFF_LIST_MEANS_CLOSED.has(company?.id) } = {}) {
   const url = job.apply_url;
   const viaAts = async (base) => {
     if (!company) return base;
@@ -652,7 +653,7 @@ export async function main(argv = process.argv.slice(2)) {
   // whether the second route is earning its request budget.
   let decidedByAts = 0;
   // Jobs whose page answered empty and whose employer's own complete list no longer has them (viaPublishedList): how many were seen, and how many of
-  // those were closed on it (none while lib/liveness.mjs OFF_LIST_MEANS_CLOSED is false, the owners' decision).
+  // those were closed on it (only at the employers in lib/liveness.mjs OFF_LIST_MEANS_CLOSED, by the owners' decision).
   let emptyPageOffList = 0; let decidedByList = 0;
   const addresses = new Map();   // per employer, every address we hold there: what its list has to agree with before its absence counts
   for (const j of jobs.jobs ?? []) if (j.apply_url) (addresses.get(j.company_id) ?? addresses.set(j.company_id, []).get(j.company_id)).push(j.apply_url);

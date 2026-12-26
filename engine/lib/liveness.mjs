@@ -512,12 +512,13 @@ export function classifyLiveness(r = {}, { nowISO = null, markupIsNorm = false }
  */
 export const WORKDAY_CLOSED_CODE = 'S22';
 /**
- * OWNERS' DECISION, NOT MADE YET (ledger `meta-unlisted-pages-no-markup`): may a page that answered WITHOUT a posting, at an employer whose own
- * complete list of open jobs no longer has that job, be read as closed? While this is false the verdict stays `unknown`, the evidence is written
- * beside it (`off_list`) and counted, and no list loses a row. An owner's yes in chat is the only reason to change it (verify-live.mjs
- * viaPublishedList; both positions are tested).
+ * OWNERS' DECISION (2026-12-26, ledger `meta-unlisted-pages-no-markup`): at these employers, a page that answered WITHOUT a posting, together with
+ * the employer's own complete list of open jobs no longer having that job, is a closed posting. Everywhere else the verdict stays `unknown`, the
+ * evidence is written beside it (`off_list`) and counted, and no list loses a row. An employer is added only after the same check as Meta's: 40 of
+ * its pages opened in a real browser, not told which are known open, 30 of 30 read empty by a plain fetch shown as gone and 10 of 10 open ones shown
+ * open (the client folder's 126-meta-closed-check.md). verify-live.mjs viaPublishedList; both sides are tested.
  */
-export const OFF_LIST_MEANS_CLOSED = false;
+export const OFF_LIST_MEANS_CLOSED = new Set(['meta']);
 /** The verdict for a Workday page whose own flag says no posting is available at this address (workdayPageFlag). */
 export function workdayAddressDead(status = 200) {
   return { state: GONE, reason: 'the job page itself says no posting is available at this address (Workday postingAvailable: false): the job closed, or was renamed and moved to a new address',
