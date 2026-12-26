@@ -1,5 +1,5 @@
 {
-  "version": "0.7.1",
+  "version": "0.7.2",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -414,7 +414,7 @@
     {
       "path": "engine/lib/liveness.mjs",
       "kind": "file",
-      "sha256": "ad7bd74e8b9b3a946dfeff8838b3df2530d493e5bed2d57b9a88d117d846d75f"
+      "sha256": "ebcc4172e40c65b7f1cd1f3bb32eb87b4029c703093c4c36c2ce31fe5f8944b4"
     },
     {
       "path": "engine/lib/loaders.mjs",
@@ -879,7 +879,7 @@
     {
       "path": "engine/verify-live.mjs",
       "kind": "file",
-      "sha256": "8a50cabc1e1de09887da407eba884f8f7182637a6c6037ddaa5ab1da3634dd4d"
+      "sha256": "3030698b7df1420da832e611e008d9d512e9a6ac93c160addc93f4bed8c5e30e"
     },
     {
       "path": "engine/rules/universal.md",
