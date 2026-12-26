@@ -79,6 +79,8 @@ jobs:
           else
             echo "no earlier state: this is the first run of the ${{ matrix.region }} region"
           fi
+          # The extended area contains the Bay Area one: an employer the extended read is refused by takes its jobs from the newest Bay Area list.
+          if [ "${{ matrix.region }}" = "extended" ]; then gh release download feed-latest --pattern postings.json.gz --dir "$RUNNER_TEMP/sibling" 2>/dev/null || echo "no Bay Area list to borrow from"; fi
           # The page checks of verify-feed: a posting whose own page was seen open is not dropped because one board list left it out.
           if gh release download feed-latest --pattern "liveness-${{ matrix.region }}.json.gz" --dir "$RUNNER_TEMP" 2>/dev/null; then
             gunzip -c "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz" > "${{ matrix.dir }}/liveness.json"
@@ -91,7 +93,7 @@ jobs:
         # The budgets are raised to match (a public runner may run for hours at no cost); what was still left is printed below.
         # The fetch budget is two hours (2026-12-24, feed run 51629748902): the Workday lanes on the shared host answered every request at the
         # 8 s floor and ran out of time before 27 employers (health failures "(time_budget)"), so the binding limit there is time, not refusal.
-        run: node engine/scout.mjs --emit-feed --feed-region=${{ matrix.region }} --run-budget-ms 7200000 --enrich-budget-ms 3600000
+        run: node engine/scout.mjs --emit-feed --feed-region=${{ matrix.region }} --run-budget-ms 7200000 --enrich-budget-ms 3600000 --sibling-feed="$RUNNER_TEMP/sibling/postings.json.gz"
 
       - name: Publish the feed and the ledger to the release feed-latest
         env:

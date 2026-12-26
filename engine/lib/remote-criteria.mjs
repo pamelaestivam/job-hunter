@@ -19,7 +19,7 @@ import { LANES } from './lanes.mjs';
 export const MIN_BOARD_POSTINGS = 50;
 export const LANE_TRACKS = LANES.remoteLane;
 /** Readers that return the WHOLE board in one read, so their posting count is the board's size. */
-export const WHOLE_BOARD_ATS = ['greenhouse', 'lever', 'ashby', 'workable', 'smartrecruiters', 'bamboohr', 'gem', 'eightfold'];
+export const WHOLE_BOARD_ATS = ['greenhouse', 'lever', 'ashby', 'workable', 'smartrecruiters', 'bamboohr', 'gem', 'rippling', 'embedded', 'eightfold'];
 
 /**
  * @param {object} company a registry row

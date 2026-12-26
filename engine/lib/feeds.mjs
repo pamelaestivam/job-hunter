@@ -23,6 +23,8 @@ import { listViaDescriptor, enrichViaDescriptor } from './httpjson.mjs';
 import { checkRobots, robotsFetchImpl } from './robots.mjs';
 import { listViaBambooHr, enrichViaBambooHr, liveIdsViaBambooHr } from './bamboohr-feed.mjs';
 import { listViaGem, liveIdsViaGem } from './gem-feed.mjs';
+import { listViaRippling, enrichViaRippling, liveIdsViaRippling } from './rippling-feed.mjs';
+import { listViaEmbedded, liveIdsViaEmbedded } from './embedded-list.mjs';
 import { listViaRendered, enrichViaPostingPage } from './rendered-feed.mjs';
 import { renderBoard } from './render-board.mjs';
 import { jobPostingBody, jobPostingLocations } from './endpoint-discovery.mjs';
@@ -2369,6 +2371,23 @@ const gem = {
   async liveIds(c) { return liveIdsViaGem(c, bamboohrDeps()); },
 };
 
+// ───────────────────────────────────────────────────────────────────────── Rippling
+// The hosted pages answer a bot challenge; the public board API answers (lib/rippling-feed.mjs).
+const rippling = {
+  completeDescriptions: false,
+  async list(c) { return listViaRippling(c, bamboohrDeps()); },
+  async enrich(c, j) { return enrichViaRippling(c, j, bamboohrDeps()); },
+  async liveIds(c) { return liveIdsViaRippling(c, bamboohrDeps()); },
+};
+
+// ───────────────────────────────────────────────────────────────────────── A list held inside the careers page (lib/embedded-list.mjs)
+const embeddedDeps = () => ({ ...bamboohrDeps(), fetchText: makeFetchText(BROWSERISH) });
+const embedded = {
+  completeDescriptions: true,
+  async list(c) { return listViaEmbedded(c, embeddedDeps()); },
+  async liveIds(c) { return liveIdsViaEmbedded(c, embeddedDeps()); },
+};
+
 // A board whose list is DRAWN BY SCRIPT (HiBob, Comeet, Avature, an employer's own career page): a real browser opens the one list page, the descriptor
 // says whether the postings are the page's links or a JSON response it received, and each kept posting's description comes from its own page with
 // the plain request (lib/rendered-feed.mjs, lib/render-board.mjs). The browser is a test seam so every offline test runs without Chromium.
@@ -2386,7 +2405,7 @@ const rendered = {
 export const ADAPTERS = {
   srcareersite,
   greenhouse, lever, ashby, workable, smartrecruiters, workday, eightfold, httpjson, jsonld,
-  boqresults, bamboohr, gem, rendered,
+  boqresults, bamboohr, gem, rippling, embedded, rendered,
 };
 
 export const SUPPORTED_ATS = Object.keys(ADAPTERS);

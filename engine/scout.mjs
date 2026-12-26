@@ -72,7 +72,7 @@ import { createPageClock, heldReasonFor, rollupWorkdayPages, WORKDAY_REREAD_DAYS
 import { workdayPathKey } from './lib/workday-pages.mjs';
 import { carryHeldBodies, classifyOutages } from './lib/outage.mjs';
 import { loadData } from './lib/loaders.mjs';
-import { buildFeed, encodeFeed, FEED_FILE, feedFileFor, FEED_REGIONS, readFeed, feedContract, feedRowsAsJobs } from './lib/feed.mjs';
+import { buildFeed, encodeFeed, FEED_FILE, feedFileFor, FEED_REGIONS, readFeed, feedContract, feedRowsAsJobs, borrowFromSibling } from './lib/feed.mjs';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { readJsonFileExact, readJsonFile } from './lib/loaders.mjs';
 import { PROFILE_ID as DEFAULT_PROFILE_ID, profilePath } from './lib/paths.mjs';
@@ -2692,10 +2692,21 @@ async function main() {
     const feedRegion = regionArg ?? profile.feed_region ?? profile.id ?? null;
     // A board the title stage recognised as a test sandbox never reaches another client's search.
     const sandbox = new Set((health.suspected_fixture_boards ?? []).map(b => b.id));
-    const doc = buildFeed({
+    const built = buildFeed({
       rows: gated.filter(j => !sandbox.has(j.company_id)), results, readInFull: readInFullResult, generatedAt: nowISO, registry: registry.companies,
       producedBy: process.env.GITHUB_SHA ?? null, region: feedRegion, seen: seenForFetch,
     });
+    // An employer this region could not read takes its rows from the region inside it (lib/feed.mjs borrowFromSibling).
+    const siblingPath = process.argv.find(a => a.startsWith('--sibling-feed='))?.split('=')[1];
+    let sibling = null;
+    if (siblingPath && existsSync(siblingPath)) {
+      try { sibling = readFeed(siblingPath); } catch (e) { console.error(`▸ the other region's feed is unreadable, nothing is borrowed: ${e.message}`); }
+    }
+    const { doc, borrowed } = borrowFromSibling(built, sibling);
+    if (Object.keys(borrowed).length) {
+      for (const e of health.per_company ?? []) if (borrowed[e.company]) e.borrowed = borrowed[e.company];
+      console.error(`▸ feed: ${doc.counts.borrowed} posting(s) of ${Object.keys(borrowed).length} employer(s) taken from the ${sibling.region} list, because this region could not read them`);
+    }
     await mkdir(join(DATA_DIR, 'feed'), { recursive: true });
     await writeFileAtomic(join(DATA_DIR, 'feed', feedFileFor(feedRegion)), encodeFeed(doc));
     health.feed = { ...doc.counts, sandbox_boards_left_out: [...sandbox] };

@@ -87,7 +87,7 @@ export async function loadExtendedRegistry(fallback, path = EXTENDED_REGISTRY_PA
  * SmartRecruiters and Eightfold return the whole board, so a remote posting there is simply a row.
  * `remote_unread` lists who is left out, so the table can say so.
  */
-export const REMOTE_READABLE_ATS = ['greenhouse', 'lever', 'ashby', 'workable', 'smartrecruiters', 'eightfold', 'workday', 'bamboohr', 'gem'];
+export const REMOTE_READABLE_ATS = ['greenhouse', 'lever', 'ashby', 'workable', 'smartrecruiters', 'eightfold', 'workday', 'bamboohr', 'gem', 'rippling', 'embedded'];
 /**
  * Can the remote run read this employer's board? A whole-board system, or an httpjson row whose descriptor DECLARES the location filter
  * `client_side`: its request carries no location, so the whole board comes back and lib/geo.mjs decides (plan 93 phase 11; observed
