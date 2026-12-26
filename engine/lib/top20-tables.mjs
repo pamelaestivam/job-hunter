@@ -80,15 +80,14 @@ export function bestPerEmployer(rows, scoreOf) {
 }
 
 /**
- * How many rows each table may show, per corpus. `overall` for the normal box is the N the command
- * is given (default 20). The other numbers are the defaults a reply can afford to READ: every row
- * in a table is a job description a session has to read, and two or three corpora times eleven cuts is far
- * more reading than one. Change a size here, not in the command text.
+ * The CEILING on rows per table (owners, 2026-11-02: "Make the tables to match 20 rows for all tables. 5 is insufficient."). A
+ * ceiling, not a target: a table shows every row that survived the read, up to this number, and is never padded. The pool a session
+ * must read grows with it, so a bigger ceiling costs reading. The "employers" table keeps its own 30 (2026-11-14).
  */
 export const TABLE_SIZES = {
-  normal:   { overall: 20, entry: 10, recent: 10, track: 10, employers: 30 },
-  extended: { overall: 10, entry: 5,  recent: 5,  track: 5,  employers: 15 },
-  remote:   { overall: 10, entry: 5,  recent: 5,  track: 5,  employers: 30 },
+  normal:   { overall: 20, entry: 20, recent: 20, track: 20, employers: 30 },
+  extended: { overall: 20, entry: 20, recent: 20, track: 20, employers: 20 },
+  remote:   { overall: 20, entry: 20, recent: 20, track: 20, employers: 30 },
 };
 
 /** The recent window, in days. The coach, 2026-11-01: "published in the last 7 days". */
@@ -122,7 +121,7 @@ export const DEFAULT_CORPUS_IDS = Object.values(CORPORA).filter(c => c.default).
 
 export const sizesFor = (corpusId, n = null) => {
   const s = { ...(TABLE_SIZES[corpusId] ?? TABLE_SIZES.normal) };
-  if (Number.isFinite(n) && n > 0) s.overall = corpusId === 'normal' ? n : Math.max(5, Math.round(n / 2));
+  if (Number.isFinite(n) && n > 0) s.overall = n;   // the N the command is given sizes every overall table
   return s;
 };
 

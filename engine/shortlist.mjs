@@ -265,17 +265,19 @@ export function main(args = process.argv.slice(2)) {
   }
 
   /**
-   * The freshness stamp under every table: when the corpus was swept and when the OLDEST row on this
-   * list had its own page fetched. Printed from the data, so a reader sees the evidence for "at most
-   * two days old" instead of taking it on trust.
+   * The freshness evidence for this list: when the corpus was swept and when the OLDEST row on it had its own page fetched.
+   * Owners, 2026-11-02: no note under a table, "just the table title and the table content". The gate above still enforces
+   * both clocks; the evidence goes to the console. A waived stale corpus is the one case the table itself must say so.
    */
   const checkedAges = verdicts.map(x => liveness.checks?.[x.j.key]?.checked_at).filter(Boolean).sort();
   const oldestCheck = checkedAges[0] ?? null;
   const hoursAgo = (iso) => Math.round((Date.now() - Date.parse(iso)) / 3600e3 * 10) / 10;
-  md.push('');
-  md.push(corpusClock.ok
-    ? `*Freshness: corpus swept ${marketReadAt(jobs)} (${corpusClock.age_hours}h ago, ceiling ${MAX_AGE_HOURS}h); ${uncheckedRows.length ? `${uncheckedRows.length} row(s) NOT page-verified (waived)` : `${oldestCheck ? `every row's own page was fetched live by a runner, oldest ${oldestCheck} (${hoursAgo(oldestCheck)}h ago, window ${FRESH_HOURS}h)` : 'no rows on this list'}`}.*`
-    : `*STALE CORPUS (waived): swept ${marketReadAt(jobs)}, ${corpusClock.why}. Do not present this table as current.*`);
+  if (corpusClock.ok) {
+    console.error(`Freshness: corpus swept ${marketReadAt(jobs)} (${corpusClock.age_hours}h ago, ceiling ${MAX_AGE_HOURS}h); ${uncheckedRows.length ? `${uncheckedRows.length} row(s) NOT page-verified (waived)` : `${oldestCheck ? `every row's own page was fetched live by a runner, oldest ${oldestCheck} (${hoursAgo(oldestCheck)}h ago, window ${FRESH_HOURS}h)` : 'no rows on this list'}`}.`);
+  } else {
+    md.push('');
+    md.push(`*STALE CORPUS (waived): swept ${marketReadAt(jobs)}, ${corpusClock.why}. Do not present this table as current.*`);
+  }
 
   const csvPath = flag('--csv');
   const mdPath = flag('--md');
