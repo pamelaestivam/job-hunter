@@ -1,5 +1,5 @@
 {
-  "version": "0.9.1",
+  "version": "0.9.2",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -64,7 +64,7 @@
     {
       "path": "engine/export-runner-shells.mjs",
       "kind": "file",
-      "sha256": "0e94b7442ba0ebd5b0063f7e5fd23a50a9a35e46e0f832d19eb5ec56220c56e0"
+      "sha256": "731f54ed4294fe555e876e8361c81e60efc775c762a344e07ba1112755e2e8b7"
     },
     {
       "path": "engine/feed-pull.mjs",
@@ -1124,12 +1124,12 @@
     {
       "path": "engine/lib/market/integrity-page.mjs",
       "kind": "workspace",
-      "sha256": "9895059bf3f7909bcb68a155ae13232abcdd5d9e2063ed59c0d687dc6ea1104d"
+      "sha256": "47f12f152a4b232f808689f1f83577a57e9b198d6c452107c0f920a7d4d3a462"
     },
     {
       "path": "engine/lib/market/integrity.mjs",
       "kind": "workspace",
-      "sha256": "dbefada3e4cb7d4a1f1cfc68612b6af7b92e1565ae5b7a20bf9793c378a4df39"
+      "sha256": "9f82fe43d871900386bf2583abb9e33eb64971bb5cfca125ea481d16b8977300"
     },
     {
       "path": "engine/lib/market/lake-path.mjs",
@@ -1194,7 +1194,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "35e31365fda93be3b6118b0cdc86caaa6d479031f9a40c99dc2d1c7910f4db0c"
+      "sha256": "ca30efc92ca470e72d2b099fb9355f0d7f05bedf980d5ed8375fe556af17d87d"
     },
     {
       "path": "engine/market-public.mjs",

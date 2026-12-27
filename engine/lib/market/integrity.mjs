@@ -381,11 +381,16 @@ export function knownUnknowns(db, sweepResults, nowISO) {
     WHERE closed_at IS NULL AND board IS NOT NULL AND board IN (SELECT board FROM postings WHERE board IS NOT NULL GROUP BY board HAVING julianday(MAX(last_seen)) < julianday(?)) GROUP BY 1`).all(cut);
   const heldBy = Object.fromEntries(held.map(h => [h.ats, { boards: h.boards, rows: h.rows, oldest_last_seen: h.oldest }]));
   const notFound = status.not_found?.boards ?? 0;
+  // An empty or failed board nobody asked again for two weeks may have jobs by now; until 2026-12-27 none was ever asked again and this number did not exist.
+  const asked = db.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_attempts'").get();
+  const stale = new Date(now - 14 * 864e5).toISOString();
+  const unasked = db.prepare(`SELECT b.ats, COUNT(*) c FROM boards b ${asked ? "LEFT JOIN board_attempts a ON a.board = b.board LEFT JOIN board_attempts s ON s.board = 'workday-shared:' || b.token AND b.ats = 'workday'" : ''}
+    WHERE b.status IN ('empty', 'error') AND COALESCE(${asked ? 's.at, a.at, ' : ''}b.last_read_at, '') < ? GROUP BY 1 ORDER BY 2 DESC`).all(stale);
   return {
     not_readable: Object.fromEntries(Object.entries(status).filter(([s]) => s !== 'not_found' && s !== 'empty')),
-    unverified_addresses: notFound, empty_boards: status.empty?.boards ?? 0, hidden_rows_known: hiddenKnown,
+    unverified_addresses: notFound, empty_boards: status.empty?.boards ?? 0, empty_not_asked_again: { boards: unasked.reduce((a, r) => a + r.c, 0), by_system: Object.fromEntries(unasked.map(r => [r.ats, r.c])) }, hidden_rows_known: hiddenKnown,
     held_unconfirmed: heldBy, held_unconfirmed_rows: held.reduce((a, h) => a + h.rows, 0), held_unconfirmed_boards: held.reduce((a, h) => a + h.boards, 0),
-    note: 'not_found addresses are guessed handles until a second source names them (docs/45); empty boards are re-asked, never closed',
+    note: 'not_found addresses are guessed handles until a second source names them (docs/45); empty and failed boards are asked again every week (market-harvest.mjs boardsToAsk), never closed',
   };
 }
 

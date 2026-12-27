@@ -29,7 +29,7 @@ export function renderIntegrityPage(r) {
   L.push(`- ${n(f.reread_not_closed)} open rows belong to a board that a later read listed without them; the merge left them open.`);
   L.push(`- The employer's own page, on the registry corpus, says ${f.false_open.false_open.p} percent of decided checks were gone or closed (${f.false_open.false_open.k} of ${f.false_open.false_open.n}). Her corpus checks touch ${n(f.lake_page_checks)} lake-only rows; the lake's own sampled page check is under Outside truth below.`);
   L.push(`- ${n(i.duplicate_extra_rows)} open rows are a second copy of a requisition already held under another key; ${n(i.orphan_rows)} open rows are left on an old route after a route change.`);
-  L.push(`- Known unknowns: ${n(k.held_unconfirmed_boards)} boards (${n(k.held_unconfirmed_rows)} rows) are held without a read inside the bar; ${Object.entries(k.not_readable).map(([s, v]) => `${n(v.boards)} ${s.replace(/_/g, ' ')}`).join(', ')}; ${n(k.unverified_addresses)} addresses never answered as a board.`);
+  L.push(`- Known unknowns: ${n(k.held_unconfirmed_boards)} boards (${n(k.held_unconfirmed_rows)} rows) are held without a read inside the bar; ${Object.entries(k.not_readable).map(([s, v]) => `${n(v.boards)} ${s.replace(/_/g, ' ')}`).join(', ')}; ${n(k.unverified_addresses)} addresses never answered as a board; ${n(k.empty_not_asked_again?.boards)} boards that were once empty or failed have not been asked again for two weeks, so jobs they posted since are missing.`);
   L.push(`- Recall on links a person handed us: the lake holds ${r.recall.inbox.in_lake} of ${r.recall.inbox.n}; our stored lists hold ${r.recall.inbox.in_seen}. ${r.recall.caveat}.`);
   const fo = r.false_open_sample;
   if (fo) {
