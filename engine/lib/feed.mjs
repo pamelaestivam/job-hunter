@@ -105,7 +105,7 @@ export const KNOWN_WHOLE = 'its complete list was read and every job on it is al
 export function knownWhole(r) {
   if (r?.ok && r.truncated_reason === KNOWN_WHOLE) return true;   // taken from another region's list, which said so
   const s = r?.selection;
-  return !!(r?.ok && r.incremental && r.board_complete && !r.truncated && !r.skipped && s && !s.never_read_left && !s.skipped_waiting && !(r.detail_reads?.refused || r.detail_reads?.unparsed));
+  return !!(r?.ok && r.incremental && (r.board_complete || (s?.stated_total > 0 && s.total >= s.stated_total)) && !r.truncated && !r.skipped && s && !s.never_read_left && !s.skipped_waiting && !(r.detail_reads?.refused || r.detail_reads?.unparsed));
 }
 
 /**

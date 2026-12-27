@@ -1,5 +1,5 @@
 {
-  "version": "0.10.4",
+  "version": "0.10.5",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -274,7 +274,7 @@
     {
       "path": "engine/lib/feed.mjs",
       "kind": "file",
-      "sha256": "a7ae903b05a0c7831721a0c921f7cb6403168f68b9ca7dc82b23cd083b0c4e98"
+      "sha256": "f6ae0084b9bcb59eed6e0ce178b6bf5044ca8bf3a285f8864c13a2cca8c5b601"
     },
     {
       "path": "engine/lib/shared-reads.mjs",
@@ -384,7 +384,7 @@
     {
       "path": "engine/lib/jsonld-feed.mjs",
       "kind": "file",
-      "sha256": "76c896be0916fe3673969245ce4281c47fc040c387e7aca9d9d3f2b5d93eb5af"
+      "sha256": "40d3778931a3be6048c285fd3c244bab8078af59ce1ef8b267979154aa6df3fc"
     },
     {
       "path": "engine/lib/kpi-trend.mjs",
@@ -1214,7 +1214,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "d024937c9f5320ee4beee4f76995c459b008097c47b9ab42b95787b838967043"
+      "sha256": "fc5753a3759c5a361849bfe56bcb41558a9da3437c4143701f0f52c67022cb2b"
     },
     {
       "path": "engine/registry/extended-companies.json",

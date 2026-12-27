@@ -959,6 +959,7 @@
         "origin": "https://jobs.ea.com",
         "link_pages": {
           "url": "https://jobs.ea.com/en_US/careers/SearchJobs/?jobRecordsPerPage=20&jobOffset={page}",
+          "states_total": "of\\s+([\\d,]+)\\s+results",
           "start": 0,
           "step": 20,
           "max_pages": 40
@@ -7556,6 +7557,7 @@
         "origin": "https://jobs.pge.com",
         "link_pages": {
           "url": "https://jobs.pge.com/search-jobs?p={page}",
+          "states_total": "data-total-job-results=\"(\\d+)\"",
           "start": 1,
           "max_pages": 40
         },
@@ -7581,6 +7583,7 @@
         "origin": "https://careers.stanfordchildrens.org",
         "link_pages": {
           "url": "https://careers.stanfordchildrens.org/search-jobs?p={page}",
+          "states_total": "data-total-job-results=\"(\\d+)\"",
           "start": 1,
           "max_pages": 40
         },
