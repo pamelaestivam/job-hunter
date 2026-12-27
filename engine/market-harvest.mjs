@@ -111,7 +111,7 @@ export const RECHECKS_PER_READ = 3;
 export function boardsToAsk(lake, ats, { now = Date.now(), attempts = ats } = {}) {
   const hasAttempts = lake.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_attempts'").get();
   const at = new Map(hasAttempts ? lake.prepare('SELECT board, at FROM board_attempts WHERE board LIKE ?').all(`${attempts}:%`).map(r => [r.board.slice(attempts.length + 1), r.at]) : []);
-  return lake.prepare("SELECT token, postings, declared, last_read_state, window_reason, robots, status FROM boards WHERE ats = ? AND status IN ('read', 'empty', 'error') ORDER BY token").all(ats)
+  return lake.prepare("SELECT token, postings, declared, last_read_state, last_read_at, window_reason, robots, status FROM boards WHERE ats = ? AND status IN ('read', 'empty', 'error') ORDER BY token").all(ats)
     .map(({ status, ...b }) => (status === 'read' ? b : { ...b, recheck: true })).filter(b => !b.recheck || !(now - Date.parse(at.get(b.token)) < RECHECK_DAYS * 864e5));
 }
 

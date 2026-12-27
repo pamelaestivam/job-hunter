@@ -16,7 +16,9 @@ run-name: ${{ inputs.market_only && 'feed (market only)' || 'feed' }}
 # THE REGIONS RUN IN ORDER, NOT TOGETHER (2026-12-26, engine/lib/shared-reads.mjs). The Bay Area job reads every employer in the area, San Francisco
 # included, and asks each Workday employer for its remote seats as well: it is the only job that may use Workday's shared address. The remote and
 # extended jobs start when it is done, take what it read, and ask only the employers it did not read. Last, when nobody is reading, the pages of
-# the Workday jobs are checked on that same address, and after them the job market reads the Workday boards it is missing (harvest.yml, 2026-12-27). A later job still runs when an earlier one failed (it then asks every employer itself).
+# the Workday jobs are checked on that same address, and after them the job market reads the Workday boards it is missing (harvest.yml, 2026-12-27),
+# for 240 minutes: confirming every board within 48 hours takes about 25 hours of requests on Workday's largest server (wd1, measured 2026-12-27 at one per
+# 8 seconds) and 75 minutes a run gave it 9. The next run of the lists waits for it, so the lists are read about every nine hours. A later job still runs when an earlier one failed (it then asks every employer itself).
 
 on:
   schedule:
@@ -29,7 +31,7 @@ on:
         default: false
       market_minutes:
         description: 'Minutes the job market read of Workday may take (at most 320)'
-        default: '75'
+        default: '240'
         required: false
 
 permissions:
@@ -112,6 +114,6 @@ jobs:
     with:
       systems: workday
       shards: '1'
-      max_minutes: ${{ inputs.market_minutes || '75' }}
+      max_minutes: ${{ inputs.market_minutes || '240' }}
       workday_surface: shared
       workday_scope: full

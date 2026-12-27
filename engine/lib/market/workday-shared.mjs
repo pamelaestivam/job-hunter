@@ -51,22 +51,32 @@ const tenantUrl = token => `https://${workdayParts(token).host}/`;
 /** The politeness key of any shared request of this board: the shared server's lane, the employer's own record. */
 export const sharedLane = token => workdaySharedLaneKey(sharedSitemapUrl(token), tenantUrl(token));
 
-/** The order of a run: boards never read (largest first), then boards whose list is known to be cut short (most missing first, paged), then the oldest. */
+/** A run lasts at most 320 minutes, and a board's read time is the start of its run: an attempt this close to it belongs to the read that was stored. */
+const SAME_RUN_MS = 6 * 36e5;
+/** A first read costs about three requests and a page of a list returns 20 jobs in one: a board never read goes before the pages only from this size. */
+export const FIRST_READ_MIN = 50;
+/**
+ * The order of a run, most jobs per request first: large boards never read, then boards whose site list is known to be cut short (most missing first, paged),
+ * then small boards never read, then the oldest. A board asked in the last `restDays` goes last, EXCEPT one whose stored read is that same site list, cut
+ * short: its pages are the second half of one read (found 2026-12-27: 1,240 boards with 331,872 missing jobs would have waited two days, then been paged late).
+ */
 export function orderSharedBoards(boards, { sizeOf = () => 0, openOf = () => 0, triedAt = () => '', now = Date.now(), restDays = 2, maxPages = LIST_CEILING / 20 } = {}) {
+  const halfRead = b => b.last_read_state === 'window' && b.window_reason === 'sitemap_window' && Date.parse(triedAt(b.token)) - Date.parse(b.last_read_at) < SAME_RUN_MS;
   const rested = b => { const t = Date.parse(triedAt(b.token)); return !(now - t < restDays * 864e5); };
   const atCeiling = b => Number(b.declared) === LIST_CEILING;   // how many it really has is not known until it is read by category (readWorkdayBoard)
   const group = b => {
-    if (!rested(b)) return 3;   // asked in the last two days: whatever came back, others go first
-    if (b.last_read_state == null) return 0;
-    if (atCeiling(b)) return 1;
-    if (b.last_read_state === 'window' && Number(b.declared) - openOf(b.token) >= Math.max(LIST_MIN_GAP, (1 - SHARED_WHOLE_SHARE) * Number(b.declared))) return 1;
-    return 2;
+    const waits = !rested(b);   // asked in the last two days: whatever came back, others go first
+    if (waits && !halfRead(b)) return 4;
+    if (b.last_read_state == null) return sizeOf(b.token) >= FIRST_READ_MIN ? 0 : 2;
+    if (atCeiling(b) && !waits) return 1;
+    if (b.last_read_state === 'window' && Number(b.declared) - openOf(b.token) >= Math.max(LIST_MIN_GAP, (1 - SHARED_WHOLE_SHARE) * Number(b.declared)) && (!waits || paged(b))) return 1;
+    return waits ? 4 : 3;
   };
   // Paged only when the last read was a site list cut short and the pages can reach the end within this run (`maxPages` requests); otherwise the one-request
   // list is read again. A board the pages cannot finish would else cost the same requests on every run and keep the others waiting (review 2026-12-27).
   const paged = b => (b.window_reason === 'sitemap_window' || (atCeiling(b) && b.last_read_state === 'complete')) && Number(b.declared) / 20 <= maxPages;
   return boards.map(b => { const g = group(b); return { ...b, list: g === 1 && paged(b), g, size: g === 1 ? (atCeiling(b) ? LIST_CEILING : Number(b.declared) - openOf(b.token)) : sizeOf(b.token) }; })
-    .sort((a, b) => a.g - b.g || (a.g >= 2 ? triedAt(a.token).localeCompare(triedAt(b.token)) : 0) || b.size - a.size || (a.token < b.token ? -1 : 1));
+    .sort((a, b) => a.g - b.g || (a.g >= 3 ? triedAt(a.token).localeCompare(triedAt(b.token)) : 0) || b.size - a.size || (a.token < b.token ? -1 : 1));
 }
 
 /** Read one board. `fetchText(url, opts)` and `fetchJson(url, opts)` are the caller's paced fetchers; `readList` is market-harvest's paged reader. */
