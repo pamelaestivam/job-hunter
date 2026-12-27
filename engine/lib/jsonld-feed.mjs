@@ -234,6 +234,9 @@ export async function publishedList(c, fetchText) {
  *
  * `states_empty` is the employer's own sentence for "no openings", copied from its page. A list page that answers, holds no job link and
  * carries that sentence is a successful read of zero, not a failed read (2026-12-26: SunPower and Cursor counted as never read for that).
+ *
+ * `states_total` is a pattern for the number of jobs the employer's own list page states (PG&E, Stanford Children's, EA). It is the yardstick
+ * for "did we read them all" and closes nothing: a paged list stays incomplete for closing by absence.
  */
 export function extractLinks(html, baseUrl, urlPattern) {
   const re = urlPattern ? new RegExp(urlPattern) : null;
@@ -258,10 +261,12 @@ export async function collectLinkPages(spec, fetchText, { urlPattern }) {
   let ranOut = false;
   let read = 0;
   let statedEmpty = false;
+  let statedTotal = null;
   for (const url of pages) {
     const r = await fetchText(url);
     if (!r.ok) { notes.push(`${url} → ${r.error ?? `HTTP ${r.status}`}`); break; }
     read++;
+    if (statedTotal === null && spec.states_total) { const n = Number((new RegExp(spec.states_total).exec(r.text)?.[1] ?? '').replace(/,/g, '')); if (n > 0) statedTotal = n; }
     const before = seen.size;
     for (const loc of extractLinks(r.text, url, urlPattern)) if (!seen.has(loc)) seen.set(loc, { loc });
     if (!seen.size && spec.states_empty && r.text.includes(spec.states_empty)) statedEmpty = true;
@@ -272,7 +277,7 @@ export async function collectLinkPages(spec, fetchText, { urlPattern }) {
   // empty body looks like, and `complete` authorises expiry by absence, which is sticky and silent. A fixed list of
   // pages (one request, the whole board on it) can vouch for itself; a paged one leaves closure to the liveness fetch.
   const complete = Boolean(spec.urls) && notes.length === 0 && ranOut;
-  return { entries: [...seen.values()], notes, sitemapsRead: read, complete, statedEmpty: statedEmpty && !seen.size && !notes.length,
+  return { entries: [...seen.values()], notes, sitemapsRead: read, complete, ...(statedTotal ? { statedTotal } : {}), statedEmpty: statedEmpty && !seen.size && !notes.length,
     incompleteWhy: complete ? null : notes.length ? notes.slice(0, 3).join('; ') : 'a paged list cannot say it is whole' };
 }
 
@@ -555,6 +560,7 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
   // Which rule took or left each listed page, reported on BOTH ways out of this function: a read that fetched something used to say
   // nothing about the pages it left, so an employer with a backlog looked like one with none.
   const selection = {
+    ...(got.statedTotal ? { stated_total: got.statedTotal } : {}),
     total: sel.total, pattern_dropped: sel.pattern_dropped ?? 0, slug_dropped: sel.slug_dropped ?? 0, place_dropped: sel.place_dropped ?? 0,
     listed_twice: sel.listed_twice ?? 0, must_read: sel.must_read ?? 0, never_read: sel.never_read ?? 0, relisted: sel.relisted ?? 0,
     edited: sel.edited ?? 0, skipped_known: sel.skipped_known ?? 0, skipped_waiting: sel.skipped_waiting ?? 0,
