@@ -89,6 +89,7 @@ export const SHARED_FAMILY = /^workday:wd\d+:site$/;
 
 export function createScheduler({ now = () => Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   let deadlineAt = null;
+  const hostStopped = new Set();   // shared hosts whose server asked for a long wait: no surface asks them again in this run
   const hosts = new Map();   // `${host}|${surface}` -> { family, surface, host, refused, answered, consec, stopped, skipped }: the tenant's own record
   const hostSlot = (host, surface) => {
     const k = `${host}|${surface}`;
@@ -144,6 +145,7 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
       const host = /^https?:/.test(String(urlOrHost)) ? hostOfUrl(urlOrHost) : String(urlOrHost);
       const s = slot(familyOf(host), surface);
       { const hs = hostSlot(host, surface); if (hs.stopped) { hs.skipped++; s.skipped++; return { ok: false, why: 'tenant_refused', family: s.family }; } }
+      if (hostStopped.has(s.family)) { s.skipped++; return { ok: false, why: 'run_stop', family: s.family }; }
       // THE SHARED WORKDAY HOST IS ALWAYS SPACED, PER HOST (2026-12-24, feed run 51629748902). Without a deadline nothing here waited, so after the
       // fetch phase (job descriptions, held-row fill) wd1.myworkdaysite.com was asked for many employers at once: 2481 answers in a run whose
       // paced phase can send about 440 an hour. One host serves every employer of the cluster there, so it gets one request per gap (8 s floor)
@@ -206,6 +208,12 @@ export function createScheduler({ now = () => Date.now(), sleep = ms => new Prom
           s.until = now() + Math.max(COOL_AFTER_REFUSAL_MS, s.gap, (retryAfterSec ?? 0) * 1000); s.nextAt = Math.max(s.nextAt, s.until);
           if (s.consec >= (s.answered > 0 ? MAX_REFUSALS_PACED_INTERMITTENT : MAX_REFUSALS_PACED)) s.stopped = true;
         } else if (s.consec >= MAX_429_ADDRESS) s.stopped = true;
+        // One server, one word (review 2026-12-27): on the shared host a refusal of one kind of request holds the other kind too. Before, a total that answered
+        // "wait 600 s" was followed by a site page 12 seconds later, because each surface kept its own wait.
+        if (SHARED_FAMILY.test(s.family)) {
+          if (s.until > now()) hostNext.set(s.family, Math.max(hostNext.get(s.family) ?? 0, s.until));
+          if (s.stopped && s.persist) hostStopped.add(s.family);
+        }
       } else if (status >= 200 && status < 400) {
         s.answered++; s.consec = 0; s.streak++;
         if (deadlineAt != null && s.streak >= 3) { s.gap = Math.max(GAP_FLOOR_MS, Math.round(s.gap * 0.8)); s.streak = 0; }

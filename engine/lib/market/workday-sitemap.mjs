@@ -88,11 +88,14 @@ export function censusSitemapComplete(entries, expected = {}) {
  * path `/job/{place}/{tail}` to the id the lake already uses on this board, so a stored posting keeps its key. `expected` is { sweep, lake, declared }
  * (see censusSitemapComplete); `partial` is false only when the sweep's independent CXS count agrees that the sitemap is the whole board. A page 429 stops the page reads of this board and keeps the board.
  */
-export async function readWorkdaySitemapBoard(token, c, { fetchText, pause = async () => {}, maxPages = 80, expected = null, census = false, known = null } = {}) {
-  const sm = await fetchText(sitemapUrl(token), { accept: 'application/xml,text/xml,*/*' });   // Workday answers 406 to a request that asks only for text/html
+export async function readWorkdaySitemapBoard(token, c, { fetchText, pause = async () => {}, maxPages = 80, expected = null, census = false, known = null, listUrl = null, gate = null } = {}) {
+  const sm = await fetchText(listUrl ?? sitemapUrl(token), { accept: 'application/xml,text/xml,*/*' });   // Workday answers 406 to a request that asks only for text/html
   if (sm.robots === 'disallowed' || sm.status === 429 || sm.status === 404 || sm.status === 410 || !sm.text) return sm.text ? sm : { ...sm, data: null };
   if (census && sm.status !== 200) return { ...sm, data: null };   // only the sitemap itself may be read as one (an error page parses to zero entries)
   const entries = parseSitemap(sm.text, { host: workdayParts(token).host }); const { keep, counters } = candidatesFromSitemap(entries);
+  // robots.txt matches capitals and our token may not have the site's own (`tempur-sealy-careers` for `/Tempur-Sealy-Careers/`, whose robots.txt says
+  // Disallow, 2026-12-27): the entries carry the site's own spelling, so the question is asked again with it (robots.txt is cached, no new request).
+  if (gate && entries.length && (await gate(entries[0].url)).verdict === 'disallowed') { c.sitemap_declined_by_spelling = (c.sitemap_declined_by_spelling || 0) + 1; return { status: 0, robots: 'disallowed', data: null, error: "the employer's robots.txt declines this site" }; }
   c.sitemap_urls = (c.sitemap_urls || 0) + entries.length; c.sitemap_candidates = (c.sitemap_candidates || 0) + keep.length;
   if (census) return censusRead(token, c, { entries, keep, counters, fetchText, pause, maxPages, expected, known });
   const exp = typeof expected === 'number' ? expected : null;

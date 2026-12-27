@@ -1,4 +1,5 @@
 name: feed
+run-name: ${{ inputs.market_only && 'feed (market only)' || 'feed' }}
 
 # The shared postings feed (engine/lib/feed.mjs). This repository reads every employer in engine/registry/companies.json once,
 # keeps what is inside the Bay Area box (engine/profile/feed.box.json), drops no title (engine/profile/feed.json: no client's
@@ -15,12 +16,21 @@ name: feed
 # THE REGIONS RUN IN ORDER, NOT TOGETHER (2026-12-26, engine/lib/shared-reads.mjs). The Bay Area job reads every employer in the area, San Francisco
 # included, and asks each Workday employer for its remote seats as well: it is the only job that may use Workday's shared address. The remote and
 # extended jobs start when it is done, take what it read, and ask only the employers it did not read. Last, when nobody is reading, the pages of
-# the Workday jobs are checked on that same address. A later job still runs when an earlier one failed (it then asks every employer itself).
+# the Workday jobs are checked on that same address, and after them the job market reads the Workday boards it is missing (harvest.yml, 2026-12-27). A later job still runs when an earlier one failed (it then asks every employer itself).
 
 on:
   schedule:
     - cron: '41 3,9,15,21 * * *'
   workflow_dispatch:
+    inputs:
+      market_only:
+        description: 'Skip the lists and run only the job market read of Workday (the long first fill)'
+        type: boolean
+        default: false
+      market_minutes:
+        description: 'Minutes the job market read of Workday may take (at most 320)'
+        default: '110'
+        required: false
 
 permissions:
   contents: write
@@ -36,6 +46,7 @@ defaults:
 
 jobs:
   bay-area:
+    if: ${{ !inputs.market_only }}
     uses: ./.github/workflows/feed-region.yml
     with:
       region: bay-area
@@ -48,7 +59,7 @@ jobs:
 
   remote:
     needs: [bay-area]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !inputs.market_only }}
     uses: ./.github/workflows/feed-region.yml
     with:
       region: remote
@@ -61,7 +72,7 @@ jobs:
 
   extended:
     needs: [bay-area]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !inputs.market_only }}
     uses: ./.github/workflows/feed-region.yml
     with:
       region: extended
@@ -74,7 +85,7 @@ jobs:
 
   workday-pages:
     needs: [bay-area, remote, extended]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !inputs.market_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
@@ -93,3 +104,14 @@ jobs:
           cd "$GITHUB_WORKSPACE"; V="$RUNNER_TEMP/v"
           node engine/verify-workday.mjs --feeds "$V/postings.json.gz,$V/postings-remote.json.gz,$V/postings-extended.json.gz" --known "$V/liveness-bay-area.json.gz,$V/liveness-remote.json.gz,$V/liveness-extended.json.gz" --out "$V/liveness-workday.json.gz" --budget-min 75 | tee -a "$GITHUB_STEP_SUMMARY"
           gh release upload feed-latest "$V/liveness-workday.json.gz" --clobber
+
+  market:
+    needs: [bay-area, remote, extended, workday-pages]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/harvest.yml
+    with:
+      systems: workday
+      shards: '1'
+      max_minutes: ${{ inputs.market_minutes || '110' }}
+      workday_surface: shared
+      workday_scope: full

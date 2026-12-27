@@ -55,6 +55,17 @@ on:
         type: boolean
         default: false
 
+  # feed.yml calls this as its LAST job with workday_surface 'shared': the boards whose own address refuses, read on Workday's shared address
+  # (engine/lib/market/workday-shared.mjs). That address takes one request per 8 seconds and server and only when no other read uses it (owners,
+  # 2026-12-27), so nothing but feed.yml may ask for it; prepare refuses it from anywhere else.
+  workflow_call:
+    inputs:
+      systems: { type: string, default: '' }
+      shards: { type: string, default: '1' }
+      max_minutes: { type: string, default: '40' }
+      workday_surface: { type: string, default: 'auto' }
+      workday_scope: { type: string, default: 'full' }
+
 permissions:
   contents: write
 
@@ -79,6 +90,11 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       planned: ${{ steps.plan.outputs.planned }}
     steps:
+      - name: Only the feed may ask for Workday's shared address
+        if: ${{ inputs.workday_surface == 'shared' && github.workflow != 'feed' }}
+        run: |
+          echo "::error title=Not from here::workday_surface shared runs as the last job of the feed workflow, when no other read is running (start feed with market_only)"; exit 1
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -121,7 +137,8 @@ jobs:
   shard:
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # the shard stops itself at max_minutes; a run asked for more than the usual 40 (at most 320) gets the longer limit
+    timeout-minutes: ${{ inputs.max_minutes > 40 && 355 || 60 }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
@@ -145,6 +162,7 @@ jobs:
           BODIES: ${{ inputs.bodies }}
         run: |
           mkdir -p .market parts data/universe
+          MAXMIN="${MAXMIN:-40}"; if [ "$MAXMIN" -gt 320 ]; then echo "asked for $MAXMIN minutes; 320 is the most that leaves time to save what was read"; MAXMIN=320; fi
           gh release download market-lake --repo "$REPO" --pattern "lake-${GITHUB_RUN_ID}.sqlite.gz" --dir .market --clobber
           gunzip -c ".market/lake-${GITHUB_RUN_ID}.sqlite.gz" > .market/lake.sqlite
           gunzip -c data/market-boards.json.gz > data/universe/board-sweep.json
