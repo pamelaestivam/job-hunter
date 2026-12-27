@@ -97,6 +97,33 @@ import { FAMILY_BY_ID } from './lib/market/families.mjs';
 const opt = (a, n) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : null; };
 
 /**
+ * AN EMPTY BOARD IS ASKED AGAIN (2026-12-27). The board list was made once, in October and November. A board that had no opening that day, or gave an
+ * error, was never asked again, so whatever its employer posted since was missing and no number said so: 18,000 boards. On SmartRecruiters 10,312 were
+ * called empty by a reader that skipped the first page (ledger lake-integrity-sr-boards-empty-page0). Sampled that day, one request each: jobs on 9 of 11
+ * SmartRecruiters boards, 6 of 14 Greenhouse, 2 of 14 Ashby, 2 of 14 BambooHR, 1 of 14 Lever; and on 0 of 56 addresses called not found, which stay out.
+ * A recheck that finds rows makes the board a read one (the merge writes the status); one that finds none closes nothing and rests RECHECK_DAYS.
+ */
+export const RECHECK_DAYS = 7;
+/** At most this many rechecks go before the next read board, so neither kind waits for the other to finish. */
+export const RECHECKS_PER_READ = 3;
+
+/** The boards of one system a run may ask: every read one, and every empty or failed one that has rested (`recheck: true`). One definition, for the plan and the shards. */
+export function boardsToAsk(lake, ats, { now = Date.now(), attempts = ats } = {}) {
+  const hasAttempts = lake.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_attempts'").get();
+  const at = new Map(hasAttempts ? lake.prepare('SELECT board, at FROM board_attempts WHERE board LIKE ?').all(`${attempts}:%`).map(r => [r.board.slice(attempts.length + 1), r.at]) : []);
+  return lake.prepare("SELECT token, postings, declared, last_read_state, window_reason, robots, status FROM boards WHERE ats = ? AND status IN ('read', 'empty', 'error') ORDER BY token").all(ats)
+    .map(({ status, ...b }) => (status === 'read' ? b : { ...b, recheck: true })).filter(b => !b.recheck || !(now - Date.parse(at.get(b.token)) < RECHECK_DAYS * 864e5));
+}
+
+/** Both kinds move together: rechecks spread evenly between the read boards, at most RECHECKS_PER_READ in a row, each kind keeping its own order. */
+export function interleaveRechecks(boards) {
+  const reads = boards.filter(b => !b.recheck), re = boards.filter(b => b.recheck);
+  const step = Math.min(RECHECKS_PER_READ, re.length / Math.max(1, reads.length)); const out = []; let owed = 0;
+  for (const b of reads) { out.push(b); owed += step; while (owed >= 1 && re.length) { out.push(re.shift()); owed--; } }
+  return [...out, ...re];
+}
+
+/**
  * SmartRecruiters career site (the API host's robots.txt is closed for good and is never used): groups pages 0 to SR_MAX_PAGES - 1 of HTML, then the
  * site's own "more" route for every city the groups pages only sampled (readSrCityPages in lib/sr-careersite.mjs). Every board is a WINDOW
  * (partial, so the merge closes nothing it did not list) unless BOTH hold:
@@ -414,7 +441,8 @@ export async function shard(argv, deps = {}) {
   const sweep = ats === 'workday' ? workdayPlan(readJsonFileSync(dataPath('universe', 'board-sweep.json'), { results: {} }).results) : null;
   if (sweep) markBoardsInBox(sweep, lake);
   const triedAt = t => String(tried.get(`${ats}:${t}`) ?? '');
-  let boards = lake.prepare("SELECT token, postings, declared, last_read_state, window_reason, robots FROM boards WHERE ats = ? AND status = 'read' ORDER BY token").all(ats);
+  let boards = boardsToAsk(lake, ats, { now: now(), attempts: shared ? 'workday-shared' : ats });
+  if (ats === 'workday' && !shared) boards = boards.filter(b => !b.recheck);   // Workday's own addresses refuse most of a run: empty boards are asked by the shared read only
   if (wantBoards) boards = boards.filter(b => wantBoards.has(`${ats}:${b.token}`));
   const onlyBoard = opt(argv, 'board'); if (onlyBoard) { boards = boards.filter(b => b.token === onlyBoard); if (!boards.length) { console.error(`--board ${onlyBoard} is not a read Workday board in the lake (the token format is tenant|wdN|site)`); lake.close(); return 2; } }   // a staged proof reads exactly one named board
   const universe = boards.length;
@@ -427,6 +455,7 @@ export async function shard(argv, deps = {}) {
   } else if (sweep) { boards = orderWorkdayBoards(boards, sweep, triedAt, onlyBoard ? 'all' : (opt(argv, 'pass') ?? 'all'), surface === 'census' ? 'full' : 'box'); /* a named board is read whatever the pass says */ } else boards = boards.sort((a, b) => triedAt(a.token).localeCompare(triedAt(b.token)) || (a.token < b.token ? -1 : 1));
   if (wantBoards) boards = boards.sort((a, b) => (wantBoards.get(`${ats}:${b.token}`) || 0) - (wantBoards.get(`${ats}:${a.token}`) || 0) || (a.token < b.token ? -1 : 1));
   boards = boards.filter((b, i) => i % sn === si);
+  if (ats !== 'workday') boards = interleaveRechecks(boards);   // after the slicing: before it, one slice of four would get every read board
   if (limit) boards = boards.slice(0, limit);
   // Stored cooldowns by family key (a legacy `<ats>:address` key from before WP2 is ignored: it named no cluster and would stop all of them).
   const cooldowns = new Map();
@@ -447,6 +476,7 @@ export async function shard(argv, deps = {}) {
   const noteAttempt = part.prepare('INSERT OR REPLACE INTO board_attempts (board, at) VALUES (?, ?)');
   const run = { id: opt(argv, 'run') ?? `h-${Date.now()}`, at: new Date().toISOString() };
   const c = { ats, slice: `${si}/${sn}`, tried: 0, read: 0, empty: 0, not_found: 0, refused_robots: 0, rate_limited: 0, errors: 0, rows_in: 0, rows_written: 0, dropped: {}, hosts: {}, not_reached: 0, run: run.id, sweep_universe: universe, sweep_in_box_boards: sweep ? boards.filter(b => sweep.get(b.token)?.in_box > 0).length : null, retry_after_max: 0, s429_without_retry_after: 0, skipped_for_cooldown: 0, boards_walled: 0, requeued_429: 0, retried_429_answered: 0, retry_attempts: 0, requeue_not_asked: 0 };
+  c.rechecks_planned = boards.filter(b => b.recheck).length; c.rechecks_asked = 0; c.rechecks_found = 0;
   c.planned = boards.length;   // the slice this shard owns: tried (each board once) + skipped_for_cooldown + boards_walled + not_reached must add up to it (counters on both sides)
   const t0 = now(); let halted = null; const deadlineAt = t0 + budget;
   // WORKDAY RUNS IN PACED LANES, through the one politeness scheduler scout uses (lib/politeness.mjs, docs/36 section 5.1). Run 50907636706: 40-minute
@@ -548,6 +578,7 @@ export async function shard(argv, deps = {}) {
     if (out.status !== 'read') { c.errors++; return; }
     if (!out.in) { c.empty++; if ((c.empty_samples ??= []).length < 3) c.empty_samples.push(emptySample(b.token, r.data)); return; }
     c.read++; c.rows_in += out.in; c.rows_written += out.written;
+    if (b.recheck) { c.rechecks_found++; c.rechecks_rows = (c.rechecks_rows || 0) + out.in; }
     for (const [k, v] of Object.entries(out.dropped)) c.dropped[k] = (c.dropped[k] || 0) + v;
   };
   async function worker(q) {
@@ -572,7 +603,7 @@ export async function shard(argv, deps = {}) {
         continue;
       }
       const h = hostFor(b.token);
-      if (item.retry) { if (notAsked) c.requeue_not_asked++; else c.retry_attempts++; } else { c.tried++; h.requests++; }
+      if (item.retry) { if (notAsked) c.requeue_not_asked++; else c.retry_attempts++; } else { c.tried++; h.requests++; if (b.recheck) c.rechecks_asked++; }
       if (!notAsked) noteAttempt.run(`${shared ? 'workday-shared' : ats}:${b.token}`, new Date().toISOString());   // every board asked is remembered, whatever came back, so boards that give nothing do not sort first forever
       // A refusal on the SmartRecruiters city route is a refusal from the careers host: it counts toward the host's stop rule like a list 429 (review
       // 2026-12-23). Checked AFTER the board is counted tried and its attempt remembered, so a halt here never leaves the board unaccounted.
@@ -653,7 +684,7 @@ export function plan(argv) {
   const include = []; const skipped = [];
   for (const ats of systems) {
     if (!ROW_PARSERS[ats] || !BOARD_URL[ats]) { skipped.push({ ats, why: 'no row parser' }); continue; }
-    const n = lake.prepare("SELECT COUNT(*) n FROM boards WHERE ats = ? AND status = 'read'").get(ats).n;
+    const n = boardsToAsk(lake, ats).length;
     if (!n) { skipped.push({ ats, why: 'no boards read' }); continue; }
     // Workday throttles by address, not by tenant host, so concurrency adds up across shards: at most 3 shards however many are asked for (run 44517331193: 24 shards were stopped within minutes); each shard paces one lane per cluster (lib/politeness.mjs).
     const k = Math.min(ats === 'workday' ? Math.min(shards, 3) : shards, Math.ceil(n / 25));
@@ -695,6 +726,7 @@ export function counters(argv) {
     elapsed_ms_max: Math.max(0, ...shardsC.map(c => c.elapsed_ms || 0)), halted: shardsC.filter(c => c.halted).map(c => ({ ats: c.ats, slice: c.slice, why: c.halted })),
     // Boards a shard planned and did not ask because their cluster was cooling down or had stopped (lake integrity evaluation 2026-12-22: the first full-scope run
     // skipped about 5,000 Workday boards this way while this summary said "no system halted, 0 not reached"). Counted per system and per cluster.
+    rechecks_planned: sum('rechecks_planned'), rechecks_asked: sum('rechecks_asked'), rechecks_found: sum('rechecks_found'), rechecks_rows: sum('rechecks_rows'),
     boards_planned: sum('planned'), boards_skipped_cooldown: sum('skipped_for_cooldown'), boards_gone_recorded: sum('gone_recorded'),
     clusters_stopped: [...new Set(shardsC.flatMap(c => (c.families_stopped ?? [])))].sort(),
     // The scheduler's own terms (2026-12-22): boards not asked because their tenant was walled, boards put back once after a 429 and how many of them answered then,

@@ -72,8 +72,10 @@ export { leakTerms, scanForLeaks };
  * DR-22: a client may PROPOSE a pull request to an owners' repository; nothing of theirs runs with the owners' token).
  */
 /** The only events a public workflow may start on: an owner's dispatch, a timer, or a push (which needs write access). Everything
- * else is refused, so an event GitHub adds later, or one missed from a list, is refused by default (review 2026-12-11). */
-export const ALLOWED_EVENTS = Object.freeze(['workflow_dispatch', 'schedule', 'push']);
+ * else is refused, so an event GitHub adds later, or one missed from a list, is refused by default (review 2026-12-11).
+ * `workflow_call` (2026-12-27: feed.yml calls feed-region.yml and harvest.yml) is not an event anybody can send us: called from another
+ * repository it runs there, with that repository's token; called from here it starts only on the caller's own event, which this list judges. */
+export const ALLOWED_EVENTS = Object.freeze(['workflow_dispatch', 'schedule', 'push', 'workflow_call']);
 /** Kept for readers: the events this exists to stop. The check itself is the allowlist above. */
 export const STRANGER_EVENTS = Object.freeze(['pull_request', 'pull_request_target', 'pull_request_review', 'pull_request_review_comment', 'issue_comment', 'issues', 'discussion', 'discussion_comment', 'fork', 'watch', 'workflow_run', 'gollum', 'check_run', 'check_suite', 'status']);
 
