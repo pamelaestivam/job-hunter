@@ -11,6 +11,11 @@ name: feed
 # Several shorter reads a day let employers that refused one run be read first on the next (the read log carries the unread share), because
 # a bot challenge answers or refuses by the address a run lands on. Public minutes are free. A run that is still going delays the next, never
 # overlaps it (concurrency below).
+#
+# THE REGIONS RUN IN ORDER, NOT TOGETHER (2026-12-26, engine/lib/shared-reads.mjs). The Bay Area job reads every employer in the area, San Francisco
+# included, and asks each Workday employer for its remote seats as well: it is the only job that may use Workday's shared address. The remote and
+# extended jobs start when it is done, take what it read, and ask only the employers it did not read. Last, when nobody is reading, the pages of
+# the Workday jobs are checked on that same address. A later job still runs when an earlier one failed (it then asks every employer itself).
 
 on:
   schedule:
@@ -30,35 +35,48 @@ defaults:
     shell: bash
 
 jobs:
-  feed:
-    # One job per region. Each reads its own box in its own data directory, so nothing of one region can be written into another.
-    # The remote region reads EVERY employer (YOUWORK_REMOTE_SCOPE=all): this repository holds no tier, track or list, so the entry rule
-    # for a client's remote search is applied by that client when it pulls the region.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - region: bay-area
-            box: ''
-            dir: data
-            state: state.tar.gz
-            file: postings.json.gz
-          - region: remote
-            box: remote
-            dir: data/remote
-            state: state-remote.tar.gz
-            file: postings-remote.json.gz
-          - region: extended
-            box: extended
-            dir: data/extended
-            state: state-extended.tar.gz
-            file: postings-extended.json.gz
+  bay-area:
+    uses: ./.github/workflows/feed-region.yml
+    with:
+      region: bay-area
+      box: ''
+      dir: data
+      state: state.tar.gz
+      file: postings.json.gz
+      run-budget-ms: 7200000
+      enrich-budget-ms: 3600000
+
+  remote:
+    needs: [bay-area]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/feed-region.yml
+    with:
+      region: remote
+      box: 'remote'
+      dir: data/remote
+      state: state-remote.tar.gz
+      file: postings-remote.json.gz
+      run-budget-ms: 3600000
+      enrich-budget-ms: 2400000
+
+  extended:
+    needs: [bay-area]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/feed-region.yml
+    with:
+      region: extended
+      box: 'extended'
+      dir: data/extended
+      state: state-extended.tar.gz
+      file: postings-extended.json.gz
+      run-budget-ms: 3600000
+      enrich-budget-ms: 2400000
+
+  workday-pages:
+    needs: [bay-area, remote, extended]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 240
-    env:
-      YOUWORK_BOX: ${{ matrix.box }}
-      YOUWORK_DATA_DIR: ${{ matrix.box != '' && format('{0}/{1}', github.workspace, matrix.dir) || '' }}
-      YOUWORK_REMOTE_SCOPE: ${{ matrix.region == 'remote' && 'all' || '' }}
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -66,46 +84,12 @@ jobs:
         with:
           node-version-file: '.nvmrc'
 
-      - name: Restore the last run's ledger (which postings were already seen, what each sitemap reader has read)
+      - name: Check the pages of the Workday jobs, one request every 8 seconds per Workday server
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p "${{ matrix.dir }}"
-          if gh release download feed-latest --pattern "${{ matrix.state }}" --dir "$RUNNER_TEMP" 2>/dev/null; then
-            tar -xzf "$RUNNER_TEMP/${{ matrix.state }}" -C "${{ matrix.dir }}"
-            # The previous feed is kept only as the source of bodies already read; the new run must write its own feed.
-            if [ -f "${{ matrix.dir }}/feed/${{ matrix.file }}" ]; then mv "${{ matrix.dir }}/feed/${{ matrix.file }}" "${{ matrix.dir }}/feed/previous.json.gz"; fi
-            echo "restored: $(ls ${{ matrix.dir }} | tr '\n' ' ')"
-          else
-            echo "no earlier state: this is the first run of the ${{ matrix.region }} region"
-          fi
-          # The extended area contains the Bay Area one: an employer the extended read is refused by takes its jobs from the newest Bay Area list.
-          if [ "${{ matrix.region }}" = "extended" ]; then gh release download feed-latest --pattern postings.json.gz --dir "$RUNNER_TEMP/sibling" 2>/dev/null || echo "no Bay Area list to borrow from"; fi
-          # The page checks of verify-feed: a posting whose own page was seen open is not dropped because one board list left it out.
-          if gh release download feed-latest --pattern "liveness-${{ matrix.region }}.json.gz" --dir "$RUNNER_TEMP" 2>/dev/null; then
-            gunzip -c "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz" > "${{ matrix.dir }}/liveness.json"
-          else
-            echo "no page checks yet: the board lists alone decide what closed"
-          fi
-
-      - name: Read every employer and write the feed
-        # The feed admits every title, so far more postings need their full description read than in any one client's search.
-        # The budgets are raised to match (a public runner may run for hours at no cost); what was still left is printed below.
-        # The fetch budget is two hours (2026-12-24, feed run 51629748902): the Workday lanes on the shared host answered every request at the
-        # 8 s floor and ran out of time before 27 employers (health failures "(time_budget)"), so the binding limit there is time, not refusal.
-        run: node engine/scout.mjs --emit-feed --feed-region=${{ matrix.region }} --run-budget-ms 7200000 --enrich-budget-ms 3600000 --sibling-feed="$RUNNER_TEMP/sibling/postings.json.gz"
-
-      - name: Publish the feed and the ledger to the release feed-latest
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          D="${{ matrix.dir }}"
-          test -s "$D/feed/${{ matrix.file }}"
-          tar -czf "$RUNNER_TEMP/${{ matrix.state }}" -C "$D" $(cd "$D" && ls -d seen.json read-log.json net-cooldowns.json health.json jobs.json feed/${{ matrix.file }} 2>/dev/null)
-          gh release view feed-latest >/dev/null 2>&1 || gh release create feed-latest --title "Shared postings feed" --notes "The latest shared postings feeds, one file per region. engine/lib/feed.mjs defines the format."
-          gh release upload feed-latest "$D/feed/${{ matrix.file }}" "$RUNNER_TEMP/${{ matrix.state }}" --clobber
-          echo "${{ matrix.region }} feed size: $(stat -c %s "$D/feed/${{ matrix.file }}") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
-          node -e 'const h=require(process.argv[1]+"/health.json");console.log(JSON.stringify(h.feed))' "$PWD/$D" | tee -a "$GITHUB_STEP_SUMMARY"
-          # What the run could NOT finish, so a gap is a number and not a silence: employers skipped by the run budget, postings
-          # whose description was throttled, failed or not refreshed, by employer.
-          node -e 'const h=require(process.argv[1]+"/health.json");const n=o=>o==null?null:(Array.isArray(o)?o.length:typeof o==="object"?Object.keys(o).length:o);console.log(JSON.stringify({companies_skipped:h.companies_skipped??null,enrich_throttled:h.enrich_throttled??null,body_not_refreshed:h.body_not_refreshed??null,employers_with_failed_bodies:n(h.enrich_failed_by_company)}))' "$PWD/$D" | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$RUNNER_TEMP/v" && cd "$RUNNER_TEMP/v"
+          gh release download feed-latest --repo "$GITHUB_REPOSITORY" --pattern 'postings*.json.gz' --pattern 'liveness-*.json.gz'
+          cd "$GITHUB_WORKSPACE"; V="$RUNNER_TEMP/v"
+          node engine/verify-workday.mjs --feeds "$V/postings.json.gz,$V/postings-remote.json.gz,$V/postings-extended.json.gz" --known "$V/liveness-bay-area.json.gz,$V/liveness-remote.json.gz,$V/liveness-extended.json.gz" --out "$V/liveness-workday.json.gz" --budget-min 75 | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release upload feed-latest "$V/liveness-workday.json.gz" --clobber

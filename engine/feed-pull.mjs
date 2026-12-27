@@ -25,7 +25,7 @@ import { readFile } from 'node:fs/promises';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { netFetch } from './lib/net-client.mjs';
 import { FEED_REPO, profilePath } from './lib/paths.mjs';
-import { DATA_DIR } from './lib/store.mjs';
+import { DATA_DIR, jobKey } from './lib/store.mjs';
 import { installSharedVerdicts } from './lib/liveness-store.mjs';
 import { gunzipSync } from 'node:zlib';
 
@@ -34,7 +34,7 @@ export const feedUrl = (repo, region = null) => `https://github.com/${repo}/rele
 
 export function describe(doc, now = Date.now()) {
   const age = doc.generated_at ? Math.round((now - Date.parse(doc.generated_at)) / 36e5) : null;
-  return `${doc.counts?.rows ?? doc.rows?.length ?? 0} postings, ${doc.counts?.employers ?? 0} employers ${JSON.stringify(doc.counts?.by_state ?? {})}, `
+  return `${doc.counts?.rows ?? doc.rows?.length ?? 0} postings, ${doc.counts?.employers ?? 0} employers ${JSON.stringify(doc.counts?.by_state ?? {})}${doc.counts?.known_whole ? ` (${doc.counts.known_whole} of the partial ones have nothing missing)` : ''}${doc.counts?.vendor_offline ? ` (${doc.counts.vendor_offline} of the failed ones: their hiring system is offline for everybody)` : ''}, `
     + `generated ${doc.generated_at ?? 'at an unknown time'}${age === null ? '' : ` (${age} hours ago)`}`;
 }
 
@@ -73,15 +73,17 @@ export async function main(argv = process.argv.slice(2)) {
   if (merged) await writeFileAtomic(CORE_REGISTRY_PATH, JSON.stringify(merged.doc, null, 2) + '\n');
   // The shared verdicts (verify-feed.yml checked every posting of this feed on a public runner): the newer check wins per key. Missing
   // verdicts are a note, never a failure: the client's own verify step still runs for what it shows.
-  if (!from) {
+  // The Workday jobs are checked by the feed run itself, in a file of their own (engine/verify-workday.mjs); only this list's jobs are taken from it.
+  if (!from) for (const [what, address, keys] of [['shared verdicts', livenessUrl(repo, region), null], ['Workday verdicts', livenessUrl(repo, 'workday'), new Set((doc.rows ?? []).map(r => jobKey(r)))]]) {
     try {
-      const lr = await netFetch(livenessUrl(repo, region), { redirect: 'follow' });
+      const lr = await netFetch(address, { redirect: 'follow' });
       if (lr.ok) {
-        const incoming = JSON.parse(gunzipSync(Buffer.from(await lr.arrayBuffer())).toString('utf8'));
+        const all = JSON.parse(gunzipSync(Buffer.from(await lr.arrayBuffer())).toString('utf8'));
+        const incoming = keys ? { ...all, checks: Object.fromEntries(Object.entries(all.checks ?? {}).filter(([k]) => keys.has(k))) } : all;
         const cn = await installSharedVerdicts(DATA_DIR, incoming);
-        console.log(`feed-pull: shared verdicts merged (${cn.added} added, ${cn.taken} newer, ${cn.kept} kept)`);
-      } else console.error(`feed-pull: note, no shared verdicts for this region yet (HTTP ${lr.status})`);
-    } catch (e) { console.error(`feed-pull: note, shared verdicts not merged: ${e.message}`); }
+        console.log(`feed-pull: ${what} merged (${cn.added} added, ${cn.taken} newer, ${cn.kept} kept)`);
+      } else console.error(`feed-pull: note, no ${what} for this region yet (HTTP ${lr.status})`);
+    } catch (e) { console.error(`feed-pull: note, ${what} not merged: ${e.message}`); }
   }
   console.log(`feed-pull: ${buf.length} bytes from ${from ? url : repo} into ${out}`);
   console.log(`feed-pull: ${describe(doc)}`);

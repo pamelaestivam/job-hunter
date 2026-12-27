@@ -499,7 +499,8 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
    * answer each time and costs one extra pair of requests; a host that is down is not hammered (attempts is small, the wait grows).
    */
   const retry = d.sitemap_retry ?? { attempts: 0, delay_ms: 0 };
-  const wait = opts.sleep ?? (ms => new Promise(r => setTimeout(r, ms)));
+  // A practice run (canned answers, no host asked) has nothing to wait for: Meta's three waits made every fixture run 60 s long (2026-12-27).
+  const wait = opts.sleep ?? (ms => (process.env.YOUWORK_FIXTURES ? Promise.resolve() : new Promise(r => setTimeout(r, ms))));
   const collect = () => (linkPages
     ? collectLinkPages(linkPages, fetchText, { urlPattern: d.url_pattern })
     : collectUrls(found.sitemaps, fetchText, { maxSitemaps: d.max_sitemaps ?? 4, urlPattern: d.url_pattern }));

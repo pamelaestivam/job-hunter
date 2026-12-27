@@ -64,7 +64,11 @@ jobs:
             gunzip -c "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz" > "${{ matrix.dir }}/liveness.json"
             echo "restored the last verdicts"
           else
-            echo "no earlier verdicts: this is the first run of the ${{ matrix.region }} region"
+            echo "no earlier verdicts: this is the first run of the ${{ matrix.region }} region"; echo '{"checks":{}}' > "${{ matrix.dir }}/liveness.json"
+          fi
+          # The Workday jobs the last feed run checked on Workday's shared address: a fresh answer there is not asked for again here.
+          if gh release download feed-latest --pattern liveness-workday.json.gz --dir "$RUNNER_TEMP" 2>/dev/null; then
+            node engine/verify-workday.mjs --merge "$RUNNER_TEMP/liveness-workday.json.gz" --into "${{ matrix.dir }}/liveness.json" --feed "${{ matrix.dir }}/feed/${{ matrix.feed }}"
           fi
 
       - name: Check every posting with no fresh verdict
