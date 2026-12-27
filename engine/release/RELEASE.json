@@ -1,5 +1,5 @@
 {
-  "version": "0.9.0",
+  "version": "0.9.1",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -279,7 +279,7 @@
     {
       "path": "engine/lib/shared-reads.mjs",
       "kind": "file",
-      "sha256": "09979eaddcf14060c7c327090d59dc2ea5e315ac00d3dac3f3db0b841bd44295"
+      "sha256": "248b1c15071e8572539fcc4d2a9534281c9c7e1dfca0691af918f9b38e6586bd"
     },
     {
       "path": "engine/lib/feed-guard.mjs",
@@ -294,7 +294,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "e68eacc6e2855cf0c13614fe7c5629d265f667445c3e7c8f41d236f760418f43"
+      "sha256": "dea90c39feb888911996de15019290037e3a6060009305bee6cbc654e630c6e5"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -325,6 +325,11 @@
       "path": "engine/lib/embedded-list.mjs",
       "kind": "file",
       "sha256": "a9216839c7c95bd5f1622b6123affd91faaae19e8a14cc9987d092c67d9bc454"
+    },
+    {
+      "path": "engine/lib/jobxml-feed.mjs",
+      "kind": "file",
+      "sha256": "3e5cc5bf8477ae1ba675e4aab37a18d04f90b36dbf7a258bbbfb84278d0da6bb"
     },
     {
       "path": "engine/lib/place-words.mjs",
@@ -439,7 +444,7 @@
     {
       "path": "engine/lib/loaders.mjs",
       "kind": "file",
-      "sha256": "31e959b5ce2365c09735d16ca7725620469e54773a4f9b235e84054bdfe7ab57"
+      "sha256": "6728207d794e475e1e28c7c377779dfeb186e162b7643bf19e57caeb1fab2c7c"
     },
     {
       "path": "engine/lib/microdata.mjs",
@@ -449,7 +454,7 @@
     {
       "path": "engine/lib/net-client.mjs",
       "kind": "file",
-      "sha256": "a696cc7d39f5db203997a60e2580a7171e70e47bc7e917c59faca48453580431"
+      "sha256": "99da6c77be3ddcd04097e5cea5074da9f7e6263d1bdf4428c4fc20eb2425861b"
     },
     {
       "path": "engine/lib/openings.mjs",
@@ -519,7 +524,7 @@
     {
       "path": "engine/lib/registry.mjs",
       "kind": "file",
-      "sha256": "1f5faa1dc2909950500c1dc1720fab7509d70c465a1daa91efb93250fe36f1cd"
+      "sha256": "ecdfa4da7d85ebb28bdf33615b396484cc16d147c381a07582b57bab36692bfb"
     },
     {
       "path": "engine/lib/remote-body.mjs",
@@ -529,7 +534,7 @@
     {
       "path": "engine/lib/remote-criteria.mjs",
       "kind": "file",
-      "sha256": "3d30d3a27ed3d7e5b28233eee519dbebefa82d39e8fd6e4421aeb029803a624d"
+      "sha256": "a009239ce483c499ae754472eba7370fcc204f2f832766cbb1b65fd8c949b06b"
     },
     {
       "path": "engine/lib/render-board.mjs",
@@ -864,7 +869,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "a27cb1410f18a2e2ea10d589790b7095cb36afc5c3f9b8d84f8d1faadda6cb4d"
+      "sha256": "eeac12fac7039f8b2feaff97047a25aadf79a5754fbd89c682c320b5e7553862"
     },
     {
       "path": "engine/shortlist.mjs",
@@ -1209,7 +1214,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "5f8f99498fb6c0f27f8e85bef9660bf5a634a7c285b1cb870314b60b25e072a9"
+      "sha256": "8b83296b322f544594143499ad6f206d2dc91b51ef764b116360dd78b55f24fa"
     },
     {
       "path": "engine/registry/extended-companies.json",

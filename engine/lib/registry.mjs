@@ -96,14 +96,21 @@ export function manualSearchUrl(company, q) {
  * SmartRecruiters and Eightfold return the whole board, so a remote posting there is simply a row.
  * `remote_unread` lists who is left out, so the table can say so.
  */
-export const REMOTE_READABLE_ATS = ['greenhouse', 'lever', 'ashby', 'workable', 'smartrecruiters', 'eightfold', 'workday', 'bamboohr', 'gem', 'rippling', 'embedded'];
+export const REMOTE_READABLE_ATS = ['greenhouse', 'lever', 'ashby', 'workable', 'smartrecruiters', 'eightfold', 'workday', 'bamboohr', 'gem', 'rippling', 'embedded', 'jobxml'];
 /**
  * Can the remote run read this employer's board? A whole-board system, or an httpjson row whose descriptor DECLARES the location filter
  * `client_side`: its request carries no location, so the whole board comes back and lib/geo.mjs decides (plan 93 phase 11; observed
  * 2026-11-14: Amazon's search.json query has no location parameter and 51 postings carry "Virtual Location"; Oracle is read world-wide
  * termless; TikTok's location_code_list is empty). One definition: the descriptor's own declaration, no second list of employers.
+ *
+ * 2026-12-27: a site list (`jsonld`) and a list page that is the whole board (`rendered` declaring `client_side`) count too. They were left out
+ * because the site-list reader drops an address whose place is outside the area, and a remote job may sit under any city; the remote run no
+ * longer passes it that rule (scout.mjs placeInBox). Until then 40 employers' site lists, Meta, Google and Intuit among them, were never read
+ * for remote jobs. A site list takes no place in its request, so it needs no declaration; one that declares another place filter stays out.
  */
-export const remoteReadable = c => REMOTE_READABLE_ATS.includes(c?.ats) || (c?.ats === 'httpjson' && c?.descriptor?.location_filter === 'client_side');
+export const remoteReadable = c => REMOTE_READABLE_ATS.includes(c?.ats)
+  || (['httpjson', 'rendered'].includes(c?.ats) && c?.descriptor?.location_filter === 'client_side')
+  || (c?.ats === 'jsonld' && ['client_side', undefined].includes(c?.descriptor?.location_filter));
 
 export function remoteRegistry(core, extra = { companies: [] }, { evidence = {}, notable = {}, remoteOnly = { companies: [] } } = {}) {
   /**

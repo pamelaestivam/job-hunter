@@ -26,6 +26,7 @@ import { listViaBambooHr, enrichViaBambooHr, liveIdsViaBambooHr } from './bamboo
 import { listViaGem, liveIdsViaGem } from './gem-feed.mjs';
 import { listViaRippling, enrichViaRippling, liveIdsViaRippling } from './rippling-feed.mjs';
 import { listViaEmbedded, liveIdsViaEmbedded } from './embedded-list.mjs';
+import { listViaJobXml, liveIdsViaJobXml } from './jobxml-feed.mjs';
 import { listViaRendered, enrichViaPostingPage } from './rendered-feed.mjs';
 import { renderBoard } from './render-board.mjs';
 import { jobPostingBody, jobPostingLocations } from './endpoint-discovery.mjs';
@@ -2469,6 +2470,13 @@ const embedded = {
   async liveIds(c) { return liveIdsViaEmbedded(c, embeddedDeps()); },
 };
 
+// One XML file with the whole board, published by the careers site for programs to read (lib/jobxml-feed.mjs).
+const jobxml = {
+  completeDescriptions: true,
+  async list(c) { return listViaJobXml(c, embeddedDeps()); },
+  async liveIds(c) { return liveIdsViaJobXml(c, embeddedDeps()); },
+};
+
 // A board whose list is DRAWN BY SCRIPT (HiBob, Comeet, Avature, an employer's own career page): a real browser opens the one list page, the descriptor
 // says whether the postings are the page's links or a JSON response it received, and each kept posting's description comes from its own page with
 // the plain request (lib/rendered-feed.mjs, lib/render-board.mjs). The browser is a test seam so every offline test runs without Chromium.
@@ -2486,7 +2494,7 @@ const rendered = {
 export const ADAPTERS = {
   srcareersite,
   greenhouse, lever, ashby, workable, smartrecruiters, workday, eightfold, httpjson, jsonld,
-  boqresults, bamboohr, gem, rippling, embedded, rendered,
+  boqresults, bamboohr, gem, rippling, embedded, jobxml, rendered,
 };
 
 export const SUPPORTED_ATS = Object.keys(ADAPTERS);
