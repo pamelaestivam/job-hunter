@@ -70,9 +70,13 @@ on:
 permissions:
   contents: write
 
+# queue: max (GitHub, 2026-05-07) lets every run wait its turn, up to 100. Without it one run may wait and the next to arrive CANCELS it: on
+# 2026-12-27 the Workday part of a feed run threw out a waiting SmartRecruiters read. feed.yml keeps the default on purpose: its four full
+# reads a day can take more than 24 hours together, so a newer one replacing a waiting one is what keeps that queue from growing without end.
 concurrency:
   group: market-harvest
   cancel-in-progress: false
+  queue: max
 
 defaults:
   run:

@@ -28,7 +28,7 @@ export const SHARED_WHOLE_SHARE = 0.98;
 const LIST_WINDOW = 100;
 /** A board is paged only when at least this many jobs are missing: below it the next site list costs less than the pages. */
 export const LIST_MIN_GAP = 20;
-/** The paged list serves at most this many jobs (the endpoint's own ceiling). */
+/** A list shows at most this many jobs, and most servers write exactly this number for a board that has more: such a count is a floor, never a total. */
 export const LIST_CEILING = 2000;
 
 export const sharedSitemapUrl = token => { const w = workdayParts(token); return `https://${w.shard}.myworkdaysite.com/recruiting/${w.tenant}/${w.site}/siteMap.xml`; };
@@ -52,18 +52,20 @@ const tenantUrl = token => `https://${workdayParts(token).host}/`;
 export const sharedLane = token => workdaySharedLaneKey(sharedSitemapUrl(token), tenantUrl(token));
 
 /** The order of a run: boards never read (largest first), then boards whose list is known to be cut short (most missing first, paged), then the oldest. */
-export function orderSharedBoards(boards, { sizeOf = () => 0, openOf = () => 0, triedAt = () => '', now = Date.now(), restDays = 2 } = {}) {
+export function orderSharedBoards(boards, { sizeOf = () => 0, openOf = () => 0, triedAt = () => '', now = Date.now(), restDays = 2, maxPages = LIST_CEILING / 20 } = {}) {
   const rested = b => { const t = Date.parse(triedAt(b.token)); return !(now - t < restDays * 864e5); };
+  const atCeiling = b => Number(b.declared) === LIST_CEILING;   // how many it really has is not known until it is read by category (readWorkdayBoard)
   const group = b => {
     if (!rested(b)) return 3;   // asked in the last two days: whatever came back, others go first
     if (b.last_read_state == null) return 0;
+    if (atCeiling(b)) return 1;
     if (b.last_read_state === 'window' && Number(b.declared) - openOf(b.token) >= Math.max(LIST_MIN_GAP, (1 - SHARED_WHOLE_SHARE) * Number(b.declared))) return 1;
     return 2;
   };
-  // Paged only when the last read was a site list cut short and the pages can reach the end; otherwise the one-request list is read again. A board the
-  // pages cannot finish would else cost 100 requests on every run, add nothing, and keep the others waiting (review 2026-12-27).
-  const paged = b => b.window_reason === 'sitemap_window' && Number(b.declared) <= LIST_CEILING;
-  return boards.map(b => { const g = group(b); return { ...b, list: g === 1 && paged(b), g, size: g === 1 ? Number(b.declared) - openOf(b.token) : sizeOf(b.token) }; })
+  // Paged only when the last read was a site list cut short and the pages can reach the end within this run (`maxPages` requests); otherwise the one-request
+  // list is read again. A board the pages cannot finish would else cost the same requests on every run and keep the others waiting (review 2026-12-27).
+  const paged = b => (b.window_reason === 'sitemap_window' || (atCeiling(b) && b.last_read_state === 'complete')) && Number(b.declared) / 20 <= maxPages;
+  return boards.map(b => { const g = group(b); return { ...b, list: g === 1 && paged(b), g, size: g === 1 ? (atCeiling(b) ? LIST_CEILING : Number(b.declared) - openOf(b.token)) : sizeOf(b.token) }; })
     .sort((a, b) => a.g - b.g || (a.g >= 2 ? triedAt(a.token).localeCompare(triedAt(b.token)) : 0) || b.size - a.size || (a.token < b.token ? -1 : 1));
 }
 
@@ -92,7 +94,7 @@ export async function readWorkdaySharedBoard(token, c, { fetchText, fetchJson, k
   // An unanswered count, or a total of nothing beside a list of jobs, says nothing: the board keeps the count it had.
   if (total == null || (total === 0 && entries > 0)) { inc('shared_total_unknown'); return sm; }
   inc('shared_totals_asked');
-  const whole = entries >= SHARED_WHOLE_SHARE * total && !(entries === LIST_WINDOW && total > LIST_WINDOW);
+  const whole = total !== LIST_CEILING && entries >= SHARED_WHOLE_SHARE * total && !(entries === LIST_WINDOW && total > LIST_WINDOW);
   inc(whole ? 'shared_whole_by_total' : 'shared_window_by_total');
   if (!whole) inc('shared_missing_by_total', total - entries);
   return { ...sm, data: { ...sm.data, sitemap_complete: whole, window_why: whole ? null : 'short_vs_total', declared_total: total } };

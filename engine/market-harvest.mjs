@@ -22,7 +22,7 @@ import { openLake } from './lib/market/schema.mjs';
 import { harvestBoard, rebuildPart, mergeParts, settleLocations, recordBoardGone, ROW_PARSERS, storedIdFits, keepLakeIds } from './lib/market/harvest.mjs';
 import { splitGroups, rowsIn, readSrCityPages, hostFloor, SR_CITY_GAP_MS } from './lib/sr-careersite.mjs';
 import { readWorkdaySitemapBoard, workdayPathKey } from './lib/market/workday-sitemap.mjs';
-import { keptSays, orderSharedBoards, readWorkdaySharedBoard, sharedLane } from './lib/market/workday-shared.mjs';
+import { LIST_CEILING, SHARED_WHOLE_SHARE, keptSays, orderSharedBoards, readWorkdaySharedBoard, sharedLane } from './lib/market/workday-shared.mjs';
 import { safeDecode } from './lib/workday-pages.mjs';
 import { gatedFetchText } from './lib/net-client.mjs';
 import { checkRobots } from './lib/robots.mjs';
@@ -299,6 +299,20 @@ export function scopedFacet(facets) {
 }
 
 /**
+ * The category that cuts a list of 2,000 or more into lists that can be read to the end: it covers (nearly) as many jobs as the best one does, no value
+ * reaches the ceiling where that can be had, and it has the fewest values (one request each). A place comes last: one job can stand under several places.
+ */
+export function splitFacet(facets, used = []) {
+  const all = flattenFacets(facets).filter(f => !used.includes(f.param)).map(f => {
+    const v = f.values.filter(x => x.id && x.count > 0);
+    return { param: f.param, ids: v.map(x => x.id), counts: v.map(x => x.count), sum: v.reduce((n, x) => n + x.count, 0), max: Math.max(0, ...v.map(x => x.count)), place: isLocationFacet(f.param, f.values) };
+  }).filter(f => f.ids.length > 1);
+  const pool = all.some(f => !f.place) ? all.filter(f => !f.place) : all;
+  const best = Math.max(0, ...pool.map(f => f.sum));
+  return pool.filter(f => f.sum >= SHARED_WHOLE_SHARE * best).sort((a, b) => (a.max >= LIST_CEILING) - (b.max >= LIST_CEILING) || a.ids.length - b.ids.length || (a.param < b.param ? -1 : 1))[0] ?? null;
+}
+
+/**
  * Workday (CXS list, 20 postings a request, 2,000 results at most). Page one is unscoped: it gives the total and the location facets. A small board (60 or fewer) is read whole.
  * A larger board is read through its in-box and US-remote location values only, so it takes a handful of requests instead of up to 100; that read is a WINDOW, flagged `partial`,
  * so the merge never closes the postings it did not list. Any failing page ends the board with ITS status (the shard counts it and writes nothing for the board).
@@ -335,23 +349,52 @@ export async function readWorkdayBoard(token, c, fetchJson = liveFetchJson, paus
     const seen = new Set(); const uniq = []; let dup = 0;
     const take = pg => { for (const j of pg) { const id = idOf(j); if (id && seen.has(id)) { dup++; continue; } if (id) seen.add(id); uniq.push(j); } };
     take(first.data.jobPostings ?? []); c.pages_requested = (c.pages_requested || 0) + 1;
-    let pg = first.data.jobPostings ?? []; let failedAt = null;
-    for (let offset = 20; pg.length === 20 && uniq.length < total && offset < 2000; offset += 20) {
-      if (opts.deadlineAt && (opts.now ?? Date.now)() >= opts.deadlineAt) { c.full_budget_stops = (c.full_budget_stops || 0) + 1; break; }   // the shard's time budget ends mid-board: what was read is kept as a window
-      await pagePause(); const r = await page({}, offset); c.pages_requested++;
-      if (bad(r)) { failedAt = r; break; }
-      pg = r.data.jobPostings ?? []; take(pg);
-    }
+    let failedAt = null; let stopped = false; let sliced = 0; let unsplit = 0;
+    const late = () => { if (opts.deadlineAt && (opts.now ?? Date.now)() >= opts.deadlineAt) { stopped = true; c.full_budget_stops = (c.full_budget_stops || 0) + 1; } return stopped; };   // the shard's time budget ends mid-board: what was read is kept as a window
+    // One list, or, when it has 2,000 jobs or more (the list shows no job past the 2,000th), one list per category: `applied` names the categories so far.
+    const readList = async (applied, one) => {
+      const n = Number(one.total ?? 0); const by = n >= LIST_CEILING ? splitFacet(one.facets, Object.keys(applied)) : null;
+      if (by) {
+        c.split_lists = (c.split_lists || 0) + 1; if (!Object.keys(applied).length) sliced = by.sum;
+        // Page one of every category first, then their pages: a server that ignores the category is seen here, before it costs a run. It answers with
+        // more jobs than the category has, or shows two categories the same jobs (a job has one category; it can have two places).
+        const slices = []; let before = null;
+        for (const [i, id] of by.ids.entries()) {
+          if (late()) return; await pagePause();
+          const next = { ...applied, [by.param]: [id] }; const r = await page(next, 0); c.pages_requested++;
+          if (bad(r)) { failedAt = r; return; }
+          const pg = r.data.jobPostings ?? []; const sig = pg.map(idOf).join('|');
+          if (Number(r.data.total ?? 0) > by.counts[i] * 1.1 + 20 || (!by.place && sig && sig === before)) { c.split_not_held = (c.split_not_held || 0) + 1; stopped = true; return; }
+          before = sig; take(pg); slices.push([next, r.data]);
+        }
+        for (const [next, d] of slices) { await readList(next, d); if (failedAt || stopped) return; }
+        return;
+      }
+      if (n >= LIST_CEILING) unsplit++;
+      let pg = one.jobPostings ?? []; const whole = Object.keys(applied).length === 0;
+      for (let offset = 20; pg.length === 20 && (whole ? uniq.length : offset) < n && offset < LIST_CEILING; offset += 20) {
+        if (late()) return;
+        await pagePause(); const r = await page(applied, offset); c.pages_requested++;
+        if (bad(r)) { failedAt = r; return; }
+        pg = r.data.jobPostings ?? []; take(pg);
+      }
+    };
+    await readList({}, first.data);
     if (dup) c.full_duplicate_postings = (c.full_duplicate_postings || 0) + dup;
+    if (unsplit) c.lists_past_ceiling_unread = (c.lists_past_ceiling_unread || 0) + unsplit;
     const totalKnown = Number.isFinite(total) && total > 0;
-    const complete = !failedAt && totalKnown && uniq.length >= total && !dup;   // a read that saw a repeat is a window: it cannot prove it listed everything
+    // A read that saw a repeat is a window: it cannot prove it listed everything. So is any board of 2,000 or more: Workday writes "2000" for a board that
+    // has more, and a read called complete CLOSES what it did not list (2026-12-27: 1,409 jobs closed at six employers that show exactly 2,000).
+    const complete = !failedAt && !stopped && totalKnown && total < LIST_CEILING && uniq.length >= total && !dup;
+    // what the board really holds: the slices' own sum while jobs of it are still unread, else what was read
+    const declared = total < LIST_CEILING ? total : Math.max(total, uniq.length, !failedAt && !stopped && !unsplit && uniq.length >= SHARED_WHOLE_SHARE * sliced ? 0 : sliced);
     if (!complete) c.windowed = (c.windowed || 0) + 1;
-    if (total > 2000) c.capped = (c.capped || 0) + 1;
+    if (total >= LIST_CEILING) c.capped = (c.capped || 0) + 1;
     if (failedAt) {   // the pages already read are kept as a window; a refusal is the board's own answer (the shard applies the 429 rules to deferred_cxs)
       c.full_failed_after_pages = (c.full_failed_after_pages || 0) + 1;
-      return { status: 200, data: { jobPostings: uniq, total, declared_total: total, scoped_total: null, partial: true, deferred_cxs: failedAt.status === 429 ? { retryAfter: failedAt.retryAfter ?? null, retryAfterSec: failedAt.retryAfterSec ?? null } : { status: failedAt.status ?? 0 } } };
+      return { status: 200, data: { jobPostings: uniq, total, declared_total: declared, scoped_total: null, partial: true, deferred_cxs: failedAt.status === 429 ? { retryAfter: failedAt.retryAfter ?? null, retryAfterSec: failedAt.retryAfterSec ?? null } : { status: failedAt.status ?? 0 } } };
     }
-    return { status: 200, data: { jobPostings: uniq, total, declared_total: total, scoped_total: null, partial: !complete } };
+    return { status: 200, data: { jobPostings: uniq, total, declared_total: declared, scoped_total: null, partial: !complete } };
   }
   if (total > 60 && !full) {
     facetScope = scopedFacet(first.data.facets);
@@ -451,7 +494,7 @@ export async function shard(argv, deps = {}) {
     const openBy = new Map(lake.prepare("SELECT board, COUNT(*) n FROM postings WHERE board LIKE 'workday:%' AND closed_at IS NULL GROUP BY board").all().map(x => [x.board.slice('workday:'.length), Number(x.n)]));
     // its attempts are remembered under their own name: a refusal by the employer's own address says nothing about this one
     const at = new Map(hasAttempts ? lake.prepare("SELECT board, at FROM board_attempts WHERE board LIKE 'workday-shared:%'").all().map(x => [x.board.slice('workday-shared:'.length), x.at]) : []);
-    boards = orderSharedBoards(boards, { sizeOf: t => Number(sweep.get(t)?.postings) || 0, openOf: t => openBy.get(t) ?? 0, triedAt: t => String(at.get(t) ?? ''), now: now() });
+    boards = orderSharedBoards(boards, { sizeOf: t => Number(sweep.get(t)?.postings) || 0, openOf: t => openBy.get(t) ?? 0, triedAt: t => String(at.get(t) ?? ''), now: now(), maxPages: Math.floor(budget / WORKDAY_FULL_PAGE_GAP_MS * 0.8) });
   } else if (sweep) { boards = orderWorkdayBoards(boards, sweep, triedAt, onlyBoard ? 'all' : (opt(argv, 'pass') ?? 'all'), surface === 'census' ? 'full' : 'box'); /* a named board is read whatever the pass says */ } else boards = boards.sort((a, b) => triedAt(a.token).localeCompare(triedAt(b.token)) || (a.token < b.token ? -1 : 1));
   if (wantBoards) boards = boards.sort((a, b) => (wantBoards.get(`${ats}:${b.token}`) || 0) - (wantBoards.get(`${ats}:${a.token}`) || 0) || (a.token < b.token ? -1 : 1));
   boards = boards.filter((b, i) => i % sn === si);
