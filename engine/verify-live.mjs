@@ -32,7 +32,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolvePick, jobKey, DATA_DIR } from './lib/store.mjs';
-import { classifyLiveness, classifyAtsVerdict, isFresh, markupRateByCompany, markupIsNormFor, deadForRow, keepsKnownVerdict, OFF_LIST_MEANS_CLOSED, LIVE, GONE, CLOSED, UNKNOWN } from './lib/liveness.mjs';
+import { classifyLiveness, classifyAtsVerdict, isFresh, waitsForAnswer, markupRateByCompany, markupIsNormFor, deadForRow, keepsKnownVerdict, OFF_LIST_MEANS_CLOSED, LIVE, GONE, CLOSED, UNKNOWN } from './lib/liveness.mjs';
 import { ADAPTERS, SCOUT_UA, setWorkdaySharedRoute, setWorkdaySharedOnly, WORKDAY_SHARED_HOST } from './lib/feeds.mjs';
 import { feedRunActive } from './lib/feed-guard.mjs';
 import { scheduler, familyOf, workdaySharedApiUrl, workdaySharedLaneKey } from './lib/politeness.mjs';
@@ -255,7 +255,7 @@ export async function verifyViaAts(row, company, { enrichImpl = null, board = nu
   // check, so a closed page came back "live" through it (review 2026-12-25).
   if (!adapter?.enrich || adapter.detailIsPage
     || (adapter.completeDescriptions && !adapter.liveIds && company?.descriptor?.page_format !== 'af_initdata')) {
-    return { state: UNKNOWN, reason: `no second route exists for ${company?.ats ?? 'this employer'}: its posting page is the only address this requisition has`, status: null, evidence: null };
+    return { state: UNKNOWN, reason: `no second route exists for ${company?.ats ?? 'this employer'}: its posting page is the only address this requisition has`, status: null, evidence: null, not_sent: true };
   }
   const job = adapterJobFor(row, company);
   /**
@@ -267,7 +267,7 @@ export async function verifyViaAts(row, company, { enrichImpl = null, board = nu
    * Google rows in the first place, so requiring it here would refuse this route forever.
    */
   if (!job._enrich && company?.descriptor?.page_format !== 'af_initdata') {
-    return { state: UNKNOWN, reason: 'this row predates ats_handle, so nothing can address it at the ATS until the next sweep', status: null, evidence: null };
+    return { state: UNKNOWN, reason: 'this row predates ats_handle, so nothing can address it at the ATS until the next sweep', status: null, evidence: null, not_sent: true };
   }
   try {
     // `verifyDetail` where the adapter has one (Workday): the page was already asked by verifyOne, and an employer's page that has just refused is
@@ -321,7 +321,7 @@ export async function verifyOne(job, { nowISO, fetchImpl, robotsImpl = checkRobo
     if (ats.state === UNKNOWN) {
       // Both routes failed. Report BOTH reasons: "HTTP 200 but 0 characters" plus "the ATS
       // answered 403" is a diagnosis, either one alone is a shrug.
-      return { ...base, reason: `${base.reason}; and ${ats.reason}`, via: 'html+ats', ...(ats.off_list ? { off_list: ats.off_list } : {}), ...(ats.not_sent ? { not_sent: true } : {}) };
+      return { ...base, reason: `${base.reason}; and ${ats.reason}`, via: 'html+ats', ...(ats.off_list ? { off_list: ats.off_list } : {}), ...(ats.not_sent && pageRefused ? { not_sent: true } : {}) };
     }
     return { ...ats, via: ats.via ?? 'ats', checked_at: nowISO, url, page_reason: base.reason, ...(base.attempts ? { attempts: base.attempts } : {}) };
   };
@@ -334,7 +334,7 @@ export async function verifyOne(job, { nowISO, fetchImpl, robotsImpl = checkRobo
     const v = await viaAts({ state: UNKNOWN, reason: `the page was not asked: ${pageRefused}`, status: null, checked_at: nowISO, url, via: 'html' });
     // Only the shared Workday host was asked, and its "nothing at this address" says nothing about the employer's own address: it closed
     // logitech 148331 and 148454 (review 2026-12-25). Workday's closed-posting code (S22) is about the requisition and still closes.
-    if (v.state === GONE && v.address_only) return { state: UNKNOWN, reason: `the page was not asked: ${pageRefused}; the shared Workday host has nothing at this address, which says nothing about the employer's own page`, status: v.status, checked_at: nowISO, url, via: 'html+ats' };
+    if (v.state === GONE && v.address_only && company?.ats === 'workday') return { state: UNKNOWN, reason: `the page was not asked: ${pageRefused}; the shared Workday host has nothing at this address, which says nothing about the employer's own page`, status: v.status, checked_at: nowISO, url, via: 'html+ats' };
     return v.not_sent ? { ...v, nothing_asked: true } : v;
   }
   const gate = await robotsImpl(url);
@@ -491,7 +491,9 @@ export function selectRows(jobs, liveness, args, { nowISO = null, reviewBar = 41
     const checks = liveness?.checks ?? {};
     // A dead verdict about a posting's OLD address is not one about this row (deadForRow), so a renamed job is asked at its new address now.
     const moved = j => [GONE, CLOSED].includes(checks[j.key]?.state) && !deadForRow(checks[j.key], j);
-    return { rows: all.filter(j => !isFresh(checks[j.key], { nowISO }) || moved(j)), missing: [] };
+    const due = j => !isFresh(checks[j.key], { nowISO }) || moved(j);
+    // Then the ones asked lately that got no answer: after the due ones, so a --limit never spends itself on them first.
+    return { rows: [...all.filter(due), ...all.filter(j => !due(j) && waitsForAnswer(checks[j.key], { nowISO }))], missing: [] };
   }
   return { rows: [], missing: [] };
 }
@@ -590,6 +592,30 @@ export function workdayWall({ isOn = () => false, setSharedOnly = setWorkdayShar
   };
 }
 
+/**
+ * A host group that refused PAGE_REFUSALS pages in a row, with no answer between, is asked for no more pages in this run: its other rows go straight
+ * to the employer's own job list, or keep what they had. Same rule as the page reader's BLOCK_STOP (lib/jsonld-feed.mjs). A Workday cluster holds
+ * hundreds of employers and refuses them one by one, so it takes more in a row there. A refusal is HTTP 401, 403, 429, 202 (a check page), 5xx or no response.
+ */
+export const PAGE_REFUSALS = 5; export const PAGE_REFUSALS_WORKDAY = 20;
+export function refusingHosts() {
+  const inRow = new Map(); let skipped = 0;
+  const limit = g => (g.startsWith('workday:') ? PAGE_REFUSALS_WORKDAY : PAGE_REFUSALS);
+  return {
+    before(row) {
+      const g = groupOf(row); const n = inRow.get(g) ?? 0;
+      if (g === 'none' || n < limit(g)) return null;
+      skipped++; return `${g} refused ${n} pages in a row in this run`;
+    },
+    after(row, verdict) {
+      if (!verdict?.attempts?.length) return;   // its page was not asked
+      const refused = verdict.attempts.every(a => a.state === UNKNOWN && (a.status == null || [202, 401, 403, 429].includes(a.status) || a.status >= 500));
+      const g = groupOf(row); inRow.set(g, refused ? (inRow.get(g) ?? 0) + 1 : 0);
+    },
+    end: () => ({ hosts: [...inRow].filter(([g, n]) => n >= limit(g)).map(([g]) => g), pages_not_asked: skipped }),
+  };
+}
+
 export async function main(argv = process.argv.slice(2)) {
   const opt = (name, dflt = '') => {
     const eq = argv.find(a => a.startsWith(`--${name}=`));
@@ -644,7 +670,7 @@ export async function main(argv = process.argv.slice(2)) {
   const guard = wantShared ? sharedRouteGuard({}) : null;
   if (guard) await guard.check('start');
   const wall = workdayWall({ isOn: () => Boolean(guard?.on) });
-  let walledClusters = null;
+  let walledClusters = null; const refusing = refusingHosts();
   console.log(`verifying ${work.length} requisition(s)${rows.length > work.length ? ` of ${rows.length} selected (--limit ${limit})` : ''}\n`);
 
   const counts = { [LIVE]: 0, [GONE]: 0, [CLOSED]: 0, [UNKNOWN]: 0 };
@@ -678,8 +704,8 @@ export async function main(argv = process.argv.slice(2)) {
     if (guard) await guard.check(`row ${i}`);
     const markupIsNorm = markupIsNormFor(job.company_id, markupRates);
     const company = byCompany.get(job.company_id) ?? null;
-    const v = await verifyOne(job, { nowISO, company, board, markupIsNorm, siblings: addresses.get(job.company_id) ?? [], pageRefused: wall.before(job, company) });
-    wall.after(job, company, v);
+    const v = await verifyOne(job, { nowISO, company, board, markupIsNorm, siblings: addresses.get(job.company_id) ?? [], pageRefused: wall.before(job, company) ?? refusing.before(job) });
+    wall.after(job, company, v); refusing.after(job, v);
     if (v.nothing_asked) { rowsNotAsked++; continue; }   // nothing was sent, so nothing to wait for and nothing to record
     if (keepsKnownVerdict(liveness.checks[job.key], v)) unknownKeptPrior++; else liveness.checks[job.key] = v;
     counts[v.state] = (counts[v.state] ?? 0) + 1;
@@ -705,6 +731,7 @@ export async function main(argv = process.argv.slice(2)) {
   liveness.last_batch = {
     checked: work.length - rowsNotAsked, ...counts,
     rows_not_asked: rowsNotAsked,
+    refusing_hosts: refusing.end(),
     unknown_kept_previous: unknownKeptPrior,
     decided_by_ats: decidedByAts,
     empty_page_off_list: emptyPageOffList,
@@ -724,6 +751,7 @@ export async function main(argv = process.argv.slice(2)) {
   console.log(`${decidedByWorkdayS22} were decided by Workday's closed-posting code (403 S22).`);
   console.log(`${rowsNotAsked} were not asked at all and keep what they had; ${unknownKeptPrior} unknown answer(s) left a fresh live or dead verdict in place.`);
   console.log(`${deadAddressOnly} of the dead verdicts are about the address only: the job closed, or was renamed and has a new link.`);
+  console.log(`hosts that refused page after page and were left alone: ${JSON.stringify(refusing.end())}`);
   if (guard) console.log(`Workday shared domain: ${JSON.stringify(WORKDAY_SHARED_HOST)}; clusters that refused, whose other pages were not asked: ${JSON.stringify(walledClusters)}`);
   console.log(`${decidedBySecondIdentity} were decided by the second identity after the first was refused.`);
   console.log(`${downgradedByMarkupAnomaly} were downgraded from the generic length fallback because this `

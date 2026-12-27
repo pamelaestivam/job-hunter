@@ -589,6 +589,10 @@ export function isFresh(entry, { nowISO = null, hours = FRESH_HOURS } = {}) {
   return now - t <= hours * 3600e3;
 }
 
+/** An "unknown" is a question nobody answered, so it is asked again on the next run, not 36 hours later (found 2026-12-27: 4,130 of 5,194 unanswered Bay Area jobs sat out a run). */
+export const UNANSWERED_HOURS = 5;
+export const waitsForAnswer = (entry, { nowISO = null } = {}) => entry?.state === UNKNOWN && !isFresh(entry, { nowISO, hours: UNANSWERED_HOURS });
+
 /**
  * The gate: may this row be put in front of her?
  *

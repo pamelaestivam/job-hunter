@@ -1480,6 +1480,8 @@ export function eightfoldProbeDescriptor(c, { route = null } = {}) {
       headers: { accept: 'application/json' },
       query,
     },
+    // No place is sent for this row on purpose (the whole board is read and our own rule keeps the area), so no place filter can be dead (paypal, 2026-12-27).
+    ...(c.locations?.length ? {} : { location_filter: 'client_side' }),
     pagination: { type: 'offset', start: 0, size: 50, max_offset: 100 },
     map: {
       root: ['data.positions', 'positions', 'results'],
