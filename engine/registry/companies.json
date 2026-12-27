@@ -811,13 +811,25 @@
     {
       "id": "nutanix",
       "name": "Nutanix",
-      "ats": "manual_search",
+      "ats": "jsonld",
       "sites": [
         "San Jose, CA"
       ],
       "careers_url": "https://nutanix.eightfold.ai/careers",
-      "search_template": "https://nutanix.eightfold.ai/careers?query={q}&location=San%20Jose",
-      "terminal": "unreachable_no_route"
+      "descriptor": {
+        "kind": "jsonld",
+        "descriptor_kind": "jsonld",
+        "origin": "https://jobs.jobvite.com",
+        "link_pages": {
+          "urls": [
+            "https://jobs.jobvite.com/nutanix/jobs"
+          ]
+        },
+        "url_pattern": "/nutanix/job/[A-Za-z0-9]+",
+        "slug_prefilter": false,
+        "max_pages_per_run": 400
+      },
+      "confidence": "unverified"
     },
     {
       "id": "arista",
@@ -1443,13 +1455,13 @@
     {
       "id": "navan",
       "name": "Navan",
-      "ats": "manual_search",
+      "ats": "greenhouse",
       "sites": [
         "Palo Alto, CA"
       ],
+      "token": "tripactions",
       "careers_url": "https://navan.com/careers/openings",
-      "search_template": "https://navan.com/careers/openings?search={q}",
-      "terminal": "closed_by_employer"
+      "confidence": "unverified"
     },
     {
       "id": "uber",
@@ -1715,7 +1727,7 @@
         "Mountain View, CA",
         "Los Altos, CA"
       ],
-      "token": "otter",
+      "token": "otterai",
       "confidence": "unverified"
     },
     {
@@ -7170,13 +7182,16 @@
     {
       "id": "medtronic",
       "name": "Medtronic",
-      "ats": "manual_search",
+      "ats": "workday",
+      "host": "medtronic.wd1.myworkdayjobs.com",
+      "tenant": "medtronic",
+      "site": "MedtronicCareers",
       "sites": [
         "Santa Clara, CA",
         "Milpitas, CA"
       ],
       "careers_url": "https://www.medtronic.com/us-en/about/careers.html",
-      "terminal": "closed_by_employer"
+      "confidence": "unverified"
     },
     {
       "id": "cityofsantaclara",
@@ -7470,22 +7485,26 @@
     {
       "id": "toyotaresearch",
       "name": "Toyota Research Institute",
-      "ats": "manual_search",
+      "ats": "lever",
       "sites": [
         "Los Altos, CA"
       ],
+      "token": "tri",
       "careers_url": "https://www.tri.global/careers",
-      "terminal": "unreachable_by_defence"
+      "confidence": "unverified"
     },
     {
       "id": "criteo",
       "name": "Criteo",
-      "ats": "manual_search",
+      "ats": "workday",
+      "host": "criteo.wd3.myworkdayjobs.com",
+      "tenant": "criteo",
+      "site": "Criteo_Career_Site",
       "sites": [
         "Palo Alto, CA"
       ],
       "careers_url": "https://careers.criteo.com/en/teams/",
-      "terminal": "unreachable_by_defence"
+      "confidence": "unverified"
     },
     {
       "id": "ericsson",
@@ -9239,6 +9258,867 @@
           ""
         ],
         "location_filter": "client_side"
+      },
+      "confidence": "unverified"
+    },
+    {
+      "id": "walmart",
+      "name": "Walmart",
+      "ats": "workday",
+      "host": "walmart.wd504.myworkdayjobs.com",
+      "tenant": "walmart",
+      "site": "WalmartExternal",
+      "sites": [
+        "Sunnyvale, CA",
+        "Campbell, CA",
+        "Milpitas, CA",
+        "Fremont, CA"
+      ],
+      "location_facets": {
+        "param": "primaryLocation",
+        "values": [
+          "855ef6dee3b401b60f6a92e01d3b7116",
+          "855ef6dee3b4011ab5f31f041e3b0968",
+          "855ef6dee3b401d44753d2061e3b416d",
+          "855ef6dee3b40174adbab6d41d3b89f2",
+          "d49231a0596910244df92fefdb580000",
+          "0e88cc9d101b103b1d48ed6e2b400000",
+          "ca8f2475da4d102455a0833605c50000",
+          "004477b4b44d105052fa3a1f65960000",
+          "e83ebdbd2a0a01715517e38245e9f708",
+          "e83ebdbd2a0a0194730d678545e97f12",
+          "6f9ff00bd143103b1be50597e0e90000",
+          "0e88cc9d101b103b1b516f7c10d10000",
+          "b0f13d4a19020101b19cacd06da40000",
+          "bf4344c113160101b118752fe7ae0000"
+        ],
+        "granularity": "city"
+      },
+      "confidence": "unverified"
+    },
+    {
+      "id": "volta",
+      "name": "Volta",
+      "ats": "ashby",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "token": "volta",
+      "confidence": "unverified"
+    },
+    {
+      "id": "genesis",
+      "name": "Genesis",
+      "ats": "ashby",
+      "sites": [
+        "San Carlos, CA"
+      ],
+      "token": "genesis",
+      "confidence": "unverified"
+    },
+    {
+      "id": "vinci",
+      "name": "Vinci",
+      "ats": "ashby",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "token": "vinci",
+      "confidence": "unverified"
+    },
+    {
+      "id": "amax",
+      "name": "AMAX",
+      "ats": "workable",
+      "sites": [
+        "Fremont, CA"
+      ],
+      "token": "amax-1",
+      "confidence": "unverified"
+    },
+    {
+      "id": "xthemoonshotfactory",
+      "name": "X, the moonshot factory",
+      "ats": "greenhouse",
+      "sites": [
+        "Mountain View, CA"
+      ],
+      "token": "x9",
+      "confidence": "unverified"
+    },
+    {
+      "id": "matx",
+      "name": "MatX",
+      "ats": "ashby",
+      "sites": [
+        "Mountain View, CA"
+      ],
+      "token": "matx",
+      "confidence": "unverified"
+    },
+    {
+      "id": "coupang",
+      "name": "Coupang",
+      "ats": "greenhouse",
+      "sites": [
+        "Mountain View, CA"
+      ],
+      "token": "coupang",
+      "confidence": "unverified"
+    },
+    {
+      "id": "genspark",
+      "name": "Genspark",
+      "ats": "ashby",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "token": "genspark",
+      "confidence": "unverified"
+    },
+    {
+      "id": "rivetindustries",
+      "name": "Rivet Industries",
+      "ats": "ashby",
+      "sites": [
+        "San Jose, CA"
+      ],
+      "token": "rivet",
+      "confidence": "unverified"
+    },
+    {
+      "id": "fortyfive",
+      "name": "FortyFive",
+      "ats": "ashby",
+      "sites": [
+        "Mountain View, CA"
+      ],
+      "token": "fortyfive",
+      "confidence": "unverified"
+    },
+    {
+      "id": "tapestry",
+      "name": "Tapestry ",
+      "ats": "greenhouse",
+      "sites": [
+        "Mountain View, CA"
+      ],
+      "token": "tapestryenergy",
+      "confidence": "unverified"
+    },
+    {
+      "id": "elorian",
+      "name": "Elorian",
+      "ats": "ashby",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "token": "elorian-ai-inc",
+      "confidence": "unverified"
+    },
+    {
+      "id": "xppower",
+      "name": "XP Power",
+      "ats": "srcareersite",
+      "sites": [
+        "San Jose, CA"
+      ],
+      "token": "xppower2",
+      "careers_url": "https://careers.smartrecruiters.com/xppower2",
+      "confidence": "unverified"
+    },
+    {
+      "id": "unitxlabs",
+      "name": "Unitxlabs",
+      "ats": "ashby",
+      "sites": [
+        "Milpitas, CA"
+      ],
+      "token": "unitxlabs",
+      "confidence": "unverified"
+    },
+    {
+      "id": "inquismedicalinc",
+      "name": "Inquis Medical, Inc.",
+      "ats": "greenhouse",
+      "sites": [
+        "Menlo Park, CA"
+      ],
+      "token": "inquismedicalinc",
+      "confidence": "unverified"
+    },
+    {
+      "id": "pramaanalabs",
+      "name": "Pramaana Labs",
+      "ats": "ashby",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "token": "pramaana-labs",
+      "confidence": "unverified"
+    },
+    {
+      "id": "renesas",
+      "name": "Renesas Electronics America",
+      "ats": "srcareersite",
+      "sites": [
+        "San Jose, CA"
+      ],
+      "token": "renesaselectronics",
+      "careers_url": "https://careers.smartrecruiters.com/renesaselectronics",
+      "confidence": "unverified"
+    },
+    {
+      "id": "cylakeinc",
+      "name": "Cylake, Inc",
+      "ats": "ashby",
+      "sites": [
+        "Sunnyvale, CA"
+      ],
+      "token": "cylake-inc",
+      "confidence": "unverified"
+    },
+    {
+      "id": "plaud",
+      "name": "Plaud",
+      "ats": "ashby",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "token": "plaud",
+      "confidence": "unverified"
+    },
+    {
+      "id": "maxinsights",
+      "name": "Maxinsights",
+      "ats": "ashby",
+      "sites": [
+        "Santa Clara, CA"
+      ],
+      "token": "maxinsights",
+      "confidence": "unverified"
+    },
+    {
+      "id": "micasnetworks",
+      "name": "Micas Networks",
+      "ats": "greenhouse",
+      "sites": [
+        "San Jose, CA"
+      ],
+      "token": "micasnetworks",
+      "confidence": "unverified"
+    },
+    {
+      "id": "decilegroup",
+      "name": "Decile Group",
+      "ats": "lever",
+      "sites": [
+        "Palo Alto, CA",
+        "Silicon Valley, CA"
+      ],
+      "token": "decilegroup",
+      "confidence": "unverified"
+    },
+    {
+      "id": "faros",
+      "name": "Faros",
+      "ats": "ashby",
+      "sites": [
+        "Redwood City, CA"
+      ],
+      "token": "faros-ai",
+      "confidence": "unverified"
+    },
+    {
+      "id": "domenicowinery",
+      "name": "Domenico Winery",
+      "ats": "bamboohr",
+      "sites": [
+        "San Carlos, CA"
+      ],
+      "token": "domenicowinery",
+      "confidence": "unverified"
+    },
+    {
+      "id": "ipinfusionusinc",
+      "name": "IP Infusion US Inc.",
+      "ats": "jsonld",
+      "sites": [
+        "Santa Clara, CA"
+      ],
+      "descriptor": {
+        "kind": "jsonld",
+        "descriptor_kind": "jsonld",
+        "origin": "https://jobs.jobvite.com",
+        "link_pages": {
+          "urls": [
+            "https://jobs.jobvite.com/ip-infusion/jobs"
+          ]
+        },
+        "url_pattern": "/ip-infusion/job/[A-Za-z0-9]+",
+        "slug_prefilter": false,
+        "max_pages_per_run": 400
+      },
+      "confidence": "unverified"
+    },
+    {
+      "id": "databooklabsinc",
+      "name": "Databook Labs, Inc.",
+      "ats": "ashby",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "token": "databook",
+      "confidence": "unverified"
+    },
+    {
+      "id": "obsidiansecurity",
+      "name": "Obsidian Security",
+      "ats": "greenhouse",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "token": "obsidiansecurity",
+      "confidence": "unverified"
+    },
+    {
+      "id": "tau",
+      "name": "Tau",
+      "ats": "greenhouse",
+      "sites": [
+        "Redwood City, CA"
+      ],
+      "token": "tau",
+      "confidence": "unverified"
+    },
+    {
+      "id": "cheetahmobile",
+      "name": "Cheetah Mobile",
+      "ats": "jsonld",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "descriptor": {
+        "kind": "jsonld",
+        "descriptor_kind": "jsonld",
+        "origin": "https://jobs.jobvite.com",
+        "link_pages": {
+          "urls": [
+            "https://jobs.jobvite.com/cheetah-ad-platform/jobs"
+          ]
+        },
+        "url_pattern": "/cheetah-ad-platform/job/[A-Za-z0-9]+",
+        "slug_prefilter": false,
+        "max_pages_per_run": 400
+      },
+      "confidence": "unverified"
+    },
+    {
+      "id": "odewithanthropic",
+      "name": "Ode with Anthropic",
+      "ats": "ashby",
+      "sites": [
+        "South Bay, CA"
+      ],
+      "token": "odewithanthropic",
+      "confidence": "unverified"
+    },
+    {
+      "id": "transgridenergy",
+      "name": "Transgrid Energy",
+      "ats": "ashby",
+      "sites": [
+        "Santa Clara, CA"
+      ],
+      "token": "transgrid-energy",
+      "confidence": "unverified"
+    },
+    {
+      "id": "atbay",
+      "name": "At-Bay",
+      "ats": "greenhouse",
+      "sites": [
+        "Mountain View, CA"
+      ],
+      "token": "atbayjobs",
+      "confidence": "unverified"
+    },
+    {
+      "id": "asususa",
+      "name": "ASUS USA",
+      "ats": "jsonld",
+      "sites": [
+        "Fremont, CA"
+      ],
+      "descriptor": {
+        "kind": "jsonld",
+        "descriptor_kind": "jsonld",
+        "origin": "https://jobs.jobvite.com",
+        "link_pages": {
+          "urls": [
+            "https://jobs.jobvite.com/asus/jobs"
+          ]
+        },
+        "url_pattern": "/asus/job/[A-Za-z0-9]+",
+        "slug_prefilter": false,
+        "max_pages_per_run": 400
+      },
+      "confidence": "unverified"
+    },
+    {
+      "id": "gunder",
+      "name": "Gunder",
+      "ats": "workday",
+      "host": "gunder.wd5.myworkdayjobs.com",
+      "tenant": "gunder",
+      "site": "Gunderson",
+      "sites": [
+        "Redwood City, CA"
+      ],
+      "location_facets": {
+        "param": "locations",
+        "values": [
+          "4bea1376ec631000e492c85f2ced0000"
+        ],
+        "granularity": "city"
+      },
+      "confidence": "unverified"
+    },
+    {
+      "id": "safetrust",
+      "name": "Safetrust",
+      "ats": "bamboohr",
+      "sites": [
+        "Fremont, CA"
+      ],
+      "token": "safetrust",
+      "confidence": "unverified"
+    },
+    {
+      "id": "simpplr",
+      "name": "Simpplr",
+      "ats": "greenhouse",
+      "sites": [
+        "Redwood City, CA"
+      ],
+      "token": "simpplr",
+      "confidence": "unverified"
+    },
+    {
+      "id": "triumph",
+      "name": "Triumph",
+      "ats": "ashby",
+      "sites": [
+        "Fremont, CA",
+        "Mountain View, CA",
+        "South Bay, CA"
+      ],
+      "token": "triumph-arcade",
+      "confidence": "unverified"
+    },
+    {
+      "id": "timelinedesignbuild",
+      "name": "Timeline Design + Build",
+      "ats": "bamboohr",
+      "sites": [
+        "Saratoga, CA"
+      ],
+      "token": "tldesign",
+      "confidence": "unverified"
+    },
+    {
+      "id": "revance",
+      "name": "Revance ",
+      "ats": "greenhouse",
+      "sites": [
+        "Newark, CA"
+      ],
+      "token": "revance",
+      "confidence": "unverified"
+    },
+    {
+      "id": "neurophos",
+      "name": "Neurophos",
+      "ats": "ashby",
+      "sites": [
+        "Sunnyvale, CA"
+      ],
+      "token": "neurophos",
+      "confidence": "unverified"
+    },
+    {
+      "id": "riveraiinc",
+      "name": "River AI Inc.",
+      "ats": "greenhouse",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "token": "riverai",
+      "confidence": "unverified"
+    },
+    {
+      "id": "hopeservices",
+      "name": "Hope Services",
+      "ats": "lever",
+      "sites": [
+        "San Jose, CA",
+        "Mountain View, CA",
+        "Fremont, CA",
+        "Santa Clara, CA"
+      ],
+      "token": "hopeservices",
+      "confidence": "unverified"
+    },
+    {
+      "id": "eliyan",
+      "name": "Eliyan",
+      "ats": "lever",
+      "sites": [
+        "Mountain View, CA"
+      ],
+      "token": "eliyan",
+      "confidence": "unverified"
+    },
+    {
+      "id": "raft",
+      "name": "Raft",
+      "ats": "bamboohr",
+      "sites": [
+        "San Jose, CA"
+      ],
+      "token": "raft",
+      "confidence": "unverified"
+    },
+    {
+      "id": "attotude",
+      "name": "AttoTude",
+      "ats": "greenhouse",
+      "sites": [
+        "Menlo Park, CA"
+      ],
+      "token": "attotude",
+      "confidence": "unverified"
+    },
+    {
+      "id": "wovenbytoyota",
+      "name": "Woven by Toyota",
+      "ats": "lever",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "token": "woven-by-toyota",
+      "confidence": "unverified"
+    },
+    {
+      "id": "orukatherapeutics",
+      "name": "Oruka Therapeutics",
+      "ats": "greenhouse",
+      "sites": [
+        "Menlo Park, CA"
+      ],
+      "token": "oruka",
+      "confidence": "unverified"
+    },
+    {
+      "id": "anatomageinc",
+      "name": "Anatomage, Inc.",
+      "ats": "workable",
+      "sites": [
+        "San Jose, CA",
+        "Santa Clara, CA"
+      ],
+      "token": "anatomage",
+      "confidence": "unverified"
+    },
+    {
+      "id": "abilitypath",
+      "name": "AbilityPath",
+      "ats": "greenhouse",
+      "sites": [
+        "Redwood City, CA",
+        "San Jose, CA",
+        "Santa Clara, CA",
+        "Palo Alto, CA"
+      ],
+      "token": "abilitypath",
+      "confidence": "unverified"
+    },
+    {
+      "id": "lunarenergy",
+      "name": "Lunar Energy",
+      "ats": "greenhouse",
+      "sites": [
+        "Mountain View, CA"
+      ],
+      "token": "lunarenergy",
+      "confidence": "unverified"
+    },
+    {
+      "id": "eatalynorthamerica",
+      "name": "Eataly North America",
+      "ats": "srcareersite",
+      "sites": [
+        "Santa Clara, CA"
+      ],
+      "token": "eataly",
+      "careers_url": "https://careers.smartrecruiters.com/eataly",
+      "confidence": "unverified"
+    },
+    {
+      "id": "applied",
+      "name": "Applied Industrial Technologies",
+      "ats": "workday",
+      "host": "applied.wd501.myworkdayjobs.com",
+      "tenant": "applied",
+      "site": "Applied",
+      "sites": [
+        "Newark, CA",
+        "Fremont, CA"
+      ],
+      "location_facets": {
+        "param": "locations",
+        "values": [
+          "1f371be09a3c100117aaf331d8430000",
+          "1f371be09a3c100117b26247276f0000"
+        ],
+        "granularity": "city"
+      },
+      "confidence": "unverified"
+    },
+    {
+      "id": "biohub",
+      "name": "Biohub",
+      "ats": "greenhouse",
+      "sites": [
+        "Redwood City, CA"
+      ],
+      "token": "biohub",
+      "confidence": "unverified"
+    },
+    {
+      "id": "advancedsystemsgroup",
+      "name": "Advanced Systems Group",
+      "ats": "ashby",
+      "sites": [
+        "Los Gatos, CA",
+        "Menlo Park, CA",
+        "Sunnyvale, CA"
+      ],
+      "token": "advanced-systems-group",
+      "confidence": "unverified"
+    },
+    {
+      "id": "trener",
+      "name": "Trener",
+      "ats": "ashby",
+      "sites": [
+        "San Jose, CA"
+      ],
+      "token": "trener-robotics",
+      "confidence": "unverified"
+    },
+    {
+      "id": "heygen",
+      "name": "HeyGen",
+      "ats": "greenhouse",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "token": "heygen",
+      "confidence": "unverified"
+    },
+    {
+      "id": "waystationai",
+      "name": "Waystation AI",
+      "ats": "ashby",
+      "sites": [
+        "Redwood City, CA"
+      ],
+      "token": "waystation",
+      "confidence": "unverified"
+    },
+    {
+      "id": "saphobio",
+      "name": "Sapho Bio",
+      "ats": "bamboohr",
+      "sites": [
+        "San Carlos, CA"
+      ],
+      "token": "saphobio",
+      "confidence": "unverified"
+    },
+    {
+      "id": "bosonai",
+      "name": "Boson AI",
+      "ats": "lever",
+      "sites": [
+        "Santa Clara, CA"
+      ],
+      "token": "bosonai",
+      "confidence": "unverified"
+    },
+    {
+      "id": "humanesocietysiliconvalley",
+      "name": "Humane Society Silicon Valley",
+      "ats": "bamboohr",
+      "sites": [
+        "Milpitas, CA"
+      ],
+      "token": "hssv",
+      "confidence": "unverified"
+    },
+    {
+      "id": "plugandplaytechcenter",
+      "name": "Plug and Play Tech Center",
+      "ats": "bamboohr",
+      "sites": [
+        "Sunnyvale, CA",
+        "San Jose, CA"
+      ],
+      "token": "plugandplaytechcenter",
+      "confidence": "unverified"
+    },
+    {
+      "id": "karius",
+      "name": "Karius",
+      "ats": "lever",
+      "sites": [
+        "Redwood City, CA"
+      ],
+      "token": "kariusdx",
+      "confidence": "unverified"
+    },
+    {
+      "id": "gimlet",
+      "name": "Gimlet",
+      "ats": "ashby",
+      "sites": [
+        "Santa Clara, CA"
+      ],
+      "token": "gimlet",
+      "confidence": "unverified"
+    },
+    {
+      "id": "modular",
+      "name": "Modular",
+      "ats": "gem",
+      "sites": [
+        "Los Altos, CA"
+      ],
+      "token": "modular",
+      "confidence": "unverified"
+    },
+    {
+      "id": "antheia",
+      "name": "Antheia",
+      "ats": "greenhouse",
+      "sites": [
+        "Menlo Park, CA"
+      ],
+      "token": "antheia",
+      "confidence": "unverified"
+    },
+    {
+      "id": "midihealth",
+      "name": "Midi Health",
+      "ats": "greenhouse",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "token": "midihealth",
+      "confidence": "unverified"
+    },
+    {
+      "id": "globallogic",
+      "name": "GlobalLogic",
+      "ats": "srcareersite",
+      "sites": [
+        "Palo Alto, CA",
+        "San Jose, CA"
+      ],
+      "token": "GlobalLogic4",
+      "careers_url": "https://careers.smartrecruiters.com/GlobalLogic4",
+      "confidence": "unverified"
+    },
+    {
+      "id": "thekey",
+      "name": "Thekey",
+      "ats": "workday",
+      "host": "thekey.wd1.myworkdayjobs.com",
+      "tenant": "thekey",
+      "site": "thekey",
+      "sites": [
+        "Palo Alto, CA"
+      ],
+      "location_facets": {
+        "param": "locations",
+        "values": [
+          "df9767b4e3fa101023fa79f476e20000",
+          "df9767b4e3fa101023fa661917b30000"
+        ],
+        "granularity": "city"
+      },
+      "confidence": "unverified"
+    },
+    {
+      "id": "pacificridgebuilders",
+      "name": "Pacific Ridge Builders",
+      "ats": "bamboohr",
+      "sites": [
+        "Sunnyvale, CA"
+      ],
+      "token": "pacificridgebuilders",
+      "confidence": "unverified"
+    },
+    {
+      "id": "sixarchitects",
+      "name": "Sixarchitects",
+      "ats": "bamboohr",
+      "sites": [
+        "San Jose, CA"
+      ],
+      "token": "sixarchitects",
+      "confidence": "unverified"
+    },
+    {
+      "id": "carvana",
+      "name": "Carvana",
+      "ats": "greenhouse",
+      "sites": [
+        "San Jose, CA"
+      ],
+      "token": "carvana",
+      "confidence": "unverified"
+    },
+    {
+      "id": "guidepointsecurity",
+      "name": "GuidePoint Security",
+      "ats": "greenhouse",
+      "sites": [
+        "San Jose, CA"
+      ],
+      "token": "guidepointsecurity",
+      "confidence": "unverified"
+    },
+    {
+      "id": "hyvesolutions",
+      "name": "Hyve Solutions",
+      "ats": "workday",
+      "host": "synnex.wd5.myworkdayjobs.com",
+      "tenant": "synnex",
+      "site": "hyvecareers",
+      "sites": [
+        "Fremont, CA"
+      ],
+      "location_facets": {
+        "param": "locations",
+        "values": [
+          "548aed6e45ec019fb955cb2b49cec223",
+          "e6821bd4d4f5012a13a69eba30c8a44f",
+          "e6821bd4d4f5017ff9d4bdba30c8be4f",
+          "53019ec2a57f011eece6f734ac163866"
+        ],
+        "granularity": "city"
       },
       "confidence": "unverified"
     }

@@ -1,5 +1,5 @@
 {
-  "version": "0.9.2",
+  "version": "0.10.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -314,7 +314,7 @@
     {
       "path": "engine/lib/geo.mjs",
       "kind": "file",
-      "sha256": "c571ccdbbc7fa95e4a94d76adf2e2e18ca44ad93d5b9fa28c790927b25b9693f"
+      "sha256": "61a500302623a394efa13137edee288e8bc35f8fce1ab1577701cbe525569f92"
     },
     {
       "path": "engine/lib/employer-name.mjs",
@@ -534,7 +534,7 @@
     {
       "path": "engine/lib/remote-criteria.mjs",
       "kind": "file",
-      "sha256": "a009239ce483c499ae754472eba7370fcc204f2f832766cbb1b65fd8c949b06b"
+      "sha256": "073e4d4d557d2a4f8585cc24e1ce60fa0915491e8bfdf08397f92705c30ba6ef"
     },
     {
       "path": "engine/lib/render-board.mjs",
@@ -1214,17 +1214,17 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "8b83296b322f544594143499ad6f206d2dc91b51ef764b116360dd78b55f24fa"
+      "sha256": "488e61fac08a13d22517e46c2fe8988f20e8fdf8790358036a1e5313a90db07a"
     },
     {
       "path": "engine/registry/extended-companies.json",
       "kind": "workspace",
-      "sha256": "75a739eac08e0c430a026e7ba2930bb0f47136946d3c4430189855157c48d0bb"
+      "sha256": "db38e6a2cd5bc11e36c1a972c1e81065b8bc25a76313d6c5cec8de7ad67a87d9"
     },
     {
       "path": "engine/registry/remote-companies.json",
       "kind": "workspace",
-      "sha256": "dfa54b8e70b75608b1e8de3b080e5007f49e3bd98d6588a8da5b06db5abffbcc"
+      "sha256": "c18c2695f16f56ca3f3a2ec16760a2cd3e1dc9c7988383fb24b3f0a29cb42eb7"
     }
   ]
 }
