@@ -1273,7 +1273,7 @@ const workday = {
       totals.push(x.board_reported?.demand ?? null);
       for (const j of x.jobs) {
         // A "Remote type" filter says the seat is remote; the row's own place is then an office, so the word travels on the row.
-        if (q.kind === 'remote_type') { j.location_raw = [...j.location_raw, 'Remote']; j.remote_type = true; }
+        if (q.kind === 'remote_type') { j.location_raw = [...j.location_raw, q.word]; j.remote_type = q.word; }
         // "3 Locations", one of them a remote one we asked for: said only while the places themselves are unread (shared-reads.mjs settle).
         else j._remote_place = true;
         if (!jobs.has(j._enrich)) jobs.set(j._enrich, j);

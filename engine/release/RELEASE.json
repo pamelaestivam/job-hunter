@@ -1,5 +1,5 @@
 {
-  "version": "0.10.7",
+  "version": "0.10.8",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -279,7 +279,7 @@
     {
       "path": "engine/lib/shared-reads.mjs",
       "kind": "file",
-      "sha256": "248b1c15071e8572539fcc4d2a9534281c9c7e1dfca0691af918f9b38e6586bd"
+      "sha256": "0c4d3e59880810bee61b78f0ca647551ffb0080dcc02560e931f0e741a84ce43"
     },
     {
       "path": "engine/lib/feed-guard.mjs",
@@ -294,7 +294,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "448d5b890d1dd448c3d9840beabae1b8bca9ec68a0e4392c93c0addd52115464"
+      "sha256": "106d3abcb94cdb65373fb5367e6afaef56c88b5f7674a0c80a26c68f8f98b5d4"
     },
     {
       "path": "engine/lib/funnel.mjs",
