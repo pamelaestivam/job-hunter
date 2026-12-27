@@ -26,11 +26,12 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { netStats, robotsGate, retryAfterSeconds } from './lib/net-client.mjs';
+import { SHARED_READS_FILE, readSharedReads, sharedReader, takeRemoteReads, remoteRowsToRead, buildSharedReads, encodeSharedReads } from './lib/shared-reads.mjs';
 import { listJobs, enrichJob, applyDetail, enrichWouldFetch, feedMode, makeFetchText, WORKDAY_SHARED_HOST, setWorkdaySharedRoute, setWorkdaySharedOnly } from './lib/feeds.mjs';
 import { careerSiteReader, hasCareerSite } from './lib/career-site-bodies.mjs';
 import { closeRenderer } from './lib/render-board.mjs';
 import { settleRemoteCountry } from './lib/remote-body.mjs';
-import { classifyLocation, namesNoPlace, VERDICT, companyHasInBoxSite, placeMayBeInBox, mandatoryOfficeOutOfBox, BOX_MODE, scopingIsLocationEvidence } from './lib/geo.mjs';
+import { classifyLocation, remoteSeatScope, namesNoPlace, VERDICT, companyHasInBoxSite, placeMayBeInBox, mandatoryOfficeOutOfBox, BOX_MODE, scopingIsLocationEvidence } from './lib/geo.mjs';
 import { scoreJob, titleTokensMatch } from './lib/score.mjs';
 import { laneOf, buildLaneReport, laneWatchFn, trackWatchFn } from './lib/lane.mjs';
 import { languageAdmits } from './lib/language-seat.mjs';
@@ -1990,7 +1991,26 @@ async function main() {
   const noBodyKeys = new Set((previousRun.jobs ?? []).filter(j => j?.key && String(j.description ?? '').length < MIN_BODY).map(j => j.key));
   // What the shared sweep's own previous list knew of each posting's page: its description and its places (previousFeedRead).
   const before = flag('emit-feed') ? previousFeedRead(join(DATA_DIR, 'feed', 'previous.json.gz')) ?? previousFeedRead(join(DATA_DIR, 'feed', FEED_FILE)) : null;
+  // The shared feed's Bay Area job also asks each Workday employer for its remote seats, and carries the descriptions its last run read for them.
+  const READS_FOR_ALL = sharedWorkdayRouteFor(process.argv);
+  const isRemoteSeat = places => ['us', 'plain'].includes(remoteSeatScope(places));
+  if (READS_FOR_ALL && before) for (const r of readSharedReads(join(DATA_DIR, 'feed', `previous-${SHARED_READS_FILE}`), { log: m => console.error(m) })?.remote.rows ?? []) {
+    const k = `${r.company_id}:${r.ats_id}`;
+    if (!before.bodies.has(k) && String(r.description ?? '').length >= 200) before.bodies.set(k, r.description);
+    if (!before.places.has(k) && !namesNoPlace(r.location_raw)) before.places.set(k, r.location_raw);
+  }
+  // The two later jobs take what the Bay Area job read (lib/shared-reads.mjs) and ask only the employers it did not read.
+  const feedRegionArg = opt('feed-region', '');
+  const siblingFeed = (() => {
+    const path = opt('sibling-feed', '');
+    if (!path || !existsSync(path)) return null;
+    try { return readFeed(path); } catch (e) { console.error(`▸ the other region's feed is unreadable, nothing is taken from it: ${e.message}`); return null; }
+  })();
+  const siblingReads = readSharedReads(opt('shared-reads', ''), { log: m => console.error(m) });
+  const takeShared = flag('emit-feed') && !READS_FOR_ALL
+    ? sharedReader({ region: feedRegionArg, bay: siblingFeed, reads: siblingReads, isRemote: isRemoteSeat, runId: process.env.GITHUB_RUN_ID ?? null, log: m => console.error(m) }) : () => null;
   const fetchOpts = {
+    sharedAreas: READS_FOR_ALL,
     // Pages of reopened second-board closures, and in the shared sweep pages that were read and never carried into the feed: read whatever
     // the page memory says (lib/sitemap.mjs mustRead). Measured 2026-12-24 on feed run 51629748902's state: 1,231 such pages qualify once,
     // careers.cisco.com 176 and careers.hpe.com 106. Once per loss: lostPagesToReadOnce.
@@ -2101,6 +2121,11 @@ async function main() {
   let workdayRetry = null;
 
   const readEmployer = async c => {
+    const taken = takeShared(c);
+    if (taken) return taken;
+    // One job at a time asks Workday's shared address. The remote and extended jobs run together, so an employer whose own address IS that one
+    // (Santa Clara University) is asked again by the extended job only.
+    if (flag('emit-feed') && feedRegionArg === 'remote' && /^wd\d+\.myworkdaysite\.com$/.test(c.host ?? '')) return { ok: false, company: c.id, jobs: [], transient: true, ms: 0, error: 'its address is asked by one job at a time, and this is not that job' };
     if (Date.now() - fetchStarted > RUN_BUDGET_MS) {
       if (!budgetSpent) {
         budgetSpent = true;
@@ -2287,6 +2312,8 @@ async function main() {
   // Before anything reads the employers' own lists: a list that would retire most of an employer at once is not believed the first time.
   const boardsWithheld = withholdShrunkBoards(results, { seen: seenForFetch, previousHealth: previousHealthForOrder, isSecondBoard: isSecondBoardRead });
   for (const w of boardsWithheld) console.error(`▸ ${w.company}: its list of ${w.listed} would retire ${w.absent} of ${w.open} open postings; nothing is retired unless the next run says the same`);
+
+  const remoteReads = takeRemoteReads(results);
 
   // Three states, not two. A skipped employer is not a healthy one, and an employer that
   // answered with zero postings is the signature of a board token that resolves but is
@@ -2492,6 +2519,8 @@ async function main() {
       }
       return { company: r.company, ats: c.ats ?? null, tier: c.tier ?? null, error: r.error ?? null, status: status || null, cause, action };
     }),
+    // Employers this job took from the Bay Area job's read, and the ones it asked itself (lib/shared-reads.mjs).
+    ...(flag('emit-feed') && !READS_FOR_ALL ? { shared_reads: { taken: results.filter(r => r.shared_from).length, asked: results.filter(r => !r.shared_from).length, ...(takeShared.why ? { none_because: takeShared.why } : {}) } } : {}),
     // Wall clock for the whole fetch phase, so a slow run is a number rather than a feeling.
     fetch_ms: Date.now() - fetchStarted,
   };
@@ -2596,7 +2625,8 @@ async function main() {
     fetchText: siteText, robots: url => robotsGate(url, { fetchText: siteText }), turn: url => politeness.pace(url, 'page'),
     note: (url, r) => politeness.note(url, 'page', r.ok ? 200 : (r.status ?? 0), retryAfterSeconds(r.headers?.['retry-after']), r.status === 429 || r.status === 403 ? { headers: r.headers, head: r.head } : null),
   };
-  const enrichRun = await stages.runAsync('enrich', enrichStage, gated, {
+  const remoteToRead = remoteRowsToRead(remoteReads, gated, { keyOf: jobKey, isRemote: isRemoteSeat, namesNoPlace });
+  const enrichRun = await stages.runAsync('enrich', enrichStage, remoteToRead.rows.length ? [...gated, ...remoteToRead.rows] : gated, {
     byId, previousRun, extraBodies: before?.bodies, extraPlaces: before?.places, PULSE, CONCURRENCY, ENRICH_PER_COMPANY,
     ENRICH_BUDGET_MS: Number(opt('enrich-budget-ms', String(5 * 60 * 1000))),
     ENRICH_RETRY_BUDGET_MS: Number(opt('enrich-retry-budget-ms', String(2 * 60 * 1000))),
@@ -2615,6 +2645,7 @@ async function main() {
     bodyCoverageByCompany, enrichFailuresByCompany, createEnrichBreaker, carryHeldBodies,
   });
   Object.assign(health, enrichRun.health);
+  remoteToRead.settle();
 
   /* 4b ─ RE-GATE. Enrichment can resolve a location the list endpoint hid behind
      "2 locations". Skipping this put a Fort Collins req and a London req at the top
@@ -2634,6 +2665,12 @@ async function main() {
    * A pulse is excluded because it already carries the whole previous corpus verbatim in its
    * own additive merge at step 6a, and holding on top of that would double every row.
    * See heldCorpus for why this exists at all. */
+  // A job the Bay Area job's ledger closed is not held by the extended job, which covers the same area and took the employer from it
+  // (lib/shared-reads.mjs). Never by the remote one: a job that became remote only leaves the area's list and is open (omnissa R-101986).
+  const closedThere = new Set(feedRegionArg === 'extended' ? siblingReads?.closed ?? [] : []);
+  const takenFrom = new Set(results.filter(r => r.shared_from).map(r => r.company));
+  const heldFromRun = !takenFrom.size ? previousRun : { ...previousRun, jobs: (previousRun.jobs ?? []).filter(j => !(takenFrom.has(j.company_id) && closedThere.has(j.key))) };
+  if (health.shared_reads) health.shared_reads.closed_there = (previousRun.jobs?.length ?? 0) - (heldFromRun.jobs?.length ?? 0);
   const liveness = await loadLiveness();   // read here because step 4b2 asks it too; the drop in 5 uses the same copy
   // 4b2: a list read whole that dropped a job whose page was open lately is checked against that page, now (lib/list-vs-page.mjs). A
   // search over the shared feed asks too, about every job leaving this client's list, because the closure it would write is this client's own
@@ -2642,7 +2679,7 @@ async function main() {
   if (!PULSE && !DRY && !FIXTURES) {
     const { verifyOne, makeBoardCache } = await import('./verify-live.mjs');
     const again = await listVsPage({
-      previousJobs: previousRun.jobs ?? [], results, freshJobs: gated, seen: seenForFetch, checks: liveness.checks, nowISO, byId,
+      previousJobs: heldFromRun.jobs ?? [], results, freshJobs: gated, seen: seenForFetch, checks: liveness.checks, nowISO, byId,
       jobKey, readInFull: readInFullResult, isSecondBoard: isSecondBoardRead, verifyOne, board: makeBoardCache(), everyDropped: Boolean(process.env.YOUWORK_FEED),
       budgetMs: Number(opt('list-vs-page-budget-ms', process.env.YOUWORK_FEED ? '150000' : '240000')),
     });
@@ -2652,7 +2689,7 @@ async function main() {
     if (again.stats.check_failed) console.error(`::warning title=List against page::${again.stats.check_failed} page check(s) crashed in our own code, so the list decided: ${again.first_error}`);
   }
   const heldRun = stages.run('held_corpus', heldCorpusStage, gated, {
-    PULSE, heldCorpus, previousRun, results, seenForFetch, nowISO, jobKey, funnel, pageOpenKeys, pagePlaces,
+    PULSE, heldCorpus, previousRun: heldFromRun, results, seenForFetch, nowISO, jobKey, funnel, pageOpenKeys, pagePlaces,
   });
   Object.assign(health, heldRun.health);
   replaceInPlace(gated, heldRun.rows);
@@ -2697,11 +2734,7 @@ async function main() {
       producedBy: process.env.GITHUB_SHA ?? null, region: feedRegion, seen: seenForFetch,
     });
     // An employer this region could not read takes its rows from the region inside it (lib/feed.mjs borrowFromSibling).
-    const siblingPath = process.argv.find(a => a.startsWith('--sibling-feed='))?.split('=')[1];
-    let sibling = null;
-    if (siblingPath && existsSync(siblingPath)) {
-      try { sibling = readFeed(siblingPath); } catch (e) { console.error(`▸ the other region's feed is unreadable, nothing is borrowed: ${e.message}`); }
-    }
+    const sibling = siblingFeed;
     const { doc, borrowed } = borrowFromSibling(built, sibling);
     if (Object.keys(borrowed).length) {
       for (const e of health.per_company ?? []) if (borrowed[e.company]) e.borrowed = borrowed[e.company];
@@ -2709,6 +2742,14 @@ async function main() {
     }
     await mkdir(join(DATA_DIR, 'feed'), { recursive: true });
     await writeFileAtomic(join(DATA_DIR, 'feed', feedFileFor(feedRegion)), encodeFeed(doc));
+    if (READS_FOR_ALL) {
+      const reads = buildSharedReads({ generatedAt: nowISO, perCompany: health.per_company, remoteReads, producedBy: process.env.GITHUB_SHA ?? null, runId: process.env.GITHUB_RUN_ID ?? null, seen: seenForFetch });
+      await writeFileAtomic(join(DATA_DIR, 'feed', SHARED_READS_FILE), encodeSharedReads(reads));
+      const w = health.per_company.filter(e => e.area_widened);
+      health.shared_reads = { ...reads.summary, closed_sent: reads.closed.length, area_offices_added: w.reduce((n, e) => n + e.area_widened.added, 0), area_jobs_behind_them: w.reduce((n, e) => n + e.area_widened.jobs, 0),
+        remote_failed: Object.entries(reads.remote.employers).filter(([, e]) => e.state === 'failed').slice(0, 40).map(([id, e]) => ({ company: id, reason: e.reason })) };
+      console.error(`▸ shared reads: ${JSON.stringify({ ...health.shared_reads, remote_failed: health.shared_reads.remote_failed.length })}`);
+    }
     health.feed = { ...doc.counts, sandbox_boards_left_out: [...sandbox] };
     console.error(`▸ feed: ${doc.counts.rows} postings, ${doc.counts.employers} employers ${JSON.stringify(doc.counts.by_state)}`);
   }

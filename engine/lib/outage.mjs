@@ -116,3 +116,23 @@ export function classifyOutages(results, { minEmployers = 5, minShare = 0.1 } = 
     .sort((a, b) => b.count - a.count);
   return { detected: outages.length > 0, attempted, failed: failed.length, outages };
 }
+
+/**
+ * Hiring systems that are switched off for everybody, so a failed read says "nobody can read this now" and not "our reader is broken". An entry
+ * only labels an employer that FAILED in this run, so it stops applying by itself the day the employer answers, and it never changes what is held.
+ *   iCIMS took every customer's career site offline on 2026-12-17 after a possible security incident (its own notice: not back before 2026-12-29).
+ *   Public DNS still ends at dist-sdl-prd.cloud.icims.tools with no address. AMD's site runs on iCIMS's career-site product and Rivian's now points
+ *   to an "interim" page; both went dark in the same runs, so for those two the cause is likely and not proven.
+ *   Gem: api.gem.com and the public pages jobs.gem.com both answer HTTP 503 "Application Error", in a browser too (2026-12-27).
+ */
+export const KNOWN_OUTAGES = Object.freeze([
+  { system: 'iCIMS', since: '2026-12-17', test: r => /\.icims\.com\b/.test(r.error) && errorSignature(r) !== 'other' && !/HTTP 4\d\d/.test(r.error) },
+  { system: 'iCIMS', since: '2026-12-17', likely: true, test: r => ['amd', 'rivian'].includes(r.company) },
+  { system: 'Gem', since: '2026-12-24', test: r => r.ats === 'gem' && /HTTP 5\d\d/.test(r.error) },
+]);
+export function knownOutage({ company = null, ats = null, error = null } = {}) {
+  if (!error) return null;
+  const hit = KNOWN_OUTAGES.find(o => o.test({ company, ats, error: String(error) }));
+  return hit ? { system: hit.system, since: hit.since, ...(hit.likely ? { likely: true } : {}) } : null;
+}
+export const outageText = o => `${o.likely ? 'probably ' : ''}its hiring system (${o.system}) is offline for everybody since ${o.since}; its jobs are held until it returns`;

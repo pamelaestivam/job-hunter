@@ -20,6 +20,7 @@
  */
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { existsSync, readFileSync } from 'node:fs';
+import { knownOutage, outageText } from './outage.mjs';
 
 export const FEED_VERSION = 1;
 export const FEED_FILE = 'postings.json.gz';
@@ -83,13 +84,28 @@ export function feedRow(j) {
  * Whether the shared sweep read an employer in full. `readInFull` is scout's own predicate (readInFullResult), passed in so the
  * feed does not carry a second definition of it.
  */
-export function employerState(r, readInFull) {
+export function employerState(r, readInFull, { ats = null } = {}) {
   if (!r) return { state: 'absent' };
-  if (!r.ok) return { state: 'failed', reason: String(r.error ?? 'did not answer').slice(0, 200) };
+  if (!r.ok) {
+    const outage = knownOutage({ company: r.company, ats, error: r.error });
+    return { state: 'failed', reason: `${outage ? `${outageText(outage)}: ` : ''}${String(r.error ?? 'did not answer')}`.slice(0, 300), ...(outage ? { outage } : {}) };
+  }
   if (r.skipped) return { state: 'skipped', reason: String(r.skipped).slice(0, 200) };
   // How many postings the board answered with, whatever area they are in; an incremental read is only what changed, so it says nothing.
   const read = Array.isArray(r.jobs) && !r.incremental ? { read: r.jobs.length } : {};
-  return readInFull(r) ? { state: 'full', ...read } : { state: 'partial', reason: String(r.truncated_reason ?? 'not read in full').slice(0, 200), ...read };
+  if (readInFull(r)) return { state: 'full', ...read };
+  // Its complete list was read and every job on it is already known, so only what changed was fetched. It stays "partial" (nothing may be closed
+  // by its silence), and it says so instead of looking like a gap: 17 of 28 partial employers on feed run 51998840433.
+  if (knownWhole(r)) return { state: 'partial', known_whole: true, reason: KNOWN_WHOLE };
+  return { state: 'partial', reason: String(r.truncated_reason ?? r.board_incomplete_why ?? 'not read in full').slice(0, 200), ...read };
+}
+
+/** Exported because lib/employer-state.mjs reads this sentence as "nothing is missing" (partialCauses). */
+export const KNOWN_WHOLE = 'its complete list was read and every job on it is already known';
+export function knownWhole(r) {
+  if (r?.ok && r.truncated_reason === KNOWN_WHOLE) return true;   // taken from another region's list, which said so
+  const s = r?.selection;
+  return !!(r?.ok && r.incremental && r.board_complete && !r.truncated && !r.skipped && s && !s.never_read_left && !s.skipped_waiting && !(r.detail_reads?.refused || r.detail_reads?.unparsed));
 }
 
 /**
@@ -127,8 +143,8 @@ export function feedFirstSeen(entry) {
 }
 
 export function buildFeed({ rows, results, readInFull, generatedAt, producedBy = null, region = null, registry = [], seen = null }) {
-  const employers = {};
-  for (const r of results ?? []) if (r?.company) employers[r.company] = employerState(r, readInFull);
+  const employers = {}, atsOf = new Map((registry ?? []).map(c => [c?.id, c?.ats]));
+  for (const r of results ?? []) if (r?.company) employers[r.company] = employerState(r, readInFull, { ats: atsOf.get(r.company) });
   // The employer list travels with the feed, so a client's search knows every employer the shared sweep read without a copy of
   // anyone's registry (mergeRegistry below keeps the client's own tier and notes for an employer it already lists).
   const listed = (registry ?? []).filter(c => c?.id && employers[c.id]).map(publicRow);
@@ -150,7 +166,11 @@ export function buildFeed({ rows, results, readInFull, generatedAt, producedBy =
   const listed_only = listedOnly({ rows: out, results: results ?? [], readInFull });
   const counts = { rows: out.length, listed_only: Object.values(listed_only).reduce((n, ids) => n + ids.length, 0), employers: Object.keys(employers).length, by_state: {},
     no_description: out.filter(r => String(r.description ?? '').length < 200).length };
-  for (const e of Object.values(employers)) counts.by_state[e.state] = (counts.by_state[e.state] ?? 0) + 1;
+  for (const e of Object.values(employers)) {
+    counts.by_state[e.state] = (counts.by_state[e.state] ?? 0) + 1;
+    if (e.known_whole) counts.known_whole = (counts.known_whole ?? 0) + 1;
+    if (e.outage) counts.vendor_offline = (counts.vendor_offline ?? 0) + 1;
+  }
   return { feed_version: FEED_VERSION, generated_at: generatedAt, produced_by_commit: producedBy, region, counts, employers, registry: listed, listed_only, rows: out };
 }
 
@@ -236,7 +256,7 @@ export function feedIndex(doc) {
       ...(doc.listed_only?.[companyId]?.length ? { listed_only: doc.listed_only[companyId] } : {}) };
     if (e.state === 'full') return { ok: true, ...base };
     if (e.state === 'partial' || ((e.state === 'failed' || e.state === 'skipped') && jobs.length)) {
-      return { ok: true, truncated: true, truncated_reason: `the shared sweep did not read this employer in full (${e.state}${e.reason ? `: ${e.reason}` : ''})`, ...base };
+      return { ok: true, truncated: true, truncated_reason: e.known_whole ? KNOWN_WHOLE : `the shared sweep did not read this employer in full (${e.state}${e.reason ? `: ${e.reason}` : ''})`, ...base };
     }
     if (e.state === 'skipped') return { ok: true, skipped: `shared sweep: ${e.reason ?? 'skipped'}`, ...base };
     return { ok: false, error: e.state === 'absent' ? 'not in the shared feed' : `shared sweep: ${e.reason ?? 'did not answer'}`, ...base };

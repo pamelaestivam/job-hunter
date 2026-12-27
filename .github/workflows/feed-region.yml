@@ -1,0 +1,98 @@
+name: feed-region
+
+# One region of the shared list, called by feed.yml (which owns the schedule, the concurrency group and the order of the regions). It is not started
+# by itself. Each region reads its own box in its own data directory, so nothing of one region can be written into another.
+
+on:
+  workflow_call:
+    inputs:
+      region: { type: string, required: true }
+      box: { type: string, default: '' }
+      dir: { type: string, required: true }
+      state: { type: string, required: true }
+      file: { type: string, required: true }
+      # Everything the run fetches must end inside these; what did not fit is printed at the end and read first on the next run.
+      run-budget-ms: { type: number, required: true }
+      enrich-budget-ms: { type: number, required: true }
+
+# Its own group, never the caller's name (a called workflow in its caller's group waits for itself): two reads of one region never overlap.
+concurrency:
+  group: shared-feed-region-${{ inputs.region }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+# `shell: bash` means `bash -eo pipefail`: without it a tool that fails in front of `| tee` leaves the run green.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      YOUWORK_BOX: ${{ inputs.box }}
+      YOUWORK_DATA_DIR: ${{ inputs.box != '' && format('{0}/{1}', github.workspace, inputs.dir) || '' }}
+      # The remote region reads EVERY employer: this repository holds no tier, track or list, so the entry rule for a client's remote search is
+      # applied by that client when it pulls the region.
+      YOUWORK_REMOTE_SCOPE: ${{ inputs.region == 'remote' && 'all' || '' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Restore the last run's ledger (which postings were already seen, what each sitemap reader has read)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "${{ inputs.dir }}"
+          if gh release download feed-latest --pattern "${{ inputs.state }}" --dir "$RUNNER_TEMP" 2>/dev/null; then
+            tar -xzf "$RUNNER_TEMP/${{ inputs.state }}" -C "${{ inputs.dir }}"
+            # The previous feed is kept only as the source of bodies already read; the new run must write its own feed.
+            if [ -f "${{ inputs.dir }}/feed/${{ inputs.file }}" ]; then mv "${{ inputs.dir }}/feed/${{ inputs.file }}" "${{ inputs.dir }}/feed/previous.json.gz"; fi
+            echo "restored: $(ls ${{ inputs.dir }} | tr '\n' ' ')"
+          else
+            echo "no earlier state: this is the first run of the ${{ inputs.region }} region"
+          fi
+          # What the Bay Area job read (engine/lib/shared-reads.mjs): the two later jobs take it and ask only the employers it did not read; the Bay
+          # Area job itself takes from its last file the descriptions of the remote seats it already read.
+          if [ "${{ inputs.region }}" = "bay-area" ]; then
+            mkdir -p "${{ inputs.dir }}/feed"
+            gh release download feed-latest --pattern shared-reads.json.gz --output "${{ inputs.dir }}/feed/previous-shared-reads.json.gz" 2>/dev/null || echo "no earlier shared reads"
+          else
+            gh release download feed-latest --pattern postings.json.gz --pattern shared-reads.json.gz --dir "$RUNNER_TEMP/sibling" 2>/dev/null || echo "no Bay Area read to take from: every employer is asked here"
+          fi
+          # The page checks of verify-feed: a posting whose own page was seen open is not dropped because one board list left it out.
+          if gh release download feed-latest --pattern "liveness-${{ inputs.region }}.json.gz" --dir "$RUNNER_TEMP" 2>/dev/null; then
+            gunzip -c "$RUNNER_TEMP/liveness-${{ inputs.region }}.json.gz" > "${{ inputs.dir }}/liveness.json"
+          else
+            echo "no page checks yet: the board lists alone decide what closed"; echo '{"checks":{}}' > "${{ inputs.dir }}/liveness.json"
+          fi
+          if [ -f "${{ inputs.dir }}/feed/previous.json.gz" ] && gh release download feed-latest --pattern liveness-workday.json.gz --dir "$RUNNER_TEMP" 2>/dev/null; then
+            node engine/verify-workday.mjs --merge "$RUNNER_TEMP/liveness-workday.json.gz" --into "${{ inputs.dir }}/liveness.json" --feed "${{ inputs.dir }}/feed/previous.json.gz"
+          fi
+
+      - name: Read every employer and write the feed
+        # The feed admits every title, so far more postings need their full description read than in any one client's search.
+        # The budgets are raised to match (a public runner may run for hours at no cost); what was still left is printed below.
+        run: node engine/scout.mjs --emit-feed --feed-region=${{ inputs.region }} --run-budget-ms ${{ inputs.run-budget-ms }} --enrich-budget-ms ${{ inputs.enrich-budget-ms }} --sibling-feed="$RUNNER_TEMP/sibling/postings.json.gz" --shared-reads="$RUNNER_TEMP/sibling/shared-reads.json.gz"
+
+      - name: Publish the feed and the ledger to the release feed-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          D="${{ inputs.dir }}"
+          test -s "$D/feed/${{ inputs.file }}"
+          tar -czf "$RUNNER_TEMP/${{ inputs.state }}" -C "$D" $(cd "$D" && ls -d seen.json read-log.json net-cooldowns.json health.json jobs.json feed/${{ inputs.file }} 2>/dev/null)
+          gh release view feed-latest >/dev/null 2>&1 || gh release create feed-latest --title "Shared postings feed" --notes "The latest shared postings feeds, one file per region. engine/lib/feed.mjs defines the format."
+          gh release upload feed-latest "$D/feed/${{ inputs.file }}" "$RUNNER_TEMP/${{ inputs.state }}" --clobber
+          if [ "${{ inputs.region }}" = "bay-area" ]; then gh release upload feed-latest "$D/feed/shared-reads.json.gz" --clobber; fi
+          echo "${{ inputs.region }} feed size: $(stat -c %s "$D/feed/${{ inputs.file }}") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          node -e 'const h=require(process.argv[1]+"/health.json");console.log(JSON.stringify({feed:h.feed,shared_reads:h.shared_reads??null}))' "$PWD/$D" | tee -a "$GITHUB_STEP_SUMMARY"
+          # What the run could NOT finish, so a gap is a number and not a silence: employers skipped by the run budget, postings
+          # whose description was throttled, failed or not refreshed, by employer.
+          node -e 'const h=require(process.argv[1]+"/health.json");const n=o=>o==null?null:(Array.isArray(o)?o.length:typeof o==="object"?Object.keys(o).length:o);console.log(JSON.stringify({companies_skipped:h.companies_skipped??null,enrich_throttled:h.enrich_throttled??null,body_not_refreshed:h.body_not_refreshed??null,employers_with_failed_bodies:n(h.enrich_failed_by_company)}))' "$PWD/$D" | tee -a "$GITHUB_STEP_SUMMARY"

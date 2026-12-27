@@ -1,5 +1,5 @@
 {
-  "version": "0.7.5",
+  "version": "0.8.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -69,7 +69,7 @@
     {
       "path": "engine/feed-pull.mjs",
       "kind": "file",
-      "sha256": "31660e2de7a5157dcabca2f466e395d94eb198ecebb0ca6fc81075500d1ccfde"
+      "sha256": "218705f23d368d29449631fdb87ae25c8652de369eb42e79129bb9d7b9cf2e3c"
     },
     {
       "path": "engine/guides/answer-bank.example.json",
@@ -249,7 +249,7 @@
     {
       "path": "engine/lib/employer-state.mjs",
       "kind": "file",
-      "sha256": "14d92570c03703af4a0e32e37a29dda07a57ab7e734f53d0d43ea687bdd7bb5d"
+      "sha256": "b14d64fa8582abaf62086797f17c2d4ab1ea76e144e646b8f1a538b70aa364df"
     },
     {
       "path": "engine/lib/endpoint-discovery.mjs",
@@ -274,7 +274,12 @@
     {
       "path": "engine/lib/feed.mjs",
       "kind": "file",
-      "sha256": "d87942a68bdd89ee7805d32aa414c75b515b4474a92c12a883dee54a4dbbd276"
+      "sha256": "4533a2b6f97519101583476a9cffc4591623c741d7a38a25f2932d4859a472b3"
+    },
+    {
+      "path": "engine/lib/shared-reads.mjs",
+      "kind": "file",
+      "sha256": "09979eaddcf14060c7c327090d59dc2ea5e315ac00d3dac3f3db0b841bd44295"
     },
     {
       "path": "engine/lib/feed-guard.mjs",
@@ -289,7 +294,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "92f1beac0fda67aae6abb96754236b68381a3dc64ca78475d99df9a13cc02518"
+      "sha256": "e68eacc6e2855cf0c13614fe7c5629d265f667445c3e7c8f41d236f760418f43"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -309,7 +314,7 @@
     {
       "path": "engine/lib/geo.mjs",
       "kind": "file",
-      "sha256": "ffa5b2ad81cdca5383dc896b08582d140f4df1184df7d9cf14cf3eef51639410"
+      "sha256": "c571ccdbbc7fa95e4a94d76adf2e2e18ca44ad93d5b9fa28c790927b25b9693f"
     },
     {
       "path": "engine/lib/employer-name.mjs",
@@ -374,7 +379,7 @@
     {
       "path": "engine/lib/jsonld-feed.mjs",
       "kind": "file",
-      "sha256": "a841486d6f7b1f0ed644c800e0e81958cefc2dd7a94f153c8e3f9905d4440fc1"
+      "sha256": "76c896be0916fe3673969245ce4281c47fc040c387e7aca9d9d3f2b5d93eb5af"
     },
     {
       "path": "engine/lib/kpi-trend.mjs",
@@ -454,7 +459,7 @@
     {
       "path": "engine/lib/outage.mjs",
       "kind": "file",
-      "sha256": "289085d3e81fea7001dc7fbbb13bd97fda6476f6228847ea157cedb94feb053b"
+      "sha256": "a213f45c1ba2c50274618810183ce83b7079b1b0183d6c5597c52a304d254b58"
     },
     {
       "path": "engine/lib/page-memory.mjs",
@@ -859,7 +864,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "4cc6cd8766c2280d2aaf4e8dc8efa3a7a2d7535bbed686a9b4896c27548083e4"
+      "sha256": "a27cb1410f18a2e2ea10d589790b7095cb36afc5c3f9b8d84f8d1faadda6cb4d"
     },
     {
       "path": "engine/shortlist.mjs",
@@ -895,6 +900,11 @@
       "path": "engine/verify-live.mjs",
       "kind": "file",
       "sha256": "3030698b7df1420da832e611e008d9d512e9a6ac93c160addc93f4bed8c5e30e"
+    },
+    {
+      "path": "engine/verify-workday.mjs",
+      "kind": "file",
+      "sha256": "749f19f8270001f58251facc0db6d325ea1ff7fae8f80d6b7a7b594507a1db39"
     },
     {
       "path": "engine/rules/universal.md",
@@ -999,12 +1009,17 @@
     {
       "path": ".github/workflows/feed.yml",
       "kind": "workspace",
-      "sha256": "dfd9dec33d3e052c858f6c4b8744015a8dea20ee2f84c284dcc630c56dd45fba"
+      "sha256": "4db93ef63988b0ff7d1b769ec3d22aff9af08b1801f95c4200af6bc6ade9c95c"
+    },
+    {
+      "path": ".github/workflows/feed-region.yml",
+      "kind": "workspace",
+      "sha256": "c54a5ed0263be38b3363e4a752eef66c6373bad17a914e3b5eba779e63312221"
     },
     {
       "path": ".github/workflows/verify-feed.yml",
       "kind": "workspace",
-      "sha256": "e7455464396a596cc77613dd9e6ac90f5420adfb01a0b1098fad5ed89b493777"
+      "sha256": "7a3d5b58efc297b890c1a0c7f254a284de2aac41a7597e9bd1bb9aeb810491c6"
     },
     {
       "path": ".github/workflows/slot-watch.yml",
@@ -1189,7 +1204,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "b2af1fbca56713334646db805379ad0f689a049db107600e65efd9961dc1fe1f"
+      "sha256": "5f8f99498fb6c0f27f8e85bef9660bf5a634a7c285b1cb870314b60b25e072a9"
     },
     {
       "path": "engine/registry/extended-companies.json",

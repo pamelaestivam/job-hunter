@@ -695,12 +695,25 @@
     {
       "id": "coursera",
       "name": "Coursera",
-      "ats": "greenhouse",
+      "ats": "jsonld",
       "sites": [
         "Mountain View, CA"
       ],
-      "token": "coursera",
-      "careers_url": "https://job-boards.greenhouse.io/coursera",
+      "careers_url": "https://careers.coursera.com/jobs/search",
+      "descriptor": {
+        "kind": "jsonld",
+        "descriptor_kind": "jsonld",
+        "origin": "https://careers.coursera.com",
+        "link_pages": {
+          "urls": [
+            "https://careers.coursera.com/jobs/search"
+          ],
+          "states_empty": "No results found"
+        },
+        "url_pattern": "/jobs/(?!search)[a-z0-9-]+$",
+        "slug_prefilter": false,
+        "max_pages_per_run": 300
+      },
       "search_template": "https://job-boards.greenhouse.io/coursera?offices%5B%5D=4024720004"
     },
     {
@@ -1523,12 +1536,11 @@
     {
       "id": "cursor",
       "name": "Cursor",
-      "ats": "ashby",
+      "ats": "merged",
       "sites": [
         "Palo Alto, CA"
       ],
-      "token": "cursor",
-      "confidence": "unverified"
+      "merged_into": "spacex"
     },
     {
       "id": "handshake",
@@ -2465,10 +2477,9 @@
       "location_facets": {
         "param": "Region_State_Province",
         "values": [
-          "df77fed834644c6ba61f05339911e4c3",
           "ec3d210e4240442e99a28fa70419aec5"
         ],
-        "granularity": "city"
+        "granularity": "region"
       },
       "confidence": "unverified"
     },
@@ -8992,7 +9003,7 @@
           "type": "offset",
           "start": 0,
           "size": 100,
-          "max_offset": 300
+          "max_offset": 6000
         },
         "map": {
           "root": "refineSearch.data.jobs",
@@ -9049,7 +9060,10 @@
           "location": [
             "cityState"
           ]
-        }
+        },
+        "search_terms": [
+          ""
+        ]
       },
       "confidence": "unverified"
     },
@@ -9117,7 +9131,7 @@
           "type": "offset",
           "start": 0,
           "size": 100,
-          "max_offset": 300
+          "max_offset": 6000
         },
         "map": {
           "root": "refineSearch.data.jobs",
@@ -9175,7 +9189,10 @@
           "location": [
             "cityState"
           ]
-        }
+        },
+        "search_terms": [
+          ""
+        ]
       },
       "confidence": "unverified"
     }

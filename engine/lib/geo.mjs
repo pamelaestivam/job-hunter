@@ -326,7 +326,7 @@ function propertyNameCity(frag, inBoxHits) {
   if (inBoxHits.includes(name)) return null;
   return inBoxHits.every(h => matchList(name, [h]).length) ? city : null;
 }
-const HOMONYM_PHRASES = ['saratoga springs'];
+const HOMONYM_PHRASES = ['saratoga springs', 'berkeley heights'];
 
 /**
  * A street that is named after a city is not that city.
@@ -446,7 +446,8 @@ const US_STATE_CODES = [...NON_CA_US_STATE.filter(s => s.length === 2), 'ca'];
 const FOREIGN_NAMES = NON_US_COUNTRY.filter(c => c.length > 3);
 const FOREIGN_REGIONS = ['uk', 'england', 'scotland', 'emea', 'europe', 'european', 'apac', 'asia', 'latam', 'latin america',
   'africa', 'middle east', 'mena', 'anz', 'dach', 'nordics', 'eu', 'london', 'toronto', 'vancouver', 'dublin', 'berlin', 'paris',
-  'tokyo', 'sydney', 'singapore', 'bengaluru', 'bangalore', 'mumbai', 'delhi', 'tel aviv', 'sao paulo', 'mexico city'];
+  'tokyo', 'sydney', 'singapore', 'bengaluru', 'bangalore', 'mumbai', 'delhi', 'tel aviv', 'sao paulo', 'mexico city',
+  'british columbia', 'ontario', 'quebec', 'alberta', 'manitoba', 'saskatchewan', 'nova scotia', 'new brunswick'];   // Salesforce: "British Columbia - Remote" (2026-12-26)
 const US_WORDS = ['usa', 'u s a', 'united states', 'u s', 'us', 'america'];
 
 function remoteFragmentScope(frag) {
@@ -968,6 +969,32 @@ export function mandatoryOfficeOutOfBox(description) {
     }
   }
   return null;
+}
+
+/**
+ * IS THIS OFFICE NAME, FROM AN EMPLOYER'S OWN LOCATION FILTER, INSIDE THE AREA? (2026-12-26.) Stricter than classifyLocation, because a filter
+ * value is sent to the employer and every job it returns counts as asked for. Returns 'yes', 'no', or 'unclear' for a town that other states and
+ * countries also have, written with nothing that says California ("Dublin (14)" at KLA is Ireland): never sent, counted by the caller.
+ */
+const SHARED_TOWN_NAMES = new Set(['dublin', 'newark', 'richmond', 'concord', 'albany', 'union city', 'brentwood', 'lafayette', 'danville']);
+export function facetLabelInArea(label, { region = false } = {}) {
+  // A list of states and provinces: "San Jose" there is Costa Rica's (TD SYNNEX, 96 jobs taken for San Jose, California until 2026-12-26).
+  if (region) return /^\W*(?:(?:united states|usa?|us)\W+)?(?:california|ca)\b/i.test(String(label ?? '')) ? 'yes' : 'no';
+  if (/^\W*california\W*$/i.test(String(label ?? ''))) return 'yes';   // jobs whose only place is the state: the gate keeps them as unclear
+  const c = classifyLocation(label);
+  if (c.verdict !== VERDICT.IN_BOX) return 'no';
+  const n = normalize(label);
+  if (/(?:^|[^a-z])(?:california|ca)(?:[^a-z]|$)/.test(n)) return 'yes';
+  const elsewhere = [...FOREIGN_NAMES, ...FOREIGN_REGIONS, ...US_STATE_NAMES.filter(s => s !== 'california'), 'ireland', 'irl'];
+  if (matchList(n, elsewhere).some(p => !c.matched.includes(p))) return 'no';
+  return c.matched.every(m => SHARED_TOWN_NAMES.has(m)) ? 'unclear' : 'yes';
+}
+
+/** Does an employer's own filter value name a United States remote seat, or a remote seat with no country? "AUS-Remote Location" is neither. */
+export function facetLabelRemote(label) {
+  if (/^(?!USA?[^A-Za-z])[A-Z]{3}\s*-/.test(String(label ?? '').trim())) return false;
+  const scope = remoteSeatScope(label);
+  return scope === 'us' || scope === 'plain';
 }
 
 export const _internals = { IN_BOX, OUT_OF_BOX, REMOTE_TOKENS, VAGUE_TOKENS, EXTENSION, CAMPUS_OR_DISTRICT, BOX_FILE };

@@ -62,6 +62,7 @@
  */
 
 import { isQuietIncremental, QUIET_NOTE } from './run-state.mjs';
+import { KNOWN_WHOLE } from './feed.mjs';
 
 export const STATE = Object.freeze({
   READING: 'reading',
@@ -116,6 +117,7 @@ export function partialCauses(reason) {
     .replace(DETAIL_FAILURE_CLAUSE, '')
     .replace(PREFILTER_CLAUSE, '')
     .replace(ROBOTS_CLAUSE, '')
+    .replace(KNOWN_WHOLE, '')
     .split(';').map(s => s.trim()).filter(Boolean);
   return rest;
 }

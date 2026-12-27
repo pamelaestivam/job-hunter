@@ -18,7 +18,8 @@
 import { readFileSync } from 'node:fs';
 import { htmlToText, extractProseBody } from './html.mjs';
 export { htmlToText };
-import { classifyLocation, VERDICT, enclosesCommuteBox, fullestPlaces, joinPlaces, namesNoPlace, officeCount } from './geo.mjs';
+import { classifyLocation, VERDICT, enclosesCommuteBox, fullestPlaces, joinPlaces, namesNoPlace, officeCount, facetLabelInArea, facetLabelRemote, remoteSeatScope } from './geo.mjs';
+import { facetValues, remoteFacetQueries } from './shared-reads.mjs';
 import { listViaDescriptor, enrichViaDescriptor } from './httpjson.mjs';
 import { checkRobots, robotsFetchImpl } from './robots.mjs';
 import { listViaBambooHr, enrichViaBambooHr, liveIdsViaBambooHr } from './bamboohr-feed.mjs';
@@ -525,7 +526,9 @@ const workable = {
   },
   async enrich(c, j) {
     if (!j._enrich) return null;
-    const r = await req(`https://apply.workable.com/api/v3/accounts/${c.token}/jobs/${j._enrich}`);
+    // v2, the address the posting page itself asks (measured 2026-12-26: v3 has no detail route and answered 404 for every job of Amprius, Pony.ai and
+    // DeepRoute, 32 jobs without a description; v2 answered 200 with the whole text).
+    const r = await req(`https://apply.workable.com/api/v2/accounts/${c.token}/jobs/${j._enrich}`);
     // THROW, never return null. See the note on enrichFailure: a null here is read downstream
     // as "this posting genuinely has no description", which is a different fact with a
     // different fix, and the two were indistinguishable in the record for months.
@@ -1227,7 +1230,60 @@ const workday = {
    */
   async verifyDetail(c, j) { return j._enrich ? workday._detail(c, j) : null; },
 
+  /**
+   * ONE READ, EVERY AREA OF THE SHARED LIST (2026-12-26, lib/shared-reads.mjs; owner's yes in chat the same day). Only the shared feed's Bay Area
+   * job sets `opts.sharedAreas`: it alone may ask Workday's shared domain, so it also asks each employer for its remote seats, and the remote
+   * job takes the answer instead of asking an address that refuses it (feed run 51998840433: 87 of 133 unread there, 86 of them read here).
+   */
   async _listSearch(c, opts = {}) {
+    const r = await workday._listLocal(c, opts);
+    if (!opts.sharedAreas) return r;
+    const { facet_catalogue, ...out } = r;
+    if (out.ok) out.remote_read = await workday._listRemote(c, opts, out, facet_catalogue ?? null);
+    return out;
+  },
+
+  /** This employer's remote seats, from its own filter list. `{ ok, jobs, truncated?, truncated_reason?, board_reported?, asked }`. */
+  async _listRemote(c, opts, local, catalogue) {
+    // The whole board may already be in hand (no place filter, no search words, not cut). Its rows that say "remote" are remote seats; a row that
+    // only says "2 Locations", or a seat marked by a separate "Remote type" filter, is found by the questions below and nowhere else (review 2026-12-26).
+    const br = local.board_reported ?? {};
+    const whole = local.location_scoped !== true && !local.truncated && (br.whole_board_first?.read_whole === true || br.complete_by_board_total === true || (local.terms === 1 && br.board_total_from === 'empty_search_term'));
+    const jobs = new Map(), cut = [], totals = [];
+    if (whole) for (const j of local.jobs) if (['us', 'plain'].includes(remoteSeatScope(j.location_raw))) jobs.set(j._enrich, j);
+    const unread = whole ? local.jobs.filter(j => namesNoPlace(j.location_raw)).length : null;
+    const { queries, names_places, not_understood } = remoteFacetQueries(catalogue, { isRemote: facetLabelRemote });
+    if (not_understood.length) cut.push(`a "remote type" filter we do not understand: ${not_understood.join(', ').slice(0, 80)}`);
+    if (whole && !unread && !queries.some(q => q.kind === 'remote_type') && !cut.length) return { ok: true, from: 'whole_board', asked: 0, jobs: [...jobs.values()] };
+    if (!catalogue && !jobs.size) return { ok: false, asked: 0, jobs: [], error: "the employer's filter list did not answer, so its remote seats were not asked for" };
+    if (!catalogue) cut.push("the employer's filter list did not answer");
+    if (!queries.length) {
+      // Its complete list of places names no remote one: an answer, not a gap. A list with no places at all says nothing.
+      if (!cut.length && (names_places || !unread && whole)) return { ok: true, from: 'no_remote_place', asked: 0, jobs: [...jobs.values()] };
+      if (!cut.length) cut.push("the employer's filter list names no places");
+      return jobs.size ? { ok: true, from: 'whole_board', asked: 0, jobs: [...jobs.values()], truncated: true, truncated_reason: cut.join('; ') } : { ok: false, asked: 0, jobs: [], error: `its remote seats cannot be asked for: ${cut.join('; ')}` };
+    }
+    let failed = 0;
+    for (const q of queries) {
+      const x = await workday._list({ ...c, search_terms: undefined, search_terms_scoped: undefined }, { ...opts, sharedAreas: false, noCensus: true, scopedCap: 1000 }, { param: q.param, values: q.values });
+      if (!x.ok) { failed++; cut.push(String(x.error ?? 'no answer').slice(0, 120)); continue; }
+      if (x.truncated) cut.push(x.truncated_reason);
+      totals.push(x.board_reported?.demand ?? null);
+      for (const j of x.jobs) {
+        // A "Remote type" filter says the seat is remote; the row's own place is then an office, so the word travels on the row.
+        if (q.kind === 'remote_type') { j.location_raw = [...j.location_raw, 'Remote']; j.remote_type = true; }
+        // "3 Locations", one of them a remote one we asked for: said only while the places themselves are unread (shared-reads.mjs settle).
+        else j._remote_place = true;
+        if (!jobs.has(j._enrich)) jobs.set(j._enrich, j);
+      }
+    }
+    if (!jobs.size && failed === queries.length) return { ok: false, asked: queries.length, jobs: [], error: cut[0] };
+    return { ok: true, from: 'filter', asked: queries.length, jobs: [...jobs.values()], places: queries.flatMap(q => q.labels).slice(0, 12),
+      ...(cut.length ? { truncated: true, truncated_reason: cut.join('; ') } : {}),
+      ...(queries.length === 1 && !whole && totals[0] != null ? { board_reported: { queries: 1, demand: totals[0], read: jobs.size } } : {}) };
+  },
+
+  async _listLocal(c, opts = {}) {
     // Two passes at most: scoped by location facet if the registry has one, then unscoped
     // if the measurement says the facet was ignored. See locationFilterHeld().
     if (c.location_facets?.param && c.location_facets?.values?.length) {
@@ -1289,6 +1345,7 @@ const workday = {
     // does not need the deep cap the global board does. Kept configurable because the
     // fallback path above still needs the full depth.
     const appliedFacets = facets ? { [facets.param]: facets.values } : {};
+    let areaWidened = null, wholeCatalogue = null;   // the filter list of the whole board, exactly as the employer sent it
     const seen = new Set();
     const out = [];
     let firstError = null;
@@ -1306,7 +1363,7 @@ const workday = {
     // With a location facet applied the whole reason for a deep cap disappears: NVIDIA's
     // 1,421-posting global board is a few dozen reqs once scoped to the South Bay, so the
     // cap stops binding rather than being raised again. Unscoped runs keep the old depth.
-    const MAX_OFFSET = facets ? (c.max_offset_scoped ?? 400) : (c.max_offset ?? 200);
+    let MAX_OFFSET = facets ? Math.max(c.max_offset_scoped ?? 400, opts.scopedCap ?? 0, opts.sharedAreas ? 1000 : 0) : (c.max_offset ?? 200);
 
     // A wall-clock budget per employer, and a consecutive-failure short-circuit.
     //
@@ -1372,7 +1429,7 @@ const workday = {
      * the value set IS board-wide, and the caveat warned a reader off promoting it.
      */
     const censusUnneeded = !facets && terms.includes('');
-    if (facets || !terms.includes('')) {
+    if ((facets && !opts.noCensus) || !terms.includes('')) {
       const census = await req(url, {
         method: 'POST',
         body: { appliedFacets: {}, limit: 20, offset: 0, searchText: '' },
@@ -1381,8 +1438,24 @@ const workday = {
       });
       if (census.ok) {
         censusOk = true;
-        if (census.data?.facets) facetPayloads.push(census.data.facets);
+        if (census.data?.facets) { facetPayloads.push(census.data.facets); wholeCatalogue = census.data.facets; }
         if (Number.isFinite(census.data?.total)) boardTotal = Number(census.data.total);
+      }
+    }
+    /**
+     * EVERY OFFICE IN THE AREA, NOT ONLY THE ONES WRITTEN DOWN (2026-12-26). The registry's filter values were chosen for a South Bay commute, and
+     * the shared list's area is the whole Bay Area: on feed run 51998840433, 72 employers offered 614 more offices inside it (Cisco 32 jobs in San
+     * Francisco, Adobe 63) that were never asked for while the read called itself whole. The employer's own list, read a moment ago with
+     * no filter, names them; values of one filter are OR-ed, so adding them can only widen the read.
+     */
+    if (facets && opts.sharedAreas) {
+      const offered = facetValues(wholeCatalogue, facets.param);
+      if (!offered) truncated = true;
+      else {
+        const have = new Set(facets.values), add = [], unclear = [];
+        for (const v of offered) { if (have.has(v.id)) continue; const a = facetLabelInArea(v.label, { region: /region|state|province/i.test(facets.param) }); if (a === 'yes') add.push(v); else if (a === 'unclear') unclear.push(v); }
+        appliedFacets[facets.param] = [...facets.values, ...add.map(v => v.id)];
+        areaWidened = { added: add.length, jobs: add.reduce((n, v) => n + (v.count ?? 0), 0), ...(unclear.length ? { unclear: unclear.map(v => v.label).slice(0, 8) } : {}) };
       }
     }
     /**
@@ -1394,9 +1467,12 @@ const workday = {
      */
     // A page of margin under the cap (review 2026-12-25): a board that grows during the run must not reach the cap and then be judged whole by
     // the census total. If the whole-board read fails, is cut, or reads fewer rows than the census, the search terms run after it (fallback).
-    let fallbackTerms = null;
+    let fallbackTerms = null, termCap = null;
     if (!facets && !c.search_terms && censusOk && Number.isFinite(boardTotal) && boardTotal > 0
-      && boardTotal !== 2000 && boardTotal + 20 <= MAX_OFFSET && terms.length > 1) {
+      && boardTotal !== 2000 && boardTotal + 20 <= Math.max(MAX_OFFSET, opts.sharedAreas ? 1000 : 0) && terms.length > 1) {
+      // The one job that may ask the shared address reads a board of up to 1,000 whole: 13 pages against 75 for Lumentum (259 jobs, 243 found
+      // by 21 search words before its time ran out, 2026-12-26). The cap goes back if the search words have to run after all.
+      termCap = MAX_OFFSET; MAX_OFFSET = Math.max(MAX_OFFSET, opts.sharedAreas ? 1000 : 0);
       wholeBoardFirst = { board_total: boardTotal, terms_replaced: terms.length, read_whole: null, fell_back: false };
       fallbackTerms = terms;
       terms = [''];
@@ -1417,6 +1493,7 @@ const workday = {
         break;
       }
       ledger.start(term);
+      let firstTotal = null;         // the server's total for this term: the first page says it, later pages say 0
       const termPaths = new Set();   // this term's own paths, to see a repeated page (below)
       for (let offset = 0; offset < MAX_OFFSET; offset += 20) {
         // One term that pages the whole board gets the same time share as the vocabulary it replaced, checked per page (review 2026-12-25:
@@ -1480,8 +1557,10 @@ const workday = {
          * it, so a total of exactly 2000 is a censored number and is flagged rather than
          * believed.
          */
-        if (Number.isFinite(r.data?.total)) {
-          const t = Number(r.data.total);
+        // The first page only (2026-12-26): later pages repeat the number or say 0, so a job list of 11 pages counted as 11 questions wanting
+        // 2,321 jobs (Cisco, 211), and no board of more than 20 jobs could ever be compared with its own count.
+        if (offset === 0 && Number.isFinite(r.data?.total)) {
+          const t = firstTotal = Number(r.data.total);
           totalsByTerm.push({ term, total: t, capped_report: t === 2000 });
           if (!term && boardTotal === null) boardTotal = t;
         }
@@ -1512,7 +1591,7 @@ const workday = {
         if (newToTerm === 0) {
           // Complete only when the server's own total for this term says so; a repeat while the total is still larger (a board that shifted,
           // an unstable order) is a cut, and a cut never authorises closing what was not seen (second review 2026-12-24).
-          const termTotal = Number(r.data?.total);
+          const termTotal = firstTotal ?? Number(r.data?.total);
           if (Number.isFinite(termTotal) && termTotal > 0 && offset + 20 < termTotal) { truncated = true; cappedTerms.push(term); ledger.end('repeated_page_short_of_total'); }
           else ledger.end('repeated_page');
           break;
@@ -1525,6 +1604,7 @@ const workday = {
         if (!wholeBoardFirst.read_whole) {
           // The iteration picks up the appended terms; the ledger's plan grows by the same list, so planned = queried + unreached holds.
           wholeBoardFirst.fell_back = true;
+          MAX_OFFSET = termCap;
           terms.push(...fallbackTerms);
           ledger.extend(fallbackTerms);
           consecutiveFailures = 0;
@@ -1563,7 +1643,7 @@ const workday = {
      * in-box facet value the registry has never heard of is reported as drift, by descriptor, so
      * the fix is a copy rather than a rediscovery.
      */
-    const configuredIds = new Set(facets?.values ?? []);
+    const configuredIds = new Set(facets ? appliedFacets[facets.param] : []);
     const drift = facets && rawProposal?.param === facets.param
       ? (rawProposal.matched ?? []).filter(m => !configuredIds.has(m.id))
       : [];
@@ -1613,6 +1693,7 @@ const workday = {
       .reduce((n, t) => n + (t.total - MAX_OFFSET), 0);
     return {
       ok: true, jobs: out, truncated, terms: terms.length, term_accounting,
+      ...(opts.sharedAreas ? { facet_catalogue: wholeCatalogue ?? (censusUnneeded ? facetPayloads[0] ?? null : null), ...(facets ? { area_widened: areaWidened } : {}) } : {}),
       board_reported: {
         board_total: boardTotal,
         ...(wholeByTotal ? { complete_by_board_total: true } : {}),
@@ -1656,7 +1737,7 @@ const workday = {
         },
       } : {}),
       ...(truncated ? {
-        truncated_reason: [abandoned, truncationReason({
+        truncated_reason: [facets && opts.sharedAreas && !areaWidened ? "the employer's filter list did not answer, so offices in the area we have not written down were not asked for" : null, abandoned, truncationReason({
           cappedTerms, failedTerms, cap: MAX_OFFSET, boardTotal, read: out.length,
           termTotals: totalsByTerm,
         })].filter(Boolean).join('; ') || 'partial read, cause not recorded',
@@ -2550,6 +2631,7 @@ export function adapterIdFor(company, j) {
  */
 export function enrichWouldFetch(company, j) {
   if (feedMode()) return false;
+  if (j.read_route === 'shared_read') return false;   // another job of the shared feed read this employer and reads its descriptions too (lib/shared-reads.mjs)
   const adapter = ADAPTERS[adapterIdFor(company, j)];
   if (!adapter?.enrich) return false;
   if (adapter.completeDescriptions && j.geo?.verdict !== 'ambiguous') return false;
