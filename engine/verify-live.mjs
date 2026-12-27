@@ -32,7 +32,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolvePick, jobKey, DATA_DIR } from './lib/store.mjs';
-import { classifyLiveness, classifyAtsVerdict, isFresh, waitsForAnswer, markupRateByCompany, markupIsNormFor, deadForRow, keepsKnownVerdict, OFF_LIST_MEANS_CLOSED, LIVE, GONE, CLOSED, UNKNOWN } from './lib/liveness.mjs';
+import { classifyLiveness, classifyAtsVerdict, isFresh, waitsForAnswer, distrustDeadRoute, markupRateByCompany, markupIsNormFor, deadForRow, keepsKnownVerdict, OFF_LIST_MEANS_CLOSED, LIVE, GONE, CLOSED, UNKNOWN } from './lib/liveness.mjs';
 import { ADAPTERS, SCOUT_UA, setWorkdaySharedRoute, setWorkdaySharedOnly, WORKDAY_SHARED_HOST } from './lib/feeds.mjs';
 import { feedRunActive } from './lib/feed-guard.mjs';
 import { scheduler, familyOf, workdaySharedApiUrl, workdaySharedLaneKey } from './lib/politeness.mjs';
@@ -636,6 +636,7 @@ export async function main(argv = process.argv.slice(2)) {
   const byCompany = await employersById();
   const liveness = await loadDataOr('liveness', { checks: {} }, DATA_DIR);   // first run: none yet
   liveness.checks ??= {};
+  const listedKeys = (jobs.jobs ?? []).map(j => j.key); const distrusted = distrustDeadRoute(liveness.checks, listedKeys);
   // Frozen BEFORE this sweep writes a single new verdict, so no row in this run can ever vote on
   // its own classification. See lib/liveness.mjs's markupRateByCompany for why this exists.
   const markupRates = markupRateByCompany(liveness);
@@ -695,7 +696,7 @@ export async function main(argv = process.argv.slice(2)) {
   let decidedByWorkdayS22 = 0;
   // Rows nothing was asked about (walled, and the shared route sent nothing): no verdict is written for them. Unknown answers that did not
   // replace a fresh known verdict (lib/liveness.mjs keepsKnownVerdict).
-  let rowsNotAsked = 0; let unknownKeptPrior = 0;
+  let rowsNotAsked = 0; let unknownKeptPrior = 0; const brokenPages = {};
   // Of the dead verdicts, how many are about the ADDRESS only (HTTP 404, a redirect, Workday's own "no posting here"): they stop applying if the row
   // comes back at a new address (lib/liveness.mjs deadForRow).
   let deadAddressOnly = 0;
@@ -707,6 +708,11 @@ export async function main(argv = process.argv.slice(2)) {
     const v = await verifyOne(job, { nowISO, company, board, markupIsNorm, siblings: addresses.get(job.company_id) ?? [], pageRefused: wall.before(job, company) ?? refusing.before(job) });
     wall.after(job, company, v); refusing.after(job, v);
     if (v.nothing_asked) { rowsNotAsked++; continue; }   // nothing was sent, so nothing to wait for and nothing to record
+    // A dead page for a job the hiring system still lists: the employer's own pages are broken, or it moved. Counted by employer, so it is seen.
+    if (v.state === GONE && v.address_only && ADAPTERS[company?.ats]?.liveIds) {
+      const { ids } = await board(company);
+      if (ids?.has(String(job.key).slice(String(job.key).indexOf(':') + 1))) { v.still_listed = true; brokenPages[company.id] = (brokenPages[company.id] ?? 0) + 1; }
+    }
     if (keepsKnownVerdict(liveness.checks[job.key], v)) unknownKeptPrior++; else liveness.checks[job.key] = v;
     counts[v.state] = (counts[v.state] ?? 0) + 1;
     if (v.via === 'ats') decidedByAts++;
@@ -723,7 +729,7 @@ export async function main(argv = process.argv.slice(2)) {
     if (i < work.length - 1) await pause(PAUSE_MS);
   }
   } finally {
-    walledClusters = wall.end();
+    walledClusters = wall.end(); Object.assign(distrusted, distrustDeadRoute(liveness.checks, listedKeys));
     if (guard) guard.end();
   }
 
@@ -732,6 +738,8 @@ export async function main(argv = process.argv.slice(2)) {
     checked: work.length - rowsNotAsked, ...counts,
     rows_not_asked: rowsNotAsked,
     refusing_hosts: refusing.end(),
+    dead_page_still_listed: brokenPages,
+    route_not_trusted: distrusted,
     unknown_kept_previous: unknownKeptPrior,
     decided_by_ats: decidedByAts,
     empty_page_off_list: emptyPageOffList,
@@ -751,6 +759,7 @@ export async function main(argv = process.argv.slice(2)) {
   console.log(`${decidedByWorkdayS22} were decided by Workday's closed-posting code (403 S22).`);
   console.log(`${rowsNotAsked} were not asked at all and keep what they had; ${unknownKeptPrior} unknown answer(s) left a fresh live or dead verdict in place.`);
   console.log(`${deadAddressOnly} of the dead verdicts are about the address only: the job closed, or was renamed and has a new link.`);
+  console.log(`dead pages for jobs their hiring system still lists, by employer: ${JSON.stringify(brokenPages)}`);
   console.log(`hosts that refused page after page and were left alone: ${JSON.stringify(refusing.end())}`);
   if (guard) console.log(`Workday shared domain: ${JSON.stringify(WORKDAY_SHARED_HOST)}; clusters that refused, whose other pages were not asked: ${JSON.stringify(walledClusters)}`);
   console.log(`${decidedBySecondIdentity} were decided by the second identity after the first was refused.`);

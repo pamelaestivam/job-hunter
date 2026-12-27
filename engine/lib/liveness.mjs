@@ -589,6 +589,24 @@ export function isFresh(entry, { nowISO = null, hours = FRESH_HOURS } = {}) {
   return now - t <= hours * 3600e3;
 }
 
+/**
+ * When the hiring system's detail route says "not found" for EVERY listed job of an employer (3 or more) and nothing there reads as open, the route is
+ * what is wrong: a wrong Workable address did that to all 32 jobs of Amprius, Pony.ai and DeepRoute on 2026-12-26. Those verdicts go back to
+ * "unknown" with their own time, so the next check asks again. Changes `checks`; returns the employers and how many.
+ */
+export function distrustDeadRoute(checks, keys) {
+  const by = new Map();
+  for (const k of keys) { const v = checks[k]; if (v) { const id = String(k).split(':')[0]; (by.get(id) ?? by.set(id, []).get(id)).push([k, v]); } }
+  const out = {};
+  for (const [id, list] of by) {
+    const dead = list.filter(([, v]) => v.state === GONE && /^ATS HTTP (404|410)$/.test(v.evidence ?? ''));
+    if (dead.length < 3 || list.some(([, v]) => v.state === LIVE)) continue;
+    for (const [k, v] of dead) { const { address_only: _, ...rest } = v; checks[k] = { ...rest, state: UNKNOWN, evidence: null, reason: `not trusted: the hiring system's detail route said "not found" for all ${dead.length} listed jobs of this employer, so the route is wrong, not the jobs` }; }
+    out[id] = dead.length;
+  }
+  return out;
+}
+
 /** An "unknown" is a question nobody answered, so it is asked again on the next run, not 36 hours later (found 2026-12-27: 4,130 of 5,194 unanswered Bay Area jobs sat out a run). */
 export const UNANSWERED_HOURS = 5;
 export const waitsForAnswer = (entry, { nowISO = null } = {}) => entry?.state === UNKNOWN && !isFresh(entry, { nowISO, hours: UNANSWERED_HOURS });
