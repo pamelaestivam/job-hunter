@@ -33,7 +33,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkRobots } from './lib/robots.mjs';
 import { netFetch, SCOUT_UA, withoutIdentity } from './lib/net-client.mjs';
-import { resolveRoot, resolvePath, template, templateBody, normalisePostedAt, normaliseLocations, cookieHeaderFrom, extractTokenFromHtml, tokenFromHeaders, enrichViaDescriptor, isPresent , deadCareersPage } from './lib/httpjson.mjs';
+import { resolveRoot, resolvePath, template, templateBody, normalisePostedAt, normaliseLocations, cookieHeaderFrom, extractTokenFromHtml, tokenFromHeaders, enrichViaDescriptor, isPresent , deadCareersPage, sendsTerm } from './lib/httpjson.mjs';
 import {
   extractApiCandidates, extractScriptSources, extractEmbeddedState, extractJsonLdJobs,
   extractMicrodataJobs,
@@ -684,8 +684,7 @@ async function probeDescriptor(entry, descriptor, searchTerms) {
    * A board-walk descriptor is a legitimate and deliberate shape, so "we sent no query" is
    * reported as `not_sent`, which it already had a value for.
    */
-  const sentTerm = JSON.stringify([descriptor.endpoint?.url, descriptor.endpoint?.query,
-    descriptor.endpoint?.body, descriptor.pagination]).includes('{term}');
+  const sentTerm = sendsTerm(descriptor);
   const termWords = sentTerm
     ? String(term ?? '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 4)
     : [];
