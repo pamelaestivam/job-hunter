@@ -161,6 +161,13 @@ export function template(str, ctx) {
 }
 
 /**
+ * Does this descriptor put the search word anywhere in the request it sends? The one definition: the reader asks a list that takes no word
+ * once, and the probe grades it `not_sent`. 2026-12-27: Uber, Dell, Texas Instruments, Stanford, onsemi and Coherent take none and were asked
+ * the same list for every word (Uber 15 times 931 jobs) until the time budget ended, and the finished list was then marked cut short.
+ */
+export const sendsTerm = d => JSON.stringify([d?.endpoint?.url, d?.endpoint?.query, d?.endpoint?.body, d?.pagination]).includes('{term}');
+
+/**
  * True if a substituted string still carries a placeholder nothing filled in.
  *
  * `template` leaves an unresolved `{job_path}` in place, which is right for a query parameter
@@ -592,7 +599,8 @@ export async function listViaDescriptor(c, opts, req, job) {
     };
   }
 
-  const terms = d.search_terms ?? (d.use_profile_terms === false ? [''] : (opts.searchTerms ?? ['']));
+  // A request with no search word in it answers every word with the same whole list, so it is asked once (see sendsTerm).
+  const terms = !sendsTerm(d) ? [''] : d.search_terms ?? (d.use_profile_terms === false ? [''] : (opts.searchTerms ?? ['']));
   const pag = d.pagination ?? {};
   const size = pag.size ?? 20;
   /**

@@ -1,5 +1,5 @@
 {
-  "version": "0.10.6",
+  "version": "0.10.7",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -354,7 +354,7 @@
     {
       "path": "engine/lib/httpjson.mjs",
       "kind": "file",
-      "sha256": "1c2b39ec147acb58d94285e2c75a8a62d7cc3a541a3e7ee5a8892b62621f1b6f"
+      "sha256": "590a2d6eefa7970af607010049fd0b81499083fbcf76da6405cd4c0924b744bf"
     },
     {
       "path": "engine/lib/benefits-text.mjs",
@@ -1204,7 +1204,7 @@
     {
       "path": "engine/probe.mjs",
       "kind": "workspace",
-      "sha256": "e2737106bac7018a643837cfb85d8e4d3c4dc7bb72e64a53ebc1111987cd1268"
+      "sha256": "4f5fc80be8b14eedbe4bd82716c9c2ac71f141693d9afd0d5370af6bc49f0a87"
     },
     {
       "path": ".nvmrc",
