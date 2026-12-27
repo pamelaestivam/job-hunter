@@ -1,5 +1,5 @@
 {
-  "version": "0.10.5",
+  "version": "0.10.6",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -314,7 +314,7 @@
     {
       "path": "engine/lib/geo.mjs",
       "kind": "file",
-      "sha256": "61a500302623a394efa13137edee288e8bc35f8fce1ab1577701cbe525569f92"
+      "sha256": "93f977126810831561c16acbacbf96f22324015fd794b9613c6c68c3331ad707"
     },
     {
       "path": "engine/lib/employer-name.mjs",
@@ -334,7 +334,7 @@
     {
       "path": "engine/lib/place-words.mjs",
       "kind": "file",
-      "sha256": "f5b056d9be67140a921ce6b29b0fa8a318e31d30f5aad6fe0d95ba901ff0058e"
+      "sha256": "a15f7c9dcd20175fc9c541bc0d56358f3fdedcc259ff3079b59e6985b20954a7"
     },
     {
       "path": "engine/lib/hark-key.mjs",

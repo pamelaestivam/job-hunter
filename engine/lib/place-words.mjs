@@ -81,3 +81,8 @@ export const NON_US_COUNTRY = [
   'che', 'twn', 'tza', 'tha', 'tun', 'tur', 'ukr', 'are', 'gbr', 'ury', 'uzb', 'ven',
   'vnm', 'zwe',
 ];
+
+/** Large United States cities outside California that boards write without a state. Read by geo.mjs `offeredAcrossCalifornia` only. */
+export const US_HUB_OUTSIDE_CA = ['seattle', 'bellevue', 'redmond', 'portland', 'austin', 'dallas', 'houston', 'new york', 'new york city', 'nyc', 'brooklyn', 'boston',
+  'cambridge', 'chicago', 'denver', 'boulder', 'atlanta', 'miami', 'washington', 'washington dc', 'washington d c', 'arlington', 'reston', 'raleigh', 'phoenix', 'tempe', 'salt lake',
+  'salt lake city', 'nashville', 'detroit', 'pittsburgh', 'minneapolis', 'philadelphia', 'san antonio', 'columbus', 'charlotte'];
