@@ -33,7 +33,7 @@ export function remoteBasis(company, evidence = {}, notable = {}) {
   const b = evidence?.boards?.[company?.id];
   if (b && Number.isFinite(b.postings) && b.postings >= MIN_BOARD_POSTINGS) basis.push(`board size ${b.postings}`);
   for (const l of notable?.lists ?? []) if ((l.ids ?? []).includes(company?.id)) basis.push(`listed: ${l.name}`);
-  if (company?.remote_only && Array.isArray(company.remote_entry_basis)) for (const x of company.remote_entry_basis) if (!basis.includes(x)) basis.push(x);
+  if (Array.isArray(company?.remote_entry_basis)) for (const x of company.remote_entry_basis) if (!basis.includes(x)) basis.push(x);
   const lane = (company?.tracks ?? []).find(t => LANE_TRACKS.includes(t));
   if (lane && !basis.includes(`lane: ${lane}`)) basis.push(`lane: ${lane}`);
   return basis;

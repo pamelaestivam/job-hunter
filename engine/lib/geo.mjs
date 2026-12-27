@@ -29,7 +29,7 @@
  */
 
 import { resolve } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
@@ -264,7 +264,7 @@ function hasNonCaliforniaQualifier(fragment) {
   // Cariari" (found on the first live run of the Portuguese track, 2026-11-03: a Portuguese-language customer service seat was
   // published in the box). None of these names exists in California, so a fragment naming one beside "San Jose" is San Jose, Costa
   // Rica. This can only move a posting OUT of the box.
-  if (/(?:^|[^a-z0-9])(?:cariari|heredia|escazu|alajuela|curridabat)(?:[^a-z0-9]|$)/.test(fragment)) return 'costa rica';
+  if (/(?:^|[^a-z0-9])(?:costarica|cariari|heredia|escazu|alajuela|curridabat)(?:[^a-z0-9]|$)/.test(fragment)) return 'costa rica';
   return null;
 }
 
@@ -1010,6 +1010,14 @@ export const _internals = { IN_BOX, OUT_OF_BOX, REMOTE_TOKENS, VAGUE_TOKENS, EXT
  *
  * Returns { [place]: { normal: verdict, extended: verdict, tier: 'core'|'extension'|null } }.
  */
+/**
+ * "In the box" is decided once per process, so a tool that must judge by the extended box starts itself again as an extended process. The scratch data
+ * directory is the one classifyAcrossBoxes uses: such a process judges places and never writes a corpus. Returns the exit code.
+ */
+export function rerunAsExtended(script, args) {
+  return spawnSync(process.execPath, [script, ...args], { stdio: 'inherit', env: { ...process.env, YOUWORK_BOX: 'extended', YOUWORK_DATA_DIR: resolve(tmpdir(), 'youwork-classify-extended') } }).status ?? 1;
+}
+
 export function classifyAcrossBoxes(places) {
   const unique = [...new Set(places.map(String))];
   const url = new URL(import.meta.url).href;
