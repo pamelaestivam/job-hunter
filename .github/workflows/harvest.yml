@@ -11,8 +11,9 @@ name: harvest
 
 on:
   schedule:
-    # Once a day at 04:17 UTC. Odd days of the year read every hiring system; even days read only the systems whose rows go stale fastest
-    # (bamboohr, gem, greenhouse: measured 2026-12-21, 25 to 98 percent of their checked old rows were gone on the employer's page).
+    # Once a day at 04:17 UTC, every hiring system. Workday only on odd days of the year: it holds most boards and has its own long read
+    # (feed.yml, last job). Until 2026-12-27 even days read three systems only, and a job counts as confirmed for 48 hours: a run that started
+    # three hours late left 116,496 Lever and Ashby jobs unconfirmed at once, to save about three minutes of reading.
     - cron: '17 4 * * *'
   workflow_dispatch:
     inputs:
@@ -119,8 +120,8 @@ jobs:
           OBSERVE: ${{ inputs.observe_only }}
           EVENT: ${{ github.event_name }}
         run: |
-          # Scheduled even days: only the systems that go stale fastest (a dispatch that names systems is never overridden).
-          if [ -z "$SYSTEMS" ] && [ "$EVENT" = "schedule" ] && [ $((10#$(date -u +%j) % 2)) -eq 0 ]; then SYSTEMS="bamboohr,gem,greenhouse"; echo "even day: reading $SYSTEMS only"; fi
+          # Scheduled even days: every system but Workday (a dispatch that names systems is never overridden; a test holds the list complete).
+          if [ -z "$SYSTEMS" ] && [ "$EVENT" = "schedule" ] && [ $((10#$(date -u +%j) % 2)) -eq 0 ]; then SYSTEMS="ashby,bamboohr,gem,greenhouse,icims,jobvite,lever,smartrecruiters,workable"; echo "even day: every system but Workday"; fi
           node engine/market-public.mjs ready --lake .market/lake.sqlite
           node engine/market-harvest.mjs check --lake .market/lake.sqlite
           node engine/market-public.mjs check --lake .market/lake.sqlite
