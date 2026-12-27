@@ -175,6 +175,17 @@ export async function loadRemoteOnlyRows(path = REMOTE_ONLY_REGISTRY_PATH) {
 }
 
 /**
+ * How to ask the employer of a posting we ALREADY hold: a Map of id to row over all three files, this box's own row first. A box's list says who the
+ * search asks, never who may be looked up. The public page check used its box's list; the public registry carries no tier, so in the remote box that
+ * list was nearly empty and 886 of 886 unanswered remote jobs never got their second look at the employer's own job list (found 2026-12-27).
+ */
+export async function employersById({ box = BOX_MODE } = {}) {
+  const own = await loadRegistry({ box }); const out = new Map((own.companies ?? own).map(c => [c.id, c]));
+  for (const rows of [(await loadCoreRegistry({ companies: [] })).companies, (await loadExtendedRegistry({ companies: [] })).companies, await loadRemoteOnlyRows()]) for (const c of rows ?? []) if (!out.has(c.id)) out.set(c.id, c);
+  return out;
+}
+
+/**
  * Load the registry for this process's box.
  *
  * Normal box: companies.json, untouched. Extended box: companies.json plus every row of

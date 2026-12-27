@@ -17,7 +17,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { readFeed } from './lib/feed.mjs';
-import { loadRegistry } from './lib/registry.mjs';
+import { employersById } from './lib/registry.mjs';
 import { jobKey } from './lib/store.mjs';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
@@ -105,10 +105,9 @@ export async function main(argv = process.argv.slice(2)) {
   const rows = rowsOf(feeds);
   if (!rows.length) { console.error('verify-workday: none of the lists holds a job'); return 1; }
   const nowISO = new Date().toISOString();
-  const registry = await loadRegistry();
-  const byCompany = new Map();
+  const byCompany = await employersById();
   // The lists carry the employer rows they were read with, whichever region's registry that was.
-  for (const c of [...feeds.filter(p => existsSync(p)).flatMap(p => readFeed(p).registry ?? []), ...(registry.companies ?? registry)]) byCompany.set(c.id, c);
+  for (const c of feeds.filter(p => existsSync(p)).flatMap(p => readFeed(p).registry ?? [])) if (!byCompany.has(c.id)) byCompany.set(c.id, c);
   const keys = new Set(rows.map(r => r.key));
   const earlier = onlyListed(readVerdicts(out), keys);
   let known = earlier;
