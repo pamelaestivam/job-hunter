@@ -1,5 +1,5 @@
 {
-  "version": "0.10.9",
+  "version": "0.10.10",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1044,7 +1044,7 @@
     {
       "path": ".github/workflows/harvest.yml",
       "kind": "workspace",
-      "sha256": "a70430d3d7db9ed2e68d01d2e691bb07dca2153e31b64539ea2fd3c856c9b2e4"
+      "sha256": "41a3a57d1f9222f5eab81bea8eb32c4cd59814f184f1ad25ebd90d0e3fcb4030"
     },
     {
       "path": ".github/workflows/verify-market.yml",
