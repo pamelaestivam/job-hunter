@@ -22,8 +22,10 @@ import { openLake } from './lib/market/schema.mjs';
 import { harvestBoard, rebuildPart, mergeParts, settleLocations, recordBoardGone, ROW_PARSERS, storedIdFits, keepLakeIds } from './lib/market/harvest.mjs';
 import { splitGroups, rowsIn, readSrCityPages, hostFloor, SR_CITY_GAP_MS } from './lib/sr-careersite.mjs';
 import { readWorkdaySitemapBoard, workdayPathKey } from './lib/market/workday-sitemap.mjs';
+import { keptSays, orderSharedBoards, readWorkdaySharedBoard, sharedLane } from './lib/market/workday-shared.mjs';
 import { safeDecode } from './lib/workday-pages.mjs';
 import { gatedFetchText } from './lib/net-client.mjs';
+import { checkRobots } from './lib/robots.mjs';
 import { sweepByLakeBoard } from './lib/market/sweep-keys.mjs';
 import { icimsPageUrl, parseIcimsList, parseJobviteList, jobviteUrl, jobviteEmbedUrl } from './lib/board-readers.mjs';
 import { BOARD_URL, liveFetchJson, liveFetchText, SR_MAX_PAGES, srGroupsUrl, PER_TENANT_HOST, LIVE_DEPS, flattenFacets } from './lib/board-readers.mjs';
@@ -355,7 +357,7 @@ export async function readWorkdayBoardAuto(token, c, stored, surface, deps = {})
   // 'census' (Workday scope full): every sitemap entry is a posting (lib/market/workday-sitemap.mjs census mode); a sitemap that is only a window falls back exactly as 'auto' does
   const census = surface === 'census';
   // a board put back after its CXS half was refused brings its sitemap half (deps.sitemap): only the CXS half is asked again
-  const sm = deps.sitemap ?? await readWorkdaySitemapBoard(token, c, census ? { census: true, known: deps.known ?? null, expected: deps.expected ?? { sweep: stored?.postings }, fetchText, pause, ...(deps.maxPages != null ? { maxPages: deps.maxPages } : {}) } : { expected: stored?.postings || null, fetchText, pause });
+  const sm = deps.sitemap ?? await readWorkdaySitemapBoard(token, c, census ? { census: true, known: deps.known ?? null, expected: deps.expected ?? { sweep: stored?.postings }, fetchText, pause, gate: deps.gate ?? null, ...(deps.maxPages != null ? { maxPages: deps.maxPages } : {}) } : { expected: stored?.postings || null, fetchText, pause, gate: deps.gate ?? null });
   if (!(surface === 'auto' || census) || sm.status !== 200 || sm.data?.sitemap_complete) return sm;
   if (census) c.census_window_fallbacks = (c.census_window_fallbacks || 0) + 1;
   const cxs = await readWorkdayBoard(token, c, deps.fetchJson ?? ((u, o) => liveFetchJson(u, { ...o, retryOn429: false })), deps.pauseJson ?? (() => new Promise(res => setTimeout(res, WORKDAY_REQUEST_GAP_MS + Math.random() * 400))), stored?.facet?.values?.length && stored.in_box > 0 ? stored.facet : null);
@@ -397,7 +399,11 @@ export async function shard(argv, deps = {}) {
   // posting of every board and its merge volume on a full run is not yet measured, so it stays opt-in until its runner proof (review 2026-12-23,
   // ledger lake-integrity-workday-census-proof); the schedule passes --surface auto, which reads the CXS list for scope full.
   if (opt(argv, 'surface') === 'census' && !(scope === 'full' && ats === 'workday')) { console.error('--surface census is a Workday read with --scope full only'); return 2; }
-  const surface = scope === 'full' && ats === 'workday' ? (opt(argv, 'surface') === 'census' ? 'census' : 'cxs') : (opt(argv, 'surface') ?? 'cxs');
+  // 'shared' (2026-12-27): the census read on Workday's shared address, for the boards whose own address refuses (lib/market/workday-shared.mjs). One process
+  // only, and only when no other read uses that address: feed.yml runs it as its last job, and nothing else may ask for it.
+  const shared = opt(argv, 'surface') === 'shared';
+  if (shared && !(scope === 'full' && ats === 'workday' && sn === 1)) { console.error('--surface shared is a Workday read with --scope full and one slice (0/1): two processes would share one address'); return 2; }
+  const surface = shared ? 'census' : scope === 'full' && ats === 'workday' ? (opt(argv, 'surface') === 'census' ? 'census' : 'cxs') : (opt(argv, 'surface') ?? 'cxs');
   const censusPages = Number(opt(argv, 'census-pages') ?? 20);   // page reads per board in a census, at the 8 s floor per host; every capped candidate is still a census row
   for (const s of ['', '-wal', '-shm']) rmSync(partPath + s, { force: true });
   const lake = openLake(lakePath, { create: false, readonly: true });
@@ -408,12 +414,17 @@ export async function shard(argv, deps = {}) {
   const sweep = ats === 'workday' ? workdayPlan(readJsonFileSync(dataPath('universe', 'board-sweep.json'), { results: {} }).results) : null;
   if (sweep) markBoardsInBox(sweep, lake);
   const triedAt = t => String(tried.get(`${ats}:${t}`) ?? '');
-  let boards = lake.prepare("SELECT token, postings, declared FROM boards WHERE ats = ? AND status = 'read' ORDER BY token").all(ats);
+  let boards = lake.prepare("SELECT token, postings, declared, last_read_state, window_reason, robots FROM boards WHERE ats = ? AND status = 'read' ORDER BY token").all(ats);
   if (wantBoards) boards = boards.filter(b => wantBoards.has(`${ats}:${b.token}`));
   const onlyBoard = opt(argv, 'board'); if (onlyBoard) { boards = boards.filter(b => b.token === onlyBoard); if (!boards.length) { console.error(`--board ${onlyBoard} is not a read Workday board in the lake (the token format is tenant|wdN|site)`); lake.close(); return 2; } }   // a staged proof reads exactly one named board
   const universe = boards.length;
   // only the census reads least recently tried first; the CXS list keeps master's order, in-box boards first (re-review 2026-12-23)
-  if (sweep) { boards = orderWorkdayBoards(boards, sweep, triedAt, onlyBoard ? 'all' : (opt(argv, 'pass') ?? 'all'), surface === 'census' ? 'full' : 'box'); /* a named board is read whatever the pass says */ } else boards = boards.sort((a, b) => triedAt(a.token).localeCompare(triedAt(b.token)) || (a.token < b.token ? -1 : 1));
+  if (shared) {
+    const openBy = new Map(lake.prepare("SELECT board, COUNT(*) n FROM postings WHERE board LIKE 'workday:%' AND closed_at IS NULL GROUP BY board").all().map(x => [x.board.slice('workday:'.length), Number(x.n)]));
+    // its attempts are remembered under their own name: a refusal by the employer's own address says nothing about this one
+    const at = new Map(hasAttempts ? lake.prepare("SELECT board, at FROM board_attempts WHERE board LIKE 'workday-shared:%'").all().map(x => [x.board.slice('workday-shared:'.length), x.at]) : []);
+    boards = orderSharedBoards(boards, { sizeOf: t => Number(sweep.get(t)?.postings) || 0, openOf: t => openBy.get(t) ?? 0, triedAt: t => String(at.get(t) ?? ''), now: now() });
+  } else if (sweep) { boards = orderWorkdayBoards(boards, sweep, triedAt, onlyBoard ? 'all' : (opt(argv, 'pass') ?? 'all'), surface === 'census' ? 'full' : 'box'); /* a named board is read whatever the pass says */ } else boards = boards.sort((a, b) => triedAt(a.token).localeCompare(triedAt(b.token)) || (a.token < b.token ? -1 : 1));
   if (wantBoards) boards = boards.sort((a, b) => (wantBoards.get(`${ats}:${b.token}`) || 0) - (wantBoards.get(`${ats}:${a.token}`) || 0) || (a.token < b.token ? -1 : 1));
   boards = boards.filter((b, i) => i % sn === si);
   if (limit) boards = boards.slice(0, limit);
@@ -431,6 +442,8 @@ export async function shard(argv, deps = {}) {
   const part = openLake(partPath);
   part.exec('CREATE TABLE IF NOT EXISTS board_attempts (board TEXT PRIMARY KEY, at TEXT)');
   part.exec('CREATE TABLE IF NOT EXISTS host_cooldowns (key TEXT PRIMARY KEY, until TEXT, said TEXT)');
+  part.exec('CREATE TABLE IF NOT EXISTS board_robots (board TEXT PRIMARY KEY, verdict TEXT)');
+  const noteRobots = part.prepare('INSERT OR REPLACE INTO board_robots (board, verdict) VALUES (?, ?)');
   const noteAttempt = part.prepare('INSERT OR REPLACE INTO board_attempts (board, at) VALUES (?, ?)');
   const run = { id: opt(argv, 'run') ?? `h-${Date.now()}`, at: new Date().toISOString() };
   const c = { ats, slice: `${si}/${sn}`, tried: 0, read: 0, empty: 0, not_found: 0, refused_robots: 0, rate_limited: 0, errors: 0, rows_in: 0, rows_written: 0, dropped: {}, hosts: {}, not_reached: 0, run: run.id, sweep_universe: universe, sweep_in_box_boards: sweep ? boards.filter(b => sweep.get(b.token)?.in_box > 0).length : null, retry_after_max: 0, s429_without_retry_after: 0, skipped_for_cooldown: 0, boards_walled: 0, requeued_429: 0, retried_429_answered: 0, retry_attempts: 0, requeue_not_asked: 0 };
@@ -444,6 +457,8 @@ export async function shard(argv, deps = {}) {
   // which is Workday's, and scout itself sends only Workday through it.
   const paced = ADDRESS_THROTTLED.has(ats);
   if (paced) sched.setDeadline(deadlineAt);
+  const laneOf = (url, token) => (shared ? sharedLane(token) : url);
+  const familyFor = token => (shared ? politenessFamily(sharedLane(token)) : cooldownKey(ats, token));
   const hostFor = token => { const k = hostKey(ats, token); return c.hosts[k] ??= { requests: 0, s2xx: 0, s4xx: 0, s5xx: 0, s429: 0, sent: 0, statuses: {} }; };
   const laneSent = {};
   // Every answer is counted by its exact status (instrument first): `statuses` is a histogram of the requests SENT (a board may send several), beside the per-board
@@ -455,19 +470,21 @@ export async function shard(argv, deps = {}) {
   // The fetchers one board reads through. `bs` records whether the scheduler kept a request back, so a board whose every request was kept back is counted as
   // not asked (walled, cooling or out of time) and never as tried.
   const politeFetch = (raw, surface, token, bs) => async (url, o) => {
+    const lane = laneOf(url, token);
     if (paced) {
-      const adm = await sched.pace(url, surface);
+      const adm = await sched.pace(lane, surface);
       if (!adm.ok) { bs.skips.push(adm.why); return { status: 0, skipped: adm.why, error: `skipped: ${adm.family} ${surface} lane said ${adm.why}; not asked` }; }
     }
     bs.admitted++;
     const r = await raw(url, o);
     if (r.robots === 'disallowed') return r;
+    if (r.status >= 200 && r.status < 500 && r.status !== 429 && r.status !== 403) bs.answered = true;
     tally(token, url, r);
     if (r.status === 200 && !bs.answer) bs.answer = failSample(token, url, r);   // the board's first 200, kept in case it parses to no rows (parsed_empty_samples)
     if (paced) {
-      const lk = `${politenessFamily(url)}|${surface}`; laneSent[lk] = (laneSent[lk] || 0) + 1;
-      sched.note(url, surface, r.status ?? 0, r.retryAfterSec ?? null, r.refusal ?? r.fail_evidence ?? null);
-      if (r.status === 429) bs.refusedAt = { url, surface };
+      const lk = `${politenessFamily(lane)}|${surface}`; laneSent[lk] = (laneSent[lk] || 0) + 1;
+      sched.note(lane, surface, r.status ?? 0, r.retryAfterSec ?? null, r.refusal ?? r.fail_evidence ?? null);
+      if (r.status === 429) bs.refusedAt = { url: lane, surface };
     }
     return r;
   };
@@ -485,11 +502,18 @@ export async function shard(argv, deps = {}) {
       const kn = knownFor(b.token);
       if (!knownCounted.has(b.token)) { knownCounted.add(b.token); c.workday_known_paths = (c.workday_known_paths || 0) + kn.paths; c.workday_badge_keys_not_carried = (c.workday_badge_keys_not_carried || 0) + kn.badge; }   // once per board, not per ask
       const keep = r => (r?.status === 200 ? { ...r, data: keepLakeIds(r.data, kn.known, c) } : r);
-      if (surface !== 'census') return keep(await (surface !== 'cxs' ? readWorkdayBoardAuto(b.token, c, sweep.get(b.token), surface, { fetchText: ft, fetchJson: fj, pauseJson: wdPause, ...(held ? { sitemap: held } : {}) })
+      if (shared) {
+        const keptAnswer = keptSays(b.robots, now());
+        c.census_boards = (c.census_boards || 0) + 1; c.census_known_paths = (c.census_known_paths || 0) + kn.paths; c.census_lake_open = (c.census_lake_open || 0) + kn.open;
+        return keep(await readWorkdaySharedBoard(b.token, c, { fetchText: ft, fetchJson: fj, known: kn.known, expected: { sweep: sweep.get(b.token)?.postings, lake: kn.open, declared: b.declared }, list: b.list === true, says: keptAnswer,
+          onSays: v => { b.robots = `${v} ${new Date(now()).toISOString().slice(0, 10)}`; noteRobots.run(`${ats}:${b.token}`, b.robots); },
+          readList: viaShared => readWorkdayBoard(b.token, c, viaShared, async () => {}, null, { full: true, deadlineAt, now, pagePause: async () => {} }) }));   // the lane itself spaces the pages
+      }
+      if (surface !== 'census') return keep(await (surface !== 'cxs' ? readWorkdayBoardAuto(b.token, c, sweep.get(b.token), surface, { fetchText: ft, fetchJson: fj, pauseJson: wdPause, gate: checkRobots, ...(held ? { sitemap: held } : {}) })
         : readWorkdayBoard(b.token, c, fj, wdPause, facet, { full: scope === 'full', deadlineAt, now, pagePause: () => sleep(WORKDAY_FULL_PAGE_GAP_MS) })));
       const census = kn;
       c.census_boards = (c.census_boards || 0) + 1; c.census_known_paths = (c.census_known_paths || 0) + census.paths; c.census_lake_open = (c.census_lake_open || 0) + census.open;
-      return keep(await readWorkdayBoardAuto(b.token, c, sweep.get(b.token), 'census', { known: census.known, expected: { sweep: sweep.get(b.token)?.postings, lake: census.open, declared: b.declared }, maxPages: censusPages,
+      return keep(await readWorkdayBoardAuto(b.token, c, sweep.get(b.token), 'census', { gate: checkRobots, known: census.known, expected: { sweep: sweep.get(b.token)?.postings, lake: census.open, declared: b.declared }, maxPages: censusPages,
         pause: paced ? (() => Promise.resolve()) : (() => sleep(WORKDAY_FULL_PAGE_GAP_MS)), fetchText: ft, fetchJson: fj, pauseJson: wdPause, ...(held ? { sitemap: held } : {}) }));
     }
     return ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS }) : ats === 'workable' ? readWorkableBoard(b.token, c, fj) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
@@ -507,7 +531,7 @@ export async function shard(argv, deps = {}) {
     return null;
   };
   const requeue = (q, item, bs, r, held = null) => {
-    const why = requeueDecline(bs, r, cooldownKey(ats, item.b.token));
+    const why = requeueDecline(bs, r, familyFor(item.b.token));
     if (why) { (c.requeue_declined ??= {})[why] = (c.requeue_declined[why] || 0) + 1; return false; }
     q.items.push({ b: item.b, retry: true, ...(held ? { held } : {}) }); c.requeued_429++; return true;
   };
@@ -530,13 +554,13 @@ export async function shard(argv, deps = {}) {
     for (;;) {
       if (halted || now() - t0 > budget) return;
       const item = q.items[q.next++]; if (!item) return;
-      const b = item.b; const fk = cooldownKey(ats, b.token); let probe = false;
+      const b = item.b; const fk = familyFor(b.token); let probe = false;
       if (!item.retry) {
         const cd = cooldowns.get(fk); const cdActive = cd && Date.parse(cd.until) > now();
         probe = Boolean(cdActive && !probed.has(fk)); if (probe) { probed.add(fk); c.probes = (c.probes || 0) + 1; }   // an earlier run's Retry-After grants ONE probe: this run may be on a different address
         if (cdActive && !probe) { c.skipped_for_cooldown++; (c.skipped_by_family ??= {})[fk] = (c.skipped_by_family[fk] || 0) + 1; continue; }   // a stored Retry-After still holds this cluster or host
       } else if (cooling(fk)) { c.requeue_not_asked++; c.rate_limited++; if (item.held) take(b, item.held); continue; }   // a Retry-After stored after the board was put back holds its second ask too
-      if (BOARD_PACE_MS[ats]) await sleep(BOARD_PACE_MS[ats]);
+      if (BOARD_PACE_MS[ats] && !shared) await sleep(BOARD_PACE_MS[ats]);
       const bs = { admitted: 0, skips: [], refusedAt: null, answer: null };
       const r = await readBoard(b, bs, item.held ?? null);
       const notAsked = bs.admitted === 0 && bs.skips.length > 0;
@@ -549,13 +573,15 @@ export async function shard(argv, deps = {}) {
       }
       const h = hostFor(b.token);
       if (item.retry) { if (notAsked) c.requeue_not_asked++; else c.retry_attempts++; } else { c.tried++; h.requests++; }
-      if (!notAsked) noteAttempt.run(`${ats}:${b.token}`, new Date().toISOString());   // every board asked is remembered, whatever came back, so boards that give nothing do not sort first forever
+      if (!notAsked) noteAttempt.run(`${shared ? 'workday-shared' : ats}:${b.token}`, new Date().toISOString());   // every board asked is remembered, whatever came back, so boards that give nothing do not sort first forever
       // A refusal on the SmartRecruiters city route is a refusal from the careers host: it counts toward the host's stop rule like a list 429 (review
       // 2026-12-23). Checked AFTER the board is counted tried and its attempt remembered, so a halt here never leaves the board unaccounted.
       if (ats === 'smartrecruiters' && r.data?.city_refused) {   // this board's own refusals (four workers share `c`, so a difference of it would count a neighbour's)
         h.s429++; c.sr_city_refusals_counted = (c.sr_city_refusals_counted || 0) + 1; if (h.s429 >= 2) { halted = 'second refusal from the careers host (city route): stopped for this run'; take(b, r, bs); return; } }
       if (bs.skips.length && !notAsked) c.skipped_mid_board = (c.skipped_mid_board || 0) + 1;   // the lane kept a later request of the board back (time or a wall): the board ends with what the reader does on a failed page
-      if (probe && r.status !== 429 && r.status !== 403 && r.status < 500) { cooldowns.delete(fk); part.prepare('INSERT OR REPLACE INTO host_cooldowns (key, until, said) VALUES (?, ?, ?)').run(fk, new Date(now()).toISOString(), 'cleared by an answered probe'); c.probes_answered = (c.probes_answered || 0) + 1; }
+      // Only an answer the server really gave clears a stored wait; a board that sent nothing (its employer's kept no) hands the probe to the next (review 2026-12-27).
+      if (probe && !bs.answered && r.status !== 429 && r.status !== 403) probed.delete(fk);
+      if (probe && bs.answered && r.status !== 429 && r.status !== 403 && r.status < 500) { cooldowns.delete(fk); part.prepare('INSERT OR REPLACE INTO host_cooldowns (key, until, said) VALUES (?, ?, ?)').run(fk, new Date(now()).toISOString(), 'cleared by an answered probe'); c.probes_answered = (c.probes_answered || 0) + 1; }
       if (r.robots === 'disallowed') { c.refused_robots++; if (PER_TENANT_HOST.has(ats)) continue; halted = 'robots.txt disallows the board path (final, rule 8)'; return; }   // a tenant host's own refusal ends that board only, never the system
       if (r.status === 429) {
         h.s429++;
@@ -577,7 +603,7 @@ export async function shard(argv, deps = {}) {
         const d = r.data.deferred_cxs; h.s429++; c.deferred_cxs_429 = (c.deferred_cxs_429 || 0) + 1;
         if (d.retryAfterSec == null) c.s429_without_retry_after++; else { c.retry_after_max = Math.max(c.retry_after_max, d.retryAfterSec); if (d.retryAfterSec > RETRY_AFTER_STOP_SEC) storeCooldown(fk, d.retryAfterSec, d.retryAfter); }
         // An auto board keeps its sitemap half in memory and asks only the CXS half again; a full-scope read is not put back (it would ask every page again).
-        if (!item.retry && (surface === 'auto' || surface === 'census') && requeue(q, item, bs, { retryAfterSec: d.retryAfterSec }, { status: 200, data: { ...r.data, deferred_cxs: undefined } })) continue;
+        if (!item.retry && !shared && (surface === 'auto' || surface === 'census') && requeue(q, item, bs, { retryAfterSec: d.retryAfterSec }, { status: 200, data: { ...r.data, deferred_cxs: undefined } })) continue;
         c.rate_limited++;
       } else if (item.retry && r.data?.deferred_cxs) c.rate_limited++;   // the second ask of the CXS half failed another way: the board stays a refused window
       else if (item.retry && !notAsked) c.retried_429_answered++;
@@ -586,7 +612,7 @@ export async function shard(argv, deps = {}) {
   }
   // Workday: one lane per cluster, each lane in order (as scout runs it), so a cooling cluster never holds a board of another; every other system: one queue, four workers.
   const queues = [];
-  if (paced) { const byLane = new Map(); for (const b of boards) { const k = cooldownKey(ats, b.token); if (!byLane.has(k)) byLane.set(k, { items: [], next: 0 }); byLane.get(k).items.push({ b, retry: false }); } queues.push(...byLane.values()); }
+  if (paced) { const byLane = new Map(); for (const b of boards) { const k = familyFor(b.token); if (!byLane.has(k)) byLane.set(k, { items: [], next: 0 }); byLane.get(k).items.push({ b, retry: false }); } queues.push(...byLane.values()); }
   else queues.push({ items: boards.map(b => ({ b, retry: false })), next: 0 });
   try {
     await Promise.all(paced ? queues.map(q => worker(q)) : Array.from({ length: 4 }, () => worker(queues[0])));

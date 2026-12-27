@@ -125,7 +125,7 @@ export function boardAccounting(db, sweepResults = {}) {
   const by = {}; const blank = () => ({ boards: 0, declared: 0, open: 0, gap: 0, surplus: 0, by_reason: {} });
   const add = (ats, reason, gap) => { const v = (by[ats] ??= blank()); const x = (v.by_reason[reason] ??= { boards: 0, rows: 0 }); x.boards++; x.rows += gap; };
   const seen = new Set();
-  for (const b of db.prepare('SELECT board, ats, status, last_read_state st, declared, scoped_declared, rows_read, window_reason FROM boards').iterate()) {
+  for (const b of db.prepare('SELECT board, ats, status, robots, last_read_state st, declared, scoped_declared, rows_read, window_reason FROM boards').iterate()) {
     const sw = sweepResults?.[b.board]; const sweepDeclared = sw?.status === 'read' ? Number(sw.postings) || 0 : null;
     if (b.st == null && sweepDeclared == null) continue;   // a board neither the sweep nor the current reader ever read is a known unknown, not a gap
     seen.add(b.board); const v = (by[b.ats] ??= blank()); const o = open.get(b.board) ?? 0;
@@ -135,7 +135,7 @@ export function boardAccounting(db, sweepResults = {}) {
     v.boards++; v.declared += declared; v.open += o;
     const gap = declared - o; if (gap <= 0) { v.surplus += -gap; if (b.st === 'held') v.held_surplus = (v.held_surplus ?? 0) + -gap; continue; }   // a held empty or gone board shows as rows awaiting a close
     v.gap += gap;
-    const reason = b.st == null ? 'not_read_by_current_reader' : b.st === 'window' ? `window:${b.window_reason ?? 'unspecified'}` : b.st === 'held' ? 'held' : 'unexplained';
+    const reason = String(b.robots ?? '').startsWith('declined') && b.st == null ? 'declined_by_employer' : b.st == null ? 'not_read_by_current_reader' : b.st === 'window' ? `window:${b.window_reason ?? 'unspecified'}` : b.st === 'held' ? 'held' : 'unexplained';
     add(b.ats, reason, gap);
   }
   const inBoards = db.prepare('SELECT 1 x FROM boards WHERE board = ?');
@@ -147,7 +147,7 @@ export function boardAccounting(db, sweepResults = {}) {
   const totalBy = {}; let gap = 0; for (const v of Object.values(by)) { gap += v.gap; for (const [k, x] of Object.entries(v.by_reason)) { const t = (totalBy[k] ??= { boards: 0, rows: 0 }); t.boards += x.boards; t.rows += x.rows; } }
   // Only a MEASURED window or a held close explains a gap. A board the current reader has not read, or the sweep read and the lake never held, is a loss with a
   // name and no explanation: it stays in the headline (second review 2026-12-22: filing them as counted dropped the headline by 935,904 rows with no row arriving).
-  const NOT_EXPLAINING = ['unexplained', 'not_read_by_current_reader', 'absent_from_lake', 'window:duplicate_ids'];   // a list that collapsed ids is a defect, not a measured window
+  const NOT_EXPLAINING = ['unexplained', 'declined_by_employer', 'not_read_by_current_reader', 'absent_from_lake', 'window:duplicate_ids', 'window:sitemap_window'];   // a site list cut short is read again in full by a later run, so what it left out is missing, not explained (review 2026-12-27); a list that collapsed ids is a defect, not a measured window
   const unexplained = NOT_EXPLAINING.reduce((a, k) => a + (totalBy[k]?.rows ?? 0), 0);
   return { measured_against: 'each board\'s own latest read (declared total where the system publishes one, else rows read); boards not read since 2026-12-20 against the 2026-11-23 sweep',
     gap, unexplained, complete_read_short: totalBy.unexplained?.rows ?? 0, explained_by_window_or_hold: gap - unexplained, by_reason: totalBy, by_system: by };

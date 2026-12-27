@@ -37,7 +37,7 @@ jobs:
           for h in 3 9 15 21; do if [ "$hour" -ge "$h" ]; then slot_hour=$h; day_back=0; fi; done
           slot=$(date -u -d "$(date -u -d "-$day_back day" +%F) $(printf '%02d' "$slot_hour"):00:00" +%s)
           since=$(date -u -d "@$slot" +%FT%TZ)
-          started=$(gh api "repos/$REPO/actions/workflows/feed.yml/runs?per_page=20&created=>=$since" --jq '.workflow_runs|length')
+          started=$(gh api "repos/$REPO/actions/workflows/feed.yml/runs?per_page=20&created=>=$since" --jq '[.workflow_runs[]|select(.display_title != "feed (market only)")]|length')
           echo "slot began $since; feed runs created since: $started"
           if [ "$started" -gt 0 ]; then echo "slot-watch: the feed fired for this slot"; exit 0; fi
           echo "slot-watch: NO feed run since $since; dispatching feed.yml by hand"

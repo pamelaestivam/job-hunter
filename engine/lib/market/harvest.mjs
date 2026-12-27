@@ -353,6 +353,11 @@ export function mergeParts(lakePath, partPaths, { run }) {
       db.exec('CREATE TABLE IF NOT EXISTS board_attempts (board TEXT PRIMARY KEY, at TEXT)');
       const ins = db.prepare('INSERT OR REPLACE INTO board_attempts (board, at) VALUES (?, ?)'); db.exec('BEGIN'); for (const a of part.prepare('SELECT board, at FROM board_attempts').all()) ins.run(a.board, a.at); db.exec('COMMIT');
     }
+    // What the employer says about reading its career site (workday-shared.mjs siteSays), kept on the board.
+    if (part.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_robots'").get()) {
+      const put = db.prepare('UPDATE boards SET robots = ? WHERE board = ?');
+      for (const x of part.prepare('SELECT board, verdict FROM board_robots').all()) counters.board_robots = (counters.board_robots || 0) + Number(put.run(x.verdict, x.board).changes);
+    }
     if (part.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'host_cooldowns'").get()) {
       db.exec('CREATE TABLE IF NOT EXISTS host_cooldowns (key TEXT PRIMARY KEY, until TEXT, said TEXT)');
       const cur = db.prepare('SELECT until FROM host_cooldowns WHERE key = ?'); const put = db.prepare('INSERT OR REPLACE INTO host_cooldowns (key, until, said) VALUES (?, ?, ?)');
@@ -460,11 +465,11 @@ export function mergeParts(lakePath, partPaths, { run }) {
     // How each board's read ended, copied onto the board, with the counts that explain a window; a board whose close was held says held (provenance, lake integrity round 2).
     if (part.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_reads'").get()) {
       const addB = db.prepare("INSERT OR IGNORE INTO boards (board, ats, token, status) VALUES (?, ?, ?, 'read')");
-      const setB = db.prepare("UPDATE boards SET last_read_state = ?, declared = ?, scoped_declared = ?, rows_read = ?, window_reason = ?, fingerprint = ?, last_read_at = CASE WHEN last_read_at IS NULL OR ? > last_read_at THEN ? ELSE last_read_at END, last_read_run = ?, status = CASE WHEN ? > 0 THEN 'read' ELSE status END WHERE board = ?");
+      const setB = db.prepare("UPDATE boards SET last_read_state = ?, declared = ?, scoped_declared = ?, rows_read = ?, window_reason = ?, fingerprint = ?, last_read_at = CASE WHEN last_read_at IS NULL OR ? > last_read_at THEN ? ELSE last_read_at END, last_read_run = CASE WHEN ? = 'sitemap_window' AND EXISTS (SELECT 1 FROM close_holds h WHERE h.board = boards.board) THEN last_read_run ELSE ? END, status = CASE WHEN ? > 0 THEN 'read' ELSE status END WHERE board = ?");   // a site list closes nothing, so it neither confirms nor breaks a close that waits for its second agreeing read (review 2026-12-27)
       for (const br of part.prepare('SELECT * FROM board_reads').all()) {
         const i = br.board.indexOf(':'); if (br.state !== 'gone') counters.boards_state_added = (counters.boards_state_added || 0) + Number(addB.run(br.board, br.board.slice(0, i), br.board.slice(i + 1)).changes);   // a board that answered "no such board" is never added as read
         const held = heldBoards.has(br.board);
-        setB.run(held ? 'held' : br.state, br.declared, br.scoped_declared, br.rows_read, held ? 'close_held_for_second_read' : br.window_reason, br.fingerprint, br.at, br.at, br.run, br.rows_read ?? 0, br.board);   // a read that landed rows ends a stale not_found or empty status; an older harvest time never overwrites a newer sweep time
+        setB.run(held ? 'held' : br.state, br.declared, br.scoped_declared, br.rows_read, held ? 'close_held_for_second_read' : br.window_reason, br.fingerprint, br.at, br.at, br.window_reason ?? '', br.run, br.rows_read ?? 0, br.board);   // a read that landed rows ends a stale not_found or empty status; an older harvest time never overwrites a newer sweep time
         counters.boards_state_written = (counters.boards_state_written || 0) + 1;
         const k = held ? 'held' : br.state; (counters.board_states ??= {})[k] = (counters.board_states[k] || 0) + 1;
       }
