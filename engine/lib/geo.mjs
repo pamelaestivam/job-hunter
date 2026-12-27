@@ -34,7 +34,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { profileBoxPath } from './paths.mjs';
-import { NON_CA_US_STATE, NON_US_COUNTRY, normalize } from './place-words.mjs';
+import { NON_CA_US_STATE, NON_US_COUNTRY, US_HUB_OUTSIDE_CA, normalize } from './place-words.mjs';
 export { normalize };
 
 /**
@@ -325,6 +325,29 @@ function propertyNameCity(frag, inBoxHits) {
   // A bare city name in the first segment is a list of two cities ("Sunnyvale, Salinas, CA"), never a name.
   if (inBoxHits.includes(name)) return null;
   return inBoxHits.every(h => matchList(name, [h]).length) ? city : null;
+}
+/**
+ * A job offered in "California" AND in other states. "California" alone goes to review; beside "Texas" it used to be out, as if the Texas option
+ * took the California one away (2026-12-27: Proofpoint's Senior Product Marketing Manager, "California, New York, Washington, Texas,
+ * Massachusetts, Utah", open and in no list; 199 open jobs in the market database). True only when a whole fragment is the state or a Bay Area
+ * phrase and every other fragment is POSITIVELY in another state or country, so "California | San Francisco" (the city's own state) and a place
+ * nobody recognises keep the old answer. The verdict it gives is review, never in the area.
+ */
+const COUNTRY = '(?:us|usa|u s|u s a|united states|united states of america)';
+const ACROSS_CALIFORNIA = new RegExp(`^(?:all|any|statewide)?[\\s,-]*${COUNTRY}?[\\s,-]*(?:california|(?:san francisco |sf |greater )?bay area|northern california|norcal)[\\s,-]*(?:${COUNTRY}|ca)?$|^us-ca$`);
+const COUNTRY_SUFFIX = new RegExp(`[\\s,-]+${COUNTRY}$`);
+const NAMES_NO_OFFICE = new RegExp(`^(?:${COUNTRY}-?|hybrid|onsite|on-site|on site)$`);
+const ELSEWHERE_NAMES = new Set([...NON_CA_US_STATE.filter(s => s.length > 2), ...NON_US_COUNTRY.filter(c => c.length > 3), ...US_HUB_OUTSIDE_CA]);
+function offeredAcrossCalifornia(fragments) {
+  let across = false;
+  for (const f of fragments) {
+    if (ACROSS_CALIFORNIA.test(f)) { across = true; continue; }
+    if (NAMES_NO_OFFICE.test(f)) continue;
+    if (/(?:^|[^a-z])(?:ca|california)(?:[^a-z]|$)/.test(f)) return false;
+    const bare = f.replace(COUNTRY_SUFFIX, '');   // "massachusetts, united states"
+    if (!(ELSEWHERE_NAMES.has(bare) || /^us-[a-z]{2}(?:-|$)/.test(f) || hasNonCaliforniaQualifier(f) || usStateForm(f) || qualifierSegment(f))) return false;
+  }
+  return across;
 }
 const HOMONYM_PHRASES = ['saratoga springs', 'berkeley heights'];
 
@@ -692,6 +715,14 @@ export function classifyLocation(rawLocation) {
     return {
       verdict: VERDICT.OUT_OF_BOX, matched: [], rejected: [...outHits], remote,
       onsite, reason: 'remote posting with no in-box office named', evaluated,
+    };
+  }
+
+  // 2b. Offered across California and also elsewhere: the other places do not take the California one away.
+  if (outHits.size > 0 && offeredAcrossCalifornia(fragments)) {
+    return {
+      verdict: VERDICT.AMBIGUOUS, matched: [], rejected: [...outHits], remote, onsite,
+      reason: 'offered across California as well as elsewhere, with no city given; needs a human eye', evaluated,
     };
   }
 
