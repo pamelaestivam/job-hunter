@@ -36,7 +36,7 @@ import { listViaSrCareerSite, srRunState } from './sr-careersite.mjs';
 import { extractJsonLdJobs } from './endpoint-discovery.mjs';
 import { listViaBoqResults, enrichViaBoqPosting } from './boq-results-feed.mjs';
 import { parsePostedAt, PRECISION } from './posted.mjs';
-import { feedIndex, readFeed } from './feed.mjs';
+import { departmentText, feedIndex, readFeed } from './feed.mjs';
 
 // The identity, timeout, retry constants and the Retry-After reader live in lib/net-client.mjs (plan 94 action 9). They are
 // re-exported here so every existing import of them from this file keeps resolving.
@@ -288,7 +288,7 @@ export function job(company, fields) {
     ats_id: String(fields.ats_id),
     title: (fields.title || '').trim(),
     location_raw: fields.location_raw,
-    department: fields.department ?? null,
+    department: departmentText(fields.department),
     employment_type: fields.employment_type ?? null,
     posted_at: fields.posted_at ?? null,      // ISO string when the ATS tells us
     /**

@@ -1,5 +1,5 @@
 {
-  "version": "0.10.8",
+  "version": "0.10.9",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -274,7 +274,7 @@
     {
       "path": "engine/lib/feed.mjs",
       "kind": "file",
-      "sha256": "f6ae0084b9bcb59eed6e0ce178b6bf5044ca8bf3a285f8864c13a2cca8c5b601"
+      "sha256": "a3a481fe9c35419c6350ebe5c42aaeaf8cfd713b09a7fdba811fb22e69640b10"
     },
     {
       "path": "engine/lib/shared-reads.mjs",
@@ -294,7 +294,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "106d3abcb94cdb65373fb5367e6afaef56c88b5f7674a0c80a26c68f8f98b5d4"
+      "sha256": "82bf43e8695bcadf42f72c4b286c267b12416f1cd5458ee536fbccc6e2282212"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -1109,7 +1109,7 @@
     {
       "path": "engine/lib/market/harvest.mjs",
       "kind": "workspace",
-      "sha256": "6e304da2323aec7b9bcafb7aa47fcec8e1e7b8cf45ce4a8b9a54cc54a764783c"
+      "sha256": "6d93170e7527174c219b019dfe3ed73a901601660a9b626a2997a0c8b5430a5f"
     },
     {
       "path": "engine/lib/market/identity.mjs",
