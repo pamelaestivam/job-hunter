@@ -46,22 +46,29 @@ const PLACE_FILTER = /location|region|country|state|city/i;
 const REMOTE_TYPE_FILTER = /remote/i;
 const SAYS_REMOTE = /^\W*(?:fully |100% ?)?(?:remote|virtual|work from home|home[- ]based|tele(?:work|commut))/i;
 const SAYS_OFFICE = /hybrid|on-? ?site|office|in[- ]person|\bnot\b|\bnon|ineligible|flex|field|^\W*no\b/i;
+/** "Remote or Hybrid": some of these seats are remote, so they are asked for, and each row carries the employer's own words, never "Remote". */
+const SAYS_EITHER = /^\W*(?:remote\s*(?:or|and|\/|&)\s*hybrid|hybrid\s*(?:or|and|\/|&)\s*remote)\W*$/i;
+/** A yes-or-no filter named "Remote" (Target: isRemote, False 10,146 and True 18). */
+const YES = /^\W*(?:true|yes)\W*$/i, NO = /^\W*(?:false|no)\W*$/i;
 /**
  * The questions that ask an employer for its remote seats, from its own filter list: every place filter that names remote places ("California -
  * Remote"), and the separate "Remote type" filter some employers have. `names_places` says whether the list has a place filter at all;
  * `not_understood` lists the values of a "Remote type" filter that say neither remote nor office: such a read is never called whole.
+ * `word` is what a row found by a "Remote type" question says about itself. A yes-or-no filter is asked last: a seat
+ * the worded filter already gave keeps the words of that one.
  */
 export function remoteFacetQueries(catalogue, { isRemote }) {
-  const places = new Map(), types = new Map(), not_understood = []; let names_places = false;
+  const places = new Map(), types = new Map(), either = new Map(), yes = new Map(), not_understood = []; let names_places = false;
   const add = (m, p, v) => (m.get(p) ?? m.set(p, []).get(p)).push(v);
   walkFacets(catalogue, (p, v) => {
-    if (REMOTE_TYPE_FILTER.test(p)) { if (SAYS_OFFICE.test(v.label)) return; if (SAYS_REMOTE.test(v.label)) add(types, p, v); else not_understood.push(v.label); return; }
+    if (REMOTE_TYPE_FILTER.test(p)) { if (SAYS_EITHER.test(v.label)) return add(either, p, v); if (YES.test(v.label)) return add(yes, p, v); if (NO.test(v.label) || SAYS_OFFICE.test(v.label)) return; if (SAYS_REMOTE.test(v.label)) add(types, p, v); else not_understood.push(v.label); return; }
     if (!PLACE_FILTER.test(p)) return;
     names_places = true;
     if (isRemote(v.label)) add(places, p, v);
   });
-  const ask = kind => ([param, vs]) => ({ kind, param, values: [...new Set(vs.map(v => v.id))], labels: vs.map(v => v.label) });
-  return { names_places, not_understood, queries: [...[...places].sort((a, b) => b[1].length - a[1].length).map(ask('place')), ...[...types].map(ask('remote_type'))] };
+  const ask = (kind, word) => ([param, vs]) => ({ kind, param, ...(kind === 'remote_type' ? { word: word ?? vs[0].label.trim() } : {}), values: [...new Set(vs.map(v => v.id))], labels: vs.map(v => v.label) });
+  return { names_places, not_understood, queries: [...[...places].sort((a, b) => b[1].length - a[1].length).map(ask('place')), ...[...types].map(ask('remote_type', 'Remote')), ...[...either].map(ask('remote_type')),
+    ...[...yes].map(ask('remote_type', 'Remote'))] };
 }
 
 /**
@@ -78,7 +85,7 @@ export function remoteRowsToRead(remoteReads, own, { keyOf, isRemote, namesNoPla
   return { rows, settle() {
     for (const [j, twin] of pairs) if (String(twin.description ?? '').length > String(j.description ?? '').length) j.description = twin.description;
     // The detail page names the office and not the "Remote type", so a seat known to be remote by that filter keeps the word.
-    for (const r of remoteReads.values()) for (const j of r.jobs ?? []) if ((j.remote_type || (j._remote_place && namesNoPlace(j.location_raw))) && !isRemote(j.location_raw)) j.location_raw = [...[j.location_raw].flat().filter(Boolean), 'Remote'];
+    for (const r of remoteReads.values()) for (const j of r.jobs ?? []) if ((j.remote_type || (j._remote_place && namesNoPlace(j.location_raw))) && !isRemote(j.location_raw)) j.location_raw = [...[j.location_raw].flat().filter(Boolean), typeof j.remote_type === 'string' ? j.remote_type : 'Remote'];
   } };
 }
 
