@@ -1,5 +1,5 @@
 {
-  "version": "0.10.0",
+  "version": "0.10.1",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -364,7 +364,7 @@
     {
       "path": "engine/lib/ingest.mjs",
       "kind": "file",
-      "sha256": "94559ef2f8d34748e4530bec145152abe9177252f503f8a7e63031a9a121b2ae"
+      "sha256": "6039da93d0abdf7d13c8c91e31918dac40381cd4e7d6ff8e1334ac39cd8bb293"
     },
     {
       "path": "engine/lib/intake-status.mjs",
@@ -524,7 +524,7 @@
     {
       "path": "engine/lib/registry.mjs",
       "kind": "file",
-      "sha256": "ecdfa4da7d85ebb28bdf33615b396484cc16d147c381a07582b57bab36692bfb"
+      "sha256": "ccf63bb0efe439c4caf6faf845e2f23a3771a6e3aec0a4a474a057eee99bc148"
     },
     {
       "path": "engine/lib/remote-body.mjs",
@@ -904,12 +904,12 @@
     {
       "path": "engine/verify-live.mjs",
       "kind": "file",
-      "sha256": "3030698b7df1420da832e611e008d9d512e9a6ac93c160addc93f4bed8c5e30e"
+      "sha256": "b382db18634ccf4bad43095c896c526694592783b3836de0dd3f8643a0376bb4"
     },
     {
       "path": "engine/verify-workday.mjs",
       "kind": "file",
-      "sha256": "749f19f8270001f58251facc0db6d325ea1ff7fae8f80d6b7a7b594507a1db39"
+      "sha256": "fdd305c7af6fc977a38be627e37d656fcc7ef97c8417a0bb569926ee11b5d426"
     },
     {
       "path": "engine/rules/universal.md",

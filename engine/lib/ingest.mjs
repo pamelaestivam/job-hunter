@@ -982,6 +982,8 @@ export function idTokensFromUrl(raw) {
   // Oracle HCM (Oracle Recruiting Cloud): `.../sites/<SITE>/job/<requisition number>`. The site name (`CX_1001`) looks like an id (letters then digits)
   // and outranked the job number, so every row of an employer on one site shared one primary id and two stored onsemi rows resolved as one link (2026-11-07).
   if (/oraclecloud\.com/i.test(String(raw))) { const m = path.match(/\/job\/(\d{4,})(?:\/|$)/); if (m) { out.push(m[1]); strong.add(m[1]); } }
+  // A Workday number of year and serial, digits only (`..._26-2302`): both halves are too short to look like an id, so the link named no job (exos, 2026-12-27).
+  if (/\.myworkday(?:jobs|site)\.com/i.test(String(raw))) { const m = path.match(/_(\d{2})-(\d{3,5})(?:-\d{1,2})?\/?$/); if (m) { out.push(m[1] + m[2]); strong.add(m[1] + m[2]); } }
   for (const seg of [...path.split('/'), ...query]) addSegmentTokens(seg, out);
   const all = [...new Set(out)];
   let primary = null, best = -1;

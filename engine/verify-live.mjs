@@ -43,7 +43,7 @@ import { extractJsonLdJobs } from './lib/endpoint-discovery.mjs';
 import { workdayHandleFromLink } from './lib/workday-pages.mjs';
 import { readPostingsFromPage } from './lib/jsonld-feed.mjs';
 import { officeCount } from './lib/geo.mjs';
-import { loadRegistry } from './lib/registry.mjs';
+import { employersById } from './lib/registry.mjs';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { loadData } from './lib/loaders.mjs';
 import { loadDataOr, readJsonFileExact } from './lib/loaders.mjs';
@@ -607,8 +607,7 @@ export async function main(argv = process.argv.slice(2)) {
     const doc = readFeed(feedPath);
     jobs = { generated_at: doc.generated_at, jobs: (doc.rows ?? []).map(r => ({ ...r, key: jobKey(r) })) };
   } else jobs = await loadData('jobs', { dir: DATA_DIR });
-  const registry = await loadRegistry();
-  const byCompany = new Map((registry.companies ?? registry).map(c => [c.id, c]));
+  const byCompany = await employersById();
   const liveness = await loadDataOr('liveness', { checks: {} }, DATA_DIR);   // first run: none yet
   liveness.checks ??= {};
   // Frozen BEFORE this sweep writes a single new verdict, so no row in this run can ever vote on
