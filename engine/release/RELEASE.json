@@ -1,5 +1,5 @@
 {
-  "version": "0.10.1",
+  "version": "0.10.2",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -439,7 +439,7 @@
     {
       "path": "engine/lib/liveness.mjs",
       "kind": "file",
-      "sha256": "bb48d3141bfb66ca9d678431f2028748abcccaa7162e8bc61cf62474cfba4906"
+      "sha256": "7469cbc29fb7cee71353babdae9314b7a6973a33193752a25b66f9fa1fa16695"
     },
     {
       "path": "engine/lib/loaders.mjs",
@@ -904,7 +904,7 @@
     {
       "path": "engine/verify-live.mjs",
       "kind": "file",
-      "sha256": "b382db18634ccf4bad43095c896c526694592783b3836de0dd3f8643a0376bb4"
+      "sha256": "9030c4c046d1dfb023467a708969bee67cbc67631648d607fcae033bd6816380"
     },
     {
       "path": "engine/verify-workday.mjs",
@@ -1204,7 +1204,7 @@
     {
       "path": "engine/probe.mjs",
       "kind": "workspace",
-      "sha256": "f2ab6bbc662d44108bed1325305e0fe2036d021c261d0857c2543aef89e74807"
+      "sha256": "e2737106bac7018a643837cfb85d8e4d3c4dc7bb72e64a53ebc1111987cd1268"
     },
     {
       "path": ".nvmrc",
