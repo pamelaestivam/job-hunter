@@ -338,7 +338,8 @@ const greenhouse = {
       location_raw: [j.location?.name, ...(j.offices ?? []).map(o => o.name)].filter(Boolean),
       department: (j.departments ?? []).map(d => d.name).join(' / ') || null,
       posted_at: j.first_published || j.updated_at || null,
-      apply_url: j.absolute_url,
+      // `form_link`: the employer's own job pages do not exist (wing.com answers 404 for every open job, 2026-12-27), so the link is Greenhouse's form.
+      apply_url: c.form_link ? `https://job-boards.greenhouse.io/embed/job_app?for=${c.token}&token=${j.id}` : j.absolute_url,
       // content=true already gives us the description, so Greenhouse needs no stage 2
       description: htmlToText(j.content),
     }));

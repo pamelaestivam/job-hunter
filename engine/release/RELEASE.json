@@ -1,5 +1,5 @@
 {
-  "version": "0.10.3",
+  "version": "0.10.4",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -274,7 +274,7 @@
     {
       "path": "engine/lib/feed.mjs",
       "kind": "file",
-      "sha256": "4533a2b6f97519101583476a9cffc4591623c741d7a38a25f2932d4859a472b3"
+      "sha256": "a7ae903b05a0c7831721a0c921f7cb6403168f68b9ca7dc82b23cd083b0c4e98"
     },
     {
       "path": "engine/lib/shared-reads.mjs",
@@ -294,7 +294,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "dea90c39feb888911996de15019290037e3a6060009305bee6cbc654e630c6e5"
+      "sha256": "448d5b890d1dd448c3d9840beabae1b8bca9ec68a0e4392c93c0addd52115464"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -439,7 +439,7 @@
     {
       "path": "engine/lib/liveness.mjs",
       "kind": "file",
-      "sha256": "7469cbc29fb7cee71353babdae9314b7a6973a33193752a25b66f9fa1fa16695"
+      "sha256": "a26522ef69ad10e76049e08b8380ec18f1a3744ecc95092b06bfa9b5f5ffc775"
     },
     {
       "path": "engine/lib/loaders.mjs",
@@ -904,7 +904,7 @@
     {
       "path": "engine/verify-live.mjs",
       "kind": "file",
-      "sha256": "9030c4c046d1dfb023467a708969bee67cbc67631648d607fcae033bd6816380"
+      "sha256": "f1d57ba66a0fb435808a9e5d9601ffae32fd1418327f14c4837537cc18741a8f"
     },
     {
       "path": "engine/verify-workday.mjs",
@@ -1214,7 +1214,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "488e61fac08a13d22517e46c2fe8988f20e8fdf8790358036a1e5313a90db07a"
+      "sha256": "d024937c9f5320ee4beee4f76995c459b008097c47b9ab42b95787b838967043"
     },
     {
       "path": "engine/registry/extended-companies.json",
