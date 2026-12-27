@@ -242,6 +242,12 @@ export function parseFeed(buf, label = 'the feed') {
  * shape listJobs returns: a full read is ok and complete; a partial read is ok and truncated (so nothing expires); a failed or
  * absent employer is a failure with the reason.
  */
+/**
+ * A department is one line of text or nothing. Workable answers a list (["Marketing"], 283 rows on 2026-12-27), and the corpus format refuses
+ * one. Used where a row is made (feeds.mjs job) and where a published list is read back, so a list published before the fix reads right too.
+ */
+export const departmentText = d => (Array.isArray(d) ? d.filter(x => typeof x === 'string' && x.trim()).join(' / ') : d) || null;
+
 export function feedIndex(doc) {
   const byCompany = new Map();
   for (const r of doc.rows ?? []) {
@@ -250,7 +256,7 @@ export function feedIndex(doc) {
   }
   const resultFor = companyId => {
     const e = doc.employers?.[companyId] ?? { state: 'absent' };
-    const jobs = (byCompany.get(companyId) ?? []).map(r => ({ ...r, read_route: 'feed' }));   // provenance (docs/36 5.4): this client read the row from the shared feed
+    const jobs = (byCompany.get(companyId) ?? []).map(r => ({ ...r, department: departmentText(r.department), read_route: 'feed' }));   // provenance (docs/36 5.4): this client read the row from the shared feed
     const base = { company: companyId, jobs, ms: 0, feed: { state: e.state, generated_at: doc.generated_at, ...(e.read === undefined ? {} : { read: e.read }) },
       // Still on the employer's board, not in this file: never a closure (expiryInputs in scout.mjs). Absent on a feed built before 2026-12-25.
       ...(doc.listed_only?.[companyId]?.length ? { listed_only: doc.listed_only[companyId] } : {}) };

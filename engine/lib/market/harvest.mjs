@@ -20,6 +20,7 @@ import { classifyLocation, remoteSeatScope, usOfficeBesideRemote, normalizeBoard
 import { workdayParts, parseIcimsList, parseJobviteList } from '../board-readers.mjs';
 import { workdayReqId } from '../feeds.mjs';
 import { srListRows } from '../sr-careersite.mjs';   // one definition of a SmartRecruiters list row, with the city route (re-exported below)
+import { departmentText } from '../feed.mjs';
 export { srListRows };
 
 /** A readable employer name from a board token ("acme-robotics" -> "Acme Robotics"; a Workday token takes the part before its first bar). It is a placeholder: a registry or corpus name always wins (merge keeps a known name). */
@@ -103,7 +104,7 @@ ROW_PARSERS.gem = (data, { token } = {}) => (Array.isArray(data) ? data.filter(p
 
 /** Workable (v3 POST list; shape from the sweep's workableJob; Cloudflare answers this container 1015 so the first real read is a runner proof): { results: [{ shortcode, title, department, location: { city, region, country }, remote, published }] }. */
 ROW_PARSERS.workable = (data, { token } = {}) => (data && Array.isArray(data.results) ? data.results.filter(j => j && (j.shortcode || j.id)).map(j => ({ id: j.shortcode || j.id, title: j.title,
-  department: Array.isArray(j.department) ? j.department[0] ?? null : (j.department ?? null),
+  department: departmentText(j.department),
   location_raw: [...new Set([[j.location?.city, j.location?.region, j.location?.country].filter(Boolean).join(', '), j.remote || j.location?.workplace === 'remote' ? 'Remote' : null].filter(Boolean))].join(' | '),
   url: `https://apply.workable.com/${token}/j/${j.shortcode || j.id}/`, posted_at: iso(j.published ?? j.published_on) })) : null);
 
