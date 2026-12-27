@@ -2,7 +2,7 @@
 /**
  * verify-workday.mjs: check the pages of the shared list's Workday jobs on Workday's shared address, after the feed's reads are done (2026-12-26).
  *
- *   node engine/verify-workday.mjs --feeds a.json.gz,b.json.gz [--known liveness-*.json.gz,...] --out liveness-workday.json.gz [--budget-min 75]
+ *   node engine/verify-workday.mjs --feeds a.json.gz,b.json.gz [--known liveness-*.json.gz,...] --out liveness-workday.json.gz [--budget-min 110]
  *   node engine/verify-workday.mjs --merge liveness-workday.json.gz --into data/liveness.json --feed data/feed/postings.json.gz
  *
  * WHY. An employer's own Workday address refuses a runner after a few pages: on verify-feed run 52001301985, 5,167 of the 6,262 Bay Area jobs with no
