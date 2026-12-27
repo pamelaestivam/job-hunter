@@ -179,8 +179,7 @@
     {
       "id": "servicenow",
       "name": "ServiceNow",
-      "ats": "jsonld",
-      "host": "servicenow.wd1.myworkdayjobs.com",
+      "ats": "jobxml",
       "tenant": "servicenow",
       "site": "careers",
       "sites": [
@@ -189,14 +188,8 @@
       ],
       "careers_url": "https://careers.servicenow.com/careers/jobs",
       "descriptor": {
-        "kind": "jsonld",
-        "descriptor_kind": "jsonld",
-        "origin": "https://careers.servicenow.com",
-        "url_pattern": "/jobs/(?:jbr)?\\d+/",
-        "slug_prefilter": true,
-        "max_pages_per_run": 60,
-        "max_sitemaps": 4,
-        "location_filter": "client_side"
+        "url": "https://careers.servicenow.com/jobs/xml/?rss=true",
+        "origin": "https://careers.servicenow.com"
       }
     },
     {
@@ -584,14 +577,14 @@
           "query": {
             "onlyData": "true",
             "expand": "requisitionList.secondaryLocations,flexFieldsFacet.values",
-            "finder": "findReqs;siteNumber=CX_1,limit={size},offset={offset},keyword={term}"
+            "finder": "findReqs;siteNumber=CX_1,limit={size},offset={offset}"
           }
         },
         "pagination": {
           "type": "offset",
           "start": 0,
           "size": 100,
-          "max_offset": 400
+          "max_offset": 6000
         },
         "map": {
           "root": "items.0.requisitionList",
@@ -628,7 +621,8 @@
             "ExternalQualificationsStr",
             "ShortDescriptionStr"
           ]
-        }
+        },
+        "location_filter": "client_side"
       }
     },
     {
@@ -1460,28 +1454,68 @@
     {
       "id": "uber",
       "name": "Uber",
-      "ats": "jsonld",
+      "ats": "httpjson",
       "sites": [
         "Sunnyvale, CA"
       ],
       "careers_url": "https://jobs.uber.com/en/jobs/",
       "descriptor": {
-        "kind": "jsonld",
-        "descriptor_kind": "jsonld",
-        "origin": "https://jobs.uber.com",
-        "url_pattern": "/en/jobs/\\d+",
-        "sitemap_candidates": [
-          "/sitemap.xml",
-          "/sitemap_index.xml",
-          "/en/sitemap.xml"
-        ],
-        "max_sitemaps": 8,
-        "no_feed_scale": true,
-        "max_pages_per_run": 400,
-        "slug_prefilter": false,
+        "endpoint": {
+          "url": "https://iaziqy.fa.ocs.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions",
+          "method": "GET",
+          "headers": {
+            "accept": "application/json"
+          },
+          "query": {
+            "onlyData": "true",
+            "expand": "requisitionList.secondaryLocations,flexFieldsFacet.values",
+            "finder": "findReqs;siteNumber=CX_1,limit={size},offset={offset}"
+          }
+        },
+        "pagination": {
+          "type": "offset",
+          "start": 0,
+          "size": 100,
+          "max_offset": 6000
+        },
+        "map": {
+          "root": "items.0.requisitionList",
+          "total": "items.0.TotalJobsCount",
+          "ats_id": [
+            "Id",
+            "RequisitionNumber"
+          ],
+          "title": [
+            "Title"
+          ],
+          "location": [
+            "PrimaryLocation",
+            "Location"
+          ],
+          "posted_at": [
+            "PostedDate",
+            "CreatedOn"
+          ],
+          "description": [
+            "ExternalDescriptionStr",
+            "ExternalResponsibilitiesStr",
+            "ExternalQualificationsStr",
+            "ShortDescriptionStr"
+          ],
+          "apply_url_template": "https://jobs.uber.com/en/jobs/{ats_id}/"
+        },
+        "detail": {
+          "url": "https://iaziqy.fa.ocs.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?finder=ById;Id=%22{ats_id}%22,siteNumber=CX_1&onlyData=true&expand=all",
+          "root": "items.0",
+          "description": [
+            "ExternalDescriptionStr",
+            "ExternalResponsibilitiesStr",
+            "ExternalQualificationsStr",
+            "ShortDescriptionStr"
+          ]
+        },
         "location_filter": "client_side"
-      },
-      "max_ms": 420000
+      }
     },
     {
       "id": "snowflake",
@@ -2602,14 +2636,14 @@
           "query": {
             "onlyData": "true",
             "expand": "requisitionList.secondaryLocations,flexFieldsFacet.values",
-            "finder": "findReqs;siteNumber=CX_1001,limit={size},offset={offset},keyword={term}"
+            "finder": "findReqs;siteNumber=CX_1001,limit={size},offset={offset}"
           }
         },
         "pagination": {
           "type": "offset",
           "start": 0,
           "size": 100,
-          "max_offset": 1200
+          "max_offset": 6000
         },
         "map": {
           "root": "items.0.requisitionList",
@@ -2646,7 +2680,8 @@
             "ExternalQualificationsStr",
             "ShortDescriptionStr"
           ]
-        }
+        },
+        "location_filter": "client_side"
       },
       "confidence": "unverified"
     },
@@ -2667,14 +2702,14 @@
           "query": {
             "onlyData": "true",
             "expand": "requisitionList.secondaryLocations,flexFieldsFacet.values",
-            "finder": "findReqs;siteNumber=CX,limit={size},offset={offset},keyword={term}"
+            "finder": "findReqs;siteNumber=CX,limit={size},offset={offset}"
           }
         },
         "pagination": {
           "type": "offset",
           "start": 0,
           "size": 100,
-          "max_offset": 1200
+          "max_offset": 6000
         },
         "map": {
           "root": "items.0.requisitionList",
@@ -2711,7 +2746,8 @@
             "ExternalQualificationsStr",
             "ShortDescriptionStr"
           ]
-        }
+        },
+        "location_filter": "client_side"
       },
       "confidence": "unverified"
     },
@@ -2734,14 +2770,14 @@
           "query": {
             "onlyData": "true",
             "expand": "requisitionList.secondaryLocations,flexFieldsFacet.values",
-            "finder": "findReqs;siteNumber=CX_1,limit={size},offset={offset},keyword={term}"
+            "finder": "findReqs;siteNumber=CX_1,limit={size},offset={offset}"
           }
         },
         "pagination": {
           "type": "offset",
           "start": 0,
           "size": 100,
-          "max_offset": 1200
+          "max_offset": 6000
         },
         "map": {
           "root": "items.0.requisitionList",
@@ -2778,7 +2814,8 @@
             "ExternalQualificationsStr",
             "ShortDescriptionStr"
           ]
-        }
+        },
+        "location_filter": "client_side"
       },
       "confidence": "unverified"
     },
@@ -3189,7 +3226,8 @@
           "location": [
             "cityState"
           ]
-        }
+        },
+        "location_filter": "client_side"
       },
       "confidence": "unverified"
     },
@@ -7329,7 +7367,8 @@
           "location": [
             "cityState"
           ]
-        }
+        },
+        "location_filter": "client_side"
       },
       "confidence": "unverified"
     },
@@ -7572,7 +7611,8 @@
           "description": [
             "searchText"
           ]
-        }
+        },
+        "location_filter": "client_side"
       },
       "confidence": "unverified"
     },
@@ -8081,7 +8121,8 @@
           "pattern": "/job\\?id=([A-Za-z0-9]+)",
           "title": "anchor",
           "place_line": -1
-        }
+        },
+        "location_filter": "client_side"
       },
       "confidence": "unverified"
     },
@@ -8136,7 +8177,8 @@
         ],
         "links": {
           "pattern": "/job/[^/]+/(\\d+)/"
-        }
+        },
+        "location_filter": "client_side"
       },
       "confidence": "unverified"
     },
@@ -8154,7 +8196,8 @@
         "pages": [],
         "links": {
           "pattern": "/job/[^/]+/(\\d+)/"
-        }
+        },
+        "location_filter": "client_side"
       },
       "confidence": "unverified"
     },
@@ -8315,14 +8358,14 @@
           "query": {
             "onlyData": "true",
             "expand": "requisitionList.secondaryLocations,flexFieldsFacet.values",
-            "finder": "findReqs;siteNumber=CX_1001,limit={size},offset={offset},keyword={term}"
+            "finder": "findReqs;siteNumber=CX_1001,limit={size},offset={offset}"
           }
         },
         "pagination": {
           "type": "offset",
           "start": 0,
           "size": 100,
-          "max_offset": 1200
+          "max_offset": 6000
         },
         "map": {
           "root": "items.0.requisitionList",
@@ -8359,7 +8402,8 @@
             "ExternalQualificationsStr",
             "ShortDescriptionStr"
           ]
-        }
+        },
+        "location_filter": "client_side"
       },
       "confidence": "unverified"
     },
@@ -9063,7 +9107,8 @@
         },
         "search_terms": [
           ""
-        ]
+        ],
+        "location_filter": "client_side"
       },
       "confidence": "unverified"
     },
@@ -9192,7 +9237,8 @@
         },
         "search_terms": [
           ""
-        ]
+        ],
+        "location_filter": "client_side"
       },
       "confidence": "unverified"
     }

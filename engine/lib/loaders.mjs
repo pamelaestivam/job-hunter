@@ -219,6 +219,7 @@ export const REGISTRY_ATS_REQUIRES = {
   jsonld: ['descriptor.origin', 'descriptor.url_pattern'],
   rendered: ['descriptor.url'],
   embedded: ['descriptor.url', 'descriptor.variable'],
+  jobxml: ['descriptor.url'],
   merged: ['merged_into'],
   manual_search: [],
 };

@@ -152,7 +152,7 @@ export function sharedReader({ region, bay, reads, isRemote = () => true, runId 
     const local = index.resultFor(id).jobs.filter(r => isRemote(r.location_raw));
     const seen = new Set(local.map(r => String(r.ats_id)));
     const jobs = [...local, ...(remoteRows.get(id) ?? []).filter(r => !seen.has(String(r.ats_id)))].map(mark);
-    return { ok: true, company: id, ms: 0, jobs, read_route: 'shared_read', shared_from: bay.region, ...(e.board_reported ? { board_reported: e.board_reported } : {}),
+    return { ok: true, company: id, ms: 0, jobs, read_route: 'shared_read', shared_from: bay.region, ...(e.from ? { remote_from: e.from } : {}), ...(e.board_reported ? { board_reported: e.board_reported } : {}),
       ...(e.state === 'partial' ? { truncated: true, truncated_reason: e.reason } : {}) };
   };
 }

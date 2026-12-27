@@ -2070,7 +2070,8 @@ async function main() {
      * slug says `/job/narnia/`, and a campus codename we have not learnt is not evidence of a
      * foreign posting. An inferred verdict is therefore read here as "unknown", never as "no".
      */
-    placeInBox: placeMayBeInBox,
+    // Not in the remote area: a remote job may sit under any city, so its address says nothing about it (lib/registry.mjs remoteReadable).
+    placeInBox: BOX_MODE === 'remote' ? null : placeMayBeInBox,
     // The last run, for the page readers: a page read before it and edited since is read again (incrementalSince).
     since: incrementalSince({ pulse: PULSE, vocabChanged, previousGeneratedAt: previousRun.generated_at }),
   };

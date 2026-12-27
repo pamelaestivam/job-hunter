@@ -128,6 +128,16 @@ export function retryAfterMs(value, nowMs = Date.now()) {
   return Math.min(Math.max(ms, 0), RETRY_AFTER_CAP_MS);
 }
 
+/** The wait the server really asked for, in seconds, uncapped; null when it did not say. */
+export function retryAfterAsked(value, nowMs = Date.now()) {
+  if (value == null || value === '') return null;
+  const secs = Number(value), s = Number.isFinite(secs) ? secs : (Date.parse(value) - nowMs) / 1000;
+  return Number.isFinite(s) ? Math.max(0, Math.round(s)) : null;
+}
+/** A wait longer than this is not a pause between two tries: the server is closed to this address for the rest of the run, and is not asked again. */
+export const LONG_WAIT_SEC = 120;
+const waitText = s => (s >= 5400 ? `${Math.round(s / 360) / 10} hours` : s >= 120 ? `${Math.round(s / 60)} minutes` : `${s}s`);
+
 /* ───────────────────────────────────────────────────────── the scout's JSON transport */
 
 /**
@@ -147,6 +157,7 @@ export async function requestJson(url, { method = 'GET', body, headers = {}, noR
   let lastErr;
   let lastStatus = 0;
   let lastRetryAfterMs = null;
+  let lastAskedSec = null, tried = 0;
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (attempt > 0) await new Promise(r => setTimeout(r, lastRetryAfterMs ?? 400 * 2 ** attempt));
     const ctl = new AbortController();
@@ -183,6 +194,10 @@ export async function requestJson(url, { method = 'GET', body, headers = {}, noR
         lastErr = new Error(res.status === 429 ? 'rate limited' : `HTTP ${res.status}`);
         lastStatus = res.status;
         lastRetryAfterMs = retryAfterMs(res.headers.get('retry-after'));
+        lastAskedSec = retryAfterAsked(res.headers.get('retry-after'));
+        tried = attempt + 1;
+        // Workable, 2026-12-27: "retry-after: 35278" (almost ten hours) was cut to 10 s, asked twice more, and reported as "server asked for 10s".
+        if (lastAskedSec > LONG_WAIT_SEC) break;
         continue;
       }
       // A hiring system in a maintenance window answers every API call with a redirect to its maintenance page (Workday: 303 to
@@ -234,7 +249,7 @@ export async function requestJson(url, { method = 'GET', body, headers = {}, noR
     ok: false,
     status: lastStatus,
     error: lastStatus
-      ? `${lastErr?.message ?? `HTTP ${lastStatus}`}${lastRetryAfterMs != null ? `, server asked for ${Math.round(lastRetryAfterMs / 1000)}s` : ''} (gave up after ${retries + 1} attempts)`
+      ? `${lastErr?.message ?? `HTTP ${lastStatus}`}${lastAskedSec != null ? `, server asked for ${waitText(lastAskedSec)}` : ''} (gave up after ${lastAskedSec > LONG_WAIT_SEC ? tried : retries + 1} attempts)`
       : networkErrorText(lastErr),
     transient: lastStatus === 429 || lastStatus >= 500,
     ...(lastRetryAfterMs != null ? { retry_after_ms: lastRetryAfterMs } : {}),
@@ -270,7 +285,25 @@ const answerMeta = (res, gate) => ({ final_url: res.url || null, redirected: res
  *
  * The returned function is the NETWORK half: feeds.mjs `makeFetchText` wraps it with the fixture branch.
  */
-export function makeTextFetcher({ headers = {}, redirect = null } = {}) {
+export function makeTextFetcher({ headers = {}, redirect = null, wait = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
+  const once = textFetchOnce({ headers, redirect });
+  const again = new Map();
+  return async (url, opts = {}) => {
+    const r = await once(url, opts);
+    // A connection that was dropped is asked once more; JSON requests always were. EY's whole list was lost to one on feed run 52031465206.
+    // Never after an answer: a refusal is an answer. A host that keeps dropping (iCIMS, offline) is retried RETRIES times in all, not per page.
+    if (r.ok || r.status || !DROPPED.test(r.error ?? '')) return r;
+    let host; try { host = new URL(url).host; } catch { return r; }
+    const n = again.get(host) ?? 0;
+    if (n >= RETRIES) return r;
+    again.set(host, n + 1);
+    await wait(1500);
+    return once(url, opts);
+  };
+}
+const DROPPED = /UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET|ECONNRESET|EPIPE|EAI_AGAIN/;
+
+function textFetchOnce({ headers, redirect }) {
   return async (url, { binary = false } = {}) => {
     try {
       const ctl = new AbortController();
