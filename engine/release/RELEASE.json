@@ -1,5 +1,5 @@
 {
-  "version": "0.10.2",
+  "version": "0.10.3",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -909,7 +909,7 @@
     {
       "path": "engine/verify-workday.mjs",
       "kind": "file",
-      "sha256": "fdd305c7af6fc977a38be627e37d656fcc7ef97c8417a0bb569926ee11b5d426"
+      "sha256": "95d75d6cf84d6df71b7615a2316677c84c8b89bfdb77c15c7f746fa9c25a2d0f"
     },
     {
       "path": "engine/rules/universal.md",
@@ -1014,7 +1014,7 @@
     {
       "path": ".github/workflows/feed.yml",
       "kind": "workspace",
-      "sha256": "7dbc0531cdd1c83e139b39d00d9e6eecd0b4b8cff471f10501acb9d25464756c"
+      "sha256": "ffaa586ca8a72f16df8dd7ffb8c00dd7ad450b59915312564df056da1736d829"
     },
     {
       "path": ".github/workflows/feed-region.yml",
@@ -1059,7 +1059,7 @@
     {
       "path": "engine/discover.mjs",
       "kind": "workspace",
-      "sha256": "fbe09937ab04164b52172c1e80582ca1cdff29566b030f3e3208e3e77914b4ee"
+      "sha256": "dae0e2b0190cb5107522da5bdc99383b23eeaf82ae2e4ce2aa497364654ae9d1"
     },
     {
       "path": "engine/lake-integrity.mjs",

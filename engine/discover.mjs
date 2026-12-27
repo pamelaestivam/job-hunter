@@ -57,6 +57,12 @@ export async function probe(url, { method = 'GET', body } = {}) {
   }
 }
 
+/**
+ * The board names to try for an employer: the one its row already reads, FIRST, then the one its own page names, then guesses from its name. The
+ * present board was never asked, so three boards that read every day (Omni Design, Odyssey, Matic) were "repaired" to namesakes (2026-12-27).
+ */
+export const tokensToTry = (name, entry = null, onPage = null) => [...new Set([entry?.token, onPage, ...tokenCandidates(name)].filter(Boolean))];
+
 /** Plausible board tokens for a company name, most likely first. */
 export function tokenCandidates(name) {
   const base = name.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
@@ -581,8 +587,7 @@ export async function discoverOne(name, careersUrl, entry = null, registry = nul
     });
   }
 
-  const candidates = fp?.token ? [fp.token, ...tokenCandidates(name)] : tokenCandidates(name);
-  for (const token of [...new Set(candidates)]) {
+  for (const token of tokensToTry(name, entry, fp?.token)) {
     for (const p of PROBES) {
       await politePause();
       const r = await probe(p.url(token), { method: p.method, body: p.body });
@@ -609,7 +614,7 @@ export async function discoverOne(name, careersUrl, entry = null, registry = nul
       // `n === 0` was already rejected for exactly this reason; the threshold was just set one
       // posting too low. A proposal that would CHANGE an employer's ats must clear a real bar.
       const PLACEHOLDER_MAX = 2;
-      if (n <= PLACEHOLDER_MAX) continue;
+      if (n <= PLACEHOLDER_MAX && !(p.ats === entry?.ats && token === entry?.token)) continue;   // the board it already reads is no placeholder
       found.push({ ats: p.ats, token, jobs: n, via: 'token probe', confidence: n >= 5 ? 'high' : 'low' });
     }
   }
