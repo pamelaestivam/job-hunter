@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { netStats, robotsGate, retryAfterSeconds } from './lib/net-client.mjs';
 import { SHARED_READS_FILE, readSharedReads, sharedReader, takeRemoteReads, takeWholeReads, remoteOnlyOrder, remoteOnlyCount, remoteRowsToRead, buildSharedReads, encodeSharedReads } from './lib/shared-reads.mjs';
-import { listJobs, listRemoteOnly, enrichJob, applyDetail, enrichWouldFetch, feedMode, makeFetchText, WORKDAY_SHARED_HOST, setWorkdaySharedRoute, setWorkdaySharedOnly } from './lib/feeds.mjs';
+import { listJobs, listRemoteOnly, enrichJob, applyDetail, enrichWouldFetch, feedMode, makeFetchText, WORKDAY_SHARED_HOST, setWorkdaySharedRoute, setWorkdaySharedOnly, onEightfold, readEightfoldLane } from './lib/feeds.mjs';
 import { careerSiteReader, hasCareerSite } from './lib/career-site-bodies.mjs';
 import { closeRenderer } from './lib/render-board.mjs';
 import { settleRemoteCountry } from './lib/remote-body.mjs';
@@ -2184,7 +2184,7 @@ async function main() {
   // The SmartRecruiters career sites share one host and one 8 s floor (review 2026-12-23): they run as one lane of their own beside the pool, so
   // employers waiting for that floor never hold the pool's workers.
   const isSrSite = c => c.ats === 'srcareersite';
-  const useLanes = laneMs > 0 && fetchOrder.some(c => c.ats === 'workday' || isSrSite(c));
+  const useLanes = laneMs > 0 && fetchOrder.some(c => c.ats === 'workday' || isSrSite(c) || onEightfold(c));
   // WP2: a Retry-After cooldown stored by an earlier run (data/net-cooldowns.json) is honoured before the first request, and counted.
   const cooldownsLoaded = FIXTURES ? 0 : await installStoredCooldowns(DATA_DIR, politeness).catch(() => 0);
   /**
@@ -2225,8 +2225,8 @@ async function main() {
     if (lanes.size) console.error(`▸ workday lanes: ${[...lanes].map(([k, v]) => `${k} x${v.length}`).join(', ')}; deadline ${Math.round(laneMs / 60000)} min`);
     const byIdx = new Map(fetchOrder.map((c, i) => [c.id, i]));
     const out = new Array(fetchOrder.length);
-    const rest = fetchOrder.filter(c => !isWd(c) && !isSrSite(c));
-    const [restRes, laneRes, srRes] = await Promise.all([
+    const rest = fetchOrder.filter(c => !isWd(c) && !isSrSite(c) && !onEightfold(c));
+    const [restRes, laneRes, srRes, efRes] = await Promise.all([
       pool(rest, CONCURRENCY, readEmployerAndSecond),
       Promise.all([...lanes].map(async ([k, list]) => {
         const o = []; for (const c of list) o.push(await readEmployerAndSecond(c));
@@ -2234,7 +2234,10 @@ async function main() {
         return o;
       })),
       (async () => { const o = []; for (const c of srSites) o.push(await readEmployer(c)); return o; })(),
+      // One vendor counts every request from this address, so its employers take turns (lib/feeds.mjs readEightfoldLane).
+      readEightfoldLane(fetchOrder.filter(onEightfold), readEmployerAndSecond, { endsAt: fetchOpts.deadlineAt }),
     ]);
+    for (const [id, r] of efRes) out[byIdx.get(id)] = r;
     rest.forEach((c, i) => { out[byIdx.get(c.id)] = restRes[i]; });
     srSites.forEach((c, i) => { out[byIdx.get(c.id)] = srRes[i]; });
     [...lanes.values()].forEach((list, li) => list.forEach((c, i) => { out[byIdx.get(c.id)] = laneRes[li][i]; }));
@@ -2453,6 +2456,7 @@ async function main() {
       location_facet_none: r.location_facet_none ?? null,
       // What the board said it holds, beside what we read from it.
       board_reported: r.board_reported ?? null,
+      ...(r.refill ? { refill: r.refill } : {}),   // pages asked again because they repeated a posting (feeds.mjs, Eightfold)
       /**
        * Rows the mapping read and that we refused to publish because their apply link did not
        * resolve. Zero on every employer today, and the point is that it will not stay zero

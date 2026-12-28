@@ -1,5 +1,5 @@
 {
-  "version": "0.11.0",
+  "version": "0.11.1",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -284,7 +284,7 @@
     {
       "path": "engine/lib/feed.mjs",
       "kind": "file",
-      "sha256": "a3a481fe9c35419c6350ebe5c42aaeaf8cfd713b09a7fdba811fb22e69640b10"
+      "sha256": "8a2c5b694620ad4af046afc0aa0c1cedcb45c03ac3a791db4a2c2f51d460a9d9"
     },
     {
       "path": "engine/lib/shared-reads.mjs",
@@ -304,7 +304,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "6dd8c64f37837e21414880bce21ef570c04f7660c59933cc11b875f0d672c501"
+      "sha256": "45f7d86cb5b44bd9fb3cd495954386c8eda7681c581d925bc94deb1dca4610bb"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -394,7 +394,7 @@
     {
       "path": "engine/lib/jsonld-feed.mjs",
       "kind": "file",
-      "sha256": "40d3778931a3be6048c285fd3c244bab8078af59ce1ef8b267979154aa6df3fc"
+      "sha256": "adbe44e558ee9f8c1f34d00f70bd3052996e82ea57783d81843e4cd02c16993a"
     },
     {
       "path": "engine/lib/kpi-trend.mjs",
@@ -939,7 +939,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "348e82a99681c939f3a6b4cb95fc376089bdd419e3bca47a8992264efc97b0b9"
+      "sha256": "1be64473456317789ef8801526bd7d4caab8f023858a66132815a64a6a07b9cb"
     },
     {
       "path": "engine/shortlist.mjs",
@@ -1299,7 +1299,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "fc5753a3759c5a361849bfe56bcb41558a9da3437c4143701f0f52c67022cb2b"
+      "sha256": "87f952cc7af067661ce66238b47cf74bdde159b911d51217761c4f6275634694"
     },
     {
       "path": "engine/registry/extended-companies.json",

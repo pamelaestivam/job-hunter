@@ -534,7 +534,10 @@
         "max_pages_per_run": 300,
         "max_sitemaps": 4,
         "location_filter": "client_side"
-      }
+      },
+      "max_ms": 480000,
+      "page_pause_ms": 1500,
+      "page_vendor": "eightfold"
     },
     {
       "id": "marvell",
@@ -1388,7 +1391,7 @@
         "location_filter": "client_side"
       },
       "search_template": "https://lifeattiktok.com/search?keywords={q}&location=CT_243",
-      "max_ms": 330000
+      "max_ms": 450000
     },
     {
       "id": "pinterest",
