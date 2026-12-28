@@ -1,5 +1,5 @@
 {
-  "version": "0.11.4",
+  "version": "0.11.5",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -499,7 +499,7 @@
     {
       "path": "engine/lib/outage.mjs",
       "kind": "file",
-      "sha256": "a213f45c1ba2c50274618810183ce83b7079b1b0183d6c5597c52a304d254b58"
+      "sha256": "c006e55eb361216752d21fcb389bb010ceb9ea22c0f4064f308ccdbad197a82f"
     },
     {
       "path": "engine/lib/page-memory.mjs",
