@@ -1,5 +1,5 @@
 {
-  "version": "0.10.14",
+  "version": "0.10.15",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -279,7 +279,7 @@
     {
       "path": "engine/lib/shared-reads.mjs",
       "kind": "file",
-      "sha256": "4b6cae6f823f88895d3b3a8b9340cca23a4b7e1c0586d7283acfc70f135da670"
+      "sha256": "388516ed47f45a097d85ea1f67e20279985137908b2d72849bbc67a90fd3f039"
     },
     {
       "path": "engine/lib/feed-guard.mjs",
@@ -294,7 +294,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "b1f4906a94f9cfe39e6072c03ea69aca0fcdf8019f885ff8b57a238360a603ba"
+      "sha256": "6dd8c64f37837e21414880bce21ef570c04f7660c59933cc11b875f0d672c501"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -634,7 +634,7 @@
     {
       "path": "engine/lib/sweep-stages.mjs",
       "kind": "file",
-      "sha256": "eded69c569627f9bc473aec72af77340ce9c68152cda6db9242da39b5699a80a"
+      "sha256": "793c0204ee19eb6ef69cf567f87875dedfe4ffdd86a82d62e3a9947422bc82f8"
     },
     {
       "path": "engine/lib/term-accounting.mjs",
@@ -869,7 +869,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "7e25180c442bb0ee60a3c9c32c6032f9afd2fbba8403dbaee0e884af4afca640"
+      "sha256": "348e82a99681c939f3a6b4cb95fc376089bdd419e3bca47a8992264efc97b0b9"
     },
     {
       "path": "engine/shortlist.mjs",
@@ -1224,7 +1224,7 @@
     {
       "path": "engine/registry/remote-companies.json",
       "kind": "workspace",
-      "sha256": "c18c2695f16f56ca3f3a2ec16760a2cd3e1dc9c7988383fb24b3f0a29cb42eb7"
+      "sha256": "2f581459e32074e1d47c65932b4e0a64a4bb5ba7aad99f98d79812ed9284f83c"
     }
   ]
 }
