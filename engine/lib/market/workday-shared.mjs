@@ -64,6 +64,8 @@ export function orderSharedBoards(boards, { sizeOf = () => 0, openOf = () => 0, 
   const halfRead = b => b.last_read_state === 'window' && b.window_reason === 'sitemap_window' && Date.parse(triedAt(b.token)) - Date.parse(b.last_read_at) < SAME_RUN_MS;
   const rested = b => { const t = Date.parse(triedAt(b.token)); return !(now - t < restDays * 864e5); };
   const atCeiling = b => Number(b.declared) === LIST_CEILING;   // how many it really has is not known until it is read by category (readWorkdayBoard)
+  // Already read by category: its site list says nothing new (100 entries and "2000"), and reading it first would only forget the size and cost a turn.
+  const overCeiling = b => b.last_read_state === 'window' && b.window_reason === 'list_ceiling' && Number(b.declared) > LIST_CEILING;
   const group = b => {
     const waits = !rested(b);   // asked in the last two days: whatever came back, others go first
     if (waits && !halfRead(b)) return 4;
@@ -74,8 +76,8 @@ export function orderSharedBoards(boards, { sizeOf = () => 0, openOf = () => 0, 
   };
   // Paged only when the last read was a site list cut short and the pages can reach the end within this run (`maxPages` requests); otherwise the one-request
   // list is read again. A board the pages cannot finish would else cost the same requests on every run and keep the others waiting (review 2026-12-27).
-  const paged = b => (b.window_reason === 'sitemap_window' || (atCeiling(b) && b.last_read_state === 'complete')) && Number(b.declared) / 20 <= maxPages;
-  return boards.map(b => { const g = group(b); return { ...b, list: g === 1 && paged(b), g, size: g === 1 ? (atCeiling(b) ? LIST_CEILING : Number(b.declared) - openOf(b.token)) : sizeOf(b.token) }; })
+  const paged = b => (b.window_reason === 'sitemap_window' || overCeiling(b) || (atCeiling(b) && b.last_read_state === 'complete')) && Number(b.declared) / 20 <= maxPages;
+  return boards.map(b => { const g = group(b); return { ...b, list: (g === 1 || (g === 3 && overCeiling(b))) && paged(b), g, size: g === 1 ? (atCeiling(b) ? LIST_CEILING : Number(b.declared) - openOf(b.token)) : sizeOf(b.token) }; })
     .sort((a, b) => a.g - b.g || (a.g >= 3 ? triedAt(a.token).localeCompare(triedAt(b.token)) : 0) || b.size - a.size || (a.token < b.token ? -1 : 1));
 }
 

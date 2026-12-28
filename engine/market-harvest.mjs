@@ -335,18 +335,40 @@ export function scopedFacet(facets) {
   return best;
 }
 
+/** Workday's own fields that give a job exactly one value, and the two that nearly always do. Every employer names them the same. */
+const ONE_PER_JOB = /^(?:timeType|workerSubType)$/i; const NEARLY_ONE_PER_JOB = /^jobFamily(?:Group)?$/i;
+const about = (a, b, by = 1 - SHARED_WHOLE_SHARE) => Math.abs(a - b) <= by * Math.max(a, b);
 /**
- * The category that cuts a list of 2,000 or more into lists that can be read to the end: it covers (nearly) as many jobs as the best one does, no value
- * reaches the ceiling where that can be had, and it has the fewest values (one request each). A place comes last: one job can stand under several places.
+ * How many jobs a list of "2,000" really has, from the counts beside its categories. A category that gives a job SEVERAL values counts it several times
+ * (measured 2026-12-28 on slihrms: Skills adds up to 14,505, while job family, worker type and time type each add up to 2,403), so the largest sum is
+ * not the size. In order: the two one-value fields when they agree; else the largest of the one-value fields (a blank value must not hide a job); else the
+ * sum most categories agree on; else the largest sum that is not of places, `proved: false`. A sum below `floor` (what the list itself says) is a category some jobs lack.
  */
-export function splitFacet(facets, used = []) {
-  const all = flattenFacets(facets).filter(f => !used.includes(f.param)).map(f => {
+export function facetListSize(all, floor = 0) {
+  const ok = all.filter(f => f.sum > 0 && f.sum >= SHARED_WHOLE_SHARE * floor);
+  const strict = ok.filter(f => ONE_PER_JOB.test(f.param)).map(f => f.sum);
+  if (strict.length > 1 && about(Math.min(...strict), Math.max(...strict))) return { n: Math.max(...strict), proved: true };
+  const known = [...strict, ...ok.filter(f => NEARLY_ONE_PER_JOB.test(f.param)).map(f => f.sum)];
+  if (known.length) return { n: Math.max(...known), proved: true };
+  const votes = ok.map(f => ({ n: f.sum, v: ok.filter(g => about(f.sum, g.sum)).reduce((v, g) => v + (g.place ? 1 : 2), 0) })).sort((a, b) => b.v - a.v || b.n - a.n)[0];
+  if (votes && votes.v >= 3) return { n: votes.n, proved: true };
+  const jobs = ok.filter(f => !f.place); return { n: Math.max(0, ...(jobs.length ? jobs : ok).map(f => f.sum)), proved: false };
+}
+/**
+ * The category that cuts a list of 2,000 or more into lists that can be read to the end. It must cover the whole list; one that adds up to the list's size
+ * (each job once) goes before one that counts jobs several times, then one with no value over the ceiling, then anything before a place (one job can stand
+ * under several places), then the fewest requests. `known`: the size when the list is itself a category's, whose count was already read. `size` is how many jobs the list has, `proved` whether the categories agree on it.
+ */
+export function splitFacet(facets, used = [], floor = 0, known = null) {
+  const every = flattenFacets(facets).filter(f => !used.includes(f.param)).map(f => {
     const v = f.values.filter(x => x.id && x.count > 0);
-    return { param: f.param, ids: v.map(x => x.id), counts: v.map(x => x.count), sum: v.reduce((n, x) => n + x.count, 0), max: Math.max(0, ...v.map(x => x.count)), place: isLocationFacet(f.param, f.values) };
-  }).filter(f => f.ids.length > 1);
-  const pool = all.some(f => !f.place) ? all.filter(f => !f.place) : all;
-  const best = Math.max(0, ...pool.map(f => f.sum));
-  return pool.filter(f => f.sum >= SHARED_WHOLE_SHARE * best).sort((a, b) => (a.max >= LIST_CEILING) - (b.max >= LIST_CEILING) || a.ids.length - b.ids.length || (a.param < b.param ? -1 : 1))[0] ?? null;
+    return { param: f.param, ids: v.map(x => x.id), counts: v.map(x => x.count), sum: v.reduce((n, x) => n + x.count, 0), max: Math.max(0, ...v.map(x => x.count)), pages: v.reduce((n, x) => n + Math.ceil(x.count / 20), 0), place: isLocationFacet(f.param, f.values) };
+  });
+  const { n, proved } = known ? { n: known, proved: true } : facetListSize(every, floor);   // a category with ONE value cannot cut the list, and still says how long it is
+  const pool = every.filter(f => f.ids.length > 1 && f.sum >= SHARED_WHOLE_SHARE * n);
+  const rest = pool.length ? pool : every.filter(f => f.ids.length > 1).sort((a, b) => b.sum - a.sum).slice(0, 1);   // none covers it: the one that covers most
+  const best = rest.sort((a, b) => about(b.sum, n) - about(a.sum, n) || (a.max >= LIST_CEILING) - (b.max >= LIST_CEILING) || a.place - b.place || a.pages - b.pages || a.ids.length - b.ids.length || (a.param < b.param ? -1 : 1))[0];
+  return best ? { ...best, size: n, proved } : null;
 }
 
 /**
@@ -386,13 +408,13 @@ export async function readWorkdayBoard(token, c, fetchJson = liveFetchJson, paus
     const seen = new Set(); const uniq = []; let dup = 0;
     const take = pg => { for (const j of pg) { const id = idOf(j); if (id && seen.has(id)) { dup++; continue; } if (id) seen.add(id); uniq.push(j); } };
     take(first.data.jobPostings ?? []); c.pages_requested = (c.pages_requested || 0) + 1;
-    let failedAt = null; let stopped = false; let sliced = 0; let unsplit = 0;
+    let failedAt = null; let stopped = false; let sliced = 0; let proved = true; let unsplit = 0;
     const late = () => { if (opts.deadlineAt && (opts.now ?? Date.now)() >= opts.deadlineAt) { stopped = true; c.full_budget_stops = (c.full_budget_stops || 0) + 1; } return stopped; };   // the shard's time budget ends mid-board: what was read is kept as a window
     // One list, or, when it has 2,000 jobs or more (the list shows no job past the 2,000th), one list per category: `applied` names the categories so far.
-    const readList = async (applied, one) => {
-      const n = Number(one.total ?? 0); const by = n >= LIST_CEILING ? splitFacet(one.facets, Object.keys(applied)) : null;
+    const readList = async (applied, one, size = null) => {
+      const n = Number(one.total ?? 0); const by = n >= LIST_CEILING ? splitFacet(one.facets, Object.keys(applied), n, size) : null;
       if (by) {
-        c.split_lists = (c.split_lists || 0) + 1; if (!Object.keys(applied).length) sliced = by.sum;
+        c.split_lists = (c.split_lists || 0) + 1; if (!Object.keys(applied).length) { sliced = by.size; proved = by.proved; if (!proved) c.split_size_unproved = (c.split_size_unproved || 0) + 1; }
         // Page one of every category first, then their pages: a server that ignores the category is seen here, before it costs a run. It answers with
         // more jobs than the category has, or shows two categories the same jobs (a job has one category; it can have two places).
         const slices = []; let before = null;
@@ -402,9 +424,9 @@ export async function readWorkdayBoard(token, c, fetchJson = liveFetchJson, paus
           if (bad(r)) { failedAt = r; return; }
           const pg = r.data.jobPostings ?? []; const sig = pg.map(idOf).join('|');
           if (Number(r.data.total ?? 0) > by.counts[i] * 1.1 + 20 || (!by.place && sig && sig === before)) { c.split_not_held = (c.split_not_held || 0) + 1; stopped = true; return; }
-          before = sig; take(pg); slices.push([next, r.data]);
+          before = sig; take(pg); slices.push([next, r.data, by.counts[i]]);
         }
-        for (const [next, d] of slices) { await readList(next, d); if (failedAt || stopped) return; }
+        for (const [next, d, count] of slices) { await readList(next, d, count); if (failedAt || stopped) return; }
         return;
       }
       if (n >= LIST_CEILING) unsplit++;
@@ -423,8 +445,9 @@ export async function readWorkdayBoard(token, c, fetchJson = liveFetchJson, paus
     // A read that saw a repeat is a window: it cannot prove it listed everything. So is any board of 2,000 or more: Workday writes "2000" for a board that
     // has more, and a read called complete CLOSES what it did not list (2026-12-27: 1,409 jobs closed at six employers that show exactly 2,000).
     const complete = !failedAt && !stopped && totalKnown && total < LIST_CEILING && uniq.length >= total && !dup;
-    // what the board really holds: the slices' own sum while jobs of it are still unread, else what was read
-    const declared = total < LIST_CEILING ? total : Math.max(total, uniq.length, !failedAt && !stopped && !unsplit && uniq.length >= SHARED_WHOLE_SHARE * sliced ? 0 : sliced);
+    // what the board really holds: the size its categories give while jobs of it are still unread, else what was read. A size the categories do not agree on
+    // is kept only while the read did not reach its end: read to the end, the jobs themselves are the count.
+    const declared = total < LIST_CEILING ? total : Math.max(total, uniq.length, !failedAt && !stopped && !unsplit && (!proved || uniq.length >= SHARED_WHOLE_SHARE * sliced) ? 0 : sliced);
     if (!complete) c.windowed = (c.windowed || 0) + 1;
     if (total >= LIST_CEILING) c.capped = (c.capped || 0) + 1;
     if (failedAt) {   // the pages already read are kept as a window; a refusal is the board's own answer (the shard applies the 429 rules to deferred_cxs)
