@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow">
+<title>__TITLE__</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#16202b;--mute:#5a6675;--line:#dde2e8;--accent:#0b6b64;--accent-ink:#fff;--soft:#e6f2f1;--warn:#8a4b00;--warn-bg:#fff4e0;--bad:#a12626;--ok:#1d6b32;--focus:#1a56db;--radius:10px}
+@media (prefers-color-scheme:dark){:root{--bg:#10151b;--card:#18202a;--ink:#e8edf2;--mute:#9aa6b4;--line:#2a3542;--accent:#4fc1b6;--accent-ink:#06201d;--soft:#16302d;--warn:#ffbf69;--warn-bg:#33270f;--bad:#ff8a8a;--ok:#7bd88f;--focus:#8ab4ff}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+header.top{padding:18px 16px 8px;max-width:1100px;margin:0 auto}
+h1{font-size:1.35rem;margin:0}h2{font-size:1.1rem;margin:0 0 8px}h3{font-size:1rem;margin:0}
+.sub{color:var(--mute);font-size:.9rem;margin:2px 0 0}
+.stale{margin:10px 0 0;padding:10px 12px;border-radius:var(--radius);background:var(--warn-bg);color:var(--warn);font-size:.92rem}
+nav[role=tablist]{display:flex;gap:6px;max-width:1100px;margin:6px auto 0;padding:0 16px;overflow-x:auto}
+nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:999px;font:inherit;font-size:.95rem;cursor:pointer;white-space:nowrap}
+nav button[aria-selected=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+nav .n{font-size:.78rem;opacity:.85;margin-left:4px}
+main{max-width:1100px;margin:0 auto;padding:12px 16px 80px}
+.panel[hidden],[hidden]{display:none!important}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px}.stat b{display:block;font-size:1.5rem;line-height:1.2}.stat span{color:var(--mute);font-size:.85rem}
+ol.next{margin:0;padding:0;list-style:none;counter-reset:n}
+ol.next li{counter-increment:n;display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}ol.next li:first-child{border-top:0}
+ol.next li::before{content:counter(n);flex:none;width:26px;height:26px;border-radius:50%;background:var(--soft);color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:.9rem}
+.how{display:inline-block;margin-top:4px;font:.82rem ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:2px 8px;border-radius:6px}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 10px}
+label{display:block;font-size:.82rem;color:var(--mute);margin:0 0 3px}
+input[type=search],select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.chips label{display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:.9rem;border:1px solid var(--line);background:var(--card);padding:6px 10px;border-radius:999px;cursor:pointer}
+.count{color:var(--mute);font-size:.9rem;margin:6px 0 10px}
+.role{display:grid;grid-template-columns:1fr auto;gap:6px 14px}
+.role h3{font-size:1.02rem}.meta{color:var(--mute);font-size:.88rem}
+.score{font-weight:700;font-size:1.25rem;text-align:right;line-height:1}.score small{display:block;font-weight:400;color:var(--mute);font-size:.72rem}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}
+.tag{font-size:.76rem;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--accent);border:1px solid transparent}
+.tag.new{background:var(--accent);color:var(--accent-ink)}.tag.warn{background:var(--warn-bg);color:var(--warn)}.tag.know{background:transparent;border-color:var(--accent)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;grid-column:1/-1;margin-top:6px}
+.btn{display:inline-block;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);padding:8px 14px;border-radius:8px;font:inherit;font-size:.92rem;text-decoration:none;cursor:pointer}
+.btn.alt{background:transparent;color:var(--accent)}
+details{grid-column:1/-1;font-size:.9rem;color:var(--mute)}summary{cursor:pointer;color:var(--accent)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;align-items:start}
+.col h2{font-size:.95rem;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.mini{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 8px;font-size:.92rem}
+.mini b{display:block}.empty{color:var(--mute);font-style:italic}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.9rem;max-width:92vw;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+@media (max-width:560px){.role{grid-template-columns:1fr}.score{text-align:left}.score small{display:inline;margin-left:6px}}
+table.plain{width:100%;border-collapse:collapse;font-size:.92rem}table.plain th,table.plain td{text-align:left;padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}table.plain th{color:var(--mute);font-weight:600;font-size:.8rem}
+.visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 id="title"></h1>
+  <p class="sub" id="sub"></p>
+  <div id="stale" class="stale" role="status" hidden></div>
+</header>
+<nav role="tablist" aria-label="Sections" id="tabs"></nav>
+<main>
+  <section id="p-today" class="panel" role="tabpanel" aria-labelledby="t-today"></section>
+  <section id="p-roles" class="panel" role="tabpanel" aria-labelledby="t-roles" hidden></section>
+  <section id="p-pipeline" class="panel" role="tabpanel" aria-labelledby="t-pipeline" hidden></section>
+  <section id="p-people" class="panel" role="tabpanel" aria-labelledby="t-people" hidden></section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+(function(){
+'use strict';
+var D = JSON.parse(document.getElementById('data').textContent);
+var $ = function(id){return document.getElementById(id);};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function safeUrl(u){return /^https?:\/\//i.test(u||'')?u:'';}
+function plural(n,a,b){return n+' '+(n===1?a:(b||a+'s'));}
+function ago(iso){if(!iso)return '';var d=Math.floor((Date.parse(D.built_at)-Date.parse(iso))/864e5);if(!isFinite(d))return '';return d<=0?'today':d===1?'yesterday':d+' days ago';}
+var toastT;function toast(m){var t=$('toast');t.textContent=m;t.className='on';clearTimeout(toastT);toastT=setTimeout(function(){t.className='';},3200);}
+function copy(text){
+  function done(){toast('Copied: '+text+'. Paste it into your Claude session.');}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,fallback);}else fallback();
+  function fallback(){var a=document.createElement('textarea');a.value=text;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');done();}catch(e){toast('Select and copy: '+text);}document.body.removeChild(a);}
+}
+document.addEventListener('click',function(e){var b=e.target.closest('[data-copy]');if(b){e.preventDefault();copy(b.getAttribute('data-copy'));}});
+
+/* header */
+$('title').textContent=D.candidate+': job search';
+/* The page is built once and opened later, so its age is worked out NOW, here, from when it was built (never baked in at build time). */
+var NOW=Date.now(),BUILT=Date.parse(D.built_at),BUILT_H=isFinite(BUILT)?Math.max(0,(NOW-BUILT)/36e5):0;
+var LIST_H=D.list.age_hours==null?null:D.list.age_hours+BUILT_H;
+function age(h){return h<1?'just now':h<48?plural(Math.round(h),'hour')+' ago':plural(Math.floor(h/24),'day')+' ago';}
+$('sub').textContent='List checked '+(LIST_H==null?'(unknown)':age(LIST_H))+' \u00b7 page built '+D.built_at.slice(0,10)+' ('+age(BUILT_H)+')';
+var msg='';
+if(D.list.withheld||(LIST_H!=null&&LIST_H>D.list.max_age_hours))msg='The list of roles is '+(LIST_H==null?'out of date':age(LIST_H).replace(' ago',' old'))+', which is past the '+D.list.max_age_hours+'-hour limit, so no role is shown as open. Ask Claude to refresh it (/today) and build this page again (/page).';
+else if(!D.list.ok)msg='This list is out of date: '+D.list.why+'. Ask Claude to refresh it before applying to anything here.';
+else if(BUILT_H>D.list.fresh_hours)msg='This page was built '+age(BUILT_H)+'. Roles on it may have closed since: ask Claude to build it again (/page) before applying to anything here.';
+if(msg){var s=$('stale');s.hidden=false;s.textContent=msg;}
+
+/* tabs */
+var BOARD=['liked','kit_ready','applied','responded','interviewing','offer'];
+var TABS=[['today','Today'],['roles','Roles',D.roles.filter(function(r){return r.score>=D.bar||r.state;}).length],['pipeline','Applications',D.pipeline.filter(function(p){return BOARD.indexOf(p.state)>=0;}).length],['people','People',D.people.contacts]];
+var tabs=$('tabs');
+TABS.forEach(function(t){var b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.id='t-'+t[0];b.setAttribute('aria-controls','p-'+t[0]);b.innerHTML=esc(t[1])+(t[2]!=null?'<span class="n">'+esc(t[2])+'</span>':'');b.addEventListener('click',function(){show(t[0]);});tabs.appendChild(b);});
+function show(id){TABS.forEach(function(t){var on=t[0]===id;$('t-'+t[0]).setAttribute('aria-selected',on);$('t-'+t[0]).tabIndex=on?0:-1;$('p-'+t[0]).hidden=!on;});try{history.replaceState(null,'','#'+id);}catch(e){}}
+tabs.addEventListener('keydown',function(e){var i=TABS.findIndex(function(t){return $('t-'+t[0]).getAttribute('aria-selected')==='true';});if(e.key==='ArrowRight')i=(i+1)%TABS.length;else if(e.key==='ArrowLeft')i=(i+TABS.length-1)%TABS.length;else return;show(TABS[i][0]);$('t-'+TABS[i][0]).focus();});
+
+/* today */
+(function(){
+  var c=D.today.counts,h='';
+  h+='<div class="grid">';
+  [[c.apply,'roles clear your bar'],[c.new_48h,'new in the last 2 days'],[c.sent_this_week+' of '+c.weekly_goal,'sent this week'],[c.waiting,'waiting for a reply'],[c.unsent_kits,'ready, not sent'],[c.contacts||0,'people you know']].forEach(function(x){h+='<div class="stat"><b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span></div>';});
+  h+='</div><div class="card"><h2>Next</h2>';
+  if(!D.today.actions.length)h+='<p class="empty">Nothing is waiting on you today.</p>';
+  else{h+='<ol class="next">';D.today.actions.slice(0,5).forEach(function(a){h+='<li><div>'+esc(a.text)+(a.how?'<br><button type="button" class="how" data-copy="'+esc(a.how)+'" title="Copy">'+esc(a.how)+'</button>':'')+'</div></li>';});h+='</ol>';}
+  h+='</div>';
+  if(D.interviews.length){h+='<div class="card"><h2>Interviews coming up</h2>';D.interviews.forEach(function(i){h+='<div class="mini"><b>'+esc(i.label)+'</b>'+esc(i.date)+(i.days===0?' (today)':' (in '+plural(i.days,'day')+')')+'</div>';});h+='</div>';}
+  h+='<p class="meta">Tap a command to copy it, then paste it into your Claude session. This page never sends anything and never changes anything.</p>';
+  $('p-today').innerHTML=h;
+})();
+
+/* roles */
+var R=D.roles,page=1,PER=40;
+var STATE={liked:'You said yes',kit_ready:'Kit ready, not sent',applied:'Applied',responded:'They replied',interviewing:'Interviewing',offer:'Offer'};
+(function(){
+  function opts(vals){return vals.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>';}).join('');}
+  var trk=Array.from(new Set(R.map(function(r){return r.track;}).filter(Boolean))).sort();
+  $('p-roles').innerHTML=
+   '<form class="filters" id="f" onsubmit="return false" role="search" aria-label="Filter roles">'+
+   '<div><label for="q">Search title, employer, place</label><input id="q" type="search" autocomplete="off"></div>'+
+   '<div><label for="emp">Employer</label><select id="emp"></select></div>'+
+   '<div><label for="trk">Kind of role</label><select id="trk"><option value="">All</option>'+opts(trk)+'</select></div>'+
+   '<div><label for="fit">Fit</label><select id="fit"><option value="'+Number(D.bar)+'">Strong fits ('+Number(D.bar)+'+)</option><option value="'+Number(D.referral_bar)+'">Worth a referral ('+Number(D.referral_bar)+'+)</option><option value="0">All on the list</option></select></div>'+
+   '<div><label for="sort">Order</label><select id="sort"><option value="fit">Best fit first</option><option value="new">Newest first</option><option value="emp">Employer A to Z</option></select></div>'+
+   '</form>'+
+   '<div class="chips"><label><input type="checkbox" id="cNew"> New in 2 days</label><label><input type="checkbox" id="cKnow"> I know someone there</label><label><input type="checkbox" id="cMine"> Hide ones already started</label></div>'+
+   '<p class="count" id="count" role="status" aria-live="polite"></p><div id="list"></div><p><button type="button" class="btn alt" id="more" hidden>Show more</button></p>';
+  fillEmployers();
+  $('fit').addEventListener('change',fillEmployers);
+  ['q','emp','trk','fit','sort','cNew','cKnow','cMine'].forEach(function(id){$(id).addEventListener('input',function(){page=1;draw();});$(id).addEventListener('change',function(){page=1;draw();});});
+  $('more').addEventListener('click',function(){page++;draw();});
+  draw();
+})();
+function fillEmployers(){
+  var fit=Number($('fit').value),sel=$('emp'),keep=sel.value,n=Object.create(null);
+  R.forEach(function(r){if(r.score>=fit||r.state)n[r.employer]=(n[r.employer]||0)+1;});
+  var names=Object.keys(n).sort(function(a,b){return a.localeCompare(b);});
+  sel.innerHTML='<option value="">All employers ('+names.length+')</option>'+names.map(function(e){return '<option value="'+esc(e)+'">'+esc(e)+' ('+n[e]+')</option>';}).join('');
+  if(keep in n)sel.value=keep;
+}
+function filtered(){
+  var q=$('q').value.trim().toLowerCase(),emp=$('emp').value,trk=$('trk').value,fit=Number($('fit').value),nw=$('cNew').checked,kn=$('cKnow').checked,mine=$('cMine').checked,sort=$('sort').value;
+  var out=R.filter(function(r){
+    if(r.score<fit&&!r.state)return false;
+    if(emp&&r.employer!==emp)return false;if(trk&&r.track!==trk)return false;
+    if(nw&&!isNew(r))return false;if(kn&&!r.people)return false;if(mine&&r.state)return false;
+    if(q&&(r.title+' '+r.employer+' '+r.place).toLowerCase().indexOf(q)<0)return false;
+    return true;});
+  out.sort(function(a,b){
+    if(!!a.state!==!!b.state&&sort==='fit')return a.state?-1:1;
+    if(sort==='new')return (b.first_seen||'').localeCompare(a.first_seen||'')||b.score-a.score;
+    if(sort==='emp')return a.employer.localeCompare(b.employer)||b.score-a.score;
+    return b.score-a.score;});
+  return out;
+}
+function isNew(r){var f=Date.parse(r.first_seen);return isFinite(f)&&(NOW-f)/36e5<=48;}
+function dAgo(iso){var t=Date.parse(iso);if(!isFinite(t))return null;var d=Math.floor((NOW-t)/864e5);return d<=0?'today':d===1?'yesterday':d+' days ago';}
+function postedNow(r){
+  if(r.posted_at&&r.posted_precision!=='at_least')return 'posted '+(dAgo(r.posted_at)||String(r.posted_at).slice(0,10));
+  if(r.posted_at)return 'posted '+String(r.posted_at).slice(0,10)+' or earlier';
+  return 'first seen '+(dAgo(r.first_seen)||'recently')+', no posted date published';
+}
+function card(r){
+  var u=safeUrl(r.apply_url),h='<article class="card role" aria-label="'+esc(r.title+' at '+r.employer)+'">';
+  h+='<div><h3>'+esc(r.title)+'</h3><div class="meta">'+esc(r.employer)+(r.place?' \u00b7 '+esc(r.place):'')+'</div>';
+  h+='<div class="tags">';
+  if(r.state)h+='<span class="tag warn">'+esc(STATE[r.state]||r.state)+'</span>';
+  if(isNew(r))h+='<span class="tag new">New</span>';
+  if(r.people)h+='<span class="tag know">You know '+esc(r.best_person||plural(r.people,'person','people'))+'</span>';
+  if(r.track)h+='<span class="tag">'+esc(r.track)+'</span>';
+  h+='<span class="tag">'+esc(postedNow(r))+'</span>';
+  if(r.years)h+='<span class="tag">asks '+esc(r.years)+'+ years</span>';
+  if(r.pay)h+='<span class="tag">'+esc(r.pay)+'</span>';
+  if(!r.checked)h+='<span class="tag warn">Not re-checked in 36 hours</span>';
+  h+='</div></div><div class="score">'+esc(r.score)+'<small>fit, of 100</small></div>';
+  h+='<div class="actions">'+(u?'<a class="btn" href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Open the posting</a>':'')+
+     (r.state?'':'<button type="button" class="btn alt" data-copy="/pick '+esc(r.code)+'">Copy /pick '+esc(r.code)+'</button>')+
+     (r.people&&!r.state?'<button type="button" class="btn alt" data-copy="/network match '+esc(r.code)+'">Ask a person first</button>':'')+'<span class="meta">'+esc(r.code)+'</span></div>';
+  if(r.why)h+='<details><summary>Why it fits</summary><p>'+esc(r.why)+'</p></details>';
+  return h+'</article>';
+}
+function draw(){
+  var l=filtered(),shown=l.slice(0,page*PER);
+  $('count').textContent=plural(l.length,'role')+(l.length>shown.length?', showing '+shown.length:'')+(D.list.eligible>D.list.shown?'. This page carries the best '+D.list.shown+' of '+D.list.eligible+' roles on the list.':'');
+  $('list').innerHTML=shown.length?shown.map(card).join(''):(D.list.withheld?'<p class="empty">No role is shown: the list is out of date. Ask Claude to refresh it (/today), then build this page again (/page).</p>':'<p class="empty">No role matches these filters. Loosen one: the Fit box, or the employer.</p>');
+  $('more').hidden=l.length<=shown.length;
+}
+
+/* applications */
+(function(){
+  var cols=[['liked,kit_ready','Ready to send'],['applied','Applied, waiting'],['responded','They replied'],['interviewing','Interviewing'],['offer','Offer']],h='<div class="cols">';
+  cols.forEach(function(c){var items=D.pipeline.filter(function(p){return c[0].split(',').indexOf(p.state)>=0;});h+='<div class="col"><h2>'+esc(c[1])+' ('+items.length+')</h2>';
+    if(!items.length)h+='<p class="empty">None.</p>';
+    items.forEach(function(p){var u=safeUrl(p.url);h+='<div class="mini"><b>'+esc(p.company)+'</b>'+esc(p.title)+'<br><span class="meta">'+esc(p.when)+'</span><br>'+esc(p.next)+(u?'<br><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Posting</a>':'')+'</div>';});
+    h+='</div>';});
+  h+='</div>';
+  var closed=D.pipeline.filter(function(p){return BOARD.indexOf(p.state)<0;});
+  h+='<p class="meta">'+plural(closed.length,'application')+' closed or set aside, not listed here.</p>';
+  $('p-pipeline').innerHTML=h;
+})();
+
+/* people */
+(function(){
+  var P=D.people,h='';
+  if(!P.contacts){h+='<div class="card"><h2>Start here: the people you know</h2><p>A referral is the best chance into a company. Export your LinkedIn connections (Settings, Data privacy, Get a copy of your data, Connections), then ask your Claude session to import them.</p><button type="button" class="how" data-copy="/network">/network</button></div>';}
+  else{
+    h+='<div class="grid"><div class="stat"><b>'+P.contacts+'</b><span>people</span></div><div class="stat"><b>'+P.rated+'</b><span>rated</span></div><div class="stat"><b>'+(P.paths_total!=null?P.paths_total:P.paths.length)+'</b><span>open roles with someone there</span></div><div class="stat"><b>'+P.due.length+'</b><span>follow-ups due</span></div></div>';
+    if(P.due.length){h+='<div class="card"><h2>Follow up, once</h2>';P.due.forEach(function(d){h+='<div class="mini"><b>'+esc(d.name)+'</b>'+esc(d.about)+' ('+plural(d.days,'day')+' ago)</div>';});h+='</div>';}
+    h+='<div class="card"><h2>Open roles where you know someone</h2>';
+    if(!P.paths.length)h+='<p class="empty">None on the current list. Employers where you know people:</p>';
+    else{h+='<table class="plain"><caption class="visually-hidden">Open roles with a person you know</caption><thead><tr><th>Role</th><th>Who</th><th></th></tr></thead><tbody>';
+      P.paths.forEach(function(p){var u=safeUrl(p.url);h+='<tr><td><b>'+esc(p.role)+'</b><br><span class="meta">'+esc(p.employer)+' \u00b7 '+esc(p.code)+(p.submitted?' \u00b7 already applied':'')+'</span></td><td>'+esc(p.who)+'</td><td>'+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Posting</a> ':'')+'<button type="button" class="how" data-copy="/network brief '+esc(p.code)+'">Draft ask</button></td></tr>';});
+      h+='</tbody></table>';}
+    h+='</div>';
+    if(P.employers.length){h+='<div class="card"><h2>Where your network is</h2><table class="plain"><thead><tr><th>Employer</th><th>People</th><th>Open roles</th></tr></thead><tbody>';P.employers.forEach(function(e){h+='<tr><td>'+esc(e.employer)+'</td><td>'+e.contacts+'</td><td>'+e.open_roles+'</td></tr>';});h+='</tbody></table></div>';}
+  }
+  $('p-people').innerHTML=h;
+})();
+
+var h0=(location.hash||'').slice(1);show(TABS.some(function(t){return t[0]===h0;})?h0:'today');
+})();
+</script>
+</body>
+</html>

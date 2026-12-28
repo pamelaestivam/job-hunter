@@ -9,6 +9,8 @@
  * the week's goal. A list of roles never comes before an application that is one step from being sent.
  */
 import { daysBetween, entriesOf, everReached, lastReached, stalledKits } from './outcomes.mjs';
+import { networkState } from './network.mjs';
+import { MAX_AGE_HOURS, showable } from './liveness.mjs';
 
 const hoursBetween = (from, to) => { const h = (Date.parse(to) - Date.parse(from)) / 36e5; return Number.isFinite(h) ? h : null; };
 /** A date written by a person is a local day; half a day of slack keeps today's interview on the list whatever the clock's zone. */
@@ -23,6 +25,12 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const FOLLOWED = /\bfollowed[- ]?up\b|\bfollow[- ]?up (?:message |email |note )?(?:was |has been |is )?(?:sent|done)\b|\bsent (?:(?:a|the|my|one) )?(?:short )?follow[- ]?up\b/i;
 const NOT_FOLLOWED = /\b(?:not|never|no|n't|will|should|to|must)\b[^.;]{0,20}\bfollow(?:ed)?[- ]?up\b|\bfollow[- ]?up (?:was |has )?not\b/i;
 export const saysFollowedUp = text => String(text ?? '').split(/[.;\n]/).some(s => FOLLOWED.test(s) && !NOT_FOLLOWED.test(s));
+
+/**
+ * The roles that may be shown today: the page of each was fetched recently and answered like a live posting (engine/lib/liveness.mjs `showable`, the one definition).
+ * With no liveness file at all there is nothing to check against, so every row passes (a workspace that has never been checked is told to refresh by its age).
+ */
+export const checkedRows = (rows, liveness, nowISO) => (liveness ? (rows ?? []).filter(j => showable(j.key, liveness, { nowISO, row: j }).ok) : (rows ?? []));
 
 /** Follow-ups that are due: sent N days ago or more, no reply, and no follow-up written down since it was sent. One per application. */
 export function followUpsDue(pipeline, nowISO, days = 7) {
@@ -94,11 +102,15 @@ export const sentThisWeek = (pipeline, nowISO) => entriesOf(pipeline)
  * Everything the opening line, /today and /status need.
  * input: { jobs, pipeline, liveness, intake, profile, nowISO, followUpDays, weeklyGoal, unsaved }
  *   unsaved: null (not checked) or [{ branch, files }]
+ *   network: the candidate's contacts file (engine/lib/network.mjs), or null when there is none
  */
-export function todayState({ jobs = null, pipeline = {}, liveness = null, intake = null, profile = {}, nowISO, followUpDays = 7, weeklyGoal = 5, unsaved = null }) {
-  const rows = jobs?.jobs ?? [];
+export function todayState({ jobs = null, pipeline = {}, liveness = null, intake = null, profile = {}, nowISO, followUpDays = 7, weeklyGoal = 5, unsaved = null, network = null }) {
+  const all = jobs?.jobs ?? [];
   const age = jobs?.generated_at ? hoursBetween(jobs.generated_at, nowISO) : null;
   const bar = profile.thresholds?.apply ?? 66;
+  const referralBar = profile.thresholds?.apply_with_referral ?? jobs?.thresholds?.apply_with_referral ?? 53;
+  // Nothing is named that nothing has fetched, and nothing from a list older than the ceiling: the daily screen follows the same rules as the page.
+  const rows = age !== null && age > MAX_AGE_HOURS ? [] : checkedRows(all, liveness, nowISO);
   const open = j => !pipeline?.[j.key] || pipeline[j.key].state === 'shortlisted';
   const apply = rows.filter(j => (j.fit?.score ?? 0) >= bar && open(j) && !j.fit?.fatal);
   const fresh = apply.filter(j => { const h = hoursBetween(j.first_seen, nowISO); return h !== null && h <= 48; });
@@ -106,8 +118,10 @@ export function todayState({ jobs = null, pipeline = {}, liveness = null, intake
   const follow = followUpsDue(pipeline, nowISO, followUpDays);
   const ahead = interviewsAhead(pipeline, nowISO);
   const sent = sentThisWeek(pipeline, nowISO);
+  const net = networkState(network, rows, { nowISO, wait: followUpDays, bar: Math.min(bar, referralBar) });
   const counts = {
-    roles: rows.length, apply: apply.length, new_48h: fresh.length, list_age_hours: age === null ? null : Math.round(age),
+    contacts: net.contacts, referral_paths: net.paths.length, referral_follow_ups: net.due.length,
+    roles: all.length, apply: apply.length, new_48h: fresh.length, list_age_hours: age === null ? null : Math.round(age),
     unsent_kits: kits.length, follow_ups_due: follow.length, interviews_ahead: ahead.length, sent_this_week: sent, weekly_goal: weeklyGoal,
     waiting: entriesOf(pipeline).filter(e => e.state === 'applied').length,
   };
@@ -122,10 +136,14 @@ export function todayState({ jobs = null, pipeline = {}, liveness = null, intake
     add('kit', k.req_status === 'gone' ? `Close ${k.company}, ${k.title}: the posting is gone.` : `Send the application for ${k.company}, ${k.title}. ${k.days_waiting ? `It has been ready for ${plural(k.days_waiting, 'day')}` : 'It is ready'}.`, k.req_status === 'gone' ? `/log ${k.key} closed` : '/fill or /paste');
   }
   for (const f of follow.slice(0, 2)) add('follow-up', `Follow up with ${f.label}: sent ${plural(f.days, 'day')} ago, no reply yet. One short message, once.`, `then /log ${f.key} applied --note "followed up"`);
+  for (const d of net.due.slice(0, 1)) add('referral-follow-up', `Follow up with ${d.contact.name}: you asked ${plural(d.days, 'day')} ago about ${d.outreach.role || d.outreach.code || 'a role'} and nothing came back. One short line, once.`, `then node engine/network.mjs log ${d.contact.id}${d.outreach.code ? ` --code=${d.outreach.code}` : ''} --status=sent`);
+  // A person who works at an employer with a role that clears the bar comes BEFORE the cold application: a referral is the best chance into a company.
+  for (const p of net.paths.slice(0, 2)) add('referral', `Ask ${p.best.contact.name} (${p.best.contact.title || 'works'} at ${p.best.contact.company}) about ${p.job.company}, ${p.job.title}, before applying cold.`, `node engine/network.mjs match ${p.job.pick_id}`);
   if (age === null) add('refresh', 'Get the first list of open roles.', '/today');
   else if (age > 24) add('refresh', `Refresh the list: it is ${age > 48 ? `${Math.floor(age / 24)} days` : `${Math.round(age)} hours`} old.`, '/today');
   if (fresh.length) add('new', `Look at ${plural(fresh.length, 'new role')} worth applying to, best first: ${fresh.sort((a, b) => b.fit.score - a.fit.score).slice(0, 3).map(j => `${j.pick_id} ${j.company}`).join(', ')}.`, '/roles new');
   if (sent < weeklyGoal && apply.length && !(intake && !intake.can_apply)) add('apply', `Choose the next one to apply to. ${sent} of ${weeklyGoal} sent this week; ${plural(apply.length, 'role')} clear${apply.length === 1 ? 's' : ''} your bar.`, '/top20, then /pick');
+  if (intake?.can_apply && !net.contacts && !net.declined) add('network', 'Add the people you know. A referral is the best way into a company, and the roles are checked against your contacts. Export your LinkedIn connections (5 minutes), then import them. No contacts to add: node engine/network.mjs decline.', '/network');
   if (intake && intake.can_apply && !intake.can_tailor && intake.parts?.find(p => p.id === 'resume')) add('intake', 'Finish the resume part of the setup, so each application gets its own version.', '/start');
   return { counts, actions, follow_ups: follow, interviews: ahead, unsent: kits };
 }
@@ -136,6 +154,7 @@ export function renderToday(s, { n = 3 } = {}) {
   const L = [];
   L.push(c.list_age_hours === null ? 'No list of roles yet.' : `${plural(c.roles, 'open role')} in your towns, checked ${c.list_age_hours < 1 ? 'just now' : `${plural(c.list_age_hours, 'hour')} ago`}. ${c.apply} clear your bar, ${c.new_48h} of them new in the last two days.`);
   L.push(`Sent this week: ${c.sent_this_week} of ${c.weekly_goal}. Waiting for a reply: ${c.waiting}. Ready and not sent: ${c.unsent_kits}.`);
+  if (c.contacts) L.push(`People you know: ${c.contacts}. Open roles at employers where you know someone: ${c.referral_paths}.`);
   L.push('', s.actions.length ? 'Next:' : 'Nothing is waiting on you today.');
   s.actions.slice(0, n).forEach((a, i) => L.push(`  ${i + 1}. ${a.text}  [${a.how}]`));
   if (s.actions.length > n) L.push(`  and ${s.actions.length - n} more after that.`);

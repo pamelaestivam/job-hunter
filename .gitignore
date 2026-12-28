@@ -1,0 +1,19 @@
+# Written by the owners' rebuild (engine/release/build-feed-workspace.mjs, from ci/public-runner/workspace.gitignore). Nothing about a person belongs in this public repository.
+node_modules/
+.DS_Store
+.env
+.env.*
+*.token
+*.secret
+
+# A person's files: the toolkit's personal tools write here in a client workspace, never in this one (they also refuse to run here).
+# `data/` is deliberately NOT listed: the feed's own data is committed there by the public runs.
+feed/
+clients/
+applications/
+network.json
+board.html
+*.docx
+*.pdf
+*.csv
+engine/kit/answers.local.json

@@ -42,6 +42,8 @@ export function asks(description) {
 const HEADING = new RegExp('^(?:(?:(?:professional|executive|career|personal|work|relevant|additional|other|selected|core|key|technical|continuing|volunteer|employment|academic) )*'
   + '(?:summary|profile|objective|about(?: me)?|skills(?: (?:&|and) [a-z]+)?|competenc(?:ies|es)|expertise|strengths|experience|employment|history|background|projects|education(?: (?:&|and) [a-z]+)?|training|courses|'
   + 'certifications?(?: (?:&|and) [a-z]+)?|licen[sc]es?(?: (?:&|and) [a-z]+)?|languages|awards(?: (?:&|and) [a-z]+)?|honou?rs(?: (?:&|and) [a-z]+)?|volunteering|publications|interests|references))\\s*:?$', 'i');
+/** True when a line is one of the usual section headings (the words software files a resume by). */
+export const isStandardHeading = line => HEADING.test(String(line ?? '').trim());
 export function sections(text) {
   const out = { HEADER: [] };
   let at = 'HEADER';
