@@ -1258,7 +1258,7 @@
       "careers_url": "https://jobs.careers.microsoft.com/global/en/search",
       "search_template": "https://jobs.careers.microsoft.com/global/en/search?q={q}&lc=Mountain%20View%2C%20California%2C%20United%20States&lc=Sunnyvale%2C%20California%2C%20United%20States&d=Marketing&sortBy=Most%20recent",
       "max_offset": 4000,
-      "page_pause_ms": 400
+      "page_pause_ms": 3000
     },
     {
       "id": "amazon",

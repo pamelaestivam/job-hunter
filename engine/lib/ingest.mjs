@@ -1083,11 +1083,26 @@ function tokenIndex(rows) {
 const WEAK_MAX_SHARED = 5;
 const isWeakEvidence = (tok, idx) => tokenRank(tok) >= 80 && (idx.get(tok)?.length ?? 0) <= WEAK_MAX_SHARED;
 
+/** A job link without what a share or a click adds to it; null when it has no path of its own to compare. */
+function plainAddress(u) {
+  try {
+    const x = new URL(String(u)); x.hash = '';
+    for (const k of [...x.searchParams.keys()]) if (/^(utm_|gh_src$|src$|source$|ref$|spread$)/i.test(k)) x.searchParams.delete(k);
+    const path = x.pathname.replace(/\/+$/, '').replace(/^\/[a-z]{2}-[A-Z]{2}(?=\/)/, '').replace(/\/apply$/, '');
+    return path.length > 1 ? `${x.host.toLowerCase()}${path}${x.search}` : null;
+  } catch { return null; }
+}
+
 export function resolveLinkInRows(url, rows, { linkCompanyId = null } = {}) {
   const cls = classifyUrl(url);
   if (!cls.ok || !Array.isArray(rows)) return { status: 'none', rows: [], candidates: [], tier: null };
   const link = idTokensFromUrl(cls.url);
   const linkKey = employerKeyFromUrl(cls.url);
+  // The link IS a stored row's own address: nothing is stronger. Needed where the number is too short to be told from noise (Mobility's Workday jobs end in
+  // `_586`) and where two companies of one group list one number (RELX and LexisNexis Risk Solutions, R119974).
+  const own = plainAddress(cls.url);
+  const same = own ? rows.filter(r => plainAddress(r.apply_url) === own) : [];
+  if (same.length && new Set(same.map(r => r.company_id)).size === 1) return { status: 'hit', rows: same, candidates: [], tier: 'address' };
   const idx = tokenIndex(rows);
   const seen = new Set();
   const exact = [], weak = [];

@@ -39,6 +39,7 @@ import { formatPostedDate } from './posted.mjs';
 import { campaignOf } from './campaign.mjs';
 import { trackerKey, RATERS, ratingCol } from './tracker.mjs';
 import { LANES } from './lanes.mjs';
+import { foldTwins } from './openings.mjs';
 
 export { FRESH_HOURS, MAX_AGE_HOURS };
 
@@ -335,7 +336,8 @@ export function buildCorpusReport({ corpusId, jobsDoc, liveness, seen = {}, pipe
   // twice and mislabelled. Only rows her normal box rejects (geo.tier 'extension') are candidates here.
   // Found 2026-11-02: 11 of 14 rows read for the first extended section were in-box roles.
   const wantsExtensionOnly = corpusId === 'extended';
-  const rows = (jobsDoc?.jobs ?? []).filter(j => j?.fit && !j.fit.fatal && (!wantsExtensionOnly || j.geo?.tier === 'extension'));
+  // One job listed by two companies of one group is one row (lib/openings.mjs); the copy she already works on wins.
+  const { rows } = foldTwins((jobsDoc?.jobs ?? []).filter(j => j?.fit && !j.fit.fatal && (!wantsExtensionOnly || j.geo?.tier === 'extension')), { mine: j => Boolean(pipeline?.[j.key]) });
   const ctx = { liveness, seen, pipeline, tracker, nowMs, tierOf };
 
   const cuts = {};

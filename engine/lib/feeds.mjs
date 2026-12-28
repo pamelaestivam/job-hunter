@@ -45,7 +45,7 @@ import { WORKDAY_CLOSED_CODE, workdayPageFlag } from './liveness.mjs';
 import { storableAddress } from './page-memory.mjs';
 import { planPageReads, sitemapComplete, MIN_PAGES_AFTER_CLOCK } from './workday-incremental.mjs';
 import { parseSitemap as parseWorkdaySitemap, slugText, candidatesFromSitemap, workdayPathKey, titleFromTail } from './workday-pages.mjs';
-import { SCOUT_UA, RETRY_AFTER_CAP_MS, WALK_WAIT_BUDGET_MS, retryAfterMs, requestJson, makeTextFetcher, robotsGate, gatedFetchText } from './net-client.mjs';
+import { SCOUT_UA, RETRY_AFTER_CAP_MS, WALK_WAIT_BUDGET_MS, LONG_WAIT_SEC, retryAfterMs, requestJson, makeTextFetcher, robotsGate, gatedFetchText } from './net-client.mjs';
 export { SCOUT_UA, RETRY_AFTER_CAP_MS, WALK_WAIT_BUDGET_MS, retryAfterMs };
 
 /**
@@ -115,7 +115,7 @@ let sharedRobots = url => checkRobots(url);
 export function setSharedRobotsForTest(fn) { sharedRobots = fn ?? (url => checkRobots(url)); }
 
 /** Fetch with timeout, retry and honest error surfacing. */
-async function req(url, { method = 'GET', body, headers = {}, waitSink = null } = {}) {
+async function req(url, { method = 'GET', body, headers = {}, waitSink = null, noRetry429 = false } = {}) {
   const FIXTURES = fixtures();
   if (FIXTURES) {
     REQUEST_LOG.push({ url, method, body: body ? JSON.parse(JSON.stringify(body)) : null });
@@ -232,7 +232,7 @@ async function req(url, { method = 'GET', body, headers = {}, waitSink = null } 
     }
     return r;
   }
-  return requestJson(url, { method, body, headers });
+  return requestJson(url, { method, body, headers, noRetry429 });
 }
 
 /**
@@ -1882,7 +1882,19 @@ export const onEightfold = c => c?.ats === 'eightfold' || c?.page_vendor === 'ei
 export const eightfoldLane = list => [...list.filter(c => c.ats === 'eightfold'), ...list.filter(c => c.ats !== 'eightfold' && onEightfold(c))];
 /** After an employer of the lane was refused, the next one is asked only after this rest. */
 export const EIGHTFOLD_REST_MS = 120_000;
-export const eightfoldRefused = r => Boolean(r) && (r.ok ? r.truncated && /HTTP (403|429)|kept refusing/.test(r.truncated_reason ?? '') : [403, 429].includes(r.status));
+/**
+ * Was this employer refused, even if it was read to the end? A 429 is written "rate limited", never "HTTP 429", so the rest was skipped on feed run 52295013595:
+ * Micron was asked in the same second Microsoft gave up, and Qualcomm right after Micron's 300 pages.
+ */
+export const eightfoldRefused = r => Boolean(r) && ((r.rate_limit_retries ?? 0) > 0
+  || (r.ok ? Boolean(r.truncated) && /HTTP (403|429)|rate limited|kept refusing/.test(r.truncated_reason ?? '') : [403, 429].includes(r.status)));
+/**
+ * THE PACE FOLLOWS THE SERVER (2026-12-28). Each refusal makes every later page of that walk wait half as long again (from 2 s at least, 10 s at most), and one
+ * try is one request: a refused page used to send three within 3 s, four times over. Run 52295013595: Qualcomm answered again after each of eight 30 s
+ * rests and Microsoft after two, and both were given up because the waits were added up over the whole walk. They now count from the last ten good pages.
+ */
+export const EIGHTFOLD_PACE = { whole_board_ms: 2500, after_refusal_min_ms: 2000, factor: 1.5, max_ms: 10_000, good_pages: 10 };
+export const slowerPace = ms => Math.min(EIGHTFOLD_PACE.max_ms, Math.max(EIGHTFOLD_PACE.after_refusal_min_ms, Math.round(ms * EIGHTFOLD_PACE.factor)));
 /** Read the lane in order. `read` answers `ms: 0` for a board taken from another job, which asked nobody and so needs no rest. */
 export async function readEightfoldLane(list, read, { sleep = ms => new Promise(res => setTimeout(res, ms)), endsAt = null, now = Date.now } = {}) {
   const out = new Map();
@@ -1942,6 +1954,7 @@ const eightfold = {
     let rateLimitRetries = 0;
     let rateLimitWaitMs = 0;
     let refill = null;   // the pages asked again because they repeated a posting, over every location
+    let refusal = null;  // the first refusal, in the server's own words, and the pace the walk ended at
     for (const loc of locations) {
       const r = await eightfold._listOne(c, opts, loc);
       route ??= r.eightfold_route ?? null;
@@ -1949,6 +1962,7 @@ const eightfold = {
       if (r.refill) for (const k of Object.keys(r.refill)) refill = { ...refill, [k]: (refill?.[k] ?? 0) + r.refill[k] };
       rateLimitRetries += r.rate_limit_retries ?? 0;
       rateLimitWaitMs += r.rate_limit_wait_ms ?? 0;
+      if (r.first_refusal) refusal = { ...(refusal ?? r.first_refusal), pace_ms: r.first_refusal.pace_ms };
       if (!r.ok) {
         // One dead location should not blank an employer that answered for the others.
         if (!out.length && locations.length === 1) return r;
@@ -1974,7 +1988,7 @@ const eightfold = {
     const saysRemote = j => (j._remote_option && !remoteSeatScope(j.location_raw) ? { ...j, location_raw: [...j.location_raw, 'Remote'] } : { ...j });
     return {
       ok: true, jobs: opts.wholeBoard ? out.map(saysRemote) : out, truncated, rate_limit_retries: rateLimitRetries, rate_limit_wait_ms: rateLimitWaitMs,
-      location_scoped: scoped, ...(board_reported ? { board_reported } : {}), ...(refill ? { refill } : {}),
+      location_scoped: scoped, ...(board_reported ? { board_reported } : {}), ...(refill ? { refill } : {}), ...(refusal ? { first_refusal: refusal } : {}),
       ...(opts.sharedAreas && !scoped && !truncated ? { whole_read: { route, board_reported, jobs: out.map(saysRemote) } } : {}),
       // WHICH route answered, carried up so coverage and the probe can say it. An employer
       // read on the fallback is a different fact from one read on the primary, and the
@@ -1990,6 +2004,19 @@ const eightfold = {
     let reason = null;
     let walkRetries = 0;
     let walkWaitMs = 0;
+    let waitedSinceGood = 0;   // waits since the last run of good pages: what the wait budget is about
+    let goodPages = 0, pagesRead = 0;
+    let firstRefusal = null;
+    // An employer that has rate-limited us is asked more slowly on every page, and the remote list's walk of a whole board asks slowly from the start:
+    // these hosts are one vendor's and count requests by address (Qualcomm refused a second request from an address that had just asked four others).
+    let pagePause = c.page_pause_ms ?? (opts.wholeBoard ? EIGHTFOLD_PACE.whole_board_ms : 0);
+    const noteRefusal = r => {
+      if (r.ok || ![403, 429].includes(r.status)) return;
+      goodPages = 0;
+      pagePause = c.retry_pause_ms != null ? pagePause : slowerPace(pagePause);   // a registry (or test) clock of its own is kept
+      firstRefusal ??= { after_pages: pagesRead, status: r.status, ...(r.retry_after_sec != null ? { retry_after_sec: r.retry_after_sec } : {}), ...(r.refusal ?? {}) };
+    };
+    const refusalFields = () => (firstRefusal ? { first_refusal: { ...firstRefusal, pace_ms: pagePause } } : {});
     const CAP = Math.max(c.max_offset ?? 1000, opts.wholeBoard ? 5000 : 0);
     let boardTotal = null;
     const PAGE = 50;
@@ -2049,7 +2076,7 @@ const eightfold = {
      * exact failure class this repo keeps having to hunt down.
      */
     const attempt = async (which, start) => {
-      const rr = await req(urlFor(which, start));
+      const rr = await req(urlFor(which, start), { noRetry429: true });   // one try is one request; the walk below does the waiting
       if (!isPcsxUnavailable(rr)) return rr;
       return {
         ...rr, ok: false, status: rr.status || 200, pcsx_unavailable: true,
@@ -2094,11 +2121,11 @@ const eightfold = {
     });
 
     for (let start = 0; start < CAP;) {
-      // An employer that has rate-limited us gets asked more slowly on every page, not just
-      // after it refuses. Opt-in per employer, because pacing every board would cost every run.
-      // The remote list's walk of a whole board asks slowly: these hosts are one vendor's and count requests by address (Qualcomm refused a second request
-      // from an address that had just asked four other Eightfold employers, 2026-12-28).
-      const pagePause = c.page_pause_ms ?? (opts.wholeBoard ? 1500 : 0);
+      // Out of the run's time: what was read is kept and said to be part of the board, never a failure of the employer.
+      if (start > 0 && opts.deadlineAt && Date.now() + pagePause > opts.deadlineAt) {
+        truncated = true; reason = `the run's time ended at offset ${start} after ${out.length} postings, retry`;
+        break;
+      }
       if (start > 0 && pagePause) {
         await new Promise(res => setTimeout(res, pagePause));
       }
@@ -2145,33 +2172,40 @@ const eightfold = {
        * Only mid-walk. A failure at offset 0 is a broken route, not a rate limit, and retrying it
        * three times just makes a dead employer slow.
        */
+      noteRefusal(r);
       const transientFail = !r.ok && (r.transient || r.status === 429 || r.status >= 500);
       if (!r.ok && (start > 0 || transientFail)) {
         for (let attemptNo = 1; attemptNo <= 3 && !r.ok; attemptNo++) {
           // The server's own Retry-After wins when it gave one; otherwise double from a base. A
           // refusal on the very first request is paused for longer than a mid-walk one, because
           // there is nothing read yet to lose by waiting.
-          const base = c.retry_pause_ms ?? (opts.wholeBoard ? 30_000 : start === 0 ? 4000 : 1500);
-          const pause = r.retry_after_ms ?? base * (2 ** (attemptNo - 1));
+          const base = c.retry_pause_ms ?? (opts.wholeBoard ? 30_000 : [403, 429].includes(r.status) ? 10_000 : start === 0 ? 4000 : 1500);
+          if (r.retry_after_sec > LONG_WAIT_SEC) break;   // closed to this address for the rest of the run (net-client.mjs)
+          const pause = Math.max(r.retry_after_ms ?? (r.retry_after_sec ?? 0) * 1000, base * (2 ** (attemptNo - 1)));
           // A server that keeps saying "later" must not hold the whole sweep: the 2026-10-22
           // sweep waited 427 s on this one board. Past the budget the walk stops retrying and
           // reports what it read, which a partial read can never use to close a requisition.
-          if (walkWaitMs + pause > (c.retry_budget_ms ?? (opts.wholeBoard ? 240_000 : WALK_WAIT_BUDGET_MS))) break;
+          if (waitedSinceGood + pause > (c.retry_budget_ms ?? (opts.wholeBoard ? 420_000 : WALK_WAIT_BUDGET_MS))) break;
+          if (opts.deadlineAt && Date.now() + pause > opts.deadlineAt) break;
           walkWaitMs += pause;
+          waitedSinceGood += pause;
           await new Promise(res => setTimeout(res, pause));
           r = await attempt(route, start);
           walkRetries++;
+          noteRefusal(r);
         }
       }
       if (!r.ok) {
-        if (start === 0) return { ...r, eightfold_route: route, rate_limit_retries: walkRetries, rate_limit_wait_ms: walkWaitMs };
+        if (start === 0) return { ...r, eightfold_route: route, rate_limit_retries: walkRetries, rate_limit_wait_ms: walkWaitMs, ...refusalFields() };
         return {
-          ok: true, jobs: out, truncated: true, board_total: boardTotal, eightfold_route: route, rate_limit_retries: walkRetries, rate_limit_wait_ms: walkWaitMs,
+          ok: true, jobs: out, truncated: true, board_total: boardTotal, eightfold_route: route, rate_limit_retries: walkRetries, rate_limit_wait_ms: walkWaitMs, ...refusalFields(),
           truncated_reason: `a page failed mid-fetch at offset ${start} after ${out.length} postings `
             + `(${r.error ?? `HTTP ${r.status}`}) and did not recover across 3 backed-off retries `
             + ',  this is a rate or a block rather than a cap, so raising max_offset will not help',
         };
       }
+      pagesRead++;
+      if (++goodPages >= EIGHTFOLD_PACE.good_pages) waitedSinceGood = 0;
       // Both routes answer with `data.positions`; pcsx also uses `positions` at the root on
       // some tenants. Read tolerantly rather than branching on the route: the shapes overlap,
       // and a route-specific reader would break the day a tenant serves the other shape.
@@ -2219,10 +2253,11 @@ const eightfold = {
         let refused = false;
         for (const start of [...again].sort((x, y) => x - y)) {
           if (firstSeenAt.size >= boardTotal || refill.asked >= REFILL_MAX_PAGES) break;
-          const pause = c.page_pause_ms ?? (opts.wholeBoard ? 1500 : 0);
-          if (pause) await new Promise(res => setTimeout(res, pause));
+          if (opts.deadlineAt && Date.now() + pagePause > opts.deadlineAt) { refused = true; break; }
+          if (pagePause) await new Promise(res => setTimeout(res, pagePause));
           const r = await attempt(route, start);
           refill.asked++;
+          noteRefusal(r);
           if (!r.ok) { refused = true; break; }
           for (const x of (r.data?.positions ?? r.data?.data?.positions ?? r.data?.results ?? []).map(rowOf)) {
             if (firstSeenAt.has(x.ats_id)) continue;
@@ -2235,7 +2270,7 @@ const eightfold = {
       }
     }
     return {
-      ok: true, jobs: out, truncated, board_total: boardTotal, eightfold_route: route, rate_limit_retries: walkRetries, rate_limit_wait_ms: walkWaitMs,
+      ok: true, jobs: out, truncated, board_total: boardTotal, eightfold_route: route, rate_limit_retries: walkRetries, rate_limit_wait_ms: walkWaitMs, ...refusalFields(),
       ...(refill ? { refill } : {}),
       ...(truncated ? { truncated_reason: reason } : {}),
     };
