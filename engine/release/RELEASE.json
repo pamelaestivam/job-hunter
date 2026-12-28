@@ -1,5 +1,5 @@
 {
-  "version": "0.11.3",
+  "version": "0.11.4",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -249,7 +249,7 @@
     {
       "path": "engine/lib/digest.mjs",
       "kind": "file",
-      "sha256": "254499cbdc6e7e2a6704b1b143d9a75acf9e41e1d7599d302916abb097676cc9"
+      "sha256": "d2c6ee57782a66dde6434d76c5e68a1f809383f9a1483fe926d4be2ac2e2702b"
     },
     {
       "path": "engine/lib/drive-delivery.mjs",
@@ -304,7 +304,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "45f7d86cb5b44bd9fb3cd495954386c8eda7681c581d925bc94deb1dca4610bb"
+      "sha256": "88d8e2359675e21321097519d788bebe21daf5e2537a4b4133cef585a8f88223"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -374,7 +374,7 @@
     {
       "path": "engine/lib/ingest.mjs",
       "kind": "file",
-      "sha256": "6039da93d0abdf7d13c8c91e31918dac40381cd4e7d6ff8e1334ac39cd8bb293"
+      "sha256": "e774df8cbf37ac0e7dd0ba8c8bd25e94d7c80df0245dba3b91605d30890e16f8"
     },
     {
       "path": "engine/lib/intake-status.mjs",
@@ -494,7 +494,7 @@
     {
       "path": "engine/lib/openings.mjs",
       "kind": "file",
-      "sha256": "3be99ad45c854d720de4da19d94bc1a286d6ccc5d9bb0d134e6b25cdb4d302a2"
+      "sha256": "f50b56f67a767f718cbb54d92552b778802192b5a26f4cb50e00478453fe58d2"
     },
     {
       "path": "engine/lib/outage.mjs",
@@ -694,7 +694,7 @@
     {
       "path": "engine/lib/top20-tables.mjs",
       "kind": "file",
-      "sha256": "382847f18870260d69c564eb73dca2289f87fa30b5ae6cc82c2a3e901b27b9f8"
+      "sha256": "2bcb054e32b3df2b264fb0705cfbde4f86ffd09454867c6925750eb4197dbd1e"
     },
     {
       "path": "engine/lib/tracker.mjs",
@@ -1299,7 +1299,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "87f952cc7af067661ce66238b47cf74bdde159b911d51217761c4f6275634694"
+      "sha256": "53a80ec7de65700b36ceea09c65803e5214eaee93b5e7ee418d4ad35a0c227e4"
     },
     {
       "path": "engine/registry/extended-companies.json",

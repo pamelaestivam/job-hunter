@@ -110,8 +110,11 @@ function jobBlock(j, pickId, nowISO) {
    * Enablement Manager" four times with byte-identical descriptions; the card that stands for
    * all four says so and lists the other codes, so nothing becomes unpickable.
    */
-  if (j.openings > 1) {
-    lines.push(`- 🔁 **${j.openings} openings of this same role** (${(j.siblings ?? []).map(s => `\`${s.pick_id}\``).join(', ')}). `
+  // The same job on a sister company's career site is one seat, not better odds (lib/openings.mjs twinKey).
+  const twins = (j.siblings ?? []).filter(s => s.twin_of), more = (j.siblings ?? []).filter(s => !s.twin_of);
+  if (twins.length) lines.push(`- 🔁 **The same job is also listed by ${twins.map(s => `${s.twin_of} (\`${s.pick_id}\`)`).join(', ')}.** Apply once.`);
+  if (more.length) {
+    lines.push(`- 🔁 **${more.length + 1} openings of this same role** (${more.map(s => `\`${s.pick_id}\``).join(', ')}). `
       + 'Same description at the same office, so it is one job the employer is hiring several of. Better odds than a single seat.');
   }
   for (const w of f.why.slice(0, 3)) lines.push(`- ${w}`);

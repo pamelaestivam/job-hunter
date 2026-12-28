@@ -62,6 +62,30 @@ export function openingKey(j) {
 }
 
 /**
+ * ONE JOB LISTED BY TWO EMPLOYERS OF OURS (2026-12-28). A group's companies share one Workday server and one numbering: requisition R119974 is on RELX's own
+ * career site and on LexisNexis Risk Solutions', JR371631 on Salesforce's and Slack's. 27 such pairs on the remote list and 18 on the San Francisco one, every
+ * one with the same title. The same number on the same server, listed by a DIFFERENT employer row, is one job: one card, one table row, both codes kept.
+ * Null when the row has no requisition number of its own (its id is a path), so nothing is folded on a guess.
+ */
+export function twinKey(j) {
+  const m = String(j?.apply_url ?? '').match(/^https:\/\/([a-z0-9-]+\.wd\d+\.myworkdayjobs\.com)\//i);
+  const id = String(j?.key ?? '').slice(String(j?.company_id ?? '').length + 1);
+  return m && /^[A-Z]{0,4}[-_]?\d{4,}$/i.test(id) ? `${m[1].toLowerCase()}|${id.toUpperCase()}|${String(j.title ?? '').toLowerCase().trim()}` : null;
+}
+
+/** One row per job for a table: the copy she already works on is kept, else the first in the caller's order. `folded` counts the rows left out. */
+export function foldTwins(rows, { mine = () => false } = {}) {
+  const kept = new Map(); const out = []; let folded = 0;
+  for (const j of rows ?? []) {
+    const k = twinKey(j), at = k ? kept.get(k) : undefined;
+    if (at === undefined || out[at].company_id === j.company_id) { if (k && at === undefined) kept.set(k, out.length); out.push(j); continue; }
+    folded++;
+    if (mine(j) && !mine(out[at])) out[at] = j;
+  }
+  return { rows: out, folded };
+}
+
+/**
  * Group a scored list into one entry per distinct posting.
  *
  * Returns the rows to RENDER, each carrying `openings` when it stands for more than one
@@ -73,6 +97,16 @@ export function openingKey(j) {
  * of points apart purely on freshness, and silently promoting the fresher twin would make the
  * card's score disagree with the corpus for no gain.
  */
+/** The row this one repeats, by either rule, or null; the row's keys then stand for that group. Shared by the cards and the counter, so they cannot disagree. */
+function firstOfGroup(seen, j) {
+  const t = twinKey(j), o = openingKey(j);
+  const byTwin = t ? seen.get(`t:${t}`) : null;
+  const twin = Boolean(byTwin && byTwin.row.company_id !== j.company_id);
+  const g = twin ? byTwin : (o ? seen.get(`o:${o}`) : null) ?? null;
+  for (const k of [t && `t:${t}`, o && `o:${o}`]) if (k && !seen.has(k)) seen.set(k, { row: g?.row ?? j });
+  return { first: g?.row ?? null, twin };
+}
+
 export function groupOpenings(jobs) {
   const seen = new Map();
   const render = [];
@@ -86,15 +120,9 @@ export function groupOpenings(jobs) {
    */
   for (const j of jobs ?? []) { delete j.siblings; delete j.openings; }
   for (const j of jobs ?? []) {
-    const k = openingKey(j);
-    if (!k) { render.push(j); continue; }
-    const first = seen.get(k);
-    if (!first) {
-      seen.set(k, j);
-      render.push(j);
-      continue;
-    }
-    (first.siblings ??= []).push({ pick_id: j.pick_id, key: j.key, apply_url: j.apply_url, score: j.fit?.score ?? null });
+    const { first, twin } = firstOfGroup(seen, j);
+    if (!first) { render.push(j); continue; }
+    (first.siblings ??= []).push({ pick_id: j.pick_id, key: j.key, apply_url: j.apply_url, score: j.fit?.score ?? null, ...(twin ? { twin_of: j.company } : {}) });
     collapsed++;
   }
   /**
@@ -132,14 +160,8 @@ export function groupOpenings(jobs) {
 
 /** Redundant rows in a corpus, for the scoreboard. Counts, never changes anything. */
 export function countRedundant(jobs) {
-  const counts = new Map();
-  for (const j of jobs ?? []) {
-    const k = openingKey(j);
-    if (!k) continue;
-    counts.set(k, (counts.get(k) ?? 0) + 1);
-  }
+  const seen = new Map(), groups = new Set();
   let redundant = 0;
-  let groups = 0;
-  for (const n of counts.values()) if (n > 1) { redundant += n - 1; groups++; }
-  return { redundant, groups };
+  for (const j of jobs ?? []) { const { first } = firstOfGroup(seen, j); if (first) { redundant++; groups.add(first); } }
+  return { redundant, groups: groups.size };
 }
