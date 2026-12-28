@@ -123,12 +123,12 @@ export function classifyOutages(results, { minEmployers = 5, minShare = 0.1 } = 
  *   iCIMS took every customer's career site offline on 2026-12-17 after a possible security incident (its own notice: not back before 2026-12-29).
  *   Public DNS still ends at dist-sdl-prd.cloud.icims.tools with no address. AMD's site runs on iCIMS's career-site product and Rivian's now points
  *   to an "interim" page; both went dark in the same runs, so for those two the cause is likely and not proven.
- *   Gem: api.gem.com and the public pages jobs.gem.com both answer HTTP 503 "Application Error", in a browser too (2026-12-27).
+ *   Gem was listed here from 2026-12-24 and removed on 2026-12-28, when it answered again (feed run 52295013595: all six employers read in the remote and
+ *   extended lists; harvest 52300959010: 347 of 358 boards). A 5xx from it is an employer failure again, so a new outage is seen and not excused.
  */
 export const KNOWN_OUTAGES = Object.freeze([
   { system: 'iCIMS', since: '2026-12-17', test: r => /\.icims\.com\b/.test(r.error) && errorSignature(r) !== 'other' && !/HTTP 4\d\d/.test(r.error) },
   { system: 'iCIMS', since: '2026-12-17', likely: true, test: r => ['amd', 'rivian'].includes(r.company) },
-  { system: 'Gem', since: '2026-12-24', test: r => r.ats === 'gem' && /HTTP 5\d\d/.test(r.error) },
 ]);
 export function knownOutage({ company = null, ats = null, error = null } = {}) {
   if (!error) return null;
