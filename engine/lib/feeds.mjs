@@ -1870,6 +1870,32 @@ export function isPcsxUnavailable(r) {
   return /pcsx is not enabled|not authorized for pcsx/.test(body);
 }
 
+/** Pages of one Eightfold board asked again because they repeated a posting: rounds, and requests over all of them. */
+export const REFILL_ROUNDS = 3;
+export const REFILL_MAX_PAGES = 40;
+/**
+ * EMPLOYERS ON EIGHTFOLD'S SERVERS TAKE TURNS (2026-12-28). The vendor counts requests by address, whatever the employer: on feed run 52204134560 the remote
+ * job read 488 of Lam Research's job pages in 90 s beside Netflix, Micron and Qualcomm, and all four were refused (Netflix 220 of 450, Micron 20 of 3,056,
+ * Qualcomm 0). They are one lane now: one employer at a time, the boards first and the page-by-page readers (`page_vendor` in the registry) after them.
+ */
+export const onEightfold = c => c?.ats === 'eightfold' || c?.page_vendor === 'eightfold';
+export const eightfoldLane = list => [...list.filter(c => c.ats === 'eightfold'), ...list.filter(c => c.ats !== 'eightfold' && onEightfold(c))];
+/** After an employer of the lane was refused, the next one is asked only after this rest. */
+export const EIGHTFOLD_REST_MS = 120_000;
+export const eightfoldRefused = r => Boolean(r) && (r.ok ? r.truncated && /HTTP (403|429)|kept refusing/.test(r.truncated_reason ?? '') : [403, 429].includes(r.status));
+/** Read the lane in order. `read` answers `ms: 0` for a board taken from another job, which asked nobody and so needs no rest. */
+export async function readEightfoldLane(list, read, { sleep = ms => new Promise(res => setTimeout(res, ms)), endsAt = null, now = Date.now } = {}) {
+  const out = new Map();
+  let rest = false;
+  for (const c of eightfoldLane(list)) {
+    if (rest && (endsAt === null || now() + EIGHTFOLD_REST_MS < endsAt)) await sleep(EIGHTFOLD_REST_MS);
+    const r = await read(c);
+    out.set(c.id, r);
+    rest = eightfoldRefused(r);
+  }
+  return out;
+}
+
 const eightfold = {
   /**
    * FALSE, and it cost real roles. Measured 2026-08-25 on THREE independently probed tenants
@@ -1915,10 +1941,12 @@ const eightfold = {
     let route = null;
     let rateLimitRetries = 0;
     let rateLimitWaitMs = 0;
+    let refill = null;   // the pages asked again because they repeated a posting, over every location
     for (const loc of locations) {
       const r = await eightfold._listOne(c, opts, loc);
       route ??= r.eightfold_route ?? null;
       totals.push(r.board_total ?? null);
+      if (r.refill) for (const k of Object.keys(r.refill)) refill = { ...refill, [k]: (refill?.[k] ?? 0) + r.refill[k] };
       rateLimitRetries += r.rate_limit_retries ?? 0;
       rateLimitWaitMs += r.rate_limit_wait_ms ?? 0;
       if (!r.ok) {
@@ -1946,7 +1974,7 @@ const eightfold = {
     const saysRemote = j => (j._remote_option && !remoteSeatScope(j.location_raw) ? { ...j, location_raw: [...j.location_raw, 'Remote'] } : { ...j });
     return {
       ok: true, jobs: opts.wholeBoard ? out.map(saysRemote) : out, truncated, rate_limit_retries: rateLimitRetries, rate_limit_wait_ms: rateLimitWaitMs,
-      location_scoped: scoped, ...(board_reported ? { board_reported } : {}),
+      location_scoped: scoped, ...(board_reported ? { board_reported } : {}), ...(refill ? { refill } : {}),
       ...(opts.sharedAreas && !scoped && !truncated ? { whole_read: { route, board_reported, jobs: out.map(saysRemote) } } : {}),
       // WHICH route answered, carried up so coverage and the probe can say it. An employer
       // read on the fallback is a different fact from one read on the primary, and the
@@ -2029,6 +2057,42 @@ const eightfold = {
       };
     };
 
+    // Which page each posting was first seen on, and the pages that repeated one (see REPEATED POSTINGS below).
+    const firstSeenAt = new Map();
+    const again = new Set();
+    const rowOf = j => job(c, {
+      ats_id: j.id,
+      title: j.name,
+      location_raw: [j.location, ...(j.locations ?? [])].filter(Boolean),
+      department: j.department ?? null,
+      posted_at: j.t_create ? new Date(j.t_create * 1000).toISOString() : null,
+      apply_url: j.canonicalPositionUrl || `https://${c.host}/careers/job/${j.id}`,
+      description: htmlToText(j.job_description),
+      // Kept even though the list row rarely carries it, in case a tenant IS one of the
+      // exceptions: `needsText` in enrichJob only re-fetches when description ends up short,
+      // so a tenant that genuinely does inline the description pays no extra request.
+      _enrich: j.atsJobId ?? j.id,
+      /**
+       * Eightfold's OWN position id, kept separately from the ATS one.
+       *
+       * These are two different id spaces and the detail route takes exactly one of them.
+       * Captured from paypal.eightfold.ai on 2026-08-26 with a real browser:
+       *
+       *   list row      { "id": 274908584012, "displayJobId": "R0129156", ... }
+       *   detail call   GET /api/pcsx/position_details?position_id=274908584012&domain=paypal.com&hl=en
+       *
+       * `R0129156` is PayPal's own requisition number and lands in `atsJobId`. Sending it as
+       * `position_id` is what produced 422 on every PayPal detail fetch and 404 on every
+       * Microsoft one, across three rounds of URL guessing that never touched the real
+       * defect: the URL was right from the second attempt and the ID was wrong the whole
+       * time. app.eightfold.ai hid it, because on that tenant id and displayJobId are the
+       * same number, which is why it looked like a 2-of-4 problem rather than an id-space one.
+       */
+      _position_id: j.id ?? null,
+      // The employer's own "where is this worked" field: onsite, hybrid, remote_local (observed 2026-12-28 at Microsoft, PayPal, Micron, NVIDIA and Netflix).
+      _remote_option: /^remote/i.test(String(j.workLocationOption ?? j.work_location_option ?? '')),
+    });
+
     for (let start = 0; start < CAP;) {
       // An employer that has rate-limited us gets asked more slowly on every page, not just
       // after it refuses. Opt-in per employer, because pacing every board would cost every run.
@@ -2087,12 +2151,12 @@ const eightfold = {
           // The server's own Retry-After wins when it gave one; otherwise double from a base. A
           // refusal on the very first request is paused for longer than a mid-walk one, because
           // there is nothing read yet to lose by waiting.
-          const base = c.retry_pause_ms ?? (opts.wholeBoard ? 8000 : start === 0 ? 4000 : 1500);
+          const base = c.retry_pause_ms ?? (opts.wholeBoard ? 30_000 : start === 0 ? 4000 : 1500);
           const pause = r.retry_after_ms ?? base * (2 ** (attemptNo - 1));
           // A server that keeps saying "later" must not hold the whole sweep: the 2026-10-22
           // sweep waited 427 s on this one board. Past the budget the walk stops retrying and
           // reports what it read, which a partial read can never use to close a requisition.
-          if (walkWaitMs + pause > (c.retry_budget_ms ?? WALK_WAIT_BUDGET_MS)) break;
+          if (walkWaitMs + pause > (c.retry_budget_ms ?? (opts.wholeBoard ? 240_000 : WALK_WAIT_BUDGET_MS))) break;
           walkWaitMs += pause;
           await new Promise(res => setTimeout(res, pause));
           r = await attempt(route, start);
@@ -2112,38 +2176,11 @@ const eightfold = {
       // some tenants. Read tolerantly rather than branching on the route: the shapes overlap,
       // and a route-specific reader would break the day a tenant serves the other shape.
       const page = r.data?.positions ?? r.data?.data?.positions ?? r.data?.results ?? [];
-      out.push(...page.map(j => job(c, {
-        ats_id: j.id,
-        title: j.name,
-        location_raw: [j.location, ...(j.locations ?? [])].filter(Boolean),
-        department: j.department ?? null,
-        posted_at: j.t_create ? new Date(j.t_create * 1000).toISOString() : null,
-        apply_url: j.canonicalPositionUrl || `https://${c.host}/careers/job/${j.id}`,
-        description: htmlToText(j.job_description),
-        // Kept even though the list row rarely carries it, in case a tenant IS one of the
-        // exceptions: `needsText` in enrichJob only re-fetches when description ends up short,
-        // so a tenant that genuinely does inline the description pays no extra request.
-        _enrich: j.atsJobId ?? j.id,
-        /**
-         * Eightfold's OWN position id, kept separately from the ATS one.
-         *
-         * These are two different id spaces and the detail route takes exactly one of them.
-         * Captured from paypal.eightfold.ai on 2026-08-26 with a real browser:
-         *
-         *   list row      { "id": 274908584012, "displayJobId": "R0129156", ... }
-         *   detail call   GET /api/pcsx/position_details?position_id=274908584012&domain=paypal.com&hl=en
-         *
-         * `R0129156` is PayPal's own requisition number and lands in `atsJobId`. Sending it as
-         * `position_id` is what produced 422 on every PayPal detail fetch and 404 on every
-         * Microsoft one, across three rounds of URL guessing that never touched the real
-         * defect: the URL was right from the second attempt and the ID was wrong the whole
-         * time. app.eightfold.ai hid it, because on that tenant id and displayJobId are the
-         * same number, which is why it looked like a 2-of-4 problem rather than an id-space one.
-         */
-        _position_id: j.id ?? null,
-        // The employer's own "where is this worked" field: onsite, hybrid, remote_local (observed 2026-12-28 at Microsoft, PayPal, Micron, NVIDIA and Netflix).
-        _remote_option: /^remote/i.test(String(j.workLocationOption ?? j.work_location_option ?? '')),
-      })));
+      const rows = page.map(rowOf);
+      for (const x of rows) {
+        if (firstSeenAt.has(x.ats_id)) { again.add(start); again.add(firstSeenAt.get(x.ats_id)); } else firstSeenAt.set(x.ats_id, start);
+      }
+      out.push(...rows);
       // Terminating on `page.length < PAGE` is wrong whenever the server caps the page
       // below what we asked for, the first short page then ends pagination early and
       // reports a complete board. Trust `count`/`total` when the API gives one.
@@ -2168,8 +2205,38 @@ const eightfold = {
         reason = `still returning full pages at the offset cap of ${CAP}, raise max_offset`;
       }
     }
+    /**
+     * REPEATED POSTINGS (2026-12-28). The walk is sorted by date and postings that share one change places between two requests, so one is served on two
+     * pages and another on none. The walk counted rows, reached the board's total and called itself whole: Netflix states 163 near Los Gatos and 154
+     * different ones arrived, Microsoft 1,887 and 1,881 (feed run 52204134560). The pages that repeated a posting are asked again, at the same pace, until
+     * the board's number is reached, a round adds nothing, or the server refuses. What is still short is reported (`refill`), never hidden.
+     */
+    let refill = null;
+    if (!truncated && boardTotal !== null && firstSeenAt.size < boardTotal && again.size) {
+      refill = { short: boardTotal - firstSeenAt.size, asked: 0, found: 0 };
+      for (let round = 0; round < REFILL_ROUNDS && firstSeenAt.size < boardTotal; round++) {
+        const before = firstSeenAt.size;
+        let refused = false;
+        for (const start of [...again].sort((x, y) => x - y)) {
+          if (firstSeenAt.size >= boardTotal || refill.asked >= REFILL_MAX_PAGES) break;
+          const pause = c.page_pause_ms ?? (opts.wholeBoard ? 1500 : 0);
+          if (pause) await new Promise(res => setTimeout(res, pause));
+          const r = await attempt(route, start);
+          refill.asked++;
+          if (!r.ok) { refused = true; break; }
+          for (const x of (r.data?.positions ?? r.data?.data?.positions ?? r.data?.results ?? []).map(rowOf)) {
+            if (firstSeenAt.has(x.ats_id)) continue;
+            firstSeenAt.set(x.ats_id, start);
+            out.push(x);
+            refill.found++;
+          }
+        }
+        if (refused || firstSeenAt.size === before) break;
+      }
+    }
     return {
       ok: true, jobs: out, truncated, board_total: boardTotal, eightfold_route: route, rate_limit_retries: walkRetries, rate_limit_wait_ms: walkWaitMs,
+      ...(refill ? { refill } : {}),
       ...(truncated ? { truncated_reason: reason } : {}),
     };
   },

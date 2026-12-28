@@ -697,6 +697,8 @@ export async function listViaJsonLd(c, opts, fetchText, job) {
       const adm = await politeness.pace(e.loc, 'page');
       if (!adm.ok) { refusalStop = adm.why; break; }
     }
+    // An employer whose pages are on a server other employers of this search use asks them slowly (registry `page_pause_ms`, Lam Research 2026-12-28).
+    if (c.page_pause_ms && (answeredAny || failStreak)) await wait(c.page_pause_ms);
     const r = await fetchText(d.page_query ? `${e.loc}${e.loc.includes('?') ? '&' : '?'}${d.page_query}` : e.loc);
     politeness.note(e.loc, 'page', r.ok ? 200 : (r.status ?? 0), retryAfterSeconds(r.headers?.['retry-after']), r.status === 429 || r.status === 403 ? { headers: r.headers, head: r.head } : null);
     if (!r.ok) {

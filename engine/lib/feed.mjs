@@ -35,7 +35,7 @@ export const FEED_REGIONS = Object.freeze(['bay-area', 'remote', 'extended']);
  * notes and evidence never leave (a client's own judgment). Prose keys are removed at every depth of a descriptor.
  */
 const KEEP = ['form_link', 'id', 'name', 'ats', 'host', 'tenant', 'site', 'sites', 'token', 'domain', 'eightfold_route', 'careers_url', 'descriptor', 'search_template',
-  'location_facets', 'locations', 'radius_miles', 'max_offset', 'max_offset_scoped', 'max_pages', 'max_ms', 'page_pause_ms',
+  'location_facets', 'locations', 'radius_miles', 'max_offset', 'max_offset_scoped', 'max_pages', 'max_ms', 'page_pause_ms', 'page_vendor',
   'merged_into', 'terminal', 'second_board'];
 const FACET_KEEP = ['param', 'values', 'granularity'];
 const DESCRIPTOR_DROP = /^(note|hypothesis|confidence|keyword_history|probe_sample|\$.*|.*_note|.*_comment|.*_why)$/;
