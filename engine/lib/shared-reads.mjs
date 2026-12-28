@@ -14,6 +14,11 @@
  * when it was not. Nothing is asked twice, and an employer that refused the first job is asked once more, later, by another machine.
  *
  * An adopted read says exactly what the first read said: whole stays whole (so a job gone from it can close), a cut read stays cut (closes nothing).
+ * WHOLE BOARDS (2026-12-28). Eightfold's employers are one vendor's servers: on run 52163632670 the remote job walked NVIDIA's board a second time and NVIDIA,
+ * Lam, Qualcomm and Micron then refused it. The Bay Area job reads such a board whole anyway, so it hands every row over as listed (`whole`), and the
+ * remote job decides which are remote exactly as if it had asked. Those rows keep no `read_route`: the remote job reads the few descriptions itself. A board
+ * cut short, or asked for one place only, is not handed over.
+ *
  * Rows keep `read_route: 'shared_read'`, and their descriptions are the first job's work, never asked for again (feeds.mjs enrichWouldFetch).
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -96,11 +101,18 @@ export function takeRemoteReads(results) {
   return out;
 }
 
+/** The whole boards the first job read, as listed, off the results and kept for the file. */
+export function takeWholeReads(results) {
+  const out = new Map();
+  for (const r of results) if (r?.whole_read) { if (r.ok && !r.truncated) out.set(r.company, r.whole_read); delete r.whole_read; }
+  return out;
+}
+
 /** Jobs the first job's ledger closed this recently are never held by a later one, which holds what it cannot see closed for up to 45 days. */
 export const CLOSED_DAYS = 60;
 
 /** Build the file. `perCompany` is health.per_company of the same run, `seen` the ledger it started from. Pure. */
-export function buildSharedReads({ generatedAt, perCompany = [], remoteReads = new Map(), producedBy = null, seen = {}, runId = null }) {
+export function buildSharedReads({ generatedAt, perCompany = [], remoteReads = new Map(), wholeReads = new Map(), producedBy = null, seen = {}, runId = null }) {
   const closed = Object.entries(seen).filter(([, v]) => v?.closed && Date.parse(generatedAt) - Date.parse(v.closed_at) < CLOSED_DAYS * 864e5).map(([k]) => k);
   const counts = {}, employers = {}, rows = [];
   for (const e of perCompany) counts[e.company] = Object.fromEntries(COUNT_FIELDS.filter(k => e[k] != null).map(k => [k, e[k]]));
@@ -112,7 +124,8 @@ export function buildSharedReads({ generatedAt, perCompany = [], remoteReads = n
   const by_state = {};
   for (const e of Object.values(employers)) by_state[e.state] = (by_state[e.state] ?? 0) + 1;
   return { version: SHARED_READS_VERSION, generated_at: generatedAt, run_id: runId, produced_by_commit: producedBy, counts, closed, remote: { employers, rows },
-    summary: { remote_rows: rows.length, remote_employers: by_state, no_description: rows.filter(r => String(r.description ?? '').length < 200).length } };
+    whole: Object.fromEntries([...wholeReads].map(([id, w]) => [id, { route: w.route ?? null, board_reported: w.board_reported ?? null, rows: w.jobs.map(feedRow) }])),
+    summary: { whole_boards: wholeReads.size, whole_rows: [...wholeReads.values()].reduce((n, w) => n + w.jobs.length, 0), remote_rows: rows.length, remote_employers: by_state, no_description: rows.filter(r => String(r.description ?? '').length < 200).length } };
 }
 export const encodeSharedReads = doc => gzipSync(Buffer.from(JSON.stringify(doc)));
 
@@ -129,7 +142,7 @@ export function readSharedReads(path, { log = () => {} } = {}) {
 /**
  * The reader the later jobs ask first: `(company) => a listJobs result, or null` (null = ask the employer). `bay` is the Bay Area list just
  * published, `reads` this file, both of one run. Region `extended` takes every employer the Bay Area list read (the same area); region
- * `remote` takes the Workday employers only, from the remote question.
+ * `remote` takes the Workday employers, from the remote question, and the boards the first job read whole.
  */
 export function sharedReader({ region, bay, reads, isRemote = () => true, runId = null, now = Date.now(), log = () => {} }) {
   const none = why => { log(`▸ shared reads: ${why}; every employer is asked by this job`); return Object.assign(() => null, { why }); };
@@ -151,6 +164,11 @@ export function sharedReader({ region, bay, reads, isRemote = () => true, runId 
       if (state !== 'full' && state !== 'partial') return null;
       const r = index.resultFor(id);
       return { ...r, ...(reads.counts[id] ?? {}), jobs: r.jobs.map(mark), read_route: 'shared_read', shared_from: bay.region };
+    }
+    const w = reads.whole?.[id];
+    if (w) {
+      if (w.route) company.eightfold_route = w.route;   // its description route follows the list's, which this job never asked (feeds.mjs eightfold.enrich)
+      return { ok: true, company: id, ms: 0, jobs: w.rows.map(r => ({ ...r, _enrich: r.ats_handle ?? null, _position_id: r.ats_position_id ?? null })), shared_from: bay.region, truncated: false, location_scoped: false, ...(w.board_reported ? { board_reported: w.board_reported } : {}) };
     }
     if (company.ats !== 'workday') return null;
     const e = reads.remote.employers[id];

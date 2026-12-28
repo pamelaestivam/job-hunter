@@ -1882,9 +1882,17 @@ const eightfold = {
    * Eightfold accepts `location` (with `radius`) and `query`, so the registry can name the
    * sites that matter and we page a small, relevant board to the end instead of skimming a
    * large irrelevant one. Unscoped behaviour is unchanged for employers with no `locations`.
+   *
+   * THE REMOTE LIST ASKS FOR THE WHOLE BOARD (`opts.wholeBoard`, 2026-12-28). The sites in a registry row are the office search's; a remote seat is
+   * listed under its own place, so the remote list asked Micron for 110 of 3,057 jobs, Qualcomm for 201 of 2,230 and Netflix for 163 of 450, and said it
+   * had read them in full. The board's own total is now carried (`board_reported`), so a short read cannot call itself whole.
+   * `whole_read` (the shared feed's Bay Area job only): a board read whole and unscoped is handed to the remote job (lib/shared-reads.mjs). These hosts are one
+   * vendor's: on run 52163632670 the remote job asked NVIDIA's board again and every Eightfold employer after it was refused.
    */
   async list(c, opts = {}) {
-    const locations = c.locations?.length ? c.locations : [null];
+    const scoped = Boolean(c.locations?.length) && !opts.wholeBoard;
+    const locations = scoped ? c.locations : [null];
+    const totals = [];
     const out = [];
     const seen = new Set();
     let truncated = false;
@@ -1895,6 +1903,7 @@ const eightfold = {
     for (const loc of locations) {
       const r = await eightfold._listOne(c, opts, loc);
       route ??= r.eightfold_route ?? null;
+      totals.push(r.board_total ?? null);
       rateLimitRetries += r.rate_limit_retries ?? 0;
       rateLimitWaitMs += r.rate_limit_wait_ms ?? 0;
       if (!r.ok) {
@@ -1917,9 +1926,13 @@ const eightfold = {
     // Eightfold ships two non-interchangeable API generations and a tenant supports exactly
     // one; this is how enrich() below knows which one without a wasted request.
     if (route) c.eightfold_route = route;
+    const board_reported = totals.length === 1 && totals[0] != null ? { queries: 1, demand: totals[0], read: Math.min(out.length, totals[0]), ...(scoped ? {} : { board_total: totals[0], board_total_scope: 'whole_board' }) } : null;
+    // A seat the employer marks remote only in its own field (workLocationOption) says so for the remote list; the office searches read places as before.
+    const saysRemote = j => (j._remote_option && !remoteSeatScope(j.location_raw) ? { ...j, location_raw: [...j.location_raw, 'Remote'] } : { ...j });
     return {
-      ok: true, jobs: out, truncated, rate_limit_retries: rateLimitRetries, rate_limit_wait_ms: rateLimitWaitMs,
-      location_scoped: Boolean(c.locations?.length),
+      ok: true, jobs: opts.wholeBoard ? out.map(saysRemote) : out, truncated, rate_limit_retries: rateLimitRetries, rate_limit_wait_ms: rateLimitWaitMs,
+      location_scoped: scoped, ...(board_reported ? { board_reported } : {}),
+      ...(opts.sharedAreas && !scoped && !truncated ? { whole_read: { route, board_reported, jobs: out.map(saysRemote) } } : {}),
       // WHICH route answered, carried up so coverage and the probe can say it. An employer
       // read on the fallback is a different fact from one read on the primary, and the
       // difference is what turned three "unreachable" employers into a routing question.
@@ -1934,7 +1947,8 @@ const eightfold = {
     let reason = null;
     let walkRetries = 0;
     let walkWaitMs = 0;
-    const CAP = c.max_offset ?? 1000;
+    const CAP = Math.max(c.max_offset ?? 1000, opts.wholeBoard ? 5000 : 0);
+    let boardTotal = null;
     const PAGE = 50;
     const locParams = location
       ? `&location=${encodeURIComponent(location)}&radius=${c.radius_miles ?? 25}`
@@ -2003,8 +2017,11 @@ const eightfold = {
     for (let start = 0; start < CAP;) {
       // An employer that has rate-limited us gets asked more slowly on every page, not just
       // after it refuses. Opt-in per employer, because pacing every board would cost every run.
-      if (start > 0 && c.page_pause_ms) {
-        await new Promise(res => setTimeout(res, c.page_pause_ms));
+      // The remote list's walk of a whole board asks slowly: these hosts are one vendor's and count requests by address (Qualcomm refused a second request
+      // from an address that had just asked four other Eightfold employers, 2026-12-28).
+      const pagePause = c.page_pause_ms ?? (opts.wholeBoard ? 1500 : 0);
+      if (start > 0 && pagePause) {
+        await new Promise(res => setTimeout(res, pagePause));
       }
       let r;
       if (route) {
@@ -2055,7 +2072,7 @@ const eightfold = {
           // The server's own Retry-After wins when it gave one; otherwise double from a base. A
           // refusal on the very first request is paused for longer than a mid-walk one, because
           // there is nothing read yet to lose by waiting.
-          const base = c.retry_pause_ms ?? (start === 0 ? 4000 : 1500);
+          const base = c.retry_pause_ms ?? (opts.wholeBoard ? 8000 : start === 0 ? 4000 : 1500);
           const pause = r.retry_after_ms ?? base * (2 ** (attemptNo - 1));
           // A server that keeps saying "later" must not hold the whole sweep: the 2026-10-22
           // sweep waited 427 s on this one board. Past the budget the walk stops retrying and
@@ -2070,7 +2087,7 @@ const eightfold = {
       if (!r.ok) {
         if (start === 0) return { ...r, eightfold_route: route, rate_limit_retries: walkRetries, rate_limit_wait_ms: walkWaitMs };
         return {
-          ok: true, jobs: out, truncated: true, rate_limit_retries: walkRetries, rate_limit_wait_ms: walkWaitMs,
+          ok: true, jobs: out, truncated: true, board_total: boardTotal, eightfold_route: route, rate_limit_retries: walkRetries, rate_limit_wait_ms: walkWaitMs,
           truncated_reason: `a page failed mid-fetch at offset ${start} after ${out.length} postings `
             + `(${r.error ?? `HTTP ${r.status}`}) and did not recover across 3 backed-off retries `
             + ',  this is a rate or a block rather than a cap, so raising max_offset will not help',
@@ -2109,6 +2126,8 @@ const eightfold = {
          * same number, which is why it looked like a 2-of-4 problem rather than an id-space one.
          */
         _position_id: j.id ?? null,
+        // The employer's own "where is this worked" field: onsite, hybrid, remote_local (observed 2026-12-28 at Microsoft, PayPal, Micron, NVIDIA and Netflix).
+        _remote_option: /^remote/i.test(String(j.workLocationOption ?? j.work_location_option ?? '')),
       })));
       // Terminating on `page.length < PAGE` is wrong whenever the server caps the page
       // below what we asked for, the first short page then ends pagination early and
@@ -2116,6 +2135,7 @@ const eightfold = {
       const total = Number(r.data?.count ?? r.data?.total_count ?? r.data?.total
         ?? r.data?.data?.count ?? NaN);
       if (Number.isFinite(total)) {
+        boardTotal = total;
         if (out.length >= total) break;
         if (!page.length) {
           truncated = out.length < total;
@@ -2134,7 +2154,7 @@ const eightfold = {
       }
     }
     return {
-      ok: true, jobs: out, truncated, eightfold_route: route, rate_limit_retries: walkRetries, rate_limit_wait_ms: walkWaitMs,
+      ok: true, jobs: out, truncated, board_total: boardTotal, eightfold_route: route, rate_limit_retries: walkRetries, rate_limit_wait_ms: walkWaitMs,
       ...(truncated ? { truncated_reason: reason } : {}),
     };
   },

@@ -26,7 +26,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { netStats, robotsGate, retryAfterSeconds } from './lib/net-client.mjs';
-import { SHARED_READS_FILE, readSharedReads, sharedReader, takeRemoteReads, remoteRowsToRead, buildSharedReads, encodeSharedReads } from './lib/shared-reads.mjs';
+import { SHARED_READS_FILE, readSharedReads, sharedReader, takeRemoteReads, takeWholeReads, remoteRowsToRead, buildSharedReads, encodeSharedReads } from './lib/shared-reads.mjs';
 import { listJobs, enrichJob, applyDetail, enrichWouldFetch, feedMode, makeFetchText, WORKDAY_SHARED_HOST, setWorkdaySharedRoute, setWorkdaySharedOnly } from './lib/feeds.mjs';
 import { careerSiteReader, hasCareerSite } from './lib/career-site-bodies.mjs';
 import { closeRenderer } from './lib/render-board.mjs';
@@ -2011,6 +2011,7 @@ async function main() {
     ? sharedReader({ region: feedRegionArg, bay: siblingFeed, reads: siblingReads, isRemote: isRemoteSeat, runId: process.env.GITHUB_RUN_ID ?? null, log: m => console.error(m) }) : () => null;
   const fetchOpts = {
     sharedAreas: READS_FOR_ALL,
+    wholeBoard: BOX_MODE === 'remote',   // a remote seat is not listed under the office a registry row names (feeds.mjs eightfold.list)
     // Pages of reopened second-board closures, and in the shared sweep pages that were read and never carried into the feed: read whatever
     // the page memory says (lib/sitemap.mjs mustRead). Measured 2026-12-24 on feed run 51629748902's state: 1,231 such pages qualify once,
     // careers.cisco.com 176 and careers.hpe.com 106. Once per loss: lostPagesToReadOnce.
@@ -2314,7 +2315,7 @@ async function main() {
   const boardsWithheld = withholdShrunkBoards(results, { seen: seenForFetch, previousHealth: previousHealthForOrder, isSecondBoard: isSecondBoardRead });
   for (const w of boardsWithheld) console.error(`▸ ${w.company}: its list of ${w.listed} would retire ${w.absent} of ${w.open} open postings; nothing is retired unless the next run says the same`);
 
-  const remoteReads = takeRemoteReads(results);
+  const remoteReads = takeRemoteReads(results), wholeReads = takeWholeReads(results);
 
   // Three states, not two. A skipped employer is not a healthy one, and an employer that
   // answered with zero postings is the signature of a board token that resolves but is
@@ -2744,7 +2745,7 @@ async function main() {
     await mkdir(join(DATA_DIR, 'feed'), { recursive: true });
     await writeFileAtomic(join(DATA_DIR, 'feed', feedFileFor(feedRegion)), encodeFeed(doc));
     if (READS_FOR_ALL) {
-      const reads = buildSharedReads({ generatedAt: nowISO, perCompany: health.per_company, remoteReads, producedBy: process.env.GITHUB_SHA ?? null, runId: process.env.GITHUB_RUN_ID ?? null, seen: seenForFetch });
+      const reads = buildSharedReads({ generatedAt: nowISO, perCompany: health.per_company, remoteReads, wholeReads, producedBy: process.env.GITHUB_SHA ?? null, runId: process.env.GITHUB_RUN_ID ?? null, seen: seenForFetch });
       await writeFileAtomic(join(DATA_DIR, 'feed', SHARED_READS_FILE), encodeSharedReads(reads));
       const w = health.per_company.filter(e => e.area_widened);
       health.shared_reads = { ...reads.summary, closed_sent: reads.closed.length, area_offices_added: w.reduce((n, e) => n + e.area_widened.added, 0), area_jobs_behind_them: w.reduce((n, e) => n + e.area_widened.jobs, 0),
