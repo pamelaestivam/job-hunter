@@ -102,25 +102,35 @@ const opt = (a, n) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] 
  * called empty by a reader that skipped the first page (ledger lake-integrity-sr-boards-empty-page0). Sampled that day, one request each: jobs on 9 of 11
  * SmartRecruiters boards, 6 of 14 Greenhouse, 2 of 14 Ashby, 2 of 14 BambooHR, 1 of 14 Lever; and on 0 of 56 addresses called not found, which stay out.
  * A recheck that finds rows makes the board a read one (the merge writes the status); one that finds none closes nothing and rests RECHECK_DAYS.
+ * A board whose LAST read listed rows is a read board whatever its stored status says (2026-12-28): the runs merged before the merge wrote the status left
+ * 3,611 boards with rows marked empty or failed (2,753 of them SmartRecruiters, 17,455 open rows), and each would have rested a week instead of being read in its turn.
  */
 export const RECHECK_DAYS = 7;
-/** At most this many rechecks go before the next read board, so neither kind waits for the other to finish. */
-export const RECHECKS_PER_READ = 3;
+/**
+ * This many rechecks go before the next read board while any are left, so neither kind waits for the other to finish. Twenty, not three (2026-12-28): measured
+ * on run 52218610341, a board not read before cost 1.2 requests (1,304 boards) and one already held 14.2 (442 boards), so at three to one four fifths of
+ * the requests went to boards whose jobs the lake already held while 6,190 boards had never been read.
+ */
+export const RECHECKS_PER_READ = 20;
 
 /** The boards of one system a run may ask: every read one, and every empty or failed one that has rested (`recheck: true`). One definition, for the plan and the shards. */
 export function boardsToAsk(lake, ats, { now = Date.now(), attempts = ats } = {}) {
   const hasAttempts = lake.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_attempts'").get();
   const at = new Map(hasAttempts ? lake.prepare('SELECT board, at FROM board_attempts WHERE board LIKE ?').all(`${attempts}:%`).map(r => [r.board.slice(attempts.length + 1), r.at]) : []);
-  return lake.prepare("SELECT token, postings, declared, last_read_state, last_read_at, window_reason, robots, status FROM boards WHERE ats = ? AND status IN ('read', 'empty', 'error') ORDER BY token").all(ats)
-    .map(({ status, ...b }) => (status === 'read' ? b : { ...b, recheck: true })).filter(b => !b.recheck || !(now - Date.parse(at.get(b.token)) < RECHECK_DAYS * 864e5));
+  return lake.prepare("SELECT token, postings, declared, last_read_state, last_read_at, window_reason, robots, status, rows_read FROM boards WHERE ats = ? AND status IN ('read', 'empty', 'error') ORDER BY token").all(ats)
+    .map(({ status, rows_read, ...b }) => (status === 'read' || Number(rows_read) > 0 ? b : { ...b, recheck: true })).filter(b => !b.recheck || !(now - Date.parse(at.get(b.token)) < RECHECK_DAYS * 864e5));
 }
 
-/** Both kinds move together: rechecks spread evenly between the read boards, at most RECHECKS_PER_READ in a row, each kind keeping its own order. */
-export function interleaveRechecks(boards) {
+/**
+ * Both kinds move together: RECHECKS_PER_READ rechecks after each read board until none are left, each kind keeping its own order. A fixed share, not one
+ * spread over the plan (2026-12-28): the spread shrank from 3 in 4 to about 1 in 2 as soon as more boards counted as read, and a board nobody has read holds
+ * jobs the lake lacks entirely (98 in 100 SmartRecruiters rechecks found some), while a read board's rows are already held.
+ */
+export function interleaveRechecks(boards, share = RECHECKS_PER_READ) {
   const reads = boards.filter(b => !b.recheck), re = boards.filter(b => b.recheck);
-  const step = Math.min(RECHECKS_PER_READ, re.length / Math.max(1, reads.length)); const out = []; let owed = 0;
-  for (const b of reads) { out.push(b); owed += step; while (owed >= 1 && re.length) { out.push(re.shift()); owed--; } }
-  return [...out, ...re];
+  const out = []; let next = 0;
+  for (const b of reads) { out.push(b, ...re.slice(next, next + share)); next += share; }
+  return [...out, ...re.slice(next)];
 }
 
 /**
@@ -167,6 +177,14 @@ export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchTe
       await pause(); const r2 = await fetchText(srGroupsUrl(token, p + 1));
       if (emptyEnd(r2)) ended = true; else { partial = true; c.sr_end_unconfirmed = (c.sr_end_unconfirmed || 0) + 1; }
       break;
+    }
+    // The same blank answer on page 0 is a board with no opening (22 boards on 2026-12-28, 21 of them already known as empty): confirmed by page 1 it is an
+    // empty read, which closes nothing on this system (EMPTY_CLOSE_SYSTEMS in lib/market/harvest.mjs). It used to be counted as an error.
+    if (p === 0 && emptyEnd(r)) {
+      await pause(); const r2 = await fetchText(srGroupsUrl(token, 1));
+      if (emptyEnd(r2)) { c.sr_blank_boards = (c.sr_blank_boards || 0) + 1; return { status: 200, data: { pages: [] } }; }
+      c.sr_end_unconfirmed = (c.sr_end_unconfirmed || 0) + 1;   // anything else says nothing about the board: a refusal is passed on as one, the rest is an error as before
+      return { ...(r2.status === 429 ? r2 : { status: 200, error: 'page 0 blank, page 1 not' }), text: undefined, data: null };
     }
     if (r.robots === 'disallowed' || !r.text || [401, 403, 404, 410, 429].includes(r.status) || (r.status && r.status >= 500)) { if (p === 0) return { status: r.status || 0, robots: r.robots, data: null, error: r.error }; partial = true; groupsFailed = true; break; }
     // a later page with text but no job row is not the end marker (only an empty 200 is): an error or interstitial page keeps the board a window
