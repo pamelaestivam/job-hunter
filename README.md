@@ -30,5 +30,9 @@ Nothing personal is ever sent here.
 
 ## Contributing
 
-Anyone may open a pull request (a new employer, a reader fix); people with write access may merge one. The files here are generated from the
-maintainers' private repository and overwritten from it, so an accepted change is made there too.
+Everyone on the team may open a pull request and merge it once the list in [`CONTRIBUTING.md`](CONTRIBUTING.md) is true; work through pull requests, not pushes to `main`. Read
+[`CONTRIBUTING.md`](CONTRIBUTING.md) first: nothing about a person goes in this public repository, and no key is ever stored here.
+
+The one part that is yours alone is the employer list: `node engine/employer.mjs add <board address> --name "Acme"` checks that the board answers and adds
+a row that every rebuild keeps. The rest of the files are generated from the maintainers' private repository and overwritten from it, so a change to the
+engine, a reader or a workflow is made there too (the pull request says who is bringing it across).

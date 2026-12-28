@@ -8,7 +8,7 @@ import { renderToday, todayState } from './today.mjs';
 import { unsavedWork } from './workspace-git.mjs';
 import { preference } from './settings.mjs';
 import { readIntake } from '../intake-status.mjs';
-import { profilePath, ROOT, roleName } from './paths.mjs';
+import { clientPath, profilePath, ROOT, roleName } from './paths.mjs';
 import { loadDataOrSync, loadDataSync } from './loaders.mjs';
 
 export { renderToday };
@@ -24,6 +24,8 @@ export function readToday({ nowISO = new Date().toISOString(), checkGit = true, 
     // The one file here a fetch cannot rebuild: damaged, it is said, never read as "nothing sent".
     pipeline: loadDataSync('pipeline', { fallback: {}, strict: true }) ?? {}, liveness: loadDataOrSync('liveness', null),
     intake: readIntake(), profile: json(profilePath()) ?? {}, nowISO,
+    // The contacts file is the candidate's own; one that cannot be read is skipped, never a reason a session fails to open.
+    network: (() => { try { return json(clientPath('network.json')); } catch { return null; } })(),
     followUpDays: preference(layout, 'follow_up_days'), weeklyGoal: preference(layout, 'weekly_goal'), unsaved: elsewhere,
   });
   return { state, work, layout };

@@ -1,5 +1,5 @@
 {
-  "version": "0.10.15",
+  "version": "0.11.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -80,6 +80,16 @@
       "path": "engine/guides/interview-questions.json",
       "kind": "file",
       "sha256": "4cdfd0c153ce0d06b46f53348ab46fa221c0bd82a1ed4b2a1a10d694a1bc5f30"
+    },
+    {
+      "path": "engine/guides/network.md",
+      "kind": "file",
+      "sha256": "dbba62a41d4039ec811ac100456813de5176d9a2ba7feb28eaf461b819871119"
+    },
+    {
+      "path": "engine/guides/coach.md",
+      "kind": "file",
+      "sha256": "22f7999997a895d9ea134b8f0efbc53f4ac6b665e983eed87e29b506c457905d"
     },
     {
       "path": "engine/guides/resume-look.md",
@@ -457,6 +467,31 @@
       "sha256": "99da6c77be3ddcd04097e5cea5074da9f7e6263d1bdf4428c4fc20eb2425861b"
     },
     {
+      "path": "engine/lib/shared-guard.mjs",
+      "kind": "file",
+      "sha256": "1d8b159c44d1c72576df050cb3c9f7869e6a0cc806e18e1d7d10b69d3ef23e6f"
+    },
+    {
+      "path": "engine/lib/network.mjs",
+      "kind": "file",
+      "sha256": "f55dc39a16d4f5c4d0499c2442b38f1d58333ebef4065216ee339f340210b98d"
+    },
+    {
+      "path": "engine/lib/employer-add.mjs",
+      "kind": "file",
+      "sha256": "6e50a7ffd69d4a2aaeb1983ee9564dca21315822a7e699a8f506be355b29df04"
+    },
+    {
+      "path": "engine/lib/page.mjs",
+      "kind": "file",
+      "sha256": "164121bca60a8948898a0c8835b977585aa894396fb3bd279b5ae5f4716092a1"
+    },
+    {
+      "path": "engine/lib/page-template.html",
+      "kind": "file",
+      "sha256": "b937c92ef40b28735da604e29c612542e43935d1ce540f3f73c4e3eb90f19765"
+    },
+    {
       "path": "engine/lib/openings.mjs",
       "kind": "file",
       "sha256": "3be99ad45c854d720de4da19d94bc1a286d6ccc5d9bb0d134e6b25cdb4d302a2"
@@ -557,9 +592,14 @@
       "sha256": "43a257b991effe57cd88f3b705fccbc9f6bd0390bc80bc1c2ad8d95d2a29df88"
     },
     {
+      "path": "engine/lib/resume-parse.mjs",
+      "kind": "file",
+      "sha256": "0d7e186d5a2925ed5a07bd7717dd387beb7a85902a8a2c5d7ddf923a485b43fa"
+    },
+    {
       "path": "engine/lib/resume-screen.mjs",
       "kind": "file",
-      "sha256": "1aca4f2bd13dc2ebf6ca922e9b3982e6dbe267f104d88fcdbf4ff4f3c002c82a"
+      "sha256": "851540464d66daba8dadaefb8a3a79c94ea844582bc26fb5af93fff5f2becdd2"
     },
     {
       "path": "engine/lib/robots.mjs",
@@ -644,12 +684,12 @@
     {
       "path": "engine/lib/today.mjs",
       "kind": "file",
-      "sha256": "06a69dd303264b9e8a7ad78e7f4fc8dfdc2fb958f3c784305091b56cadc6d0f0"
+      "sha256": "822fcd37f0c9cc5907f5c659c540790fddf6875a7c5c38952fcc623c8cdf092e"
     },
     {
       "path": "engine/lib/today-read.mjs",
       "kind": "file",
-      "sha256": "cafdd6898c25a955924afcee14521fbc5359ee3bb83829767ffb24b530c973aa"
+      "sha256": "97766ae17ce719ba0e1fec91adeae3e02e8db14efb74e818473941bf9f190e35"
     },
     {
       "path": "engine/lib/top20-tables.mjs",
@@ -692,9 +732,29 @@
       "sha256": "d842241c0b3cc69dd1be5ae70c6fa45f834164b411f6663465b75bc5bb577746"
     },
     {
+      "path": "engine/lib/zip-read.mjs",
+      "kind": "file",
+      "sha256": "68cc4b55191096ad6c51ba6b271ac38ee9220cbb832e2fc059f44c350f69b7a8"
+    },
+    {
       "path": "engine/merge-data.mjs",
       "kind": "file",
       "sha256": "72a88c7d5d3fdcc0aa9dc6b163b80db7902f0a3ef24aa6e0b1fc39a6a1367171"
+    },
+    {
+      "path": "engine/network.mjs",
+      "kind": "file",
+      "sha256": "911f59848a56a408cc10276e388e1c0940992822da9855219bcabdebafc5a6c8"
+    },
+    {
+      "path": "engine/employer.mjs",
+      "kind": "file",
+      "sha256": "858ecc63436bbbd80fb5dd6778ca5e5d44e6c714ed4c9703b796eb796e6d0508"
+    },
+    {
+      "path": "engine/page.mjs",
+      "kind": "file",
+      "sha256": "61a1a3d46f4efa40393b22c54414f554de0e69dbde0fa8bb632b2b6f69a2c7b4"
     },
     {
       "path": "engine/package-toolkit.mjs",
@@ -742,6 +802,11 @@
       "sha256": "7e007a9ddf1d8d163190c0993b59ebc71bab67f4021cd2ab801c9739b427f608"
     },
     {
+      "path": "engine/release/migrations/0006-network-page-parser.mjs",
+      "kind": "file",
+      "sha256": "22d1ba76ee243089d38911eb09bc31e6b5c1951866f555d5c3d704fd731ac7a6"
+    },
+    {
       "path": "engine/release/new-client.mjs",
       "kind": "file",
       "sha256": "56b1e5dbaf1c0b9f1cf84c80f0cbc9662687ad6324498416764f58767854c18f"
@@ -767,6 +832,11 @@
       "sha256": "9559cd70c7dcfd69e4c2b98387a4d1c8a9726a528fca34d67cbd625d7bcd02da"
     },
     {
+      "path": "engine/resume-parse.mjs",
+      "kind": "file",
+      "sha256": "034997a53fe100455a00a6653de920b7d6cd7a7b4ad8e512155800aedcde8527"
+    },
+    {
       "path": "engine/resume-screen.mjs",
       "kind": "file",
       "sha256": "860eab3c7402a6ce7f6410521f204b4cceb6c1e654f848023a74a5d4512a9d6d"
@@ -774,7 +844,7 @@
     {
       "path": "engine/resume-tools/DELIVERY.md",
       "kind": "file",
-      "sha256": "dee38832b4de557a3dd64082e8ca50a4fdd0a91387c30960d6fb4c6591ac133d"
+      "sha256": "6be83c4dd148761d41b71fd5c783578060f752dbb186208af6119d1fbf53e814"
     },
     {
       "path": "engine/resume-tools/check-resume-layout.py",
@@ -924,12 +994,12 @@
     {
       "path": "engine/release/starter/.claude/settings.json.tmpl",
       "kind": "starter",
-      "sha256": "41600c7f6d0c3eab4e7d77c84c80ec07b465e024bc2c2df0de30059ab5dd65fc"
+      "sha256": "bb245845a5d112ccb10e753a6decd4fee74291f67df57241897d5da9e574ca28"
     },
     {
       "path": "engine/release/starter/.gitignore.tmpl",
       "kind": "starter",
-      "sha256": "0f11022444473333f10fc41a0ab9f51ff99b367a134634b86c92f133bdd2244b"
+      "sha256": "ca92cd73317a7318cc99e191bd6d95d98d36cef93d74e388dda29e793f8122a4"
     },
     {
       "path": "engine/release/starter/CLAUDE.md.tmpl",
@@ -939,7 +1009,7 @@
     {
       "path": "engine/release/starter/README.md.tmpl",
       "kind": "starter",
-      "sha256": "ad12965a0c4d82fd1c445b15a9b4de3d40183cbf2bc2455a6c70735ba909a31d"
+      "sha256": "fc6db299b2fc504b729baf0e0cb8fa93b086d6ad30de341438541615fe303ec7"
     },
     {
       "path": "engine/release/starter/client/COACH-LOG.md.tmpl",
@@ -999,7 +1069,22 @@
     {
       "path": "README.md",
       "kind": "workspace",
-      "sha256": "9b3fd88b8879a4c630e684811e620565702b8ee338e514d529c7a3d1c5aa0bad"
+      "sha256": "416f823fc58187836d2ffa1bf52d119e963e547b1324377ca240e6bfcdfa97ce"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "kind": "workspace",
+      "sha256": "f50abbd874e25478e80af8ac99fc4e5122ff8451785396ebe911ba09b0fd2070"
+    },
+    {
+      "path": ".gitignore",
+      "kind": "workspace",
+      "sha256": "8430734afaefd53c8cd0a915ff54a5a665f7fddd24146dea82afd77acd84b634"
+    },
+    {
+      "path": ".github/pull_request_template.md",
+      "kind": "workspace",
+      "sha256": "04b04b9c0579d2f54f709969765aba7d0396acdcd4815b60c53ebd40a6ff1c5a"
     },
     {
       "path": "engine/profile/feed.json",
