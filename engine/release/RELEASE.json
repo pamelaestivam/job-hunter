@@ -1,5 +1,5 @@
 {
-  "version": "0.10.12",
+  "version": "0.10.13",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -614,7 +614,7 @@
     {
       "path": "engine/lib/sr-careersite.mjs",
       "kind": "file",
-      "sha256": "452e7d2000eb39306f50fe5b8227fded660cbfe7f829d1a01f37679dbabea8d2"
+      "sha256": "619bcecdda0f77391e4954096a513c0b7971017a3609708441b708e3b7fb3ebe"
     },
     {
       "path": "engine/lib/stage.mjs",
@@ -1194,7 +1194,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "3b9f126e7d162aa09ef1f95443739e34dfb5f75244ce04d5544f8b961be5eb4d"
+      "sha256": "45c54dcd615b894587dafde4056b32f00a648407a5017c5962a18726b9575eac"
     },
     {
       "path": "engine/market-public.mjs",

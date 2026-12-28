@@ -503,8 +503,19 @@ function ownPage(r, token) {
  * Follow the "more" route of every short city. `cities`: [{ key, heading, qty, more, ids: Set }] (the groups' own sample ids);
  * `owner`: Map id -> city key for every row the groups pages listed (updated with the rows read here). Returns { pages: [{ heading, html }],
  * completed, still_short }, where pages hold only this company's job lists of cities whose control held.
+ *
+ * `heldIn` (heading -> open jobs already held, the harvest only): a city that needs more pages than the whole budget starts where the last read stopped
+ * (cityStartPage). Until 2026-12-28 every read began at page 1, so one city of 23,713 jobs could never be read past its 4,000th however often it was asked.
  */
-export async function readSrCityPages({ token, cities, owner, fetchText, pause, c, maxPages = SR_CITY_MAX_PAGES, deadlineAt = null, now = () => Date.now(), gapMs = 0 }) {
+/** The first page to ask after the control, for a city longer than one read's budget: where the held jobs end (one page back), and once little is left, a different part each day so holes fill and none goes stale. */
+export function cityStartPage({ qty, held = 0, budget, now = Date.now() }) {
+  const pages = Math.ceil(qty / SR_CITY_PAGE_ROWS);
+  if (pages <= budget) return 1;
+  const next = Math.max(1, Math.floor(held / SR_CITY_PAGE_ROWS) - 1);
+  if (pages - next > budget / 2) return next;   // near the end the count alone would ask the same tail for ever and never fill a hole further up
+  return 1 + (Math.floor(now / 864e5) % Math.ceil(pages / budget)) * budget;
+}
+export async function readSrCityPages({ token, cities, owner, fetchText, pause, c, maxPages = SR_CITY_MAX_PAGES, deadlineAt = null, now = () => Date.now(), gapMs = 0, heldIn = null }) {
   const out = []; let budget = maxPages; let boardStop = null; let completed = 0; let stillShort = 0; let refusedHere = 0;
   const viaRoute = new Map();   // city key -> { added, completed }: rows a city took through the route in this call
   const withdrawn = new Set();
@@ -518,7 +529,9 @@ export async function readSrCityPages({ token, cities, owner, fetchText, pause, 
     if (!srCityUrl(token, city.more, 0)) { short('route_not_this_company'); continue; }
     const ids = new Set(city.ids); const pages = []; const added = []; let why = null;
     const cap = Math.ceil(Math.max(0, city.qty - ids.size) / SR_CITY_PAGE_ROWS) + SR_CITY_PAGE_SLACK;
-    for (let p = 0; ; p++) {
+    const start = heldIn ? cityStartPage({ qty: city.qty, held: heldIn.get(decodeEntities(city.heading ?? '').trim()) ?? 0, budget: maxPages, now: now() }) : 1;
+    if (start > 1) c.sr_cities_resumed = (c.sr_cities_resumed || 0) + 1;
+    for (let p = 0; ; p = p === 0 ? start : p + 1) {
       if (budget <= 0) { why = 'board_page_cap'; boardStop = 'board_page_cap'; break; }
       if (p > cap) { why = 'city_page_cap'; break; }
       // the shard's deadline: at 8 s a page a long city can outlast the shard, which only checks its time between boards; the board stays a window

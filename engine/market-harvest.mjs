@@ -20,7 +20,7 @@ import { dataPath } from './lib/store.mjs';
 import { integrityCheck } from './lib/market/schema.mjs';
 import { openLake } from './lib/market/schema.mjs';
 import { harvestBoard, rebuildPart, mergeParts, settleLocations, recordBoardGone, ROW_PARSERS, storedIdFits, keepLakeIds } from './lib/market/harvest.mjs';
-import { splitGroups, rowsIn, readSrCityPages, hostFloor, SR_CITY_GAP_MS } from './lib/sr-careersite.mjs';
+import { splitGroups, rowsIn, readSrCityPages, hostFloor, SR_CITY_GAP_MS, SR_CITY_MAX_PAGES, SR_CITY_PAGE_ROWS } from './lib/sr-careersite.mjs';
 import { readWorkdaySitemapBoard, workdayPathKey } from './lib/market/workday-sitemap.mjs';
 import { LIST_CEILING, SHARED_WHOLE_SHARE, keptSays, orderSharedBoards, readWorkdaySharedBoard, sharedLane } from './lib/market/workday-shared.mjs';
 import { safeDecode } from './lib/workday-pages.mjs';
@@ -142,12 +142,25 @@ export function interleaveRechecks(boards) {
  * empty answer the next page contradicted, or a later page with text and no row). The city route adds sr_cities_short = sr_cities_completed +
  * sr_cities_still_short (reasons in sr_city_short_reasons), sr_city_requests and sr_city_pages_read. The merge's own per-board guard
  * (lib/market/harvest.mjs) still holds back a closing of more than half a board until a second read confirms it.
+ *
+ * WHAT A BOARD COSTS (2026-12-28, measured on the stored answers of 2,948 boards, 7,917 groups pages). The site puts six cities on a page. A page with
+ * SR_LAST_PAGE_CITIES or fewer was never followed by another one (0 of 2,394); one with five was, 5 times in 209. So for the shard (`endRule`) such a page
+ * ends the list without the two requests that only confirmed it: a one-page board costs one request, not three. The premise is tested as the run goes:
+ * the first such page and every SR_END_CHECK_EVERY-th after it are confirmed the old way, and one contradiction turns the rule off for the rest of the shard
+ * (sr_short_page_ends = pages trusted, sr_short_page_checked, sr_short_page_contradicted).
+ * 194 of those boards stopped at the old cap of 12 pages, so the cities after the 72nd were not even counted as missing: `maxGroupPages` is the shard's own cap.
  */
-export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchText, pause = () => LIVE_DEPS.pause(), { cityPause = pause, deadlineAt = null, now = () => Date.now(), cityGapMs = 0 } = {}) {   // the shard passes the city route its 8 s floor and its deadline
+export const SR_LAST_PAGE_CITIES = 4;
+export const SR_END_CHECK_EVERY = 20;
+/** Groups pages one board may take in a harvest (six cities a page); a board that needs more, or that the shard's deadline cuts, stays a window. */
+export const SR_HARVEST_GROUP_PAGES = 200;
+export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchText, pause = () => LIVE_DEPS.pause(), { cityPause = pause, deadlineAt = null, now = () => Date.now(), cityGapMs = 0, endRule = null, maxGroupPages = SR_MAX_PAGES, cityPages: cityBudget, heldIn = null } = {}) {   // the shard passes the city route its 8 s floor and its deadline
   const pages = []; let partial = false; let ended = false; let declared = 0; let declaredKnown = true; let outsideGroups = false; let groupsFailed = false; let repeated = false;
   const emptyEnd = r => r.status === 200 && r.robots !== 'disallowed' && r.text === '';
   const owner = new Map(); const shortCities = []; let cityN = 0;
-  for (let p = 0; p < SR_MAX_PAGES; p++) {   // the same page cap as board-sweep (pages 0 to SR_MAX_PAGES - 1)
+  let shortBefore = false;
+  for (let p = 0; p < maxGroupPages; p++) {
+    if (p > 0 && deadlineAt != null && now() + cityGapMs > deadlineAt) { partial = true; c.sr_groups_time_budget = (c.sr_groups_time_budget || 0) + 1; break; }
     await pause();   // page 0 too: the shard's floor spaces it from the previous board's last request to the same host
     const r = await fetchText(srGroupsUrl(token, p));
     if (p > 0 && emptyEnd(r)) {   // the site's end marker; confirm it with the next page before trusting it
@@ -159,6 +172,7 @@ export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchTe
     // a later page with text but no job row is not the end marker (only an empty 200 is): an error or interstitial page keeps the board a window
     if (!/class="opening-job/.test(r.text)) { if (p > 0) { partial = true; c.sr_end_unconfirmed = (c.sr_end_unconfirmed || 0) + 1; } break; }
     pages.push(r.text);
+    if (shortBefore && !endRule.off) { endRule.off = true; c.sr_short_page_contradicted = (c.sr_short_page_contradicted || 0) + 1; (c.sr_short_page_samples ??= []).push(`${token} page ${p}`); }
     // judged CITY BY CITY (second review 2026-12-20): a board-wide sum let a surplus in one city hide a short one, and a city with no data-qty
     // counted as zero; every group must be recognised, state its total and reach it, and no job row may sit outside a group
     const onPage = (ROW_PARSERS.smartrecruiters({ pages: [r.text] }) ?? []).length;
@@ -172,7 +186,12 @@ export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchTe
       else { declared += g.qty; if (ids.length < g.qty) shortCities.push({ key, heading: (own.match(/<h3[^>]*>([^<]*)<\/h3>/) ?? [])[1] ?? null, qty: g.qty, more: g.more ?? null, ids: new Set(ids) }); }
     }
     if (inGroups !== onPage) outsideGroups = true;
-    if (p === SR_MAX_PAGES - 1) partial = true;
+    if (p === maxGroupPages - 1) { partial = true; c.sr_groups_page_cap = (c.sr_groups_page_cap || 0) + 1; }
+    const cities = splitGroups(r.text); shortBefore = false;
+    if (endRule && !endRule.off && inGroups === onPage && cities.every(g => g.recognised) && cities.length <= SR_LAST_PAGE_CITIES) {
+      if (endRule.seen++ % SR_END_CHECK_EVERY) { ended = true; c.sr_short_page_ends = (c.sr_short_page_ends || 0) + 1; break; }
+      shortBefore = true; c.sr_short_page_checked = (c.sr_short_page_checked || 0) + 1;
+    }
   }
   if (!pages.length) return { status: 200, data: { pages: [] } };
   if (repeated) { partial = true; c.sr_groups_page_repeated = (c.sr_groups_page_repeated || 0) + 1; }
@@ -180,7 +199,7 @@ export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchTe
   let stillShort = shortCities.length; let cityPages = []; let cityRefused = 0;
   if (shortCities.length) {
     if (groupsFailed) { c.sr_cities_short = (c.sr_cities_short || 0) + shortCities.length; c.sr_cities_still_short = (c.sr_cities_still_short || 0) + shortCities.length; const why = (c.sr_city_short_reasons ??= {}); why.groups_failed = (why.groups_failed || 0) + shortCities.length; }
-    else { const got = await readSrCityPages({ token, cities: shortCities, owner, fetchText, pause: cityPause, c, deadlineAt, now, gapMs: cityGapMs }); stillShort = got.still_short; cityPages = got.pages; cityRefused = got.refused ?? 0; }
+    else { const got = await readSrCityPages({ token, cities: shortCities, owner, fetchText, pause: cityPause, c, deadlineAt, now, gapMs: cityGapMs, heldIn, ...(cityBudget ? { maxPages: cityBudget } : {}) }); stillShort = got.still_short; cityPages = got.pages; cityRefused = got.refused ?? 0; }
   }
   const data = { pages, ...(cityPages.length ? { city_pages: cityPages } : {}) };
   const rowsRead = (ROW_PARSERS.smartrecruiters(data, { token }) ?? []).length;
@@ -504,6 +523,11 @@ export async function shard(argv, deps = {}) {
   const cooldowns = new Map();
   if (lake.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'host_cooldowns'").get()) for (const r of lake.prepare('SELECT key, until, said FROM host_cooldowns').all()) if (!r.key.endsWith(':address')) cooldowns.set(r.key, r);
   const probed = new Set();
+  // How many open jobs the lake holds per city of a SmartRecruiters board, for the cities too long for one read: the next read goes on where the last stopped.
+  const srHeld = new Map();
+  if (ats === 'smartrecruiters') for (const r of lake.prepare("SELECT board, location_raw l, COUNT(*) n FROM postings WHERE board LIKE 'smartrecruiters:%' AND closed_at IS NULL AND location_raw IS NOT NULL GROUP BY board, location_raw HAVING n >= ?").all(SR_CITY_PAGE_ROWS * 10)) {
+    const t = r.board.slice('smartrecruiters:'.length); if (!srHeld.has(t)) srHeld.set(t, new Map()); srHeld.get(t).set(r.l, Number(r.n));
+  }
   lake.close();
   // The census looks up, per board just before its read, the keys the lake already holds open there (read-only handle, closed when the shard ends), so a
   // posting keeps its key and no whole-lake map is held in memory: path '/job/{place}/{tail}' of the stored url -> the id after the board prefix.
@@ -565,6 +589,8 @@ export async function shard(argv, deps = {}) {
   const boardJson = paced ? ((u, o) => rawJson(u, { ...o, retryOn429: false, retries: 0 })) : rawJson;
   const wdPause = () => sleep(WORKDAY_REQUEST_GAP_MS + Math.random() * 400);
   const urlFor = t => (ats === 'greenhouse' && wantKeys ? `${BOARD_URL.greenhouse(t)}?content=true` : BOARD_URL[ats](t));
+  const srEndRule = { seen: 0, off: false };   // one per shard: what one board teaches about the site's page size holds for the next
+  const srCityBudget = Math.max(SR_CITY_MAX_PAGES, Math.floor(budget / SR_CITY_GAP_MS / 2));   // one board may take half of the shard's requests, never less than before
   const srCityFloor = hostFloor(SR_CITY_GAP_MS, { now, sleep });   // one floor per shard: every board's groups AND city requests to the careers host queue on it
   const readBoard = async (b, bs, held) => {
     const fj = politeFetch(boardJson, 'search', b.token, bs); const ft = politeFetch(rawText, paced ? 'page' : 'search', b.token, bs);
@@ -589,7 +615,7 @@ export async function shard(argv, deps = {}) {
       return keep(await readWorkdayBoardAuto(b.token, c, sweep.get(b.token), 'census', { gate: checkRobots, known: census.known, expected: { sweep: sweep.get(b.token)?.postings, lake: census.open, declared: b.declared }, maxPages: censusPages,
         pause: paced ? (() => Promise.resolve()) : (() => sleep(WORKDAY_FULL_PAGE_GAP_MS)), fetchText: ft, fetchJson: fj, pauseJson: wdPause, ...(held ? { sitemap: held } : {}) }));
     }
-    return ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS }) : ats === 'workable' ? readWorkableBoard(b.token, c, fj) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
+    return ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null }) : ats === 'workable' ? readWorkableBoard(b.token, c, fj) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
       : fj(urlFor(b.token));
   };
   // A board answered 429 goes to the END of its queue ONCE, so it is asked again after its lane has cooled; not when the server asked for longer than the run
