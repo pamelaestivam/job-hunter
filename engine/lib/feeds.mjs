@@ -1245,6 +1245,21 @@ const workday = {
     return out;
   },
 
+  /**
+   * The remote seats of an employer with NO office in any area of the list (engine/registry/remote-companies.json): its filter list, then the same
+   * remote question every other employer gets, and nothing else is asked. A filter list that names no places leaves a board of up to 1,000 jobs to be
+   * read whole. Same answer as `_listRemote`.
+   */
+  async _remoteOnly(c, opts = {}) {
+    const first = await req(`https://${c.host}/wday/cxs/${c.tenant}/${c.site}/jobs`, { method: 'POST', body: { appliedFacets: {}, limit: 20, offset: 0, searchText: '' }, headers: { accept: 'application/json' } });
+    if (!first.ok || !Array.isArray(first.data?.jobPostings)) return { ok: false, asked: 0, jobs: [], error: String(first.error ?? 'its answer held no job list').slice(0, 200) };
+    if (first.data.total === 0) return { ok: true, from: 'empty_board', asked: 0, jobs: [] };
+    const r = await workday._listRemote(c, opts, { location_scoped: true, jobs: [] }, first.data.facets ?? null);
+    if (r.ok || r.asked > 0 || !(first.data.total <= 1000)) return r;
+    const all = await workday._list({ ...c, search_terms: [''], max_offset: 1000 }, { ...opts, sharedAreas: false }, null);
+    return all.ok ? workday._listRemote(c, opts, all, first.data.facets ?? null) : { ok: false, asked: 0, jobs: [], error: String(all.error ?? 'no answer').slice(0, 200) };
+  },
+
   /** This employer's remote seats, from its own filter list. `{ ok, jobs, truncated?, truncated_reason?, board_reported?, asked }`. */
   async _listRemote(c, opts, local, catalogue) {
     // The whole board may already be in hand (no place filter, no search words, not cut). Its rows that say "remote" are remote seats; a row that
@@ -2536,6 +2551,11 @@ export function feedMode() {
   return (FEED = path ? feedIndex(readFeed(path)) : null);
 }
 export function _setFeed(doc) { FEED = doc ? feedIndex(doc) : undefined; }
+
+/** The remote seats of one remote-only Workday employer, in the shape `takeRemoteReads` keeps (lib/shared-reads.mjs). Never throws. */
+export async function listRemoteOnly(company, opts = {}) {
+  try { return await workday._remoteOnly(company, opts); } catch (e) { return { ok: false, asked: 0, jobs: [], error: String(e?.message ?? e).slice(0, 200) }; }
+}
 
 export async function listJobs(company, opts = {}) {
   const feed = feedMode();

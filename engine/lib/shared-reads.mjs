@@ -101,6 +101,23 @@ export function takeRemoteReads(results) {
   return out;
 }
 
+/**
+ * The remote-only Workday employers the first job asks (registry rows), the ones without an answer in the last run's file first, so a run that is cut
+ * reaches the others next time. `previous` is that file or null. Pure.
+ */
+export function remoteOnlyOrder(rows, previous = null) {
+  const answered = c => ['full', 'partial'].includes(previous?.remote?.employers?.[c.id]?.state);
+  const wd = rows.filter(c => c.ats === 'workday' && c.host && c.tenant && c.site);
+  return [...wd.filter(c => !answered(c)), ...wd.filter(answered)];
+}
+
+/** What asking them came to. One whose request was never sent (no time left on its server, or the server had refused) is `not_reached`, not asked. */
+export function remoteOnlyCount(rows, reads) {
+  const got = rows.map(c => reads.get(c.id)).filter(r => r && (r.ok || !/^skipped:/.test(r.error ?? '')));
+  const ok = got.filter(r => r.ok);
+  return { employers: rows.length, asked: got.length, answered: ok.length, rows: ok.reduce((n, r) => n + r.jobs.length, 0), not_reached: rows.length - got.length };
+}
+
 /** The whole boards the first job read, as listed, off the results and kept for the file. */
 export function takeWholeReads(results) {
   const out = new Map();

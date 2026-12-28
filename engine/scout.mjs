@@ -26,8 +26,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { netStats, robotsGate, retryAfterSeconds } from './lib/net-client.mjs';
-import { SHARED_READS_FILE, readSharedReads, sharedReader, takeRemoteReads, takeWholeReads, remoteRowsToRead, buildSharedReads, encodeSharedReads } from './lib/shared-reads.mjs';
-import { listJobs, enrichJob, applyDetail, enrichWouldFetch, feedMode, makeFetchText, WORKDAY_SHARED_HOST, setWorkdaySharedRoute, setWorkdaySharedOnly } from './lib/feeds.mjs';
+import { SHARED_READS_FILE, readSharedReads, sharedReader, takeRemoteReads, takeWholeReads, remoteOnlyOrder, remoteOnlyCount, remoteRowsToRead, buildSharedReads, encodeSharedReads } from './lib/shared-reads.mjs';
+import { listJobs, listRemoteOnly, enrichJob, applyDetail, enrichWouldFetch, feedMode, makeFetchText, WORKDAY_SHARED_HOST, setWorkdaySharedRoute, setWorkdaySharedOnly } from './lib/feeds.mjs';
 import { careerSiteReader, hasCareerSite } from './lib/career-site-bodies.mjs';
 import { closeRenderer } from './lib/render-board.mjs';
 import { settleRemoteCountry } from './lib/remote-body.mjs';
@@ -58,7 +58,7 @@ import { replacementFor, sameRequisitionReplacement } from './lib/supersede.mjs'
 import { boardCount, isQuietIncremental } from './lib/run-state.mjs';
 import { stripEmDashes } from './lib/house-style.mjs';
 import { bandOrder } from './lib/band-order.mjs';
-import { loadRegistry, isMergedRow, manualSearchUrl } from './lib/registry.mjs';
+import { loadRegistry, loadRemoteOnlyRows, isMergedRow, manualSearchUrl } from './lib/registry.mjs';
 import { STALE_CARRIED_DAYS, PUBLISHED_BASIS } from './lib/census-agreement.mjs';
 import { createEnrichBreaker } from './lib/enrich-breaker.mjs';
 import { createStageRecorder } from './lib/stage.mjs';
@@ -1994,7 +1994,11 @@ async function main() {
   // The shared feed's Bay Area job also asks each Workday employer for its remote seats, and carries the descriptions its last run read for them.
   const READS_FOR_ALL = sharedWorkdayRouteFor(process.argv);
   const isRemoteSeat = places => ['us', 'plain'].includes(remoteSeatScope(places));
-  if (READS_FOR_ALL && before) for (const r of readSharedReads(join(DATA_DIR, 'feed', `previous-${SHARED_READS_FILE}`), { log: m => console.error(m) })?.remote.rows ?? []) {
+  const lastReads = READS_FOR_ALL ? readSharedReads(join(DATA_DIR, 'feed', `previous-${SHARED_READS_FILE}`), { log: m => console.error(m) }) : null;
+  // Employers with no office here, on Workday: only this job may ask Workday's shared address, so it asks them for their remote seats too, after
+  // its own employers (2026-12-28: 176 such employers held 365 remote jobs in the search's fields and no list ever asked them).
+  const remoteOnlyWorkday = READS_FOR_ALL && !FIXTURES ? remoteOnlyOrder(await loadRemoteOnlyRows(), lastReads) : [];
+  if (before) for (const r of lastReads?.remote.rows ?? []) {
     const k = `${r.company_id}:${r.ats_id}`;
     if (!before.bodies.has(k) && String(r.description ?? '').length >= 200) before.bodies.set(k, r.description);
     if (!before.places.has(k) && !namesNoPlace(r.location_raw)) before.places.set(k, r.location_raw);
@@ -2203,6 +2207,7 @@ async function main() {
     },
   });
   const readEmployerAndSecond = earlySecond.wrap(readEmployer);
+  const remoteOnlyReads = new Map();
   let results = useLanes ? [] : await pool(fetchOrder, CONCURRENCY, readEmployerAndSecond);
   if (useLanes) {
     // the Workday lane deadline applies only when there are Workday lanes (the career-site lane alone has the run's own deadline, fetchOpts.deadlineAt)
@@ -2215,6 +2220,7 @@ async function main() {
     const isWd = c => c.ats === 'workday';
     const lanes = new Map();
     for (const c of fetchOrder.filter(isWd)) { const k = familyOf(c.host); if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(c); }
+    for (const c of remoteOnlyWorkday) { const k = familyOf(c.host); if (!lanes.has(k)) lanes.set(k, []); }   // a server only these are on
     const srSites = fetchOrder.filter(isSrSite);   // their own lane, read in order; the run's deadline (fetchOpts.deadlineAt) ends a board mid-walk
     if (lanes.size) console.error(`▸ workday lanes: ${[...lanes].map(([k, v]) => `${k} x${v.length}`).join(', ')}; deadline ${Math.round(laneMs / 60000)} min`);
     const byIdx = new Map(fetchOrder.map((c, i) => [c.id, i]));
@@ -2222,7 +2228,11 @@ async function main() {
     const rest = fetchOrder.filter(c => !isWd(c) && !isSrSite(c));
     const [restRes, laneRes, srRes] = await Promise.all([
       pool(rest, CONCURRENCY, readEmployerAndSecond),
-      Promise.all([...lanes.values()].map(async list => { const o = []; for (const c of list) o.push(await readEmployerAndSecond(c)); return o; })),
+      Promise.all([...lanes].map(async ([k, list]) => {
+        const o = []; for (const c of list) o.push(await readEmployerAndSecond(c));
+        for (const c of remoteOnlyWorkday.filter(x => familyOf(x.host) === k)) remoteOnlyReads.set(c.id, await listRemoteOnly(c, fetchOpts));
+        return o;
+      })),
       (async () => { const o = []; for (const c of srSites) o.push(await readEmployer(c)); return o; })(),
     ]);
     rest.forEach((c, i) => { out[byIdx.get(c.id)] = restRes[i]; });
@@ -2316,6 +2326,7 @@ async function main() {
   for (const w of boardsWithheld) console.error(`▸ ${w.company}: its list of ${w.listed} would retire ${w.absent} of ${w.open} open postings; nothing is retired unless the next run says the same`);
 
   const remoteReads = takeRemoteReads(results), wholeReads = takeWholeReads(results);
+  for (const [id, r] of remoteOnlyReads) remoteReads.set(id, r);
 
   // Three states, not two. A skipped employer is not a healthy one, and an employer that
   // answered with zero postings is the signature of a board token that resolves but is
@@ -2619,7 +2630,7 @@ async function main() {
    * full description, so it scores on less. Losing a description is a worse score for one role.
    * Losing the run is a stale digest for everybody.
    */
-  const byId = Object.fromEntries(feedCompanies.map(c => [c.id, c]));
+  const byId = Object.fromEntries([...remoteOnlyWorkday, ...feedCompanies].map(c => [c.id, c]));
   // An employer's own careers site, read for descriptions only (lib/career-site-bodies.mjs): the sweep's transport, robots.txt first, and the same
   // politeness scheduler as every other paced read. Under the pass's deadline `pace` waits for the host's turn.
   const siteText = makeFetchText();
@@ -2642,6 +2653,7 @@ async function main() {
     SPACED_REFILL_END_AT: spacedRefillEndAt(Date.now(), process.uptime() * 1000),
     setPaceDeadline: at => politeness.setDeadline(at),
     setSharedOnly: on => setWorkdaySharedOnly(on),
+    lastCompanies: new Set(remoteOnlyWorkday.map(c => c.id)),
     careerSiteFor: c => (hasCareerSite(c) ? careerSiteReader(c, careerSiteDeps) : null),
     enrichJob, applyDetail, enrichWouldFetch, jobKey, pool, interleaveByCompany, makeCompanyLimiter, noteEnrichTiming, slowestEnrichers,
     bodyCoverageByCompany, enrichFailuresByCompany, createEnrichBreaker, carryHeldBodies,
@@ -2748,7 +2760,8 @@ async function main() {
       const reads = buildSharedReads({ generatedAt: nowISO, perCompany: health.per_company, remoteReads, wholeReads, producedBy: process.env.GITHUB_SHA ?? null, runId: process.env.GITHUB_RUN_ID ?? null, seen: seenForFetch });
       await writeFileAtomic(join(DATA_DIR, 'feed', SHARED_READS_FILE), encodeSharedReads(reads));
       const w = health.per_company.filter(e => e.area_widened);
-      health.shared_reads = { ...reads.summary, closed_sent: reads.closed.length, area_offices_added: w.reduce((n, e) => n + e.area_widened.added, 0), area_jobs_behind_them: w.reduce((n, e) => n + e.area_widened.jobs, 0),
+      health.shared_reads = { ...reads.summary, closed_sent: reads.closed.length, ...(remoteOnlyWorkday.length ? { remote_only: remoteOnlyCount(remoteOnlyWorkday, remoteOnlyReads) } : {}),
+        area_offices_added: w.reduce((n, e) => n + e.area_widened.added, 0), area_jobs_behind_them: w.reduce((n, e) => n + e.area_widened.jobs, 0),
         remote_failed: Object.entries(reads.remote.employers).filter(([, e]) => e.state === 'failed').slice(0, 40).map(([id, e]) => ({ company: id, reason: e.reason })) };
       console.error(`▸ shared reads: ${JSON.stringify({ ...health.shared_reads, remote_failed: health.shared_reads.remote_failed.length })}`);
     }

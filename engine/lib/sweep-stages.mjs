@@ -195,7 +195,7 @@ export async function enrichStage(gated, {
   bodyCoverageByCompany, enrichFailuresByCompany, createEnrichBreaker, carryHeldBodies, log = console.error,
   RETRY_GAP_MS = 8000, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)),
   SPACED_REFILL_MS = 0, SPACED_REFILL_END_AT = Infinity, setPaceDeadline = null, setSharedOnly = null,
-  careerSiteFor = null, applyDetail = null, enrichWouldFetch = () => true,
+  careerSiteFor = null, applyDetail = null, enrichWouldFetch = () => true, lastCompanies = new Set(),
 }) {
   const health = {};
   const enrichStarted = Date.now();
@@ -232,7 +232,10 @@ export async function enrichStage(gated, {
   const needsPlace = j => !bestPlaces(j).settled;
   const bodilessFirst = rows => [...rows.filter(needsBody), ...rows.filter(j => !needsBody(j) && needsPlace(j)), ...rows.filter(j => !needsBody(j) && !needsPlace(j))];
   { const n = gated.filter(needsBody).length; if (n) log(`▸ enrichment: ${n} of ${gated.length} role(s) with no description from any earlier run are asked for first`); }
-  await pool(interleaveByCompany(bodilessFirst(gated)), CONCURRENCY, (j) => companyLimit(j.company_id, async () => {
+  // Rows of the employers in `lastCompanies` (remote-only ones, asked for another job of the shared feed) never take the time of this job's own rows.
+  const isLast = j => lastCompanies.has(j.company_id);
+  const ownFirst = rows => [...interleaveByCompany(rows.filter(j => !isLast(j))), ...interleaveByCompany(rows.filter(isLast))];
+  await pool(ownFirst(bodilessFirst(gated)), CONCURRENCY, (j) => companyLimit(j.company_id, async () => {
     if (Date.now() - enrichStarted > ENRICH_BUDGET_MS) {
       enrichSkipped++;
       // The budget ran out before this role's detail page was asked for; carryHeldBodies below keeps its previous body. A role with none from
@@ -263,7 +266,7 @@ export async function enrichStage(gated, {
   // (the owners' 8 seconds per host): the retry follows a refusal, so asking at full speed is how it is refused again.
   const retryStarted = now();
   const lastRetryAt = new Map();
-  for (const j of interleaveByCompany(bodilessFirst(breaker.retryList()))) {
+  for (const j of ownFirst(bodilessFirst(breaker.retryList()))) {
     if (now() - retryStarted > ENRICH_RETRY_BUDGET_MS || breaker.gaveUp(j.company_id)) continue;
     await breaker.waitClear(j.company_id);
     const wait = (lastRetryAt.get(j.company_id) ?? -Infinity) + RETRY_GAP_MS - now();
@@ -409,7 +412,8 @@ export async function enrichStage(gated, {
         // The lanes run at the same time, each through its own lists: no description at an employer with no careers site, then what a site does
         // not list, then what a site listed and did not give, then the places. No lane waits for another's list to end, and a lane waits only
         // for the careers sites that hold its own rows (review 2026-12-25: every lane waited for every site before its first request).
-        await Promise.all([sitesDone, ...[...laneRows].map(async ([lane, rows]) => {
+        await Promise.all([sitesDone, ...[...laneRows].map(async ([lane, all]) => {
+          const rows = all.filter(j => !isLast(j)), later = all.filter(isLast);
           const mine = [...new Set(rows.map(j => j.company_id))].filter(id => siteRows.has(id));
           await askLane(lane, rows.filter(j => needsBody(j) && !siteRows.has(j.company_id)), needsBody, report);
           await Promise.all(mine.map(id => siteOpen.get(id)));
@@ -419,6 +423,9 @@ export async function enrichStage(gated, {
           // No office known, then one (what a page names), then several. Taken before any of them is asked, because an answer moves a row.
           const known = new Map(rows.filter(j => !needsBody(j) && needsPlace(j) && !askedHere.has(j)).map(j => [j, Math.min(2, officeCount(bestPlaces(j).places).named)]));
           for (const n of [0, 1, 2]) await askLane(lane, [...known].filter(([, k]) => k === n).map(([j]) => j), needsPlace, report.places);
+          const placesLater = later.filter(j => !needsBody(j));
+          await askLane(lane, later.filter(needsBody), needsBody, report);
+          await askLane(lane, placesLater, needsPlace, report.places);
         })]);
       } finally { setPaceDeadline(null); setSharedOnly?.(false); }
     }
