@@ -22,12 +22,13 @@ import { workdayReqId } from '../feeds.mjs';
 import { srListRows } from '../sr-careersite.mjs';   // one definition of a SmartRecruiters list row, with the city route (re-exported below)
 import { departmentText } from '../feed.mjs';
 import { eightfoldName } from './eightfold-board.mjs';
+import { foldPlaces } from '../rippling-feed.mjs';
 export { srListRows };
 
 /** A readable employer name from a board token ("acme-robotics" -> "Acme Robotics"; a Workday token takes the part before its first bar). It is a placeholder: a registry or corpus name always wins (merge keeps a known name). */
-export const nameFromToken = t => String(t ?? '').split('|')[0].split('~')[0].split(/[-_.]+/).filter(Boolean).map(w => (/^[a-z]/.test(w) ? w[0].toUpperCase() + w.slice(1) : w)).join(' ') || null;
+export const nameFromToken = t => String(t ?? '').replace(/^eu~/, '').split('|')[0].split('~')[0].split(/[-_.]+/).filter(Boolean).map(w => (/^[a-z]/.test(w) ? w[0].toUpperCase() + w.slice(1) : w)).join(' ') || null;
 /** A system whose token is a web host takes its names from a list; every other takes them from the token. */
-const employerNameOf = (ats, token) => (ats === 'eightfold' ? eightfoldName(token) : null) ?? nameFromToken(token);
+const employerNameOf = (ats, token) => (ats === 'eightfold' ? eightfoldName(token) : null) ?? nameFromToken(ats === 'rippling' ? String(token).replace(/[-_](?:careers?|jobs?)(?:[-_](?:page|board|site))?(?:-\d+)?$/i, '') : token);
 const clean = v => (v == null ? null : stripEmDashes(String(v)).replace(/\s+/g, ' ').trim() || null);
 const iso = v => { if (v == null) return null; const t = typeof v === 'number' ? v : Date.parse(v); return Number.isNaN(t) ? null : new Date(t).toISOString(); };
 
@@ -142,6 +143,9 @@ ROW_PARSERS.smartrecruiters = (data, { token } = {}) => {
 
 /** Eightfold (the employer's own file of job addresses, read and split by lib/market/eightfold-board.mjs): { jobs: [{ id, title, place, url }] }. No dates: the file says when a job changed, not when it was posted. */
 ROW_PARSERS.eightfold = data => (data && Array.isArray(data.jobs) ? data.jobs.filter(j => j && j.id != null).map(j => ({ id: j.id, title: j.title, department: null, location_raw: j.place ?? null, url: j.url, posted_at: null })) : null);
+
+/** Rippling (lib/rippling-feed.mjs, the reader of the daily search): a top-level array, one row per job AND place, folded to one row per job. No dates on the list. */
+ROW_PARSERS.rippling = data => (Array.isArray(data) ? foldPlaces(data).map(j => ({ id: j.uuid, title: j.name, department: j.department?.label ?? null, location_raw: j.places.join(' | ') || null, url: j.url, posted_at: null })) : null);
 
 /** The lake key of a board posting: "ats:token:id" (plan 5.4). */
 /** The version of each row parser. Bump an entry when its parser changes what it reads, so a row says which reader produced it (lake integrity, docs/46 section 5). */

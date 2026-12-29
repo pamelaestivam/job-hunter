@@ -7,6 +7,7 @@
 import { gatedFetchJson, gatedFetchText } from './net-client.mjs';
 import { isRecognisedPlace } from './geo.mjs';
 import { decodeEntities } from './html.mjs';
+import { listUrlOf as ripplingListUrl } from './rippling-feed.mjs';
 
 /** Names of the Bay Area as a location facet writes them. */
 export const BOX_HINTS = [
@@ -21,7 +22,8 @@ export const jitter = (base = 90) => sleep(base + Math.floor(Math.random() * bas
 
 export const BOARD_URL = {
   greenhouse: t => `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(t)}/jobs`,
-  lever: t => `https://api.lever.co/v0/postings/${encodeURIComponent(t)}?mode=json`,
+  // Lever runs a second, European server; a board there answers 404 on the first one. Its token is written `eu~name` (2026-12-29: Mobileye, Quantinuum, OLX ... were never read)
+  lever: t => `https://api.${/^eu~/.test(t) ? 'eu.' : ''}lever.co/v0/postings/${encodeURIComponent(String(t).replace(/^eu~/, ''))}?mode=json`,
   ashby: t => `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(t)}`,
   workday: t => { const w = workdayParts(t); return `https://${w.host}/wday/cxs/${w.tenant}/${w.site}/jobs`; },
   bamboohr: t => `https://${t}.bamboohr.com/careers/list`,
@@ -30,6 +32,7 @@ export const BOARD_URL = {
   jobvite: t => jobviteUrl(t),
   gem: t => `https://api.gem.com/job_board/v0/${encodeURIComponent(t)}/job_posts/`,
   workable: t => `https://apply.workable.com/api/v3/accounts/${encodeURIComponent(t)}/jobs`,
+  rippling: t => ripplingListUrl(t),   // the hosted pages ask for a browser check; the public board API answers (lib/rippling-feed.mjs)
   eightfold: host => `https://${host}/careers/sitemap.xml`,   // every open job in one file; the token is the host (lib/market/eightfold-board.mjs)
 };
 
