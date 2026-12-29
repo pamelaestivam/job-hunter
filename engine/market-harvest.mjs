@@ -24,7 +24,7 @@ import { splitGroups, rowsIn, readSrCityPages, hostFloor, SR_CITY_GAP_MS, SR_CIT
 import { readWorkdaySitemapBoard, workdayPathKey } from './lib/market/workday-sitemap.mjs';
 import { LIST_CEILING, SHARED_WHOLE_SHARE, keptSays, orderSharedBoards, readWorkdaySharedBoard, secondHalfGap, sharedLane } from './lib/market/workday-shared.mjs';
 import { safeDecode } from './lib/workday-pages.mjs';
-import { gatedFetchText } from './lib/net-client.mjs';
+import { DROPPED, gatedFetchText } from './lib/net-client.mjs';
 import { checkRobots } from './lib/robots.mjs';
 import { sweepByLakeBoard } from './lib/market/sweep-keys.mjs';
 import { icimsPageUrl, parseIcimsList, parseJobviteList, jobviteUrl, jobviteEmbedUrl } from './lib/board-readers.mjs';
@@ -721,6 +721,13 @@ export async function shard(argv, deps = {}) {
     if (why) { (c.requeue_declined ??= {})[why] = (c.requeue_declined[why] || 0) + 1; return false; }
     q.items.push({ b: item.b, retry: true, ...(held ? { held } : {}) }); c.requeued_429++; return true;
   };
+  // A board whose connection DROPPED goes to the end of its queue once (2026-12-29: a career site's own file runs to tens of megabytes, and a board lost this way waited for the next
+  // day). Not a refusal, so no wait is owed beyond the queue; not when its turn comes and 25 boards or more were asked and none answered (iCIMS, offline for everybody); a paced lane keeps its own rules.
+  const lose = item => { if (item.first) take(item.b, item.first); else c.errors++; };   // the second ask gave nothing
+  const askAgain = (q, item, r, first = null) => {   // first = what came before the connection dropped: written if the second ask gives nothing
+    if (item.retry || item.again || paced || shared || halted || r.status || !DROPPED.test(String(r.error ?? '')) || now() > deadlineAt) return false;
+    q.items.push({ b: item.b, again: true, ...(first ? { first } : {}) }); return true;
+  };
   const storeCooldown = (fk, sec, said) => { const until = new Date(now() + Math.min(sec, COOLDOWN_CAP_SEC) * 1000).toISOString(); part.prepare('INSERT OR REPLACE INTO host_cooldowns (key, until, said) VALUES (?, ?, ?)').run(fk, until, String(said)); cooldowns.set(fk, { until, said: String(said) }); (c.cooldowns_stored ??= []).push(fk); };
   // Write what a board answered (the harvest step, unchanged in what it counts).
   const take = (b, r, bs = null) => {
@@ -740,11 +747,16 @@ export async function shard(argv, deps = {}) {
   async function worker(q) {
     for (;;) {
       if (halted || now() - t0 > budget) return;
-      const item = q.items[q.next++]; if (!item) return;
+      // The pointer moves only when there is a board (2026-12-29): four workers share the queue, and one that found it empty moved the pointer past the end, so a board another worker
+      // then put back was neither asked nor counted.
+      if (q.next >= q.items.length) return;
+      const item = q.items[q.next++];
       const b = item.b; const fk = familyFor(b.token); let probe = false;
+      if (item.again) { if (!c.read && c.tried >= 25) { lose(item); continue; } c.requeued_dropped = (c.requeued_dropped || 0) + 1; }
       if (!item.retry) {
         const cd = cooldowns.get(fk); const cdActive = cd && Date.parse(cd.until) > now();
         probe = Boolean(cdActive && !probed.has(fk)); if (probe) { probed.add(fk); c.probes = (c.probes || 0) + 1; }   // an earlier run's Retry-After grants ONE probe: this run may be on a different address
+        if (cdActive && !probe && item.again) { lose(item); continue; }   // already counted as tried
         if (cdActive && !probe) { c.skipped_for_cooldown++; (c.skipped_by_family ??= {})[fk] = (c.skipped_by_family[fk] || 0) + 1; continue; }   // a stored Retry-After still holds this cluster or host
       } else if (cooling(fk)) { c.requeue_not_asked++; c.rate_limited++; if (item.held) take(b, item.held); continue; }   // a Retry-After stored after the board was put back holds its second ask too
       if (BOARD_PACE_MS[ats] && !shared) await sleep(BOARD_PACE_MS[ats]);
@@ -759,7 +771,7 @@ export async function shard(argv, deps = {}) {
         continue;
       }
       const h = hostFor(b.token);
-      if (item.retry) { if (notAsked) c.requeue_not_asked++; else c.retry_attempts++; } else { c.tried++; h.requests++; if (b.recheck) c.rechecks_asked++; }
+      if (item.retry) { if (notAsked) c.requeue_not_asked++; else c.retry_attempts++; } else if (!item.again) { c.tried++; h.requests++; if (b.recheck) c.rechecks_asked++; }
       if (!notAsked) noteAttempt.run(`${shared ? 'workday-shared' : ats}:${b.token}`, new Date().toISOString());   // every board asked is remembered, whatever came back, so boards that give nothing do not sort first forever
       // A refusal on the SmartRecruiters city route is a refusal from the careers host: it counts toward the host's stop rule like a list 429 (review
       // 2026-12-23). Checked AFTER the board is counted tried and its attempt remembered, so a halt here never leaves the board unaccounted.
@@ -773,7 +785,7 @@ export async function shard(argv, deps = {}) {
       if (r.status === 429) {
         h.s429++;
         if (r.retryAfterSec == null) c.s429_without_retry_after++; else { c.retry_after_max = Math.max(c.retry_after_max, r.retryAfterSec); c.last_429 = { host: hostKey(ats, b.token), server_said: String(r.retryAfter), board: b.token }; if (r.retryAfterSec > RETRY_AFTER_STOP_SEC) storeCooldown(fk, r.retryAfterSec, r.retryAfter); }
-        if (item.retry || !requeue(q, item, bs, r)) { c.rate_limited++; if (item.held) take(b, item.held); }   // asked twice, or not put back: lost for this run (a held half is still written)
+        if (item.again) lose(item); else if (item.retry || !requeue(q, item, bs, r)) { c.rate_limited++; if (item.held) take(b, item.held); }   // asked twice, or not put back: lost for this run (a held half is still written)
         if (r.retryAfterSec != null && r.retryAfterSec > RETRY_AFTER_STOP_SEC) continue;
         if (paced) continue;   // the scheduler decides what a refusal means for the rest of the lane
         if (PER_TENANT_HOST.has(ats)) { c.consec429 = (c.consec429 || 0) + 1; if (c.consec429 >= 15) { halted = 'throttled: 15 boards in a row answered 429; the rest wait for the next run (not routed around)'; return; } continue; }
@@ -784,8 +796,11 @@ export async function shard(argv, deps = {}) {
       if (r.status >= 500) h.s5xx++; else if (r.status >= 400) h.s4xx++;
       if (!r.data) {
         if (item.retry) { c.rate_limited++; if (item.held) take(b, item.held); continue; }   // refused once, and the second ask gave nothing: still a refused board (a held half is still written)
-        c.errors++; continue;
+        if (!askAgain(q, item, r)) lose(item);
+        continue;
       }
+      if (r.data.dropped && askAgain(q, item, { status: 0, error: r.data.dropped }, r)) continue;
+      if (item.again) { if (!r.data.dropped) c.dropped_answered = (c.dropped_answered || 0) + 1; else if ((item.first?.data.jobs?.length ?? 0) > (r.data.jobs?.length ?? 0)) { lose(item); continue; } }
       if (r.data?.deferred_cxs && 'retryAfter' in r.data.deferred_cxs) {   // the CXS half of an auto board answered 429: the same cooldown rules as a refused board, and put back once
         const d = r.data.deferred_cxs; h.s429++; c.deferred_cxs_429 = (c.deferred_cxs_429 || 0) + 1;
         if (d.retryAfterSec == null) c.s429_without_retry_after++; else { c.retry_after_max = Math.max(c.retry_after_max, d.retryAfterSec); if (d.retryAfterSec > RETRY_AFTER_STOP_SEC) storeCooldown(fk, d.retryAfterSec, d.retryAfter); }
@@ -833,7 +848,7 @@ export async function shard(argv, deps = {}) {
     await Promise.all(paced ? queues.map(async q => { let ok = false; try { await worker(q); ok = true; } finally { await secondHalves(q, ok); } }) : Array.from({ length: 4 }, () => worker(queues[0])));
   } finally { if (paced) sched.setDeadline(null); if (censusLake) censusLake.close(); }
   // What no worker reached: a board never asked is not reached; a board put back and never asked again was refused once and stays refused for this run.
-  for (const q of queues) for (let i = q.next; i < q.items.length; i++) { const it = q.items[i]; if (!it.retry) { c.not_reached++; continue; } c.requeue_not_asked++; c.rate_limited++; if (it.held) take(it.b, it.held); }
+  for (const q of queues) for (let i = q.next; i < q.items.length; i++) { const it = q.items[i]; if (it.again) { lose(it); continue; } if (!it.retry) { c.not_reached++; continue; } c.requeue_not_asked++; c.rate_limited++; if (it.held) take(it.b, it.held); }
   if (paced) {
     c.lanes = {};
     for (const [k, v] of Object.entries(sched.counters())) c.lanes[k] = { requests: laneSent[k] || 0, answered: v.answered, refused: v.refused, skipped: v.skipped_for_cooldown, gap_ms: v.gap_ms, waited_ms: v.waited_ms, stopped: v.stopped, tenants_walled: v.tenants_walled || 0, ...(v.walled_hosts ? { walled_hosts: v.walled_hosts.slice(0, 10) } : {}) };
@@ -841,6 +856,7 @@ export async function shard(argv, deps = {}) {
     if (stopped.length) c.families_stopped = [...new Set(stopped)].sort();
   }
   c.boards_unaccounted = c.planned - c.tried - c.skipped_for_cooldown - c.boards_walled - c.not_reached;   // 0 when every planned board is in exactly one of the four
+  if (!paced) c.tried_without_outcome = c.tried - c.read - c.empty - c.not_found - c.refused_robots - c.rate_limited - c.errors;   // 0: every board asked got exactly one outcome (Jobvite lost one on 2026-12-29 and nothing said so)
   c.halted = halted; c.elapsed_ms = now() - t0;
   part.close();
   writeJsonAtomicSync(partPath + '.counters.json', c);
@@ -952,6 +968,7 @@ export function counters(argv) {
     shard_rows_written: h.harvest.rows_written, merge_rows_in: mergeIn, rows_ok: mergeIn == null || mergeIn === h.harvest.rows_written,
     // every planned board is accounted for: asked (once, however often it was asked again), skipped for a cooling cluster, not asked because its tenant was walled,
     // or not reached before the time budget (a shard from before this counter has no plan and is not judged)
+    tried_without_outcome: shardsC.reduce((a, c) => a + (c.tried_without_outcome || 0), 0),
     boards_unaccounted: shardsC.filter(c => c.planned != null).reduce((a, c) => a + (c.planned - (c.tried || 0) - (c.skipped_for_cooldown || 0) - (c.boards_walled || 0) - (c.not_reached || 0)), 0),
     raw_stored: h.harvest.raw.stored, raw_indexed: merge && merge.raw_indexed != null ? merge.raw_indexed : null, raw_ok: !merge || merge.raw_indexed == null || merge.raw_indexed === h.harvest.raw.stored };   // reported, not fatal: a mismatch is read from health.json
   // A system whose boards ALL failed is named, and a run where every system did is red (2026-12-25: the first public run asked 358 Gem boards, every answer was the vendor's

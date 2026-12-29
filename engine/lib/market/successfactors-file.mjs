@@ -42,5 +42,5 @@ export async function readSuccessFactorsFile(url, c, open, { wants = () => false
   } catch (e) { failed = networkErrorText(e); }
   if (unread) c.successfactors_unread = (c.successfactors_unread || 0) + unread; if (failed) c.successfactors_cut = (c.successfactors_cut || 0) + 1;
   if (!jobs.size && !(feed && ended && !unread)) return { status: failed ? 0 : 200, data: null, error: failed ?? 'the answer is not a file of jobs', fail_evidence: { headers: {}, head: head.slice(0, 300) } };
-  return { status: 200, data: { jobs: [...jobs.values()], declared_total: jobs.size, ...(ended && !unread ? {} : { partial: true }) } };
+  return { status: 200, data: { jobs: [...jobs.values()], declared_total: jobs.size, ...(ended && !unread ? {} : { partial: true }), ...(failed ? { dropped: failed } : {}) } };
 }

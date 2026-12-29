@@ -1,5 +1,5 @@
 {
-  "version": "0.27.1",
+  "version": "0.27.2",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -479,7 +479,7 @@
     {
       "path": "engine/lib/net-client.mjs",
       "kind": "file",
-      "sha256": "1bc557192188f3f5f5fda158f4a3551c7552a8c2fc4542ec3775e3cccf8875b8"
+      "sha256": "e39e7b69b4fcb83287b28ebab7db67239a35b1f57aa36121ac49658f0cbd7e82"
     },
     {
       "path": "engine/lib/shared-guard.mjs",
@@ -1324,7 +1324,7 @@
     {
       "path": "engine/lib/market/successfactors-file.mjs",
       "kind": "workspace",
-      "sha256": "900cc273e85acd6452f4e322246b8f816eb2e975e84ce456bdeeef561c3938bf"
+      "sha256": "d17cd6cc6d8b7fde3b7fe79cc4aae4100463223d569aaa9fb3d0fcc136c45553"
     },
     {
       "path": "engine/lib/market/sweep-keys.mjs",
@@ -1369,7 +1369,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "495bc142e2ea489e220c3deb5b24cb0f460277a9693f52d397fb3ce4e4461ff9"
+      "sha256": "64431f23adcae1eb1396d01242c4c320cd2a77c53b27808a0cf04728523f50c7"
     },
     {
       "path": "engine/market-public.mjs",
