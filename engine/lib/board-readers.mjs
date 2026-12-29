@@ -34,6 +34,7 @@ export const BOARD_URL = {
   workable: t => `https://apply.workable.com/api/v3/accounts/${encodeURIComponent(t)}/jobs`,
   rippling: t => ripplingListUrl(t),   // the hosted pages ask for a browser check; the public board API answers (lib/rippling-feed.mjs)
   oracle: host => `https://${host}/hcmRestApi/resources/latest/recruitingCESites?onlyData=true&limit=200`,   // the server's own list of career sites; the reader goes on from it (lib/market/oracle-board.mjs)
+  workablefile: () => 'https://www.workable.com/boards/workable.xml',   // every open job on Workable in one published file (lib/market/workable-file.mjs)
   eightfold: host => `https://${host}/careers/sitemap.xml`,   // every open job in one file; the token is the host (lib/market/eightfold-board.mjs)
 };
 
