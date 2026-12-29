@@ -24,6 +24,7 @@ import { departmentText } from '../feed.mjs';
 import { eightfoldName } from './eightfold-board.mjs';
 import { foldPlaces } from '../rippling-feed.mjs';
 import { oracleFallbackName, oracleJobUrl } from './oracle-board.mjs';
+import { employerSlug, foldWorkableRows } from './workable-file.mjs';
 export { srListRows };
 
 /** A readable employer name from a board token ("acme-robotics" -> "Acme Robotics"; a Workday token takes the part before its first bar). It is a placeholder: a registry or corpus name always wins (merge keeps a known name). */
@@ -151,6 +152,9 @@ ROW_PARSERS.rippling = data => (Array.isArray(data) ? foldPlaces(data).map(j => 
 /** Oracle (one server, its career sites folded, lib/market/oracle-board.mjs): { host, jobs: [{ id, title, posted, site, name, places }] }. One server can serve several employers, so the name comes with the row. */
 ROW_PARSERS.oracle = (data, { token } = {}) => (data && Array.isArray(data.jobs) ? data.jobs.filter(j => j && j.id != null).map(j => ({ id: j.id, title: j.title, department: null, location_raw: (j.places ?? []).join(' | ') || null, url: oracleJobUrl(token, j.site, j.id), posted_at: iso(j.posted), ...(j.name ? { employer_name: j.name } : {}) })) : null);
 
+/** Workable's own file of every open job (lib/market/workable-file.mjs): the employer comes with the row. */
+ROW_PARSERS.workablefile = data => (data && Array.isArray(data.jobs) ? data.jobs.map(j => ({ id: j.id, title: j.title, department: j.department, location_raw: j.places.join(' | ') || null, url: j.url, posted_at: iso(j.date), description: j.description ?? null, employer_name: j.company, employer_id: employerSlug(j.company) })) : null);
+
 /** The lake key of a board posting: "ats:token:id" (plan 5.4). */
 /** The version of each row parser. Bump an entry when its parser changes what it reads, so a row says which reader produced it (lake integrity, docs/46 section 5). */
 export const PARSER_VERSION = Object.freeze({ default: 1, workday: 2, eightfold: 2 });   // workday 2 (2026-12-22): the id is the recognised requisition number, not bulletFields slot 0
@@ -250,7 +254,7 @@ export function harvestBoard(part, { ats, token, payload, run, partial = false, 
     const key = boardKey(ats, token, r.id);
     if (seen.has(key)) { dropped.duplicate_id++; const u1 = clean(r.url); const us = seen.get(key); if (u1 && us.size && !us.has(u1)) dropped.duplicate_id_conflict = (dropped.duplicate_id_conflict || 0) + 1; if (u1) us.add(u1); continue; }
     seen.set(key, new Set(clean(r.url) ? [clean(r.url)] : []));
-    st.run(key, `${ats}:${token}`, token, clean(r.employer_name) ?? employerNameOf(ats, token), title, normTitle(title), clean(r.department), clean(r.location_raw), clean(r.url), clean(r.url), r.posted_at, r.posted_at ? 'exact' : null, run.at, run.at, run.id, ats, recordFingerprint(ats, r), parserVersion(ats));
+    st.run(key, `${ats}:${token}`, clean(r.employer_id) ?? token, clean(r.employer_name) ?? employerNameOf(ats, token), title, normTitle(title), clean(r.department), clean(r.location_raw), clean(r.url), clean(r.url), r.posted_at, r.posted_at ? 'exact' : null, run.at, run.at, run.id, ats, recordFingerprint(ats, r), parserVersion(ats));
     written++;
     // a census row (built from a sitemap URL alone) is marked, so the merge keeps a stored row's richer title, place and department; it never carries a description
     if (r.census) { if (!censusIns) { part.exec('CREATE TABLE IF NOT EXISTS census_keys (key TEXT PRIMARY KEY)'); censusIns = part.prepare('INSERT OR IGNORE INTO census_keys (key) VALUES (?)'); } censusIns.run(key); censusWritten++; continue; }
@@ -492,6 +496,7 @@ export function mergeParts(lakePath, partPaths, { run }) {
     db.exec('COMMIT');
     part.close();
   }
+  counters.workable_folded = foldWorkableRows(db, { run: run.id, at: run.at }).folded;   // one row per job: the file of every Workable job stands for the employers' own boards
   counters.events_reconciled = reconcile(db, { at: run.at, run: run.id });   // a path that forgot an event is counted here, not silent
   counters.identity_filled = fillIdentity(db).filled; counters.joins = applyJoins(db, { run: run.id, at: run.at });   // same-employer joins only, as events; matches must be 0
   // The run itself: the runner's commit and the version of the harvest, so a row's run id resolves to something (provenance).

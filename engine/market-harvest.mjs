@@ -94,6 +94,7 @@ import { classifyLocation, remoteSeatScope } from './lib/geo.mjs';
 import { DEFAULT_LAKE } from './lib/market/lake-path.mjs';
 import { placeNames, readEightfoldBoard } from './lib/market/eightfold-board.mjs';
 import { readOracleBoard } from './lib/market/oracle-board.mjs';
+import { openTextStream, readWorkableFile, workableHeldByFile, WORKABLE_FILE_BOARD } from './lib/market/workable-file.mjs';
 import { FAMILY_BY_ID } from './lib/market/families.mjs';
 
 const opt = (a, n) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : null; };
@@ -514,7 +515,7 @@ export async function readWorkdayBoardAuto(token, c, stored, surface, deps = {})
  */
 export async function shard(argv, deps = {}) {
   const now = deps.now ?? (() => Date.now()); const sleep = deps.sleep ?? (ms => new Promise(res => setTimeout(res, ms)));
-  const sched = deps.scheduler ?? politeness; const rawJson = deps.fetchJson ?? liveFetchJson; const rawText = deps.fetchText ?? gatedFetchText;
+  const sched = deps.scheduler ?? politeness; const rawJson = deps.fetchJson ?? liveFetchJson; const rawText = deps.fetchText ?? gatedFetchText; const openStream = deps.openStream ?? openTextStream;
   const ats = opt(argv, 'ats'); const [si, sn] = (opt(argv, 'slice') ?? '0/1').split('/').map(Number);
   if (!ROW_PARSERS[ats] || !BOARD_URL[ats]) { console.error(`no row parser for "${ats}" (have: ${Object.keys(ROW_PARSERS).join(', ')})`); return 2; }
   const partPath = opt(argv, 'part'); const lakePath = opt(argv, 'lake') ?? DEFAULT_LAKE;
@@ -572,6 +573,8 @@ export async function shard(argv, deps = {}) {
     const t = r.board.slice('smartrecruiters:'.length); if (!srHeld.has(t)) srHeld.set(t, new Map()); srHeld.get(t).set(r.l, Number(r.n));
   }
   const towns = ats === 'eightfold' ? placeNames(lake) : null;   // the words that end an address are told from its title by the towns the lake holds
+  // A Workable job the published file already holds is not written a second time under its employer's own board.
+  const inFile = ats === 'workable' ? workableHeldByFile(lake) : null;
   lake.close();
   // The census looks up, per board just before its read, the keys the lake already holds open there (read-only handle, closed when the shard ends), so a
   // posting keeps its key and no whole-lake map is held in memory: path '/job/{place}/{tail}' of the stored url -> the id after the board prefix.
@@ -637,6 +640,7 @@ export async function shard(argv, deps = {}) {
   const srEndRule = { seen: 0, off: false };   // one per shard: what one board teaches about the site's page size holds for the next
   const srCityBudget = Math.max(SR_CITY_MAX_PAGES, Math.floor(budget / SR_CITY_GAP_MS / 2));   // one board may take half of the shard's requests, never less than before
   const srCityFloor = hostFloor(SR_CITY_GAP_MS, { now, sleep });   // one floor per shard: every board's groups AND city requests to the careers host queue on it
+  const withoutFileJobs = r => { if (!inFile?.size || !Array.isArray(r?.data?.results)) return r; const kept = r.data.results.filter(j => !inFile.has(String(j?.shortcode || j?.id))); c.workable_in_file = (c.workable_in_file || 0) + r.data.results.length - kept.length; return { ...r, data: { ...r.data, results: kept } }; };
   const readBoard = async (b, bs, held) => {
     const fj = politeFetch(boardJson, 'search', b.token, bs); const ft = politeFetch(rawText, paced ? 'page' : 'search', b.token, bs);
     const facet = sweep?.get(b.token)?.facet?.values?.length && sweep.get(b.token).in_box > 0 ? sweep.get(b.token).facet : null;
@@ -660,7 +664,7 @@ export async function shard(argv, deps = {}) {
       return keep(await readWorkdayBoardAuto(b.token, c, sweep.get(b.token), 'census', { gate: checkRobots, known: census.known, expected: { sweep: sweep.get(b.token)?.postings, lake: census.open, declared: b.declared }, maxPages: censusPages,
         pause: paced ? (() => Promise.resolve()) : (() => sleep(WORKDAY_FULL_PAGE_GAP_MS)), fetchText: ft, fetchJson: fj, pauseJson: wdPause, ...(held ? { sitemap: held } : {}) }));
     }
-    return ats === 'oracle' ? readOracleBoard(b.token, c, fj, { deadlineAt, now, pause: () => sleep(BOARD_PACE_MS.oracle) }) : ats === 'eightfold' ? readEightfoldBoard(urlFor(b.token), c, ft, towns) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null }) : ats === 'workable' ? readWorkableBoard(b.token, c, fj) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
+    return ats === 'workablefile' ? readWorkableFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${WORKABLE_FILE_BOARD}:${id}`)) }) : ats === 'oracle' ? readOracleBoard(b.token, c, fj, { deadlineAt, now, pause: () => sleep(BOARD_PACE_MS.oracle) }) : ats === 'eightfold' ? readEightfoldBoard(urlFor(b.token), c, ft, towns) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null }) : ats === 'workable' ? withoutFileJobs(await readWorkableBoard(b.token, c, fj)) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
       : fj(urlFor(b.token));
   };
   // A board answered 429 goes to the END of its queue ONCE, so it is asked again after its lane has cooled; not when the server asked for longer than the run

@@ -125,7 +125,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           # Scheduled even days: every system but Workday (a dispatch that names systems is never overridden; a test holds the list complete).
-          if [ -z "$SYSTEMS" ] && [ "$EVENT" = "schedule" ] && [ $((10#$(date -u +%j) % 2)) -eq 0 ]; then SYSTEMS="ashby,bamboohr,eightfold,gem,greenhouse,icims,jobvite,lever,oracle,rippling,smartrecruiters,workable"; echo "even day: every system but Workday"; fi
+          if [ -z "$SYSTEMS" ] && [ "$EVENT" = "schedule" ] && [ $((10#$(date -u +%j) % 2)) -eq 0 ]; then SYSTEMS="ashby,bamboohr,eightfold,gem,greenhouse,icims,jobvite,lever,oracle,rippling,smartrecruiters,workable,workablefile"; echo "even day: every system but Workday"; fi
           node engine/market-public.mjs ready --lake .market/lake.sqlite
           node engine/market-harvest.mjs check --lake .market/lake.sqlite
           node engine/market-public.mjs check --lake .market/lake.sqlite

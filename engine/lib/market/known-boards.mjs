@@ -19,6 +19,7 @@
 import { EIGHTFOLD_BOARDS } from './eightfold-board.mjs';
 import { BOARDS_TO_RETRY, MORE_BOARDS } from './more-boards.mjs';
 import { ORACLE_SITES } from './oracle-sites.mjs';
+import { employerSlug, WORKABLE_FILE_BOARD } from './workable-file.mjs';
 
 /** Systems whose board address is `<system>:<token>` with the registry's own `token`. */
 const BY_TOKEN = new Set(['greenhouse', 'lever', 'ashby', 'gem', 'workable', 'bamboohr', 'jobvite', 'rippling']);
@@ -51,7 +52,7 @@ export function knownBoards(companies = [], more = MORE_BOARDS) {
 }
 
 /** Adds the known boards the lake does not list, whatever the letter case it holds them in. Returns counts on both sides: listed = held + added. */
-export function seedKnownBoards(db, companies, more = [...MORE_BOARDS, ...Object.keys(ORACLE_SITES).map(h => `oracle:${h}`)]) {
+export function seedKnownBoards(db, companies, more = [WORKABLE_FILE_BOARD, ...MORE_BOARDS, ...Object.keys(ORACLE_SITES).map(h => `oracle:${h}`)]) {
   const have = new Set(db.prepare('SELECT board FROM boards').all().map(r => r.board.toLowerCase()));
   const put = db.prepare("INSERT OR IGNORE INTO boards (board, ats, token, status, postings) VALUES (?, ?, ?, 'error', 0)");
   const c = { listed: 0, held: 0, added: 0, added_registered: 0 };
@@ -81,5 +82,8 @@ export function nameRegisteredBoards(db, companies) {
   const c = { boards: 0, rows: 0 };
   db.exec('BEGIN');
   for (const [b, who] of knownBoards(companies, [])) { const board = real.get(b.toLowerCase()); if (!board || !who?.name) continue; c.boards++; c.rows += Number(set.run(who.id, who.name, board, who.id, who.name).changes); }
+  // the file of every Workable job is one board with many employers, so a registered one is found by its name or its Workable token
+  const inFile = db.prepare('UPDATE postings SET employer_id = ?, employer_name = ? WHERE board = ? AND employer_id IN (?, ?) AND (employer_id IS NOT ? OR employer_name IS NOT ?)');
+  for (const r of companies) if (r.ats === 'workable' && r.token && r.id && r.name) c.rows += Number(inFile.run(r.id, r.name, WORKABLE_FILE_BOARD, employerSlug(r.name), r.token, r.id, r.name).changes);
   db.exec('COMMIT'); return c;
 }
