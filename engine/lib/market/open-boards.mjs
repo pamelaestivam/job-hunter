@@ -1,11 +1,14 @@
 /**
- * open-boards.mjs: six hiring systems whose whole board comes in ONE public answer (2026-12-29): Paylocity, Personio, Breezy, Recruitee, Teamtailor and Pinpoint.
+ * open-boards.mjs: hiring systems whose whole board is public without an account (2026-12-29). In ONE answer: Paylocity, Personio, Breezy, Recruitee, Teamtailor, Pinpoint and
+ * JazzHR. In pages of 20: ADP Workforce Now (readAdpBoard).
  *
- * The lake had no reader for them, so about 22,000 employers were missing with no number saying so. Each publishes its board to anyone, without an account:
+ * The lake had no reader for them, so about 37,000 employers were missing with no number saying so. Each publishes its board to anyone, without an account:
  *   paylocity   the employer's own jobs page, which carries the full list as data (`window.pageData`); mostly employers in the United States
  *   personio    /xml          breezy   /json          recruitee   /api/offers/          teamtailor   /jobs.rss          pinpoint   /postings.json
+ *   jazzhr      /apply, the employer's own list of openings (its page count matched JazzHR's own file of open jobs for six employers of six)
+ *   adp         the list its own career page reads; the token is `<employer id>|<career center id>`, for one employer can run several with different jobs
  * Observed 2026-12-29 on a sample of seven to twelve employers each; robots.txt of each allows the address (Paylocity has none) and is asked again before every read.
- * The employers come from the public address indexes of Common Crawl (crawl-boards.mjs).
+ * The employers come from the public address indexes of Common Crawl, JazzHR's from the site maps its robots.txt names (crawl-boards.mjs).
  *
  * One reader for all: an answer that is not the system's own list is an error, never an empty board; an empty list is empty. Jobs marked internal are left out and counted.
  */
@@ -45,15 +48,39 @@ export const READ = {
       places: [...tags(top, 'tt:location').map(l => place(tag(l, 'tt:city'), tag(l, 'tt:country')) || tag(l, 'tt:name')), tag(top, 'remoteStatus') === 'fully' ? 'Remote' : null], body: () => tag(x, 'description') }; }); },
   pinpoint: s => { const d = json(s); return Array.isArray(d?.data) ? d.data.map(j => ({ id: j.id, title: j.title, department: j.job?.department?.name, url: j.url, posted: null, places: [place(j.location?.city, j.location?.province) || j.location?.name, j.workplace_type === 'remote' ? 'Remote' : null], body: () => [j.description, j.key_responsibilities, j.skills_knowledge_expertise].filter(Boolean).join('\n') })) : null; },
 };
+READ.jazzhr = s => {
+  const at = s.indexOf("jobs-list'"); if (at < 0 || !/<title>[^<]*- Career Page\s*<\/title>/.test(s)) return null;   // a switched-off page has no list
+  const name = decodeEntities(/<title>([^<]*?)\s*- Career Page/.exec(s)[1]).trim() || null; const icon = (x, i) => decodeEntities((new RegExp(`${i}'></i>([^<]*)`).exec(x)?.[1] ?? '')).trim() || null;
+  return s.slice(at).split("list-group-item-heading'>").slice(1).map(x => { const m = /<a href="([^"]*\/apply\/([A-Za-z0-9]+)[^"]*)"[^>]*>([\s\S]*?)<\/a>/.exec(x); return { id: m?.[2], title: m ? decodeEntities(m[3]).trim() : null, url: m?.[1], department: icon(x, 'fa-sitemap'), posted: null, name, places: [icon(x, 'fa-map-marker')] }; });
+};
 export const OPEN_BOARD_SYSTEMS = Object.freeze(Object.keys(READ));
 
 /** The whole board: { jobs, declared_total }. A description is kept only for a job `wants` names. */
 export async function readOpenBoard(ats, url, token, c, fetchText, { wants = () => false } = {}) {
   const r = await fetchText(url); if (r.status !== 200 || r.robots === 'disallowed' || typeof r.text !== 'string') return r;
-  if (/\/JobNotFound\b/i.test(r.final_url ?? '')) return { status: 404, error: 'the employer has no job page any more' };   // Paylocity says it with a redirect
+  if (/\/JobNotFound\b|jazzhr\.com\/job-seekers/i.test(r.final_url ?? '')) return { status: 404, error: 'the employer has no job page any more' };   // Paylocity and JazzHR say it with a redirect
   const all = READ[ats](r.text, token); if (!all) return { status: 200, data: null, error: 'the answer is not the list of jobs', fail_evidence: { headers: {}, head: r.text.slice(0, 300) } };
   const jobs = all.filter(j => !j.internal); if (all.length > jobs.length) c.internal_jobs_left_out = (c.internal_jobs_left_out || 0) + all.length - jobs.length;
   return { status: 200, data: { jobs: jobs.map(({ body, internal, places, ...j }) => ({ ...j, places: uniq(places), ...(body && wants(String(j.id)) ? { description: text(body()) } : {}) })), declared_total: jobs.length } };
+}
+
+const ADP_PAGES = 100;
+const adpFlag = (j, n) => j.customFieldGroup?.indicatorFields?.find(f => f.nameCode?.codeValue === n)?.indicatorValue === true;
+const adpPlace = l => { const n = l.nameCode?.shortName?.trim() ?? ''; const a = l.address ?? {}; return a.cityName ? place(a.cityName, a.countrySubdivisionLevel1?.codeValue, countryName(/,\s*([A-Z]{2})$/.exec(n)?.[1])) : n; };
+/** ADP: the first job is number 1, 20 a page, and every page states the total. A list that ends short of its total is a window, never the whole board. */
+export async function readAdpBoard(url, token, c, fetchJson, { pause = async () => {}, late = () => false } = {}) {
+  const [cid, cc] = token.split('|'); const jobs = new Map(); let total = null; let raw = 0; let internal = 0;
+  for (let p = 0; p < ADP_PAGES && !(p && late()); p++) {
+    if (p) await pause();
+    const r = await fetchJson(`${url}&$top=20&$skip=${1 + p * 20}`); const l = r.data?.jobRequisitions;
+    if (r.status !== 200 || r.robots === 'disallowed' || !Array.isArray(l)) { if (!p) return r.status === 200 && r.data ? { status: 200, data: null, error: 'the answer is not the list of jobs' } : r; break; }
+    total ??= Number(r.data.meta?.totalNumber ?? 0); raw += l.length;
+    for (const j of l) { if (adpFlag(j, 'InternalPostingFlag')) { internal++; continue; } const ext = j.customFieldGroup?.stringFields?.find(f => f.nameCode?.codeValue === 'ExternalJobID')?.stringValue;
+      jobs.set(j.itemID, { id: j.itemID, title: j.requisitionTitle, department: null, posted: j.postDate, name: `Unnamed employer (ADP ${cid.slice(0, 8)})`, places: uniq((j.requisitionLocations ?? []).map(adpPlace)), url: `https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=${cid}&ccId=${cc}&lang=en_US&jobId=${encodeURIComponent(ext ?? j.itemID)}` }); }
+    if (raw >= total || !l.length) break;
+  }
+  if (internal) c.internal_jobs_left_out = (c.internal_jobs_left_out || 0) + internal;
+  return { status: 200, data: { jobs: [...jobs.values()], declared_total: total - internal, ...(raw < total ? { partial: true } : {}) } };
 }
 
 /** Rows for the lake. A Paylocity address names no employer, so there the employer's id is its name. */

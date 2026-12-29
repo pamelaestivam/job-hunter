@@ -31,7 +31,7 @@ export const INTEGRITY_SCHEMA = 1;
 export const SWEEP_COUNT_KIND = Object.freeze({
   workday: 'declared_total', smartrecruiters: 'declared_total',
   icims: 'rows_sampled', workable: 'rows_sampled', jobvite: 'rows_sampled',
-  greenhouse: 'rows_read', lever: 'rows_read', ashby: 'rows_read', bamboohr: 'rows_read', gem: 'rows_read', eightfold: 'rows_read', rippling: 'rows_read', oracle: 'rows_read', workablefile: 'rows_read', paylocity: 'rows_read', personio: 'rows_read', breezy: 'rows_read', recruitee: 'rows_read', teamtailor: 'rows_read', pinpoint: 'rows_read',
+  greenhouse: 'rows_read', lever: 'rows_read', ashby: 'rows_read', bamboohr: 'rows_read', gem: 'rows_read', eightfold: 'rows_read', rippling: 'rows_read', oracle: 'rows_read', workablefile: 'rows_read', paylocity: 'rows_read', personio: 'rows_read', breezy: 'rows_read', recruitee: 'rows_read', teamtailor: 'rows_read', pinpoint: 'rows_read', jazzhr: 'rows_read', adp: 'rows_read',
 });
 
 /**
