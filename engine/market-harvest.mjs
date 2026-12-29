@@ -94,8 +94,11 @@ import { classifyLocation, remoteSeatScope } from './lib/geo.mjs';
 import { DEFAULT_LAKE } from './lib/market/lake-path.mjs';
 import { placeNames, readEightfoldBoard } from './lib/market/eightfold-board.mjs';
 import { readOracleBoard } from './lib/market/oracle-board.mjs';
+import { readSuccessFactorsFile } from './lib/market/successfactors-file.mjs';
 import { OPEN_BOARD_SYSTEMS, readAdpBoard, readOpenBoard } from './lib/market/open-boards.mjs';
 import { openTextStream, readWorkableFile, workableHeldByFile, WORKABLE_FILE_BOARD } from './lib/market/workable-file.mjs';
+import { SHARED_LIST, sharedListPart } from './lib/market/shared-list.mjs';
+import { readFeed } from './lib/feed.mjs';
 import { FAMILY_BY_ID } from './lib/market/families.mjs';
 
 const opt = (a, n) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : null; };
@@ -279,7 +282,7 @@ export const WORKDAY_REQUEST_GAP_MS = 700;
 /** Pages of ONE board in a full-scope read go to one tenant host, so they keep the politeness floor of 8 seconds between requests to one host (owners' rule;
  *  the full scope added 2026-12-21 paged at 0.7 s, up to 100 pages a board). The in-box read keeps WORKDAY_REQUEST_GAP_MS until the owners rule on it. */
 export const WORKDAY_FULL_PAGE_GAP_MS = 8000;
-export const BOARD_PACE_MS = { workday: 400, greenhouse: 700, eightfold: 3000, lever: 1000, rippling: 1000, oracle: 1000, paylocity: 4000, personio: 12000, breezy: 2000, recruitee: 2000, teamtailor: 2000, pinpoint: 2000, jazzhr: 2000, adp: 3000 };   // eightfold: every tenant is one vendor's server; personio refused every runner after about 400 boards at 2000 (run 52482906307)
+export const BOARD_PACE_MS = { workday: 400, greenhouse: 700, eightfold: 3000, lever: 1000, rippling: 1000, oracle: 1000, paylocity: 4000, personio: 12000, breezy: 2000, recruitee: 2000, teamtailor: 2000, pinpoint: 2000, jazzhr: 2000, adp: 3000, successfactors: 3000 };   // eightfold: every tenant is one vendor's server; personio refused every runner after about 400 boards at 2000 (run 52482906307)
 
 /** What an answered-but-empty board looked like, in the page's own vocabulary (instrument first): size, the page title, how many posting-shaped links it held and its first words. Three per shard, so a zero-row system names its cause on the next run. */
 export function emptySample(token, data) {
@@ -687,7 +690,7 @@ export async function shard(argv, deps = {}) {
       return keep(await readWorkdayBoardAuto(b.token, c, sweep.get(b.token), 'census', { gate: checkRobots, known: census.known, expected: { sweep: sweep.get(b.token)?.postings, lake: census.open, declared: b.declared }, maxPages: censusPages,
         pause: paced ? (() => Promise.resolve()) : (() => sleep(WORKDAY_FULL_PAGE_GAP_MS)), fetchText: ft, fetchJson: fj, pauseJson: wdPause, ...(held ? { sitemap: held } : {}) }));
     }
-    return OPEN_BOARD_SYSTEMS.includes(ats) ? readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : ats === 'adp' ? readAdpBoard(urlFor(b.token), b.token, c, fj, { pause: () => sleep(BOARD_PACE_MS.adp), late: () => now() > deadlineAt }) : ats === 'workablefile' ? readWorkableFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${WORKABLE_FILE_BOARD}:${id}`)) }) : ats === 'oracle' ? readOracleBoard(b.token, c, fj, { deadlineAt, now, pause: () => sleep(BOARD_PACE_MS.oracle) }) : ats === 'eightfold' ? readEightfoldBoard(urlFor(b.token), c, ft, towns) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null }) : ats === 'workable' ? withoutFileJobs(await readWorkableBoard(b.token, c, fj)) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
+    return OPEN_BOARD_SYSTEMS.includes(ats) ? readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : ats === 'adp' ? readAdpBoard(urlFor(b.token), b.token, c, fj, { pause: () => sleep(BOARD_PACE_MS.adp), late: () => now() > deadlineAt }) : ats === 'successfactors' ? readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : ats === 'workablefile' ? readWorkableFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${WORKABLE_FILE_BOARD}:${id}`)) }) : ats === 'oracle' ? readOracleBoard(b.token, c, fj, { deadlineAt, now, pause: () => sleep(BOARD_PACE_MS.oracle) }) : ats === 'eightfold' ? readEightfoldBoard(urlFor(b.token), c, ft, towns) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null }) : ats === 'workable' ? withoutFileJobs(await readWorkableBoard(b.token, c, fj)) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
       : fj(urlFor(b.token));
   };
   // A board answered 429 goes to the END of its queue ONCE, so it is asked again after its lane has cooled; not when the server asked for longer than the run
@@ -886,6 +889,7 @@ export function counters(argv) {
   const shardsC = readdirSync(dir).filter(f => f.endsWith('.counters.json')).map(f => readJsonFileSync(join(dir, f), {}));
   const merge = opt(argv, 'merge') && existsSync(opt(argv, 'merge')) ? readJsonFileSync(opt(argv, 'merge'), null) : null;
   const sum = k => shardsC.reduce((a, c) => a + (c[k] || 0), 0);
+  const notAsked = c => c.ats !== SHARED_LIST;   // the shared list is no planned shard and asks nobody, so it can neither fill a gap in the plan nor make a silent run look answered
   const h = readJsonFileSync(out, {});
   h.harvest = { at: new Date().toISOString(), run: opt(argv, 'run'), shards: shardsC.length, boards_tried: sum('tried'), boards_read: sum('read'), boards_empty: sum('empty'), boards_not_found: sum('not_found'),
     refused_robots: sum('refused_robots'), rate_limited: sum('rate_limited'), capped_boards: sum('capped'), errors: sum('errors'), not_reached: sum('not_reached'), rows_in: sum('rows_in'), rows_written: sum('rows_written'),
@@ -921,7 +925,7 @@ export function counters(argv) {
   // Counters on both sides: what the shards wrote equals what the merge took in, and every planned shard reported (red team 2026-11-19).
   const planned = opt(argv, 'planned') ? Number(opt(argv, 'planned')) : null;
   const mergeIn = merge && merge.inserted != null ? (merge.inserted || 0) + (merge.updated || 0) + (merge.skipped_extended || 0) : null;
-  h.harvest.consistency = { planned_shards: planned, reported_shards: shardsC.length, shards_ok: planned == null || planned === shardsC.length,
+  h.harvest.consistency = { planned_shards: planned, reported_shards: shardsC.filter(notAsked).length, shards_ok: planned == null || planned === shardsC.filter(notAsked).length,
     shard_rows_written: h.harvest.rows_written, merge_rows_in: mergeIn, rows_ok: mergeIn == null || mergeIn === h.harvest.rows_written,
     // every planned board is accounted for: asked (once, however often it was asked again), skipped for a cooling cluster, not asked because its tenant was walled,
     // or not reached before the time budget (a shard from before this counter has no plan and is not judged)
@@ -930,7 +934,7 @@ export function counters(argv) {
   // A system whose boards ALL failed is named, and a run where every system did is red (2026-12-25: the first public run asked 358 Gem boards, every answer was the vendor's
   // own 503, and the run was green). An empty or a not-found answer is an answer; a refusal or an error is not.
   const sys = {};
-  for (const c of shardsC) { const o = (sys[c.ats] ??= { tried: 0, answered: 0 }); o.tried += c.tried || 0; o.answered += (c.read || 0) + (c.empty || 0) + (c.not_found || 0); }
+  for (const c of shardsC.filter(notAsked)) { const o = (sys[c.ats] ??= { tried: 0, answered: 0 }); o.tried += c.tried || 0; o.answered += (c.read || 0) + (c.empty || 0) + (c.not_found || 0); }
   h.harvest.silent_systems = Object.entries(sys).filter(([, o]) => o.tried > 0 && o.answered === 0).map(([ats, o]) => ({ ats, tried: o.tried, statuses: h.harvest.by_status[ats] ?? {} }));
   const asked = Object.values(sys).filter(o => o.tried > 0).length;
   const allSilent = asked > 0 && h.harvest.silent_systems.length === asked;
@@ -938,6 +942,21 @@ export function counters(argv) {
   writeJsonAtomicSync(out, h);
   console.log(JSON.stringify(h.harvest));
   return !allSilent && h.harvest.consistency.shards_ok && h.harvest.consistency.rows_ok && h.harvest.consistency.boards_unaccounted === 0 ? 0 : 1;
+}
+
+/**
+ * `shared-list --lake f --dir <the feed's files> --part p --run id`: the jobs of the shared feed as one more part of this run's merge (lib/market/shared-list.mjs).
+ * No request. The merge must take this part FIRST, so a board a shard read in this run keeps that shard's word. Prints its counters and writes them beside the part.
+ */
+export function sharedList(argv) {
+  const dir = opt(argv, 'dir'); const partPath = opt(argv, 'part'); const runId = opt(argv, 'run');
+  const files = existsSync(dir) ? readdirSync(dir) : []; const read = re => files.filter(f => re.test(f)).sort().map(f => readFeed(join(dir, f)));
+  const docs = read(/^postings(-[a-z-]+)?\.json\.gz$/); const elsewhere = read(/^elsewhere(-[a-z-]+)?\.json\.gz$/);
+  if (!docs.length) { console.error(`shared-list: no feed file in ${dir}`); return 1; }
+  for (const s of ['', '-wal', '-shm']) rmSync(partPath + s, { force: true });
+  const lake = openLake(opt(argv, 'lake') ?? DEFAULT_LAKE, { create: false, readonly: true }); const part = openLake(partPath);
+  let c; try { c = sharedListPart(lake, part, { docs, elsewhere, runId, knownFor: token => censusKnown(lake, `workday:${token}`) }); } finally { lake.close(); part.close(); }
+  c.run = runId; c.files = docs.length + elsewhere.length; writeJsonAtomicSync(`${partPath}.counters.json`, c); console.log(JSON.stringify(c)); return 0;
 }
 
 /** `bodies-status --lake f`: how many eligible postings (see eligibleKeys) carry a description now, by system. The B1 target is 95 percent. */
@@ -995,6 +1014,7 @@ export async function main(argv = process.argv.slice(2)) {
   if (argv[0] === 'prune') { console.log(JSON.stringify(pruneAssets(readJsonFileSync(opt(argv, 'assets'), []), { keep: Number(opt(argv, 'keep') ?? 2), run: opt(argv, 'run'), holders: opt(argv, 'lake') ? rawHolders(opt(argv, 'lake')) : null }))); return 0; }
   if (argv[0] === 'settle') { console.log(JSON.stringify(settleLocations(opt(argv, 'lake') ?? DEFAULT_LAKE, { rejudge: argv.includes('--rejudge'), marks: !argv.includes('--no-marks') }))); return 0; }
   if (argv[0] === 'counters') return counters(argv);
+  if (argv[0] === 'shared-list') return sharedList(argv);
   if (argv[0] === 'runs-backfill') return runsBackfill(argv);
   if (argv[0] === 'rebuild') return rebuild(argv);
   if (argv[0] === 'check') return check(argv);

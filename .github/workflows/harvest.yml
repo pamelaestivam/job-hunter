@@ -125,7 +125,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           # Scheduled even days: every system but Workday (a dispatch that names systems is never overridden; a test holds the list complete).
-          if [ -z "$SYSTEMS" ] && [ "$EVENT" = "schedule" ] && [ $((10#$(date -u +%j) % 2)) -eq 0 ]; then SYSTEMS="adp,ashby,bamboohr,breezy,eightfold,gem,greenhouse,icims,jazzhr,jobvite,lever,oracle,paylocity,personio,pinpoint,recruitee,rippling,smartrecruiters,teamtailor,workable,workablefile"; echo "even day: every system but Workday"; fi
+          if [ -z "$SYSTEMS" ] && [ "$EVENT" = "schedule" ] && [ $((10#$(date -u +%j) % 2)) -eq 0 ]; then SYSTEMS="adp,ashby,bamboohr,breezy,eightfold,gem,greenhouse,icims,jazzhr,jobvite,lever,oracle,paylocity,personio,pinpoint,recruitee,rippling,smartrecruiters,successfactors,teamtailor,workable,workablefile"; echo "even day: every system but Workday"; fi
           node engine/market-public.mjs ready --lake .market/lake.sqlite
           node engine/market-harvest.mjs check --lake .market/lake.sqlite
           node engine/market-public.mjs check --lake .market/lake.sqlite
@@ -207,7 +207,13 @@ jobs:
           for f in parts/*.sqlite.gz; do if [ -e "$f" ]; then gunzip -f "$f"; fi; done
           for f in "$RUNNER_TEMP"/ctr/counters-*.json; do if [ -e "$f" ]; then mv "$f" "${f%.json}.counters.json"; fi; done
           lap downloaded
-          parts=$(ls parts/part-*.sqlite 2>/dev/null | paste -sd, - || true)
+          # What the shared feed read, first, so a board a shard read in this run keeps that shard's word (engine/lib/market/shared-list.mjs; no request)
+          mkdir -p "$RUNNER_TEMP/feed"
+          LIST="parts/shared-list.sqlite"
+          if node engine/ci/release-file.mjs get feed-latest "$RUNNER_TEMP/feed" 'postings*.json.gz' 'elsewhere*.json.gz' --optional \
+            && node engine/market-harvest.mjs shared-list --lake .market/lake.sqlite --dir "$RUNNER_TEMP/feed" --part "$LIST" --run "h-${GITHUB_RUN_ID}"; then mv "$LIST.counters.json" "$RUNNER_TEMP/ctr/"; else echo "::warning title=The shared list was not taken in::the employers only it can read keep the jobs they had"; rm -f "$LIST"*; fi
+          lap shared-list
+          parts=$(ls parts/shared-list.sqlite parts/part-*.sqlite 2>/dev/null | paste -sd, - || true)
           if [ -n "$parts" ]; then
             node engine/market-harvest.mjs merge --lake .market/lake.sqlite --parts "$parts" --run "h-${GITHUB_RUN_ID}" | tee "$RUNNER_TEMP/merge.json"
           else
