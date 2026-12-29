@@ -49,16 +49,18 @@ export const READ = {
   pinpoint: s => { const d = json(s); return Array.isArray(d?.data) ? d.data.map(j => ({ id: j.id, title: j.title, department: j.job?.department?.name, url: j.url, posted: null, places: [place(j.location?.city, j.location?.province) || j.location?.name, j.workplace_type === 'remote' ? 'Remote' : null], body: () => [j.description, j.key_responsibilities, j.skills_knowledge_expertise].filter(Boolean).join('\n') })) : null; },
 };
 READ.jazzhr = s => {
-  const at = s.indexOf("jobs-list'"); if (at < 0 || !/<title>[^<]*- Career Page\s*<\/title>/.test(s)) return null;   // a switched-off page has no list
+  const old = s.indexOf('resumator-home-joblist'); const at = old >= 0 ? old : s.indexOf("jobs-list'"); if (at < 0 || !/<title>[^<]*- Career Page\s*<\/title>/.test(s)) return null;   // a switched-off page has no list
   const name = decodeEntities(/<title>([^<]*?)\s*- Career Page/.exec(s)[1]).trim() || null; const icon = (x, i) => decodeEntities((new RegExp(`${i}'></i>([^<]*)`).exec(x)?.[1] ?? '')).trim() || null;
-  return s.slice(at).split("list-group-item-heading'>").slice(1).map(x => { const m = /<a href="([^"]*\/apply\/([A-Za-z0-9]+)[^"]*)"[^>]*>([\s\S]*?)<\/a>/.exec(x); return { id: m?.[2], title: m ? decodeEntities(m[3]).trim() : null, url: m?.[1], department: icon(x, 'fa-sitemap'), posted: null, name, places: [icon(x, 'fa-map-marker')] }; });
+  // some employers keep JazzHR's older page (2026-12-29: about 5 in 100): same links, the place and team written as "Location:" and "Department:"
+  const said = (x, w) => decodeEntities(new RegExp(`${w}:</span>\\s*([^<]*)`).exec(x)?.[1] ?? '').trim() || null;
+  return s.slice(at).split(old >= 0 ? 'class="resumator-job ' : "list-group-item-heading'>").slice(1).map(x => { const m = /<a href="([^"]*\/apply\/([A-Za-z0-9]+)[^"]*)"[^>]*>([\s\S]*?)<\/a>/.exec(x); return { id: m?.[2], title: m ? decodeEntities(m[3]).trim() : null, url: m?.[1], department: icon(x, 'fa-sitemap') ?? said(x, 'Department'), posted: null, name, places: [icon(x, 'fa-map-marker') ?? said(x, 'Location')] }; });
 };
 export const OPEN_BOARD_SYSTEMS = Object.freeze(Object.keys(READ));
 
 /** The whole board: { jobs, declared_total }. A description is kept only for a job `wants` names. */
 export async function readOpenBoard(ats, url, token, c, fetchText, { wants = () => false } = {}) {
   const r = await fetchText(url); if (r.status !== 200 || r.robots === 'disallowed' || typeof r.text !== 'string') return r;
-  if (/\/JobNotFound\b|jazzhr\.com\/job-seekers/i.test(r.final_url ?? '')) return { status: 404, error: 'the employer has no job page any more' };   // Paylocity and JazzHR say it with a redirect
+  if (/\/JobNotFound\b|jazzhr\.com\/job-seekers/i.test(r.final_url ?? '') || (ats === 'jazzhr' && /<title>JazzHR - Inactive Career Page/.test(r.text ?? ''))) return { status: 404, error: 'the employer has no job page any more' };   // Paylocity and JazzHR say it with a redirect
   const all = READ[ats](r.text, token); if (!all) return { status: 200, data: null, error: 'the answer is not the list of jobs', fail_evidence: { headers: {}, head: r.text.slice(0, 300) } };
   const jobs = all.filter(j => !j.internal); if (all.length > jobs.length) c.internal_jobs_left_out = (c.internal_jobs_left_out || 0) + all.length - jobs.length;
   return { status: 200, data: { jobs: jobs.map(({ body, internal, places, ...j }) => ({ ...j, places: uniq(places), ...(body && wants(String(j.id)) ? { description: text(body()) } : {}) })), declared_total: jobs.length } };

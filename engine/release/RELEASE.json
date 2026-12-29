@@ -1,5 +1,5 @@
 {
-  "version": "0.19.0",
+  "version": "0.20.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1259,7 +1259,7 @@
     {
       "path": "engine/lib/market/open-boards.mjs",
       "kind": "workspace",
-      "sha256": "f49fbaa34e6954e7bedbcba36a26799d3325890a58092def87c8f678f432c127"
+      "sha256": "809dbd4ef614e51e42b048033a0561661ac80cd2f9b663adb8728ecddc23b443"
     },
     {
       "path": "engine/lib/market/oracle-board.mjs",
@@ -1324,7 +1324,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "80e87c6c6cc15fe33b7b7d13957c944200d2d2b0edc8fa9bbf58907ca5763bce"
+      "sha256": "7f99358e23ddd5db61b4d9ca1a2b21e9ca067fdd23f1cbec70e64e0e66afdef7"
     },
     {
       "path": "engine/market-public.mjs",
