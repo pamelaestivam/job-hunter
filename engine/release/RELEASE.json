@@ -1,5 +1,5 @@
 {
-  "version": "0.24.0",
+  "version": "0.25.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1234,7 +1234,7 @@
     {
       "path": "engine/lib/market/identity.mjs",
       "kind": "workspace",
-      "sha256": "8a64ed233bff8ebbd369c324f11f9f6f418878dd6ef1f3a570142b5e5edf40d1"
+      "sha256": "fe7e9da063171aca87a972127c46a956ac4614d0d749098cd5c43b43f9f55306"
     },
     {
       "path": "engine/lib/market/ingest.mjs",
@@ -1244,12 +1244,12 @@
     {
       "path": "engine/lib/market/integrity-page.mjs",
       "kind": "workspace",
-      "sha256": "47f12f152a4b232f808689f1f83577a57e9b198d6c452107c0f920a7d4d3a462"
+      "sha256": "5b03825f1959bcaad6c78a9ec3fd6892d285b4ba8bf01a510bbfec3709d5aed2"
     },
     {
       "path": "engine/lib/market/integrity.mjs",
       "kind": "workspace",
-      "sha256": "2043ec303568d14b7626bcc7bc3928f0881b173fbb4a3af87b70c0d576ca2a9b"
+      "sha256": "b199df1478aae050f063d58109dd01021eb881ba05ae2569c7827eb22b5ce04e"
     },
     {
       "path": "engine/lib/market/known-boards.mjs",

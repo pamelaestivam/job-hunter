@@ -58,7 +58,22 @@ export function planGroup(rows) {
  * Candidate joins among OPEN default rows: same employer, same requisition, same normalised title, read by DIFFERENT routes (a board, or the corpus). Counted on both
  * sides: candidates are the rows that do not yet share the group's job_id; rows of one route with the same seat are counted as same_route and never joined.
  */
+/**
+ * One employer runs several Workday sites on one tenant (HPE three, with one list), and a board nobody named carries its site as the employer's id, so the same seat on two of
+ * them never met: 15,262 open rows on the lake of run 52415639784, and not one join. The tenant is the employer there; where a registry names it, that name is used, so the
+ * row also meets the one a daily search found.
+ */
+const tenantOf = board => /^workday:([^|~]+)(?:~[^|]*)?\|(wd\d+)\|/i.exec(board ?? '')?.slice(1).join('|').toLowerCase() ?? null;
+function employerOf(db) {
+  const named = new Map();
+  for (const r of db.prepare("SELECT DISTINCT board, employer_id FROM postings WHERE board LIKE 'workday:%' AND employer_id IS NOT NULL AND instr(employer_id, '|') = 0 ORDER BY employer_id").all()) {
+    const t = tenantOf(r.board); if (t && t.split('|')[0] !== r.employer_id && named.has(t)) continue; if (t) named.set(t, r.employer_id);
+  }
+  return r => { const t = tenantOf(r.board); return t ? named.get(t) ?? t : r.employer_id; };
+}
+
 export function candidateJoins(db) {
+  const employer = employerOf(db);
   const c = { examined: 0, no_employer: 0, short_id: 0, no_title: 0, same_route: 0, groups: 0, candidates: 0, already_joined: 0 };
   const by = new Map();
   for (const r of db.prepare("SELECT key, board, employer_id, requisition, title_norm, source, job_id, last_seen FROM postings WHERE closed_at IS NULL AND partition = 'default'").iterate()) {
@@ -66,7 +81,7 @@ export function candidateJoins(db) {
     if (!r.employer_id) { c.no_employer++; continue; }
     if (!r.requisition || r.requisition.length < MIN_ID) { c.short_id++; continue; }
     if (!r.title_norm) { c.no_title++; continue; }
-    const g = `${r.employer_id}|${r.requisition}|${r.title_norm}`; const a = by.get(g); if (a) a.push(r); else by.set(g, [r]);
+    const g = `${employer(r)}\u0000${r.requisition}\u0000${r.title_norm}`; const a = by.get(g); if (a) a.push(r); else by.set(g, [r]);
   }
   const groups = [];
   for (const [g, rows] of by) {
@@ -88,7 +103,7 @@ export function applyJoins(db, { run = null, at = new Date().toISOString() } = {
   db.exec('BEGIN');
   for (const { group, pid, primary, toJoin } of groups) {
     for (const r of toJoin) {
-      const why = `same employer, requisition and title (${group.split('|').slice(0, 2).join(' ')}); primary ${primary.key}`;
+      const why = `same employer, requisition and title (${group.split('\u0000').slice(0, 2).join(' ')}); primary ${primary.key}`;
       set.run(pid, r.key); rec.run(r.key, pid, at, run, why, r.requisition, r.title_norm); joined++;
       ev.add(r.key, at, run, 'joined', { field: 'job_id', old: r.job_id ?? r.key, next: pid, reason: why });
     }
