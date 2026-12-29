@@ -12,8 +12,8 @@
  * The hosts come from the registry and from public DNS (engine/experiments/career-hosts.mjs).
  */
 import { harvestBoard } from './harvest.mjs';
-import { boardOfAddress, keepOwnState, ownBoards } from './own-boards.mjs';
-import { employerOfHost } from './successfactors-file.mjs';
+import { copiesElsewhere, keepOwnState, ownBoards } from './own-boards.mjs';
+import { employerOfHost } from './open-boards.mjs';
 
 export const PHENOM_PAGE = 500;
 export const PHENOM_WINDOW = 10000;
@@ -62,17 +62,18 @@ export async function readPhenomBoard(url, host, c, fetchJson, { pause = async (
  * Every job is written, returned or dropped by a named reason (c.phenom_dropped).
  */
 export function filePhenomJobs(lake, part, data, { host, run, knownFor, c, own = ownBoards(lake, knownFor) }) {
-  const d = (c.phenom_dropped ??= { on_another_board_of_the_employer: 0, closed_by_its_own_board: 0, no_job_number: 0, same_number_twice: 0 });
+  const d = (c.phenom_dropped ??= { on_another_board_of_the_employer: 0, closed_by_its_own_board: 0, no_job_number: 0, same_number_twice: 0, held_under_another_name: 0 });
   const get = lake.prepare('SELECT title, department, location_raw, url, posted_at, closed_at FROM postings WHERE key = ?');
-  const rows = [], filed = new Map(), ids = new Set(); const recent = Date.parse(run.at) - FRESH_CLOSE_DAYS * 864e5;
+  let copy = null; const rows = [], filed = new Map(), ids = new Set(); const recent = Date.parse(run.at) - FRESH_CLOSE_DAYS * 864e5;
   const iso = s => { const t = Date.parse(s ?? ''); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
   for (const j of data.jobs) {
-    const at = boardOfAddress(j.url);
+    const at = own.at(j.url);
     if (!at) {
       const id = ids.has(j.number) ? j.seq : j.number; if (ids.has(id)) { d.same_number_twice++; continue; } ids.add(id);
+      copy ??= copiesElsewhere(lake, `phenom:${host}`); if (copy([nameOfHost(host)], j.title, j.places)) { d.held_under_another_name++; continue; }
       rows.push({ id, title: j.title, department: j.department, location_raw: j.places.join(' | ') || null, url: j.url ?? `https://${host}/us/en/job/${encodeURIComponent(j.seq)}`, posted_at: iso(j.posted), employer_id: employerOfHost(host), employer_name: nameOfHost(host) }); continue;
     }
-    const board = own.spell(at.board); const id = at.id ?? own.workdayId(board, { ...j, url: at.url }); if (!id) { d.no_job_number++; continue; }
+    const board = at.board; const id = at.id ?? own.workdayId(board, { ...j, url: at.url }); if (!id) { d.no_job_number++; continue; }
     const key = `${board}:${id}`; if (ids.has(key)) { d.same_number_twice++; continue; } ids.add(key);
     const old = get.get(key);
     if (old?.closed_at && Date.parse(old.closed_at) > recent) { d.closed_by_its_own_board++; continue; }

@@ -23,6 +23,9 @@ export function boardOfAddress(url) {
   if ((m = /^([a-z0-9-]+)\.icims\.com$/.exec(h))) { const id = /^\/jobs\/(\d+)\//.exec(p)?.[1]; return id ? { board: `icims:${m[1]}`, id } : null; }
   if (/^(job-)?boards\.greenhouse\.io$/.test(h) && (m = /^\/([^/]+)\/jobs\/(\d+)/.exec(p))) return { board: `greenhouse:${m[1]}`, id: m[2] };
   if (h === 'jobs.lever.co' && (m = /^\/([^/]+)\/([0-9a-f-]{36})/.exec(p))) return { board: `lever:${m[1]}`, id: m[2] };
+  if (h === 'jobs.ashbyhq.com' && (m = /^\/([^/]+)\/([0-9a-f-]{36})/.exec(p))) return { board: `ashby:${m[1]}`, id: m[2] };
+  if (h === 'jobs.jobvite.com' && (m = /^\/(?:careers\/)?([^/]+)\/job\/([A-Za-z0-9]+)/.exec(p))) return { board: `jobvite:${m[1]}`, id: m[2] };
+  if (h.endsWith('.oraclecloud.com') && (m = /\/sites\/[^/]+\/(?:requisitions\/)?job\/(\d+)/.exec(p))) return { board: `oracle:${h}`, id: m[1], if_held: true };   // one server can hold several employers: only a server the lake reads
   if (h === 'jobs.smartrecruiters.com' && (m = /^\/([^/]+)\/(\d{6,})/.exec(p))) return { board: `smartrecruiters:${m[1]}`, id: m[2] };
   return null;
 }
@@ -37,6 +40,8 @@ export function ownBoards(lake, knownFor) {
   return {
     state,
     spell: board => spelled.get(plain(board)) ?? board,
+    /** boardOfAddress, in the lake's own spelling. */
+    at(url) { const a = boardOfAddress(url); if (!a) return null; const board = spelled.get(plain(a.board)); return board || !a.if_held ? { ...a, board: board ?? a.board } : null; },
     /** The id the Workday reader gives this job; null when the address holds no number. */
     workdayId(board, { url, title, number }) {
       url = String(url ?? '').replace(/[?#].*$/, '').replace(/\/apply\/?$/, '');
@@ -50,6 +55,29 @@ export function ownBoards(lake, knownFor) {
       if (!board.startsWith('workday:')) return false; const t = normTitle(title);
       return (family.get(plain(board).split('|').slice(0, 2).join('|')) ?? []).some(b => b !== board && twin.get(`${b}:${id}`)?.title_norm === t);
     },
+  };
+}
+
+const name = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[.,]/g, '').replace(/\b(inc|incorporated|llc|ltd|limited|corp|corporation|company|co|plc|gmbh|ag|se|nv|bv|group|holdings?)\b/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+
+/**
+ * Jobs the lake already holds for the same employer on another board, for a system whose address carries no number the other board knows (SuccessFactors, a Phenom site before Taleo).
+ * Same employer name, same title, same town, and never more copies than the other board has rows: the third opening of a seat the other board lists twice is kept.
+ */
+export function copiesElsewhere(lake, except, { since = new Date(Date.now() - 30 * 864e5).toISOString() } = {}) {   // a row nobody confirmed for a month hides nothing
+  const boards = new Map();
+  for (const r of lake.prepare("SELECT DISTINCT board, employer_name FROM postings WHERE closed_at IS NULL AND board IS NOT NULL AND board <> ? AND board NOT LIKE 'sharedlist:%'").iterate(except)) {
+    const w = /^workday:([^|~]+)/.exec(r.board)?.[1]; for (const k of new Set([name(r.employer_name), w ? name(w) : ''])) if (k.length > 2) boards.has(k) ? boards.get(k).add(r.board) : boards.set(k, new Set([r.board]));
+  }
+  const rows = lake.prepare('SELECT title_norm t, location_raw l FROM postings WHERE board = ? AND closed_at IS NULL AND last_seen >= ?'); const held = new Map();
+  return (names, title, places) => {
+    for (const k of new Set(names.map(name))) for (const b of boards.get(k) ?? []) {
+      if (!held.has(b)) { const m = new Map(); for (const r of rows.all(b, since)) m.has(r.t) ? m.get(r.t).push(r.l ?? '') : m.set(r.t, [r.l ?? '']); held.set(b, m); }
+      const list = held.get(b).get(normTitle(title)); if (!list?.length) continue;
+      const towns = places.map(p => name(p.split(',')[0])).filter(t => t.length > 2);
+      const i = list.findIndex(l => towns.some(t => name(l).includes(t))); if (i >= 0) { list.splice(i, 1); return true; }
+    }
+    return false;
   };
 }
 

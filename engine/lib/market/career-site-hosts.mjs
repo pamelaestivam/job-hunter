@@ -1,6 +1,513 @@
 /**
- * career-site-hosts.mjs: employers whose own career address stands on a hiring system the lake reads by host (2026-12-29): Phenom (phenom-board.mjs) and SuccessFactors
- * (successfactors-file.mjs). Data only. Found by asking public DNS what career addresses point at (engine/experiments/career-hosts.mjs); the first Phenom sites were read by hand.
+ * career-site-hosts.mjs: employers whose hiring system stands behind their own career address (2026-12-29). Data only; the token of such a board is the host.
+ * Source: public DNS, run 52537532640 of engine/experiments/career-hosts.mjs (what `jobs.` and `careers.` of the million best-known domains point at; 3,049,996 names asked, 17,658 without
+ * an answer), one address per employer where the alias names the employer. A few Phenom sites were read by hand. No list of these existed anywhere we may read, and an employer on its own
+ * address was in no address index of ours: about nine in ten were new to the lake.
  */
-export const PHENOM_HOSTS = Object.freeze('careers.adobe.com careers.cisco.com careers.hpe.com jobs.cvshealth.com jobs.ebayinc.com www.jobs.abbott'.split(' '));
-export const SUCCESSFACTORS_HOSTS = Object.freeze(''.split(' ').filter(Boolean));
+const unpack = s => Object.freeze(s.trim().split(/\s+/));
+
+export const PHENOM_HOSTS = unpack(`
+  career.lanxess.com career.lpl.com careers.academy.com careers.actalentservices.com careers.activision.com careers.activisionblizzard.com careers.adobe.com
+  careers.aflglobal.com careers.ageas.co.uk careers.akzonobel.com careers.alight.com careers.allianz.com careers.almo.com careers.amerch.com
+  careers.amneal.com careers.angelbroking.com careers.antechdiagnostics.com careers.arrow.com careers.aspendental.com careers.associaonline.com
+  careers.astoncarter.com careers.asurion.com careers.atco.com careers.athenahealth.com careers.atimaterials.com careers.atsginc.com careers.autonation.com
+  careers.baptisthealth.net careers.basspro.com careers.bcg.com careers.beachbody.com careers.becomearoadie.com careers.bird.ca careers.birkenstock-group.com
+  careers.bisontransport.com careers.blackbaud.com careers.blizzard.com careers.bloodcancerunited.org careers.bluecrossma.org careers.blueyonder.com
+  careers.bonsecours.com careers.bose.com careers.brandsmartusa.com careers.breadfinancial.com careers.brevanhoward.com careers.brighthorizons.com
+  careers.brooksrunning.com careers.browardhealth.org careers.brp.com careers.bsmhealth.org careers.butterball.com careers.cadilapharma.com
+  careers.campbellsoupcompany.com careers.cargurus.com careers.cboe.com careers.cdphp.com careers.cencora.com careers.chenmed.com careers.chewy.com
+  careers.childrensmn.org careers.choa.org careers.chop.edu careers.circle.com careers.cisco.com careers.clarivate.com careers.clearchoice.com
+  careers.commercebank.com careers.commonwealthcare.org careers.conagrabrands.com careers.conduent.com careers.conehealth.com careers.conmed.com
+  careers.convatec.com careers.corewellhealth.org careers.corning.com careers.coxhealth.com careers.crossoverhealth.com careers.crowe.com careers.csgi.com
+  careers.cslplasma.com careers.cssd.ab.ca careers.daiichisankyo.us careers.dallascollege.edu careers.damacproperties.com careers.davita.com
+  careers.deaconess.com careers.demonware.net careers.dennys.com careers.dfwairport.com careers.dhl.com careers.dollartree.com careers.drafthouse.com
+  careers.drivenbrands.com careers.dtf.com careers.dukehealth.org careers.dupont.com careers.dutchbros.com careers.ecuhealth.org careers.eisai.com
+  careers.elara.com careers.emdgroup.com careers.enbw.com careers.endurance.com careers.excellusbcbs.com careers.exemplarluxurygroup.com
+  careers.express-scripts.com careers.exyte.net careers.familydollar.com careers.fcso.com careers.firstam.com careers.fiserv.com careers.fisglobal.com
+  careers.fivebelow.com careers.fiveguys.com careers.flagstar.com careers.fleetfarm.com careers.flexjet.com careers.flooranddecor.com careers.fordcredit.com
+  careers.fourseasons.com careers.franklintempleton.com careers.freddiemac.com careers.freddys.com careers.freedommortgage.com careers.frostbank.com
+  careers.g42.ai careers.gannettfleming.com careers.geaerospace.com careers.gehealthcare.com careers.gene.com careers.genmab.com careers.givaudan.com
+  careers.gpreinc.com careers.guidewellsource.com careers.hairclub.com careers.hanger.com careers.healius.com.au careers.hf.org careers.hibu.com
+  careers.hikma.com careers.honda.com careers.hpe.com careers.hsfkramer.com careers.hubinternational.com careers.humana.com careers.iag.com.au careers.icf.com
+  careers.idexx.com careers.idfcfirstbank.com careers.infinityward.com careers.itw.com careers.jakson.com careers.kainos.com careers.kalpataru.com
+  careers.king.com careers.kohls.com careers.lafourchette.com careers.landolakesinc.com careers.lcmchealth.org careers.livanova.com careers.maac.com
+  careers.maaden.com careers.macegroup.com careers.magellanhealth.com careers.majidalfuttaim.com careers.marriottvacationsworldwide.com careers.mars.com
+  careers.marutisuzuki.com careers.mastercard.com careers.mastercardfdn.org careers.maurices.com careers.mccain.com careers.merakey.org careers.merckgroup.com
+  careers.mercy.com careers.merzaesthetics.com careers.miami.edu careers.mistercarwash.com careers.miterbrands.com careers.mitre.org careers.mmc.com
+  careers.mobilitasinsurance.com careers.molsoncoors.com careers.msccruises.com careers.muhealth.org careers.napaanesthesia.com careers.nationalacademies.org
+  careers.nba.com careers.netze-bw.de careers.niagarawater.com careers.novitas-solutions.com careers.nttdata.com careers.nyp.org careers.octapharmaplasma.com
+  careers.omers.com careers.omnicable.com careers.onelifefitness.com careers.onelineage.com careers.opentext.com careers.oreillyauto.com
+  careers.oshkoshcorp.com careers.pacificlife.com careers.panerabread.com careers.paysbig.com careers.pentair.com careers.pg.com.cn careers.pihhealth.org
+  careers.pnc.com careers.pods.com careers.ppg.com careers.primetals.com careers.pruitthealth.com careers.pvh.com careers.pyebarkerfs.com
+  careers.pyramidglobal.com careers.qbe.com careers.qnityelectronics.com careers.qtsdatacenters.com careers.quest-global.com careers.radian.com
+  careers.rallyhouse.com careers.ravensoftware.com careers.rbi.com careers.regions.com careers.roberthalf.com careers.roche.com careers.royalenfield.com
+  careers.royalmailgroup.com careers.rsfh.com careers.rti-inc.com careers.runnings.com careers.sargento.com careers.scopely.com careers.seattlechildrens.org
+  careers.serco-na.com careers.serco.com careers.shawinc.com careers.shutterstock.com careers.siemens-healthineers.com careers.siennaliving.ca
+  careers.skechers.com careers.sledgehammergames.com careers.sleepnumber.com careers.snowflake.com careers.sonepar-us.com careers.sonesta.com
+  careers.sonova.com careers.southstatebank.com careers.southwestair.com careers.sparrow.org careers.spartanburgregional.com careers.stanfordhealthcare.org
+  careers.statestreet.com careers.stcharleshealthcare.org careers.steris.com careers.straumann.com careers.sunrise.ch careers.sweetwater.com
+  careers.synovus.com careers.takeaway.com careers.tateandlyle.com careers.tdsynnex.com careers.teksystems.com careers.tessolve.com careers.thalesgroup.com
+  careers.thedacare.org careers.therealreal.com careers.thorntontomasetti.com careers.tii.ae careers.titan.in careers.tnc.org careers.tracintermodal.com
+  careers.tranetechnologies.com careers.treyarch.com careers.trinzic.com careers.truist.com careers.tuftsmedicine.org careers.uabmedicine.org careers.ubc.com
+  careers.ucb.com careers.united.com careers.unum.co.uk careers.usbank.com careers.usfoods.com careers.usventure.com careers.uvahealth.org careers.vallen.com
+  careers.varsitybrands.com careers.vcuhealth.org careers.verisure.com careers.veritiv.com careers.veritivcorp.com careers.versuni.com careers.viega.com
+  careers.viliving.com careers.vituity.com careers.wasteconnections.com careers.wawa.com careers.wbd.com careers.welbehealth.com careers.wellnow.com
+  careers.wellstar.org careers.whataburger.com careers.wmchealth.org careers.xoriant.com careers.yale.edu careers.zelis.com careers.zenimax.com
+  careers.zimmerbiomet.com jobs.aarons.com jobs.accor.com jobs.adnoc.ae jobs.advanceautoparts.com jobs.aerotek.com jobs.agnicoeagle.com jobs.applied.com
+  jobs.ardaghgroup.com jobs.arla.com jobs.ascension.org jobs.baesystems.com jobs.battelle.org jobs.bechtel.com jobs.bell.ca jobs.bnsf.com jobs.broadsoft.com
+  jobs.bswhealth.com jobs.bureauveritas.com jobs.carilionclinic.org jobs.centracare.com jobs.centurylink.com jobs.cigna.com jobs.cincinnatichildrens.org
+  jobs.conagra.com jobs.conduent.com jobs.corecivic.com jobs.cvshealth.com jobs.danaher.com jobs.delhaize.be jobs.desertfinancial.com jobs.ebayinc.com
+  jobs.ecolab.com jobs.fleetfarm.com jobs.franciscanhealth.org jobs.froedtert.com jobs.gianteagle.com jobs.gsk.com jobs.hanes.com jobs.hilton.com.cn
+  jobs.jacksonhealth.org jobs.johnsonville.com jobs.kerry.com jobs.kwiktrip.com jobs.lifetime.life jobs.lifetimefitness.com jobs.luriechildrens.org
+  jobs.masco.com jobs.medcor.com jobs.memorialhermann.org jobs.merck.com jobs.microfocus.com jobs.mom365.com jobs.msd.com jobs.newbalance.com jobs.newmont.com
+  jobs.organon.com jobs.pfchangs.com jobs.pihhealth.org jobs.pridestaff.com jobs.proximus.com jobs.pwc.co.uk jobs.pwc.de jobs.pwc.nl jobs.rbc.com
+  jobs.republicservices.com jobs.royalmailgroup.com jobs.shamrockfoods.com jobs.sprouts.com jobs.ssmhealth.com jobs.sterbc.com jobs.summitracing.com
+  jobs.sutterhealth.org jobs.swagelok.com jobs.thermofisher.com jobs.tjx.com jobs.trinity-health.org jobs.ventia.com jobs.veralto.com jobs.virginia.edu
+  jobs.vistra.com jobs.vwr.com jobs.wkkellogg.com join.capgemini.com join.disneycareers.com karriere.dhl.de recruiting.mdlz.com www.jobs.abbott`);
+
+export const SUCCESSFACTORS_HOSTS = unpack(`
+  career.airserbia.com career.chowtaifook.com career.dat.de career.deutsche-boerse.com career.deutz.com career.emart.com career.enercon.de career.fanuc.eu
+  career.ita-airways.com career.karlstorz.com career.krones.com career.nexans.com career.one-line.com career.palfinger.com career.rosenberger.com
+  career.skf.com career.sostrenegrene.com career.witglobal.net careers.1.me careers.247.ai careers.a-star.edu.sg careers.aboitizpower.com
+  careers.abports.co.uk careers.acaglobal.com careers.acco.com careers.acer.com careers.acer.org careers.acg-world.com careers.activant.com
+  careers.acuityinc.com careers.acwapower.com careers.adbsafegate.com careers.adnovum.com careers.aflac.com careers.agcocorp.com careers.agfa.com
+  careers.aglc.ca careers.agthia.com careers.airindia.com careers.akerbp.com careers.alansariexchange.com careers.alhatab.com.sa careers.alj.com
+  careers.allegro.eu careers.alliancebank.com.my careers.allnex.com careers.allseas.com careers.allstate.com careers.alpha.gr careers.alpharushealth.org
+  careers.also.com careers.altri.pt careers.altria.com careers.amey.co.uk careers.amrest.eu careers.amrize.com careers.ananda.co.th careers.andritz.com
+  careers.angeliniindustries.com careers.anglogoldashanti.com careers.ansto.gov.au careers.anz.com careers.aofoundation.org careers.ap.org
+  careers.apachecorp.com careers.apextoolgroup.com careers.apgroup.com careers.apotex.com careers.aps.com careers.aramex.com careers.arcacontal.com
+  careers.ardaghgroup.com careers.arisglobal.com careers.aristongroup.com careers.arthrex.com careers.aryzta.com careers.asiaworld-expo.com
+  careers.astellas.com careers.astri.org careers.aucklandcouncil.govt.nz careers.auroramj.com careers.austin.org.au careers.australianunity.com.au
+  careers.autoneum.com careers.avanos.com careers.avaya.com careers.avoltaworld.com careers.axiata.com careers.b2gold.com careers.bachem.com
+  careers.bajajauto.com careers.bajajelectricals.com careers.bajajlife.com careers.bancobpi.pt careers.bankfirst.com.au careers.bankislam.com.my
+  careers.bankofcanada.ca careers.bankofireland.com careers.bankwithunited.com careers.banpu.com careers.banquemisr.com careers.barrenjoey.com
+  careers.bartonmalow.com careers.basco.com careers.basinelectric.com careers.bbc.co.uk careers.bclc.com careers.bcx.co.za careers.beachenergy.com.au
+  careers.belden.com careers.bendigobank.com.au careers.bentleymotors.com careers.bern.ch careers.bfa.ao careers.bic.com careers.bintg.com careers.biocon.com
+  careers.bkt.com.al careers.blood.ca careers.bluetriton.com careers.bne.catholic.edu.au careers.boi.org.il careers.bonfiglioli.com careers.borderstates.com
+  careers.borealisgroup.com careers.borusan.com careers.bouygues-construction.com careers.bouyguestelecom.fr careers.brampton.ca careers.brandix.com
+  careers.breitling.com careers.bridgestone-emea.com careers.brightstarlottery.com careers.britvic.com careers.browardschools.com careers.bsp.gov.ph
+  careers.bsrm.com careers.burckhardtcompression.com careers.bureauveritas.com careers.bv.com careers.bwxt.com careers.byjus.com careers.caa.co.uk
+  careers.cadentgas.com careers.caldic.com careers.calportland.com careers.camparigroup.com careers.canon.com.au careers.canyon.com careers.capgemini.com
+  careers.capitecbank.co.za careers.carlsberg.com careers.carris.pt careers.caw-al.gov careers.cbh.com.au careers.cdg.co.th careers.cdmig.com
+  careers.cegal.com careers.celerosft.com careers.celestica.com careers.centerpointenergy.com careers.ceu.edu careers.cewa.edu.au careers.chandra-asri.com
+  careers.charlottepipe.com careers.cheneybrothers.com careers.chg-meridian.com careers.chiesi.com careers.chobani.com careers.chsinc.com careers.cintas.com
+  careers.cipla.com careers.citgo.com careers.citybeach.com careers.cityfootballgroup.com careers.cityofadelaide.com.au careers.clariant.com
+  careers.clarksons.com careers.cmco.com careers.cmg.com careers.cmhc-schl.gc.ca careers.cmsdistribution.com careers.cn.ca careers.coastcapitalsavings.com
+  careers.coats.com careers.cofcointernational.com careers.colesgroup.com.au careers.coloplast.com careers.consumersenergy.com careers.core42.ai
+  careers.coskunoz.com.tr careers.coty.com careers.covalentlithium.com careers.cpf.gov.sg careers.cpr.ca careers.cpsenergy.com careers.cqu.edu.au
+  careers.creative.gov.au careers.crif.com careers.ctscorp.com careers.curiumpharma.com careers.currys.co.uk careers.cybex-online.com careers.dachser.com
+  careers.daiichisankyo.com careers.daikin.eu careers.danamon.co.id careers.dangote.com careers.datwyler.com careers.dconc.gov careers.dctabudhabi.ae
+  careers.decjuba.com.au careers.dekra.com careers.deloitte.ca careers.demant.com careers.dentons.com careers.dentsplysirona.com careers.dfs.com
+  careers.dhigroup.com careers.digicelgroup.com careers.digicelpacific.com careers.discovery.co.za careers.dmartindia.com careers.dmu.ac.uk careers.dolby.com
+  careers.dominionenergy.com careers.dompe.com careers.dteenergy.com careers.duagon.com careers.dufry.com careers.duke.edu careers.dwrcymru.com
+  careers.eahli.com careers.easternhealth.org.au careers.ebz-group.com careers.eccbc.com careers.ecssr.ae careers.edag.com careers.edgegroup.ae
+  careers.edgewell.com careers.edmonton.ca careers.edrington.com careers.eg.group careers.egger.com careers.eitfood.eu careers.ejendals.com
+  careers.elarabygroup.com careers.eldoradogold.com careers.electranet.com.au careers.electrocomponents.com careers.elementsolutionsinc.com
+  careers.emergentbiosolutions.com careers.endeavourenergy.com.au careers.endress.com careers.energysolutions.com careers.englewoodhealth.org careers.enoc.com
+  careers.epa.vic.gov.au careers.epfl.ch careers.equinoxgold.com careers.esb.ie careers.esri.ca careers.essilorluxottica.com careers.esteve.com
+  careers.etexgroup.com careers.etihadwe.ae careers.eurobank.gr careers.eutelsat.com careers.evidentscientific.com careers.executivecentre.com
+  careers.experion.co careers.ey.com careers.fareast.com.sg careers.farmasi.com careers.fauji.org.pk careers.faurecia.com careers.fcsamerica.com
+  careers.fifa.com careers.fineos.com careers.firstmajestic.com careers.firstsource.com careers.fitch.group careers.flightsafety.com careers.flintgrp.com
+  careers.flowersfoods.com careers.foodtravelexperts.com careers.fortisbc.com careers.fphcare.com careers.frasersproperty.com careers.fressnapf-maxizoo.com
+  careers.fuelcellenergy.com careers.fuh.care careers.galaxyentertainment.com careers.gallo.com careers.garney.com careers.gatewayfoundation.org
+  careers.gdels.com careers.gedeonrichter.com careers.geely.com careers.geidea.net careers.gentherm.com careers.geoscience.org.za careers.getinge.com
+  careers.geze.com careers.gi-de.com careers.gibsonenergy.com careers.gic.com.sg careers.gilat.com careers.gknaerospace.com careers.glanbia.com
+  careers.glencorecopper.com careers.globalindustrial.com careers.gloucestershire.gov.uk careers.gmrgroup.in careers.goldfields.com careers.goodstart.org.au
+  careers.gov.je careers.goyard.com careers.gpt.com.au careers.gradiant.com careers.greenp.com careers.greenworkstools.com careers.grobgroup.com
+  careers.groupe-rocher.com careers.gruma.com careers.grunenthal.com careers.gruppocap.it careers.gudel.com careers.guerbet.com careers.gwclogistics.com
+  careers.habtoormotors.com careers.haeco.com careers.hafele.com careers.hafeleindia.com careers.hallmark.co.uk careers.halton.ca careers.hanglung.com
+  careers.hartmann.info careers.hauserwirth.com careers.hawaiianelectric.com careers.haworth.com careers.hcltech.com careers.hearing.com.au
+  careers.heliostowers.com careers.helsana.ch careers.henselphelps.com careers.hexagon.com careers.hexion.com careers.hfsinclair.com careers.hiab.com
+  careers.hipra.com careers.hkjc.com careers.hkstp.org careers.hmhco.com careers.hoerbiger.com careers.holcimgroup.com careers.hubbell.com careers.huber.com
+  careers.hubersuhner.com careers.hudbayminerals.com careers.huntingtoningalls.com careers.hypertherm.com careers.hyundai.co.in careers.hyundai.com.au
+  careers.iba-worldwide.com careers.icbc.com careers.icicisecurities.com careers.icrc.org careers.ictsi.com careers.idemia.com careers.idhcorp.com
+  careers.idsmed.com careers.ieso.ca careers.igtsolutions.com careers.ihcltata.com careers.imagroup.com careers.inchcape.com careers.indegene.com
+  careers.internationalsos.com careers.intrepidtravel.com careers.ipaustralia.gov.au careers.irco.com careers.irdeto.com careers.irpc.co.th
+  careers.irvinecompany.com careers.isdb.org careers.ivoclar.com careers.jenoptik.com careers.jeronimomartins.com careers.jetblue.com careers.jhah.com
+  careers.jkcement.com careers.johncockerill.com careers.johnsonville.com careers.joysonsafety.com careers.jsw.in careers.jubileeinsurance.com
+  careers.jungheinrich.com careers.kaercher.com careers.kaeser.com careers.kanavto.ru careers.kapsarc.org careers.kaust.edu.sa careers.kbc-group.com
+  careers.ke.com.pk careers.kemira.com careers.keolis.com careers.keyence.com careers.kingstrust.org.uk careers.kio.tech careers.kiwirail.co.nz
+  careers.kkpfg.com careers.knapp.com careers.knorr-bremse.com careers.kodak.com careers.kofc.org careers.komatsu.com.au careers.kpfilms.com careers.ksat.no
+  careers.kuehne-nagel.com careers.kurita-water.com careers.landisgyr.com careers.langan.com careers.lasportiva.com careers.latecoere.aero careers.lausd.org
+  careers.lectra.com careers.leggett.com careers.leonardodrs.com careers.leroyseafood.com careers.liebherr.com careers.lifeblood.com.au
+  careers.lightsourcebp.com careers.lindsay.com careers.lindstromgroup.com careers.linkreit.com careers.lkqeurope.com careers.loeb.com careers.london.ca
+  careers.londonhydro.com careers.ltm.com careers.luberef.com careers.lukb.ch careers.luluretail.com careers.luminousindia.com careers.lupin.com
+  careers.luvegroup.com careers.lyondellbasell.com careers.macgregor.com careers.magairports.com careers.magrabi.com careers.mahle.com
+  careers.malaysiaairports.com.my careers.mann-hummel.com careers.mannington.com careers.marathonpetroleum.com careers.mascot.dk careers.mastek.com
+  careers.matarat.com.sa careers.mativ.com careers.matw.com careers.maxeon.com careers.maxlifeinsurance.com careers.maya.ph careers.mccormick.com
+  careers.mcdonalds.com.hk careers.mci-group.com careers.mediamarktsaturn.com careers.mediaocean.com careers.mediclinic.com careers.melia.com
+  careers.merivale.com careers.metcash.com careers.metlen.com careers.metrobank.com.ph careers.metso.com careers.mha.co.uk careers.milliken.com
+  careers.miniclip.com careers.mnyl.com.mx careers.moc.gov.sa careers.modine.com careers.mofa.gov.ae careers.mofaic.gov.ae careers.moh.gr
+  careers.mohawkind.com careers.molnlycke.com careers.monashhealth.org careers.mondigroup.com careers.mos.gov.sa careers.mota-engil.com careers.mpac.ca
+  careers.mra.mw careers.msxi.com careers.muellergroup.com careers.multipharma.be careers.mvhealthsystem.org careers.myboost.co careers.mynslc.com
+  careers.myworldline.com careers.nagel-group.com careers.namirial.com careers.naos.com careers.nationalgridus.com careers.nbf.ae careers.nbu.uz
+  careers.nch.com careers.nec.com careers.nemak.com careers.nemetschek.com careers.nesmapartners.com careers.nets.com.sg careers.nexeoplastics.com
+  careers.nexus-ag.de careers.ngkntk.com careers.nibco.com careers.nicmar.ac.in careers.nitto.com careers.nlng.com careers.nomura.com careers.nordanglia.com
+  careers.nordea.com careers.norquest.ca careers.novocure.com careers.novonordisk.com careers.nrgenergy.com careers.ntt.com.hk careers.nttdata-solutions.com
+  careers.nus.edu.sg careers.nuvoco.com careers.nwnatural.com careers.nypa.gov careers.oc-proxy.com careers.octapharma.com careers.oeb.ca careers.oerlikon.com
+  careers.ofi.com careers.ol.fr careers.ol.na careers.olamagri.com careers.olamgroup.com careers.olympusamerica.com careers.omron.com careers.omv.com
+  careers.one.nz careers.ooredoo.com careers.opecfund.org careers.openfiber.it careers.optimizely.com careers.optos.com careers.oq.com careers.orafol.com
+  careers.originenergy.com.au careers.orioncarbons.com careers.orkla.com careers.ormat.com careers.otb.net careers.oup.com careers.outokumpu.com
+  careers.owenscorning.com careers.pacificorp.com careers.palawanpawnshop.com careers.paramount.com careers.parra.catholic.edu.au careers.patek.com
+  careers.patrickind.com careers.paturnpike.com careers.paymaya.com careers.payu.in careers.pcl.com careers.pedders.com.au careers.pembina.com
+  careers.penguinsolutions.com careers.pepco.eu careers.permasteelisagroup.com careers.perrigo.com careers.petermac.org careers.pge.com
+  careers.philippineairlines.com careers.phillips66.com careers.phoenixgroup.eu careers.pilship.com careers.plancanada.ca careers.plasticomnium.com
+  careers.polynt.com careers.popular.com careers.posadas.com careers.powercor.com.au careers.powerholding-intl.com careers.pplweb.com
+  careers.premierfoods.co.uk careers.pricechopper.com careers.prinzhorngroup.com careers.provident.bank careers.prym.com careers.ps-idemia.com
+  careers.pttgcgroup.com careers.purdue.edu careers.purolator.com careers.pwc.com careers.qinetiq.com careers.qorvo.com careers.quality-ai.com
+  careers.quantumscape.com careers.queenslibrary.org careers.quiktrip.com careers.quintet.com careers.racv.com.au careers.radicigroup.com careers.raf.co.za
+  careers.rak.ae careers.rch.org.au careers.reckitt.com careers.recordati.com careers.redseaglobal.com careers.reginapolice.ca careers.regionofwaterloo.ca
+  careers.renew.com careers.responsive.io careers.rhimagnesita.com careers.rich.com careers.ricoh-americalatina.com careers.ricoh.com.hk
+  careers.rimac-automobili.com careers.rina.org careers.rndc-usa.com careers.rogerscorp.com careers.ronesans.com careers.rosen-group.com careers.rosler.com
+  careers.rossstores.com careers.rsgroup.com careers.rtl.com careers.ruag.com careers.ryansg.com careers.sabb.com careers.sama.gov.sa careers.sanmiguel.com.ph
+  careers.sap.com careers.sappi.com careers.sasgroup.net careers.saskatoon.ca careers.sasref.com.sa careers.sats.com.sg careers.saudia.com careers.sbb.ch
+  careers.sbmoffshore.com careers.schuelke.com careers.sedgwickcounty.org careers.seeburger.com careers.sefe.eu careers.semperitgroup.com
+  careers.senecafoods.com careers.serrala.com careers.ses.com careers.severntrent.com careers.sfusd.edu careers.sgx.com careers.shiseido.com
+  careers.shjmun.gov.ae careers.shyamsteel.com careers.siegwerk.com careers.sifytechnologies.com careers.simplot.com careers.singaporeair.com
+  careers.singaporepools.com.sg careers.singaporetech.edu.sg careers.singhealth.com.sg careers.skyworksinc.com careers.smbcgroup.com careers.smud.org
+  careers.smythstoys.com careers.snb.ch careers.snopud.com careers.snowyhydro.com.au careers.socar.com.tr careers.sofidel.com careers.softchoice.com
+  careers.solutions.com.sa careers.solvay.com careers.somerset.gov.uk careers.sonepar.com careers.south32.net careers.southwire.com careers.spc.co.kr
+  careers.specsavers.com careers.sph.com.sg careers.spx.com careers.srpnet.com careers.st-group.com careers.stadlerrail.com careers.stahl.com
+  careers.starbucks.in careers.starhub.com careers.state.vt.us careers.staterbros.com careers.stc.com.sa careers.stengg.com careers.stericycle.com
+  careers.sterlingandwilson.com careers.sthree.com careers.stradeanas.it careers.stratasys.com careers.subsea7.com careers.sumitomocorp.com
+  careers.sunchemical.com careers.suncommunities.com careers.suntoryglobalspirits.com careers.supind.com careers.suss.edu.sg careers.sutd.edu.sg
+  careers.swissre.com careers.syensqo.com careers.syncreon.com careers.syniti.com careers.sysmex-ap.com careers.tahakom.com careers.tal.sg
+  careers.taronga.org.au careers.tasheer.com careers.tataconsumer.com careers.tataelectronics.com careers.tatamotors.com careers.tatapower.com
+  careers.tataprojects.com careers.taulia.com careers.taylors.edu.my careers.tcp.com careers.te.com careers.tecan.com careers.techint.com
+  careers.technipfmc.com careers.technogym.com careers.tecnicasreunidas.es careers.teleflex.com careers.telepass.com careers.telus.com careers.tenova.com
+  careers.teradyne.com careers.terumobct.com careers.tescan.com careers.tgs.com careers.thailife.com careers.thebodyshop.com careers.thehersheycompany.com
+  careers.thermaxglobal.com careers.thermh.org.au careers.thewomens.org.au careers.time.com.my careers.timepartner.com careers.timken.com
+  careers.tkelevator.com careers.toagroup.com careers.togg.com.tr careers.tornos.com careers.toyota-asia.com careers.toyotabharat.com careers.trakindo.co.id
+  careers.transgrid.com.au careers.transmountain.com careers.trespa.com careers.tridentindia.com careers.trilliumflow.com careers.triodos.com
+  careers.triumphgroup.com careers.triviumpackaging.com careers.true.th careers.trulieve.com careers.tsg-hoffenheim.de careers.tshwane.gov.za careers.tsi.com
+  careers.tu-berlin.de careers.tudelft.nl careers.tullowoil.com careers.turnerconstruction.com careers.twc.edu.hk careers.ufa.com careers.ugicorp.com
+  careers.ukpowernetworks.co.uk careers.umicore.com careers.underarmour.com careers.unesco.org careers.uni-stuttgart.de careers.unibas.ch careers.unido.org
+  careers.unilab.com.ph careers.uniqagroup.com careers.unitedutilities.com careers.universiteitleiden.nl careers.upl-ltd.com careers.vaisala.com
+  careers.valiant.ch careers.vandemoortele.com careers.veeco.com careers.velora.ae careers.verano.com careers.veriangroup.com careers.vermont.gov
+  careers.vestas.com careers.vetter-pharma.com careers.viacomcbs.com careers.viarail.ca careers.vicorpower.com careers.vikingcareers.com careers.vistra.com
+  careers.vitra.com careers.vodafoneidea.com careers.wagner-group.com careers.walkersglobal.com careers.wartsila.com careers.wasl.ae careers.watco.com
+  careers.weber.com careers.weberweb.com careers.wecenergygroup.com careers.welcomebreak.co.uk careers.wella.com careers.wellington.ca
+  careers.westernmidstream.com careers.westernpower.com.au careers.westinghousenuclear.com careers.westpharma.com careers.willscot.com careers.winbond.com
+  careers.winc.com.au careers.wipro.com careers.wizzair.com careers.wlu.ca careers.woodside.com.au careers.workjam.com careers.wrha.mb.ca careers.wuc.bw
+  careers.wyndhamhotels.com careers.xlaxiata.co.id careers.yamaha-motor.eu careers.yash.com careers.yazaki.com careers.zatca.gov.sa careers.zespri.com
+  careers.zimvie.com careers.ziprealty.com careers.zuehlke.com careers.zuelligpharma.com emplois.hydroquebec.com emplois.rogers.com emplois.uclouvain.be
+  job.antwerpen.be job.eyekraft.ru job.gent.be job.pccw.com job.politi.dk job.post.ch job.rohde-schwarz.com job.schindler.com job.usz.ch jobs.aboca.com
+  jobs.abtassociates.com jobs.abyat.com jobs.acea.it jobs.acolad.com jobs.aconso.com jobs.adastracorp.com jobs.adesso-group.com jobs.adidas-group.com
+  jobs.admie.gr jobs.advanceamerica.net jobs.aebi-schmidt.com jobs.aeciworld.com jobs.aecon.com jobs.aegeanair.com jobs.aeon.co.th jobs.aib.ie jobs.aiib.org
+  jobs.airarabiagroupcareers.com jobs.airnostrum.es jobs.airservicesaustralia.com jobs.akrapovic.com jobs.al-enterprise.com jobs.aldi-sued.de jobs.alfanar.com
+  jobs.alfasigma.com jobs.all-for-one.com jobs.alliancedata.com jobs.almosafer.com jobs.alpiq.com jobs.alterdomus.com jobs.ambu.com jobs.ametek.com
+  jobs.amfam.com jobs.ammann.com jobs.ampol.com.au jobs.amtrak.com jobs.amusnet.com jobs.amwater.com jobs.amway.com jobs.aosmith.com jobs.aptar.com
+  jobs.aramine.com jobs.arapahoeco.gov jobs.arauco.com jobs.arburg.com jobs.arjo.com jobs.arlanxeo.com jobs.armstrong.com jobs.arthrex.com jobs.athlon.com
+  jobs.atos.net jobs.ats.net jobs.atsautomation.com jobs.au.int jobs.ausgrid.com.au jobs.australianunity.com.au jobs.avianca.com jobs.avl.com
+  jobs.babcockinternational.com jobs.ball.com jobs.bam.com jobs.barcelonactiva.cat jobs.barco.com jobs.barillagroup.com jobs.barry-callebaut.com
+  jobs.bauerfeind.de jobs.bauermedia.com jobs.bayernlb.de jobs.bbraun.com jobs.bcdtravel.com jobs.bcf.ch jobs.bcm.edu jobs.bctransit.com jobs.bcv.ch
+  jobs.bdo.de jobs.bechtle.com jobs.beeline-group.com jobs.bekaert.com jobs.belfius.be jobs.belgiantrain.be jobs.bhs-world.com jobs.bigdutchman.com
+  jobs.bilfinger.com jobs.binder-world.com jobs.bintg.com jobs.biontech.com jobs.biontech.de jobs.birlasoft.com jobs.bitzer.de jobs.bmwgroup.com
+  jobs.boardriders.com jobs.bokf.com jobs.bombardier.com jobs.bonduelle.com jobs.bostonscientific.com jobs.bourns.com jobs.brighthousefinancial.com
+  jobs.brusselsairport.be jobs.bt.com jobs.btl.gov.il jobs.bull.com jobs.bundesdruckerei.de jobs.bundesumweltministerium.de jobs.bunge.com
+  jobs.buschvacuum.com jobs.bwb.de jobs.bygma.dk jobs.caf.net jobs.canadalife.com jobs.canadapost.ca jobs.canfor.com jobs.capgemini.com jobs.cargill.com
+  jobs.cargotec.com jobs.caritas-nah-am-naechsten.de jobs.cascades.com jobs.cassacentrale.it jobs.ceermotors.com jobs.ceetelcogroup.com jobs.cemex.com
+  jobs.centralbedfordshire.gov.uk jobs.changiairport.com jobs.chargebee.com jobs.chartindustries.com jobs.churchilldowns.com jobs.cma-cgm.com jobs.cmc.com
+  jobs.coebank.org jobs.colgate.com jobs.comet.tech jobs.commscope.com jobs.compassgroupcareers.com jobs.computacenter.com jobs.congatec.com
+  jobs.constellium.com jobs.coop.ch jobs.coop.dk jobs.corbion.com jobs.cosentino.com jobs.cpchem.com jobs.cph.dk jobs.cpp.canon jobs.cppredir.net jobs.crh.com
+  jobs.csiro.au jobs.dana.com jobs.danfoss.com jobs.danishcrown.com jobs.davey.com jobs.dawnfoods.com jobs.dayzim.com jobs.decathlon.co.uk jobs.deere.com
+  jobs.delaware.pro jobs.delekus.com jobs.delijn.be jobs.deloitte.com.au jobs.deloitte.de jobs.delta.com jobs.denodo.com jobs.denora.com jobs.descartes.com
+  jobs.dewatergroep.be jobs.dfinsolutions.com jobs.dfsco.com jobs.diasorin.com jobs.dkb.de jobs.dkms.de jobs.dksh.com jobs.dlapiper.com jobs.dlr.de
+  jobs.doehler.com jobs.dolcegabbana.com jobs.dollarama.com jobs.domtar.com jobs.doosan.com jobs.dormakaba.com jobs.dormanproducts.com jobs.douglas.group
+  jobs.dsv.com jobs.dtswiss.com jobs.duvalschools.org jobs.dwrcymru.com jobs.dz-privatbank.com jobs.dzbank.de jobs.e-steiermark.com jobs.eastman.com
+  jobs.ebrd.com jobs.ecopetrol.com.co jobs.ednet.ns.ca jobs.edp.com jobs.eliagroup.eu jobs.ellucian.com jobs.enabel.be jobs.enerflex.com jobs.energieag.at
+  jobs.energyaustralia.com.au jobs.energysolutions.com jobs.enersys.com jobs.engie.com jobs.entergy.com jobs.enviam-gruppe.de jobs.epo.org jobs.epson.com
+  jobs.eramet.com jobs.erhardt-leimer.com jobs.erieinsurance.com jobs.esa.int jobs.essilor.com jobs.everllence.com jobs.evertecinc.com jobs.evs.com
+  jobs.excelitas.com jobs.expandenergy.com jobs.exxonmobil.com jobs.farmcrediteast.com jobs.farmersinsurance.com jobs.fcx.com jobs.fernuni-hagen.de
+  jobs.ferrarausa.com jobs.ferrari.com jobs.ferrero.com jobs.festo.com jobs.firmenich.com jobs.flatexdegiro.com jobs.fluidra.com jobs.fortum.com
+  jobs.foundever.com jobs.fr.ch jobs.franke.com jobs.fraport.de jobs.fraunhofer.de jobs.fuchs.com jobs.fultonschools.org jobs.funkemedien.de jobs.g42.ai
+  jobs.gainwelltechnologies.com jobs.gami.gov.sa jobs.garda.com jobs.gcc.com jobs.geberit.com jobs.gebhardt-group.com jobs.gebr-heinemann.com jobs.genua.de
+  jobs.gerdau.com jobs.gestamp.com jobs.getzner.com jobs.gewiss.com jobs.gft.com jobs.gnp.com.mx jobs.gocollective.dk jobs.gore.com jobs.grace.com
+  jobs.graincorp.com.au jobs.grainger.com jobs.greatlakescheese.com jobs.greiner.com jobs.grenke.com jobs.grimme.com jobs.groupe-bel.com jobs.growmark.com
+  jobs.groz-beckert.com jobs.grundfos.com jobs.gtech.com jobs.gxo.com jobs.halliburton.com jobs.hannover-re.com jobs.harley-davidson.com jobs.hartehanks.com
+  jobs.harting.com jobs.hatch.com jobs.havertys.com jobs.havi.com jobs.helmholtz-hzi.de jobs.helsinki.fi jobs.hensoldt.net jobs.herma.de jobs.heromotocorp.com
+  jobs.hess.com jobs.hii-tsd.com jobs.hilmarcheese.com jobs.hirslanden.ch jobs.hoermann.com jobs.hollister.com jobs.homeaffairs.gov.au jobs.honda.eu
+  jobs.hornbach.com jobs.horsch.com jobs.hospiten.com jobs.hr-path.com jobs.hrs.com jobs.humanitas.it jobs.hydro.com jobs.hydroone.com jobs.hyundai-europe.com
+  jobs.idp.com jobs.iffco.com jobs.ifm.com jobs.igt.com jobs.ilo.org jobs.imd.org jobs.implenia.com jobs.indoramaventures.com jobs.ineos-styrolution.com
+  jobs.infrabel.be jobs.ingenico.com jobs.innomotics.com jobs.inspirededu.com jobs.intesasanpaolo.com jobs.isdin.com jobs.issworld.com jobs.itdz-berlin.de
+  jobs.itu.ch jobs.itu.int jobs.janushenderson.com jobs.jebsen.com jobs.jedunn.com jobs.jeld-wen.com jobs.jetaviation.com jobs.jlab.org jobs.joynext.com
+  jobs.jti.com jobs.jung.de jobs.kalmarglobal.com jobs.kaufland.com jobs.kazakhmys.kz jobs.kellanova.com jobs.kennametal.com jobs.kerzner.com jobs.kinross.com
+  jobs.kistler.com jobs.kitchener.ca jobs.kmart.com.au jobs.knds.de jobs.koenig-bauer.com jobs.koerber.com jobs.koerber.de jobs.komaxgroup.com
+  jobs.kongsbergautomotive.com jobs.kpmg.de jobs.kpmgcareers.co.uk jobs.kraton.com jobs.kraussmaffei.com jobs.kreuznacherdiakonie.de jobs.krh.de
+  jobs.krone.group jobs.kuka.com jobs.kws.com jobs.l3harris.com jobs.lacare.org jobs.lavazza.com jobs.leadec-services.com jobs.lear.com jobs.lemken.com
+  jobs.leo-pharma.com jobs.letec.be jobs.lew.de jobs.lexhealth.com jobs.libbey.com jobs.libertyenergyandwater.com jobs.lifelabs.com jobs.limagrain.com
+  jobs.lincolnelectric.com jobs.lincolnfinancial.com jobs.lionsgate.com jobs.livingstonintl.com jobs.lohmann-rauscher.com jobs.lopesan.com jobs.lpcorp.com
+  jobs.lr.org jobs.lrqa.com jobs.ltts.com jobs.lubrizol.com jobs.lundinmining.com jobs.man.eu jobs.mapal.com jobs.mapfre.com jobs.marelli.com jobs.mars.com
+  jobs.mcdonalds.com jobs.mecalux.com jobs.mediapro.tv jobs.medibank.com.au jobs.mercedes-amg.com jobs.mersen.com jobs.methodisthealth.org
+  jobs.metrotrains.com.au jobs.meusburger.com jobs.meyerburger.com jobs.minebea-intec.com jobs.misa.gov.sa jobs.mississauga.ca jobs.mitrphol.com
+  jobs.mitsubishi-motors.co.th jobs.mobiliar.ch jobs.modpizza.com jobs.moeveglobal.com jobs.molsoncoors.com jobs.moncler.com jobs.mpls.k12.mn.us
+  jobs.mscdirect.com jobs.msd.govt.nz jobs.mtu.de jobs.multivac.com jobs.murata.com jobs.myflorida.com jobs.mysortimo.de jobs.narayanahealth.org
+  jobs.nassco.com jobs.nationalgas.com jobs.ncl.ac.uk jobs.nebraska.edu jobs.nedbank.co.za jobs.neste.com jobs.netapp.com jobs.newellbrands.com
+  jobs.newyorklife.com jobs.nexteer.com jobs.nexteraenergy.com jobs.nielsen.com jobs.niit.com jobs.nominet.uk jobs.nordex-online.com jobs.nordzucker.com
+  jobs.normagroup.com jobs.novachem.com jobs.novascotia.ca jobs.nppd.com jobs.nscorp.com jobs.nshealth.ca jobs.nucor.com jobs.nutrien.com jobs.nuvoton.com
+  jobs.oberalp.com jobs.oetker.com jobs.oge.com jobs.open.ac.uk jobs.opg.com jobs.orbis.de jobs.orf.at jobs.ornl.gov jobs.ororagroup.com
+  jobs.ostbelgienlive.be jobs.ottobock.com jobs.oxfamnovib.nl jobs.oxinst.com jobs.paccar.com jobs.pahc.com jobs.palladiumhotelgroup.com jobs.pan-energy.com
+  jobs.panalpina.com jobs.partnersgroup.com jobs.peabodyenergy.com jobs.pentos.com jobs.pepper.money jobs.perfettivanmelle.com jobs.peri.com jobs.pester.com
+  jobs.pfalzwerke.de jobs.phenompro.com jobs.pirelli.com jobs.plan-international.org jobs.poeppelmann.com jobs.polkschoolsfl.com jobs.pollmeier.com
+  jobs.porr-group.com jobs.portofantwerpbruges.com jobs.power-electronics.com jobs.pradagroup.com jobs.precisiondrilling.com jobs.presencehealth.org
+  jobs.prestigeconstructions.com jobs.prezero.com jobs.prosiebensat1.com jobs.pse.com jobs.pseg.com jobs.psegliny.com jobs.puratos.com jobs.r-biopharm.com
+  jobs.r-m.de jobs.rational-online.com jobs.rbinternational.com jobs.regina.ca jobs.repower.com jobs.rich.com jobs.richard-wolf.com jobs.richmondhill.ca
+  jobs.ridemetro.org jobs.ril.com jobs.ritter-sport.com jobs.rkw-group.com jobs.rodekruis.be jobs.roedl.com jobs.rogers.com jobs.royalcaribbeangroup.com
+  jobs.royallondon.com jobs.rwe.com jobs.ryanair.com jobs.sabic.com jobs.safholland.com jobs.salzgitter-ag.com jobs.samolet.ru jobs.samoletgroup.ru
+  jobs.samsongroup.com jobs.sandiego.gov jobs.saskpower.com jobs.sasktel.com jobs.sasol.com jobs.saudiceramics.com jobs.sca.com jobs.scania.com
+  jobs.schaeffler.com jobs.schoenmackers.de jobs.schumacher-online.com jobs.schwaebisch-hall.de jobs.scotiabank.com jobs.se.com.sa jobs.sennheiser.com
+  jobs.sephora.com jobs.septa.org jobs.servier.com jobs.sesotec.com jobs.sglcarbon.com jobs.sick.com jobs.sicpa.com jobs.siegenia.com jobs.sig-ge.ch
+  jobs.sig.biz jobs.signal-iduna.de jobs.simonelectric.com jobs.six-group.com jobs.skyguide.ch jobs.sligrofoodgroup.com jobs.sloan.com jobs.socar.az
+  jobs.soliver.com jobs.sonnen.de jobs.sonova.com jobs.sparkasse.it jobs.speira.com jobs.spireenergy.com jobs.ssi-schaefer.com jobs.stada.com
+  jobs.stadt-zuerich.ch jobs.stadtwerke-flensburg.de jobs.staedtler.com jobs.standardchartered.com jobs.stepan.com jobs.stib-mivb.be jobs.stihl.com
+  jobs.sulzer.de jobs.suncor.com jobs.supermicro.com jobs.surteco.com jobs.suva.ch jobs.sv-group.com jobs.sw-sb.de jobs.swd-ag.de jobs.swisscard.ch
+  jobs.swissgrid.ch jobs.sysmex-europe.com jobs.systematic.com jobs.talgo.com jobs.target.com.au jobs.tauranga.govt.nz jobs.taylorwimpey.co.uk
+  jobs.tbccorp.com jobs.tcenergy.com jobs.tchibo.com jobs.tec.mx jobs.teck.com jobs.tecoenergy.com jobs.tele2.com jobs.telefonica.com jobs.telkom.co.za
+  jobs.temasek.com.sg jobs.tennantco.com jobs.tenneco.com jobs.terna.it jobs.tertianum.ch jobs.tesy.com jobs.tetrapak.com jobs.tfewines.com
+  jobs.thebicestercollection.com jobs.thesmithfamily.com.au jobs.tnb.com.my jobs.tno.nl jobs.todsgroup.com jobs.topglove.com jobs.topsoe.com jobs.toronto.ca
+  jobs.torontohydro.com jobs.toyota.co.za jobs.tractorsupply.careers jobs.transalta.com jobs.transystems.com jobs.traton.com jobs.trilux.com jobs.tronox.com
+  jobs.tuigroup.com jobs.tuvsud.com jobs.uc.edu jobs.uclouvain.be jobs.uct.ac.za jobs.ugent.be jobs.uksh.de jobs.ulalaunch.com jobs.ulb.be jobs.uni-siegen.de
+  jobs.uniper.energy jobs.unispital-basel.ch jobs.united.cloud jobs.univie.ac.at jobs.utoronto.ca jobs.uzgent.be jobs.vaillant-group.com
+  jobs.vailresortscareers.com jobs.valantic.com jobs.valentino.com jobs.valvolineglobal.com jobs.vancouver.ca jobs.varenergi.no jobs.venturafoods.com
+  jobs.verallia.com jobs.vistancenetworks.com jobs.vistaprint.com jobs.vitesco-technologies.com jobs.voith.com jobs.volaris.com jobs.volkswagen-group.com
+  jobs.volvocars.com jobs.volvogroup.com jobs.vonovia.de jobs.vub.be jobs.wacker.com jobs.water-link.be jobs.watertechnologies.com jobs.wawanesa.com
+  jobs.webasto.com jobs.webuildgroup.com jobs.werkenvoornederland.nl jobs.wfs.aero jobs.woodgrain.com jobs.worldline.com jobs.ww-ag.de jobs.wwutilities.co.uk
+  jobs.xfab.com jobs.xpo.com jobs.yara.com jobs.yrp.ca jobs.yunextraffic.com jobs.zalaris.com jobs.zdf.de jobs.zf.com jobs.zg-raiffeisen.de
+  jobs.ziemann-holvrieka.com jobs.zkb.ch join.cnh.com join.schott.com join.vector.com karriere.asfinag.at karriere.autobahn.de karriere.avinor.no
+  karriere.daad.de karriere.dak.de karriere.deka.de karriere.erzbistum-muenchen.de karriere.nrwbank.de karriere.rewe-group.com karriere.stadt-koeln.de
+  karriere.stiebel-eltron.de karriere.swmh.de karriere.uniklinikum-dresden.de karriere.uniklinikum-leipzig.de karriere.zh.ch recruiting.claas.com
+  recruiting.finma.ch recruiting.southernglazers.com`);
+
+export const TEAMTAILOR_HOSTS = unpack(`
+  career.academicpositions.com career.adfenix.com career.adtraction.com career.agorapulse.com career.airahome.com career.albacross.com career.ascom.com
+  career.autoliv.com career.avanza.se career.avenga.com career.bambora.com career.bannerflow.com career.barnebys.com career.bridebook.com career.bubbleroom.se
+  career.clasohlson.com career.coromant.com career.ctek.com career.dna.fi career.dngroup.com career.e-conomic.com career.easee.com career.ellosgroup.com
+  career.etam.com career.fjallraven.com career.fotografiska.com career.geoguessr.com career.goldstandard.org career.happysocks.com career.hatstore.com
+  career.hemnet.se career.imago-images.com career.jemogfix.dk career.kameleoon.com career.kjell.com career.knauf.com career.lassie.co career.lensa.com
+  career.leroymerlin.gr career.maison123.com career.mangopay.com career.medius.com career.mercell.com career.na-kd.com career.naturalcycles.com career.ne.se
+  career.netnod.se career.nextory.com career.panduro.com career.paradoxplaza.com career.partseurope.eu career.photowall.com career.proact.eu career.qliro.com
+  career.ri.se career.royalrobbins.com career.scala.com career.sellpy.se career.snowprintstudios.com career.spendesk.com career.splicky.com career.svea.com
+  career.svenskaspel.se career.tecalliance.net career.testfreaks.com career.textalk.com career.trkkn.com career.undiz.com career.vagabond.com
+  career.valiuz.com career.ving.se career.webhallen.com careers.24slides.com careers.3.dk careers.3shape.com careers.99.co careers.aaglobal.co.uk
+  careers.abi.org.uk careers.abtasty.com careers.abundolive.se careers.acast.com careers.accesspartnership.com careers.ackermans.co.za careers.acoem.com
+  careers.acquired.com careers.adcash.com careers.adform.com careers.adhocstudio.com careers.admarketplace.com careers.admortgage.com careers.aedas.com
+  careers.ai.se careers.airmee.com careers.akelarre.net careers.akeneo.com careers.akixi.com careers.albacars.ae careers.ale-hop.org careers.alk.net
+  careers.alohas.com careers.amdigital.co.uk careers.amuse.io careers.ancientandbrave.earth careers.anewhotels.com careers.annoushka.com
+  careers.anytech365.com careers.aoc.com careers.aohostels.com careers.apexapp.io careers.apolitical.co careers.aprovall.com careers.aptoide.com
+  careers.apukkaresort.fi careers.aquis.eu careers.arada.com careers.arden.ac.uk careers.ardian.com careers.ardoq.com careers.argusmedia.com
+  careers.aroma-zone.com careers.arrive.com careers.arsenal.com careers.arteche.com careers.artipoppe.com careers.asbestos.com careers.ascertra.com
+  careers.askattest.com careers.assessio.com careers.astratech.ae careers.astropay.com careers.ateme.com careers.athexgroup.gr careers.atomlearning.com
+  careers.attensi.com careers.auctionet.com careers.audimas.lt careers.audimee.com careers.auslandsjob.de careers.autorolagroup.com careers.autouncle.com
+  careers.avantra.com careers.awaze.com careers.axpo.com careers.b2tech.com careers.badmintonengland.co.uk careers.bark.com careers.batch.com
+  careers.baubap.com careers.bcfc.com careers.bdswiss.com careers.beaire.com careers.beat.no careers.bellman.com careers.belstaff.com careers.benifex.com
+  careers.beryl.cc careers.best.energy careers.betches.com careers.betterfly.com careers.bighand.com careers.bim.com careers.birminghamhippodrome.com
+  careers.bittium.com careers.blis.com careers.bluelightcard.co.uk careers.bluelightcard.com.au careers.blueventures.org careers.boardable.com careers.bobw.co
+  careers.bodycote.com careers.bokadirekt.se careers.bondtech.se careers.boneo.se careers.bookingkit.com careers.boylesports.com careers.brandpie.com
+  careers.bravissimo.com careers.breathehr.com careers.brightlocal.com careers.bristolwater.co.uk careers.brownsshoes.com careers.brsk.co.uk careers.bsport.io
+  careers.bugaboo.com careers.builtvisible.com careers.bulk.com careers.bumper.co careers.burkewilliams.com careers.burnt.co.za careers.bux.com
+  careers.buygoods.com careers.bydeurope.com careers.byrotation.com careers.byway.travel careers.c2ccertified.org careers.cafeyn.co careers.caiacosmetics.com
+  careers.camfed.org careers.camper.com careers.campusbokhandeln.se careers.campusfrance.org careers.candela.com careers.canoeintelligence.com
+  careers.car.info careers.carandclassic.com careers.carboncloud.com careers.carbonfact.com careers.caretobeauty.com careers.carla.se careers.cashplus.ma
+  careers.castore.com careers.catalystone.com careers.cathkidston.com careers.cazoo.co.uk careers.celavi.com careers.certigo.fr careers.certora.com
+  careers.cfi.trade careers.chalhoubgroup.com careers.challengermode.com careers.chapsvision.com careers.chathamhouse.org careers.chessmood.com
+  careers.chestertons.co.uk careers.chiliz.com careers.chimi-online.com careers.christophemichalak.com careers.chubbiesshorts.com careers.ciarb.org
+  careers.citywire.com careers.civo.com careers.clarionevents.com careers.clavister.com careers.climateimpact.com careers.clinisys.com careers.cloudsmith.com
+  careers.cloverleaf.me careers.clubllondon.com careers.clueylearning.com careers.co2ai.com careers.codemagic.io careers.coin360.com careers.coinmotion.com
+  careers.coinshares.com careers.columbusglobal.com careers.comexposium.com careers.communityfibre.co.uk careers.conferencemanager.dk careers.configura.com
+  careers.consiliumsafety.com careers.coppafeel.org careers.corero.com careers.corsearch.com careers.cove.is careers.coverflex.com careers.coverzen.it
+  careers.coxautoinc.com.au careers.cpfc.co.uk careers.crossbeam.com careers.croud.com careers.crowdcube.com careers.crystalintelligence.com
+  careers.cteleport.com careers.cubi.casa careers.d-edge.com careers.dabble.com careers.dagnedover.com careers.dalma.co careers.dandad.org careers.dash.app
+  careers.datamaran.com careers.datarecognitioncorp.com careers.dayuse.com careers.deepip.ai careers.deepki.com careers.defense.com careers.derek-rose.com
+  careers.detectify.com careers.dexters.co.uk careers.dial-once.com careers.diaverum.com careers.digiexam.com careers.discmania.net careers.djerfavenue.com
+  careers.docuten.com careers.doodle.com careers.doofinder.com careers.doonails.com careers.doro.com careers.dotdigital.com careers.dougs.fr
+  careers.dragonpass.com careers.dreamcargiveaways.co.uk careers.dreamgiveaway.com careers.drink-trip.com careers.duel.tech careers.dunelondon.com
+  careers.dynamicplanner.com careers.e-days.com careers.easysbc.io careers.eatplanted.com careers.ecoinvent.org careers.ecomid.com careers.ecommpay.com
+  careers.edenred.ae careers.edgardcooper.com careers.editorialist.com careers.eeze.com careers.egsoftware.com careers.ek.co careers.elder.org
+  careers.eldorado.gg careers.electricitymaps.com careers.elektron.se careers.elementlogic.net careers.eletive.com careers.em.co.za careers.emarketeer.com
+  careers.embark-studios.com careers.emjreviews.com careers.endeavor.org careers.enea.com careers.energysavingtrust.org.uk careers.enfo.fi careers.eno.org
+  careers.ensto.com careers.enta.net careers.entsoe.eu careers.epicompany.eu careers.eqtgroup.com careers.esasafe.com careers.esker.com careers.eskimi.com
+  careers.etac.com careers.europ-assistance.com careers.everlab.com.au careers.everledger.io careers.everywhen.co.uk careers.evn.mk careers.exasol.com
+  careers.experimentalgroup.com careers.exploreworldwide.com careers.facepunch.com careers.farmlands.co.nz careers.fasttravelgames.com careers.favrit.com
+  careers.fiaformulae.com careers.filed.com careers.filminstitutet.se careers.fingersoft.com careers.firstcamp.se careers.firstvet.com careers.fishbrain.com
+  careers.fitflop.com careers.fitness24seven.com careers.fixr.co careers.flashpack.com careers.flatspot.com careers.fleetcomplete.com careers.fliplet.com
+  careers.floa.com careers.floandfrankie.com careers.flowneuroscience.com careers.fluidra.com careers.flylevel.com careers.flynorse.com
+  careers.fonroche-lighting.com careers.formelskin.de careers.fotoware.com careers.foundationforcontemporaryarts.org careers.founderspledge.com
+  careers.fourth.com careers.fpsinc.com careers.fractory.com careers.fracttal.com careers.frankdarling.com careers.fredperry.com careers.fresha.com
+  careers.fresho.com careers.front.ai careers.fruugo.com careers.fundacionvicenteferrer.org careers.futbolemotion.com careers.futureordering.com
+  careers.futurice.com careers.fxcintel.com careers.gallagher.com careers.gbnews.com careers.gcicom.net careers.geargames.com careers.geckoengage.com
+  careers.genieai.co careers.geovictoria.com careers.getagent.co.uk careers.getbux.com careers.getflowbox.com careers.getonce.com careers.getyooz.com
+  careers.ginatricot.com careers.giosg.com careers.gisou.com careers.gitguardian.com careers.gjgardner.com.au careers.glambou.com
+  careers.globalmaritimeforum.org careers.globewest.com.au careers.gmg.com careers.go-electra.com careers.goengineer.com careers.gofluent.com
+  careers.gofore.com careers.gogift.com careers.goldavenue.com careers.goldenergy.pt careers.goldenpalace.be careers.golfgamebook.com careers.goloadup.com
+  careers.goodhabitz.com careers.gowish.com careers.grandhotel.se careers.green-alliance.org.uk careers.greenly.earth careers.greentheory.it careers.group.one
+  careers.groweo.com careers.grupodanigarcia.com careers.guestready.com careers.guinnessworldrecords.com careers.gumtree.com careers.hadrian.io
+  careers.happymammoth.com careers.harbiz.io careers.harperconcierge.com careers.harveynichols.com careers.hazelight.se careers.hba.com careers.healthhero.com
+  careers.hedinautomotive.se careers.helpmusicians.org.uk careers.hickap.com careers.high-mobility.com careers.higherin.com careers.hijiffy.com
+  careers.hivestreaming.com careers.hka.com careers.holafly.com careers.holcim.co.uk careers.homeq.se careers.honeybirdette.com careers.hotelschool.nl
+  careers.howspace.com careers.hrc.co.nz careers.hublo.com careers.huddly.com careers.huel.com careers.humand.co careers.hydraspecma.com careers.hydroscand.no
+  careers.hydroscand.se careers.hyros.com careers.iadvize.com careers.iagcargo.com careers.idea.int careers.idealista.com careers.ilerna.com
+  careers.ilteducation.com careers.impressiondigital.com careers.imseuro.eu careers.independent.co.uk careers.inderes.com careers.indigo.ai
+  careers.indiska.com careers.infinity.co careers.infovista.com careers.infraspeak.com careers.inghams.co.uk careers.ingroupe.com careers.innovamat.com
+  careers.inntravel.co.uk careers.inpost.co.uk careers.inpost.es careers.inpost.pt careers.inretrn.com careers.inven.ai careers.investengine.com
+  careers.involve.asia careers.irisvanherpen.com careers.iubenda.com careers.j-vers.com careers.jacadatravel.com careers.jamesedition.com
+  careers.jaresortshotels.com careers.jato.com careers.jellycat.com careers.jenni.ai careers.jiminny.com careers.jlindeberg.com careers.joinsezame.com
+  careers.jointly.pro careers.jooble.com careers.joolz.com careers.josephjoseph.com careers.juni.co careers.junipereducation.org careers.juventus.com
+  careers.kakslauttanen.fi careers.katalon.com careers.katieloxton.com careers.kavat.com careers.kavehome.com careers.kbrw.fr careers.keepit.com
+  careers.keepsupply.com careers.kempower.com careers.kepler-interactive.com careers.kernelwealth.co.nz careers.kicks.fi careers.kicks.no careers.kicks.se
+  careers.kili-technology.com careers.killstar.com careers.kindsight.io careers.klattermusen.com careers.koala.com careers.koinly.io
+  careers.kongsbergautomotive.com careers.koppert.com careers.labster.com careers.lagardere.com careers.lager157.com careers.laie.es careers.launchmetrics.com
+  careers.law.ac.uk careers.lawsons.co.uk careers.learnster.com careers.lefty.io careers.lemieux.com careers.lendo.se careers.lenus.io
+  careers.leroymerlin.co.za careers.letsdothis.com careers.letsenhance.io careers.libertylondon.com careers.libon.com careers.lic.co.nz
+  careers.lifullconnect.com careers.lightyear.com careers.linaro.org careers.lindy.ai careers.lingsoft.fi careers.linuxfoundation.org careers.linxo.com
+  careers.livearenasports.com careers.lloydslistintelligence.com careers.londoncoliseum.org careers.lotuscars.com careers.lovisa.com careers.lsretail.com
+  careers.lucyandyak.com careers.luhta.com careers.luisaviaroma.com careers.lulli-sur-la-toile.com careers.lumene.com careers.lumon.com careers.lunio.ai
+  careers.lutontown.co.uk careers.luxdeco.com careers.lynkco.com careers.lysa.se careers.macadam.app careers.macsadventure.com careers.madbox.io
+  careers.mandai.com careers.mandatum.fi careers.mantasleep.com careers.mapp.com careers.marbellaclub.com careers.margarethowell.co.uk careers.marginedge.com
+  careers.marie-stella-maris.com careers.marisapeer.com careers.markallengroup.com careers.market-pay.com careers.marshall.com careers.maurten.com
+  careers.mayoral.com careers.mcsaatchi.com careers.mdpi.com careers.mediaplanet.com careers.medik8.com careers.mediweightloss.com careers.medline.eu
+  careers.mega.nz careers.meritmusic.org careers.meteomatics.com careers.metricool.com careers.metrofibre.co.za careers.meyerturku.fi careers.microchipusa.com
+  careers.miele.co.uk careers.missoma.com careers.mkm.com careers.mkspamp.com careers.mmtcpamp.com careers.mnemonic.io careers.mob.co.uk careers.modash.io
+  careers.monese.com careers.monicavinader.com careers.monta.com careers.montonio.com careers.mooncard.co careers.moove.io careers.morressier.com
+  careers.motorpoint.co.uk careers.mous.co careers.movember.com careers.mpb.com careers.mrdiy.com careers.mrgreen.com careers.mrmarvis.com careers.msab.com
+  careers.mtech.fi careers.mumzworld.com careers.mustijamirri.fi careers.mvfglobal.com careers.myenergi.com careers.myharmoney.eu careers.mynewsdesk.com
+  careers.mypos.com careers.myunisoft.fr careers.naseej.com careers.navigraph.com careers.nefab.com careers.nelhydrogen.com careers.neonevm.org
+  careers.netigate.net careers.neuraldsp.com careers.nexgencloud.com careers.nextdlp.com careers.nextgen.net careers.nilohealth.com careers.nixu.com
+  careers.node4.co.uk careers.noisolation.com careers.noleggiare.it careers.nord-lock.com careers.nordicsemi.com careers.normative.io careers.northmill.com
+  careers.nortonmotorcycles.com careers.nosto.com careers.nottinghamforest.co.uk careers.nourishcare.com careers.npaw.com careers.nshift.com
+  careers.nude-project.com careers.nudiejeans.com careers.nuix.com careers.numa.com careers.nutrium.com careers.nzme.co.nz careers.obs.tv
+  careers.observer.co.uk careers.oda.com careers.oddbox.co.uk careers.odilo.us careers.oetkerhotels.com careers.ohmycream.com careers.ohpolly.com
+  careers.oister.dk careers.oled.com careers.olink.com careers.olssonparts.com careers.olympics.com careers.onceforall.com careers.onceupon.photo
+  careers.one.com careers.oneclicklca.com careers.onedayonly.co.za careers.onetrading.com careers.onoff.app careers.onpay.com careers.oodrive.com
+  careers.open-cosmos.com careers.opennebula.io careers.origincoffee.co.uk careers.orisha.com careers.orlebarbrown.com careers.ornikar.com
+  careers.orona-group.com careers.osome.com careers.ounass.com careers.outfittery.de careers.outpost24.com careers.oxera.com careers.ozlotteries.com
+  careers.paack.co careers.pactum.com careers.panaseer.com careers.panmacmillan.com careers.panzerglass.com careers.papernest.com careers.papirfly.com
+  careers.parall.ax careers.paramount.tech careers.parkbee.com careers.parkmobile.io careers.partoo.co careers.paskoluklubas.lt careers.pasqal.com
+  careers.patria.com careers.patriagroup.com careers.patyka.com careers.payfit.com careers.payprop.com careers.paystack.com careers.pebblepad.co.uk
+  careers.pemo.io careers.penelopechilvers.com careers.pentanasolutions.com careers.perigee.se careers.personcentredsoftware.com careers.perstorp.com
+  careers.petrolindustries.com careers.petrorabigh.com careers.phantombuster.com careers.phorest.com careers.phyron.com careers.picanova.com
+  careers.pigletinbed.com careers.pizzapilgrims.co.uk careers.pla.co.uk careers.planity.com careers.playipp.com careers.playpilot.com careers.plick.se
+  careers.plotbox.io careers.podimo.com careers.polestarglobal.com careers.polygongroup.com careers.powens.com careers.powerfleet.com careers.ppds.com
+  careers.premiumcredit.com careers.prestalo.com careers.print.com careers.printful.com careers.probatix.de careers.profoto.com careers.prog-it.net
+  careers.pronovias.com careers.propertymeld.com careers.prorenata.se careers.proveg.org careers.pruna.ai careers.publicmediaapps.com careers.puenteromano.com
+  careers.pulsetto.tech careers.qargo.com careers.qasa.se careers.qida.es careers.qobra.co careers.quartr.com careers.quatt.io careers.questback.com
+  careers.queue-it.com careers.quickbutik.com careers.quinyx.com careers.r3.com careers.radix.com careers.rai.nl careers.rankings.io careers.rapha.cc
+  careers.razorblue.com careers.rcpharm.org careers.reactandshare.com careers.readly.com careers.reap.global careers.reasonstudios.com careers.redion.com
+  careers.redpill-linpro.com careers.redsift.com careers.relax-gaming.com careers.remotepass.com careers.replika.com careers.representclo.com
+  careers.resurs.com careers.retelit.it careers.revofitness.com.au careers.ridecake.com careers.ringover.com careers.roadwaymoving.com
+  careers.roccofortehotels.com careers.rokoko.com careers.roostys.co careers.rotageek.com careers.royalfoundation.com careers.rpharms.com
+  careers.safely-you.com careers.safewill.com careers.sagepub.com careers.salecycle.com careers.saltbox.com careers.santevet.com careers.sarwa.co
+  careers.sats.com careers.savills.com careers.savills.ie careers.scienceinsport.com careers.scoro.com careers.screencloud.com careers.scrive.com
+  careers.scrl.com careers.sdggroup.com careers.sdworx.com careers.searchatlas.com careers.secapp.fi careers.secomea.com careers.sedex.com careers.seeders.com
+  careers.seeingmachines.com careers.sekoia.com careers.sellforte.com careers.sendify.se careers.sequra.es careers.sharps.co.uk careers.shine.co
+  careers.shopakira.com careers.simployer.com careers.simucube.com careers.singlegrain.com careers.siwi.org careers.sixfold.com careers.skills-group.org
+  careers.skytruth.org careers.smartrental.com careers.smartsurvey.co.uk careers.smile2impress.com careers.sneakersnstuff.com careers.so.energy
+  careers.sofaclub.co.uk careers.sogexia.com careers.solapayments.com careers.solostove.com careers.soona.co careers.soundtrack.io careers.soundtrap.com
+  careers.southpole.com careers.southwestwater.co.uk careers.spabreaks.com careers.spacelift.io careers.spacenk.com careers.spacetoongo.com
+  careers.spiideo.com careers.spitfireaudio.com careers.spond.com careers.sprakservice.se careers.spreadex.com careers.sprintray.com careers.spyro-soft.com
+  careers.squaredup.com careers.ssense.com careers.ssh.com careers.stargroup.nz careers.starkfuture.com careers.staycation.co careers.staycity.com
+  careers.stayforlong.com careers.steeple.com careers.stellaetsuzie.com careers.stoik.io careers.stonewater.org careers.stormshield.eu careers.stravito.com
+  careers.strive.com careers.stych.fr careers.summize.com careers.sumsub.com careers.sungod.co careers.sunology.eu careers.superette.co.nz
+  careers.superoffice.com careers.supy.io careers.surplex.com careers.sveasolar.com careers.swag.live careers.swappie.com careers.swipeguide.com
+  careers.tabesto.com careers.tablecheck.com careers.tacton.com careers.tails.com careers.takomogolf.com careers.tameeni.com careers.tangleteezer.com
+  careers.tap-nation.io careers.tap.company careers.tbauctions.com careers.teachingpersonnel.com careers.team.blue careers.teamliquid.com
+  careers.teamviewer.com careers.technation.io careers.technia.com careers.techsee.me careers.tecumseh.com careers.teenage.engineering careers.tekever.com
+  careers.telenor.com careers.telenor.no careers.telenor.se careers.textalk.com careers.thatcham.org careers.thebraintumourcharity.org careers.thefga.org
+  careers.thegelbottle.com careers.thegivingblock.com careers.thehoffbrand.com careers.theiwsr.com careers.thepfa.com careers.thepinknews.com
+  careers.theresanaiforthat.com careers.theriverstrust.org careers.thriva.co careers.tic.io careers.tickettailor.com careers.tiendeo.com
+  careers.tigerofsweden.com careers.timelog.com careers.timeout.com careers.timeshighereducation.com careers.timma.fi careers.tip-group.com
+  careers.tispayments.com careers.tmforum.org careers.tobii.com careers.tomorro.com careers.topekapublicschools.net careers.toptracer.com careers.tosibox.com
+  careers.tprlive.co careers.tpvision.com careers.tracklib.com careers.trackunit.com careers.tradera.com careers.traderinteractive.com
+  careers.travelcounsellors.com careers.treezor.com careers.trioptima.com careers.troostwijkauctions.com careers.tropicfeel.com careers.trtltravel.com
+  careers.trussardi.com careers.tryhackme.com careers.tunstall.com careers.turtl.co careers.twistshake.com careers.tyro.com careers.ubble.ai
+  careers.ukad.org.uk careers.ukaht.org careers.unbiased.co.uk careers.unicohotels.com careers.upliftdesk.com careers.usd437.net careers.usg.com
+  careers.uvesolutions.com careers.vaimo.com careers.valant.io careers.vente-unique.com careers.vialink.fr careers.victoriametrics.com
+  careers.victorianplumbing.co.uk careers.victrex.com careers.videowise.com careers.virginexperiencedays.co.uk careers.virginexperiencegifts.com
+  careers.virtuance.com careers.visbook.com careers.vivino.com careers.vivobarefoot.com careers.vlisco.com careers.vocovo.com careers.voi.com
+  careers.voyado.com careers.vpz.co.uk careers.vueling.com careers.wafeq.com careers.waitwhile.com careers.walkerxm.com careers.wallix.com careers.walr.com
+  careers.watchtowr.com careers.wavin.com careers.wazoku.com careers.wearewild.com careers.webmanuals.aero careers.wecasa.fr careers.wego.com
+  careers.westfieldhealth.com careers.wewardapp.com careers.wheeltheworld.com careers.whitestuff.com careers.wikifarmer.com careers.wilde.com
+  careers.wincher.com careers.winna.com careers.wmu.se careers.womankind.org.uk careers.worknest.com careers.worldhorsewelfare.org careers.worldia.com
+  careers.worldpackers.com careers.worldtabletennis.com careers.wpstore.it careers.wsa.com careers.wuffes.com careers.xelix.com careers.xlnaudio.com
+  careers.yodo1.com careers.yoobic.com careers.yopa.co.uk careers.yotoplay.com careers.youngplatform.com careers.younium.com careers.your.rentals
+  careers.yulife.engineering careers.zeekr.eu careers.ziwipets.com careers.zpos.co.uk careers.zuto.com job.essec.edu job.leroymerlin.ro job.lumapps.com
+  job.pimkie.fr job.saxo.com jobs.actiu.com jobs.adista.fr jobs.aircotedivoire.com jobs.akenza.io jobs.alanniaresorts.com jobs.alegra.com
+  jobs.allibert-trekking.com jobs.amphi.com jobs.anicura.de jobs.appchoose.io jobs.aptgroup.com jobs.arriva.es jobs.arrowheadgamestudios.com jobs.asitur.es
+  jobs.atelierdeschefs.fr jobs.badi.com jobs.balena.io jobs.bccpa.ca jobs.black-crows.com jobs.bmstores.fr jobs.bokio.se jobs.bookbeat.com
+  jobs.bookingexperts.com jobs.bookish.org jobs.botify.com jobs.bregroup.com jobs.bris.se jobs.brunofoodcorner.be jobs.candis.io jobs.caseking.de
+  jobs.castlabs.com jobs.ccri.edu jobs.clinicbarcelona.org jobs.cobra.de jobs.coffeestain.com jobs.cofoco.dk jobs.coinhouse.com jobs.cooltra.com
+  jobs.corilus.be jobs.cortilia.it jobs.crimsoneducation.org jobs.critizr.com jobs.cun.es jobs.delib.net jobs.dfds.com jobs.doitorganic.com jobs.doktor.se
+  jobs.draftea.com jobs.driverevel.com jobs.dustin.com jobs.dustin.dk jobs.dustin.fi jobs.dustin.no jobs.dustin.se jobs.eada.edu jobs.easyfairs.com
+  jobs.edcoe.org jobs.eeagrants.org jobs.efficy.com jobs.effy.fr jobs.eggo.be jobs.energy-robotics.com jobs.ephemera-group.com jobs.excelia-group.fr
+  jobs.export.com.gt jobs.fatsharkgames.com jobs.fcusd.org jobs.fft.fr jobs.fifteen.eu jobs.fiveguys.de jobs.flatpay.com jobs.flatpay.de jobs.fluevog.com
+  jobs.foxway.com jobs.free2move.rent jobs.funcom.com jobs.funnel.io jobs.furryfamily.com jobs.geant.org jobs.germainedecapuccini.com jobs.getaccept.com
+  jobs.ghostship.dk jobs.giveblood.org jobs.glady.com jobs.glitter.fi jobs.glitter.no jobs.glitter.se jobs.goldbach.com jobs.goldenpalace.be
+  jobs.gong-galaxy.com jobs.goodays.co jobs.gpsgate.com jobs.granit.com jobs.groupe-acorus.fr jobs.groupe-resonance-imagerie.fr jobs.hackmotion.com
+  jobs.hansanders.be jobs.hansanders.nl jobs.havaianas-store.com jobs.hearstnetworks.com jobs.heatherwick.com jobs.hedinautomotive.be jobs.heig-vd.ch
+  jobs.heja.io jobs.helloagain.com jobs.hellotickets.com jobs.highsnobiety.com jobs.hitta.se jobs.honestburgers.co.uk jobs.humana-spain.org jobs.iese.edu
+  jobs.imagino.com jobs.imaschelling.com jobs.indy.fr jobs.ingrid.com jobs.instabridge.com jobs.inwi.ma jobs.isglobal.org jobs.jentis.com jobs.karma.life
+  jobs.keengames.com jobs.keyrus.com jobs.kindly.ai jobs.kirppu.dk jobs.koesio.com jobs.kpiinstitute.org jobs.ladbiblegroup.com jobs.landfolk.com
+  jobs.leadinfo.com jobs.leeto.co jobs.legalplace.fr jobs.lempi.fi jobs.leslunes.de jobs.lexingtoncompany.com jobs.lhyfe.com jobs.liip.ch jobs.lingokids.com
+  jobs.lizy.be jobs.lolacasademunt.com jobs.lunar.app jobs.luni.app jobs.lydia-app.com jobs.magnific.com jobs.manda.fr jobs.matchi.se jobs.maxcluster.de
+  jobs.mbs.edu jobs.medgate.ch jobs.megabad.com jobs.merkal.com jobs.metica.com jobs.metroboutique.ch jobs.miliboo.com jobs.mk2.com jobs.modyf.it
+  jobs.moneyme.com.au jobs.mossbros.com jobs.motelrocks.com jobs.napa.fi jobs.nederlander.co.uk jobs.neongiant.se jobs.newworldinteractive.com jobs.noissue.co
+  jobs.normal.fr jobs.ofelia.com jobs.ohbibi.com jobs.oldvictheatre.com jobs.onomondo.com jobs.onthatass.com jobs.openclassrooms.com jobs.opera.com
+  jobs.oracdecor.com jobs.orangecyberdefense.com jobs.outfunnel.com jobs.padoa.fr jobs.panamajack.es jobs.parim.co jobs.paris64.com jobs.parkos.com
+  jobs.pccomponentes.com jobs.pexapark.com jobs.pixmania.com jobs.prismat.de jobs.protein.com jobs.proxify.io jobs.qovery.com jobs.quentic.com jobs.qureos.com
+  jobs.rawfury.com jobs.remarkable.com jobs.remotepeople.com jobs.resolutiongames.com jobs.ripio.com jobs.riu.com jobs.rr-wfm.com jobs.rubix.com
+  jobs.searchpilot.com jobs.seedtag.com jobs.sencrop.com jobs.sendcloud.com jobs.shillingtoneducation.com jobs.shopunderstatement.com jobs.side.co
+  jobs.simple.life jobs.simpleshow.com jobs.skolon.com jobs.smile.eu jobs.solago.de jobs.solidsport.com jobs.solidtango.com jobs.sphengineering.com
+  jobs.splicky.com jobs.sportland.ee jobs.spot.ai jobs.sstl.co.uk jobs.starbreeze.com jobs.storytel.com jobs.stowefamilylaw.co.uk jobs.stratsys.com
+  jobs.superbexperience.com jobs.superlinked.com jobs.swe.at jobs.sweetspot.io jobs.switchboard.lgbt jobs.synergym.es jobs.tamedia.ch jobs.tarlogic.com
+  jobs.tdh.org jobs.thecalmzone.net jobs.theplace.org.uk jobs.therapieclinic.com jobs.thunderkick.com jobs.tibber.com jobs.ticketco.events jobs.tickster.com
+  jobs.tink.se jobs.tooltime.app jobs.topparken.nl jobs.toteat.com jobs.treasure.ai jobs.trusd.net jobs.trustpair.com jobs.tryoto.com jobs.tx.group
+  jobs.unigis.com jobs.usehardal.com jobs.vab.be jobs.vavato.com jobs.verda.com jobs.vhio.net jobs.vhir.org jobs.viafirma.com jobs.viaplay.com
+  jobs.vilavitaparc.com jobs.virtuagym.com jobs.visiativ.com jobs.vivaaerobus.com jobs.vividgames.com jobs.volumental.com jobs.vroomly.com jobs.wanteeed.com
+  jobs.waterwipes.com jobs.wayke.se jobs.weglot.com jobs.wellnest.me jobs.woffu.com jobs.wsa.com jobs.wwf.org.au jobs.xxllnc.nl jobs.y.uno jobs.yha.org.uk
+  jobs.yonabeach.com jobs.yoursurprise.com jobs.zitadel.com join.prisjakt.nu karriere.1881.no karriere.auktionshuset.dk karriere.axpo.com
+  karriere.bearingpoint.com karriere.clasohlson.com karriere.danskespil.dk karriere.drei.at karriere.globetrotter.de karriere.magasin.dk karriere.svea.com
+  karriere.telenor.dk karriere.villoid.no karriere.wsp.com work.footway.com`);
+
+export const RECRUITEE_HOSTS = unpack(`
+  career.breitling.com career.churchdesk.com career.copecart.com career.edpnet.be career.kapten-son.com career.tensquaregames.com careers.500.casino
+  careers.acturis.com careers.aerocrs.com careers.agencyanalytics.com careers.agilitypr.com careers.ajmadison.com careers.alpine.nl careers.atome3d.com
+  careers.bauwatch.com careers.bexio.com careers.bitfinex.com careers.blazingboost.com careers.bringme.com careers.bromcom.com careers.btcdirect.eu
+  careers.by433.com careers.chaos.com careers.circula.com careers.combyne.com careers.convious.com careers.cubestores.nl careers.definedcrowd.com
+  careers.distribusion.com careers.dovetailgames.com careers.efi.int careers.electude.com careers.elevensports.com careers.eurol.com careers.eventim.nl
+  careers.fasttrack.ai careers.filestage.io careers.finaloop.com careers.flextrade.com careers.flower.ai careers.flymya.com careers.genelec.com
+  careers.geopostcodes.com careers.glassix.com careers.go7.io careers.hostaway.com careers.hyplus-group.com careers.ibanfirst.com careers.ideal.nl
+  careers.isabel.eu careers.isentia.com careers.janegoodall.org careers.jobiqo.com careers.jumpfactor.net careers.kinly.com careers.kiwihr.com
+  careers.klekt.com careers.krikri.gr careers.mgid.com careers.mindfulsouls.com careers.mobalytics.gg careers.moby.co careers.mossery.co careers.msan.hr
+  careers.mudwtr.com careers.multisafepay.com careers.mws.com careers.netdata.cloud careers.nira.com careers.nodalview.com careers.nuuvem.com
+  careers.obilet.com careers.oneway.bike careers.openvpn.net careers.orcam.com careers.otovo.com careers.paipartners.com careers.patsnap.com
+  careers.peoplekeep.com careers.phished.io careers.photoaid.com careers.priva.com careers.recaresolutions.com careers.rentman.io careers.reshapebiotech.com
+  careers.road.io careers.sabbar.com careers.safetica.com careers.sagalegal.io careers.scanbot.io careers.scholarshipowl.com careers.scout.org
+  careers.seetickets.com careers.seetickets.fr careers.skinvision.com careers.smartpatient.eu careers.snapengage.com careers.soda.io
+  careers.solutions4delivery.com careers.soundboks.com careers.sqills.com careers.staffmatch.com careers.stereolabs.com careers.synspective.com
+  careers.tameson.com careers.teamleader.eu careers.tellent.com careers.ticketmatic.com careers.trackman.com careers.tradezella.com careers.transperfect.com
+  careers.travelaudience.com careers.twipemobile.com careers.uab-online.com careers.unisgroup.com careers.unu.edu careers.usehatchapp.com
+  careers.venuereport.com careers.vidiq.com careers.voortman.net careers.xe.gr careers.xsens.com careers.xyleme.com jobs.21buttons.com jobs.3bscientific.com
+  jobs.adikteev.com jobs.airbrake.io jobs.airmedia.org jobs.america-today.com jobs.anyone.com jobs.api.video jobs.apideck.com jobs.apptweak.com
+  jobs.armadamusic.com jobs.armstark.com jobs.arturia.com jobs.arztkonsultation.de jobs.aviapartner.aero jobs.bakkerijaernoudt.be jobs.bankvanbreda.be
+  jobs.bettyblocks.com jobs.bigcartel.com jobs.bimcollab.com jobs.binkies3d.com jobs.blink.it jobs.bofrost.be jobs.bogestra.de jobs.bold.co jobs.channable.com
+  jobs.channelengine.com jobs.clockin.de jobs.convious.com jobs.core-backbone.com jobs.cozycozy.com jobs.crazygames.com jobs.creoline.com jobs.crisisgroup.org
+  jobs.dealr.cloud jobs.demv-systems.de jobs.designeroutletsoltau.com jobs.digistore24.com jobs.ec-nantes.fr jobs.eclecticiq.com jobs.ecodms.de
+  jobs.effectory.com jobs.enky.com jobs.fcb.ch jobs.fmtcsafety.com jobs.freeday.ai jobs.fulfil.io jobs.funda.nl jobs.getlinkgroup.com jobs.getmimo.com
+  jobs.goboony.com jobs.goldrepublic.com jobs.govocal.com jobs.graz.at jobs.greatexpectations.io jobs.greenpeace.de jobs.greenpeace.org.uk
+  jobs.gts-systems.com jobs.handshq.com jobs.holded.com jobs.hygraph.com jobs.idealo.com jobs.ikbenfrits.nl jobs.ilost.co jobs.innergy.com jobs.invers.com
+  jobs.isc.org jobs.jabama.com jobs.janitza.de jobs.jouwweb.nl jobs.kfzteile24.de jobs.kleineskraftwerk.de jobs.knuddels.de jobs.kriptomat.io
+  jobs.lefourgon.com jobs.lessonup.com jobs.liebscher-bracht.com jobs.luamaya.com jobs.luckyduckgames.com jobs.luminus.be jobs.m-way.ch jobs.maesmobility.be
+  jobs.maibornwolff.de jobs.marliesdekkers.com jobs.masterplan.com jobs.maxima.com jobs.meiller.com jobs.melitta-group.com jobs.miceoperations.com
+  jobs.milch.com jobs.mimo.org jobs.mvrdv.com jobs.myposter.de jobs.naturalheroes.nl jobs.octogate.de jobs.officient.io jobs.omniaretail.com
+  jobs.onlinepaymentplatform.com jobs.onramper.com jobs.opencorporates.com jobs.optios.net jobs.overclockers.co.uk jobs.papperts.de
+  jobs.partena-professional.be jobs.phlearn.com jobs.presspage.com jobs.profuomo.com jobs.publitas.com jobs.pvcase.com jobs.railnova.eu jobs.realworks.nl
+  jobs.reepay.com jobs.relive.cc jobs.relive.com jobs.resa.be jobs.rivieramaison.com jobs.rockstart.com jobs.roxyleisure.co.uk jobs.salvex.com
+  jobs.scrappbook.de jobs.searchmetrics.com jobs.seenotretter.de jobs.settlemint.com jobs.shiftbase.com jobs.snappet.org jobs.sofatutor.com jobs.softgames.com
+  jobs.softgames.de jobs.soundsnap.com jobs.speakap.com jobs.spocket.co jobs.steuerberaten.de jobs.studocu.com jobs.studytube.nl jobs.styla.com
+  jobs.supernova.io jobs.surfly.com jobs.tadaaz.be jobs.tbibank.bg jobs.tente.com jobs.ticketswap.com jobs.tilaa.com jobs.tix.nl jobs.tonyschocolonely.com
+  jobs.transportenvironment.org jobs.trustup.be jobs.twenix.com jobs.ubimet.com jobs.untis.com jobs.vanroey.be jobs.vario-software.de jobs.vito.be
+  jobs.vivafitness.de jobs.vollebak.com jobs.vshn.ch jobs.walraven.com jobs.web1on1.chat jobs.wehorse.com jobs.weverducre.com jobs.wibra.nl
+  jobs.worldstream.com jobs.yaya.eu karriere.kapten-son.com karriere.luamaya.com karriere.plusnet.de karriere.trendtours.de karriere.umweltbundesamt.at
+  work.eventix.io`);
+
+export const CAREER_SITE_BOARDS = Object.freeze([...PHENOM_HOSTS.map(h => `phenom:${h}`), ...SUCCESSFACTORS_HOSTS.map(h => `successfactors:${h}`), ...TEAMTAILOR_HOSTS.map(h => `teamtailor:${h}`), ...RECRUITEE_HOSTS.map(h => `recruitee:${h}`),
+  ...'aninebing c2c-online clientearth everstreamanalytics hexclad ilkari infor kast kqed manutd-careers russellgroup-ac-uk strandbooks truereligion'.split(' ').map(t => `pinpoint:${t}`)]);
