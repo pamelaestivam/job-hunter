@@ -15,6 +15,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { openLake } from './lib/market/schema.mjs';
 import { ingestBoardSweep } from './lib/market/ingest.mjs';
 import { settleLocations } from './lib/market/harvest.mjs';
+import { seedEightfoldBoards } from './lib/market/eightfold-board.mjs';
 import { drawSample, runSampleFile } from './lib/market/false-open.mjs';
 import { loadCoreRegistry } from './lib/registry.mjs';
 import { writeJsonAtomicSync } from './lib/atomic-write.mjs';
@@ -34,6 +35,7 @@ export function ready(lakePath, sweepPath) {
     const db = openLake(lakePath, { create: false });
     out.boards = ingestBoardSweep(db, readJsonFileSync(sweepPath, { results: {} })); db.close();
   }
+  { const db = openLake(lakePath, { create: false }); try { out.eightfold = seedEightfoldBoards(db); } finally { db.close(); } }
   out.settle = settleLocations(lakePath, { marks: false });
   out.families = nameFamilies(lakePath);
   return out;

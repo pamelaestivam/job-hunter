@@ -92,6 +92,7 @@ export function hostKey(ats, token) {
 import { facetValueInBox, isLocationFacet } from './lib/board-readers.mjs';
 import { classifyLocation, remoteSeatScope } from './lib/geo.mjs';
 import { DEFAULT_LAKE } from './lib/market/lake-path.mjs';
+import { placeNames, readEightfoldBoard } from './lib/market/eightfold-board.mjs';
 import { FAMILY_BY_ID } from './lib/market/families.mjs';
 
 const opt = (a, n) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : null; };
@@ -275,7 +276,7 @@ export const WORKDAY_REQUEST_GAP_MS = 700;
 /** Pages of ONE board in a full-scope read go to one tenant host, so they keep the politeness floor of 8 seconds between requests to one host (owners' rule;
  *  the full scope added 2026-12-21 paged at 0.7 s, up to 100 pages a board). The in-box read keeps WORKDAY_REQUEST_GAP_MS until the owners rule on it. */
 export const WORKDAY_FULL_PAGE_GAP_MS = 8000;
-export const BOARD_PACE_MS = { workday: 400, greenhouse: 700 };
+export const BOARD_PACE_MS = { workday: 400, greenhouse: 700, eightfold: 3000 };   // eightfold: every tenant is one vendor's server
 
 /** What an answered-but-empty board looked like, in the page's own vocabulary (instrument first): size, the page title, how many posting-shaped links it held and its first words. Three per shard, so a zero-row system names its cause on the next run. */
 export function emptySample(token, data) {
@@ -569,6 +570,7 @@ export async function shard(argv, deps = {}) {
   if (ats === 'smartrecruiters') for (const r of lake.prepare("SELECT board, location_raw l, COUNT(*) n FROM postings WHERE board LIKE 'smartrecruiters:%' AND closed_at IS NULL AND location_raw IS NOT NULL GROUP BY board, location_raw HAVING n >= ?").all(SR_CITY_PAGE_ROWS * 10)) {
     const t = r.board.slice('smartrecruiters:'.length); if (!srHeld.has(t)) srHeld.set(t, new Map()); srHeld.get(t).set(r.l, Number(r.n));
   }
+  const towns = ats === 'eightfold' ? placeNames(lake) : null;   // the words that end an address are told from its title by the towns the lake holds
   lake.close();
   // The census looks up, per board just before its read, the keys the lake already holds open there (read-only handle, closed when the shard ends), so a
   // posting keeps its key and no whole-lake map is held in memory: path '/job/{place}/{tail}' of the stored url -> the id after the board prefix.
@@ -584,6 +586,7 @@ export async function shard(argv, deps = {}) {
   const noteAttempt = part.prepare('INSERT OR REPLACE INTO board_attempts (board, at) VALUES (?, ?)');
   const run = { id: opt(argv, 'run') ?? `h-${Date.now()}`, at: new Date().toISOString() };
   const c = { ats, slice: `${si}/${sn}`, tried: 0, read: 0, empty: 0, not_found: 0, refused_robots: 0, rate_limited: 0, errors: 0, rows_in: 0, rows_written: 0, dropped: {}, hosts: {}, not_reached: 0, run: run.id, sweep_universe: universe, sweep_in_box_boards: sweep ? boards.filter(b => sweep.get(b.token)?.in_box > 0).length : null, retry_after_max: 0, s429_without_retry_after: 0, skipped_for_cooldown: 0, boards_walled: 0, requeued_429: 0, retried_429_answered: 0, retry_attempts: 0, requeue_not_asked: 0 };
+  if (towns) c.eightfold_towns = towns.size;
   c.rechecks_planned = boards.filter(b => b.recheck).length; c.rechecks_asked = 0; c.rechecks_found = 0;
   c.planned = boards.length;   // the slice this shard owns: tried (each board once) + skipped_for_cooldown + boards_walled + not_reached must add up to it (counters on both sides)
   const t0 = now(); let halted = null; const deadlineAt = t0 + budget;
@@ -656,7 +659,7 @@ export async function shard(argv, deps = {}) {
       return keep(await readWorkdayBoardAuto(b.token, c, sweep.get(b.token), 'census', { gate: checkRobots, known: census.known, expected: { sweep: sweep.get(b.token)?.postings, lake: census.open, declared: b.declared }, maxPages: censusPages,
         pause: paced ? (() => Promise.resolve()) : (() => sleep(WORKDAY_FULL_PAGE_GAP_MS)), fetchText: ft, fetchJson: fj, pauseJson: wdPause, ...(held ? { sitemap: held } : {}) }));
     }
-    return ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null }) : ats === 'workable' ? readWorkableBoard(b.token, c, fj) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
+    return ats === 'eightfold' ? readEightfoldBoard(urlFor(b.token), c, ft, towns) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null }) : ats === 'workable' ? readWorkableBoard(b.token, c, fj) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
       : fj(urlFor(b.token));
   };
   // A board answered 429 goes to the END of its queue ONCE, so it is asked again after its lane has cooled; not when the server asked for longer than the run

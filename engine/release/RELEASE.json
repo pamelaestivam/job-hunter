@@ -1,5 +1,5 @@
 {
-  "version": "0.11.6",
+  "version": "0.12.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1134,7 +1134,7 @@
     {
       "path": ".github/workflows/harvest.yml",
       "kind": "workspace",
-      "sha256": "ee0e4c328a6e4f180c37c0ba61fd401cba1be17c7331086a2efb23d14a6703aa"
+      "sha256": "fba5596634a1fd01f5d9c4fc7425b75afee25e3971bbf70cf1adfcabcb75dcfb"
     },
     {
       "path": ".github/workflows/verify-market.yml",
@@ -1164,7 +1164,7 @@
     {
       "path": "engine/lib/board-readers.mjs",
       "kind": "workspace",
-      "sha256": "8fb217243f38217a4084d7cea0aaa5706ceb8fe3b6fca79c1a7dc506db5cbcdb"
+      "sha256": "33445a1a5533900d977062ddc497a61feaf737957d85796a3da0aa91921755e9"
     },
     {
       "path": "engine/lib/http2.mjs",
@@ -1180,6 +1180,11 @@
       "path": "engine/lib/market/build-log.mjs",
       "kind": "workspace",
       "sha256": "d34ef512ffe3092cd855245e091c2f5f128158d8ae4b80d42a438c3963c50d92"
+    },
+    {
+      "path": "engine/lib/market/eightfold-board.mjs",
+      "kind": "workspace",
+      "sha256": "fac4ebea78d1268531f0ffd89827dfed4d6e4fdc8bd436f220459a1274fcb141"
     },
     {
       "path": "engine/lib/market/events.mjs",
@@ -1199,7 +1204,7 @@
     {
       "path": "engine/lib/market/harvest.mjs",
       "kind": "workspace",
-      "sha256": "6d93170e7527174c219b019dfe3ed73a901601660a9b626a2997a0c8b5430a5f"
+      "sha256": "5453ebe11e60948ccbc9ac320243855e92cd1277254984bf2da2d89f332e37e7"
     },
     {
       "path": "engine/lib/market/identity.mjs",
@@ -1219,7 +1224,7 @@
     {
       "path": "engine/lib/market/integrity.mjs",
       "kind": "workspace",
-      "sha256": "9f82fe43d871900386bf2583abb9e33eb64971bb5cfca125ea481d16b8977300"
+      "sha256": "73d317c21c7fa6038baef64c32737b7741307ea724a5451c7ad7ee57db186ebc"
     },
     {
       "path": "engine/lib/market/lake-path.mjs",
@@ -1284,12 +1289,12 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "f314369fce74c702cbc592606bf01fac2634478fd7c497788f4d2a72024e4e2f"
+      "sha256": "128182485d1727edb02982b9da4e060cacb9422a88b6bb9115ec6e9409144dcb"
     },
     {
       "path": "engine/market-public.mjs",
       "kind": "workspace",
-      "sha256": "445d6eaf414085bc8b5959e51d203e7ee04d932de557a6be026823484324032f"
+      "sha256": "64d8e8b70490e47a5472fc58dda54d0e9d03688ace4c78c03c8c210ecb175df7"
     },
     {
       "path": "engine/probe.mjs",
