@@ -1,5 +1,5 @@
 {
-  "version": "0.27.0",
+  "version": "0.27.1",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1114,7 +1114,7 @@
     {
       "path": ".github/workflows/feed.yml",
       "kind": "workspace",
-      "sha256": "bb056a609ebc4601c82e46fab98dfb044b8452c5460a7af4a78b152bb5e6004b"
+      "sha256": "e166481b202b6d8a50196e05c61f9194ad59c9108ac58d69d6b2be4d1ed18f36"
     },
     {
       "path": ".github/workflows/feed-region.yml",
@@ -1149,7 +1149,7 @@
     {
       "path": ".github/workflows/harvest.yml",
       "kind": "workspace",
-      "sha256": "e7560ac20ea6ecc2570ccbfdfe36b40b6339d0aa32352afa571f0d551f472c52"
+      "sha256": "cd8f8a64a0d66cc46da8e6c93d88ff6e9e25ecb73987deb98da107c8c3b5b4b8"
     },
     {
       "path": ".github/workflows/verify-market.yml",
@@ -1344,7 +1344,7 @@
     {
       "path": "engine/lib/market/workable-file.mjs",
       "kind": "workspace",
-      "sha256": "6fd4a7dc3200eedb5ed203c8a95d19e461566def7c8d2c61ce9f43c1661cfed5"
+      "sha256": "6ee47c97601a882de51c1fbfbbe79f341eca3b15ccb1361bdc74b865b77d3e93"
     },
     {
       "path": "engine/lib/market/workday-shared.mjs",
@@ -1369,7 +1369,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "4fef1f869343dc77ca2185cc27130bd7c114bc18ce63bc5fb1f82a80b1cca17d"
+      "sha256": "495bc142e2ea489e220c3deb5b24cb0f460277a9693f52d397fb3ce4e4461ff9"
     },
     {
       "path": "engine/market-public.mjs",
