@@ -1,5 +1,5 @@
 {
-  "version": "0.21.0",
+  "version": "0.22.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -24,7 +24,7 @@
     {
       "path": "engine/ci/dispatch-public.mjs",
       "kind": "file",
-      "sha256": "d97a1fcea6d348c86c081d3b000e61126d21ab091d9c1d17828cea26619c45e8"
+      "sha256": "34e0b04725a861cf610d6e7e1aa46ce47ea7467536fe8598e21fd9e61c82c86b"
     },
     {
       "path": "engine/ci/public-repo-guard.mjs",
@@ -60,6 +60,11 @@
       "path": "engine/experiments/gap-analyze.mjs",
       "kind": "file",
       "sha256": "fff5d5fbfe70b341248940ff36f84834bfbf8d25e55f92fe83f769b3ec6fb711"
+    },
+    {
+      "path": "engine/experiments/career-hosts.mjs",
+      "kind": "file",
+      "sha256": "43a68d5c3a738b28b6a05be2e09831e78c2f8476cff120e767723be576f13409"
     },
     {
       "path": "engine/experiments/gap-probe.mjs",
@@ -1135,6 +1140,11 @@
       "path": ".github/workflows/gap-probe.yml",
       "kind": "workspace",
       "sha256": "453cf277414ddde67225d59f819b2714c69c417cc1243920297be180b4bdd1f6"
+    },
+    {
+      "path": ".github/workflows/career-hosts.yml",
+      "kind": "workspace",
+      "sha256": "ed04dd3b852ea7bd5e82e03f2ac598e0d1de95e60dfab7c0627a472d7376a3ba"
     },
     {
       "path": ".github/workflows/harvest.yml",

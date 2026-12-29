@@ -2,7 +2,7 @@
 /**
  * dispatch-public.mjs: start one of the workflows of the owners' PUBLIC repository now, instead of waiting for its timer.
  *
- *   node engine/ci/dispatch-public.mjs feed|verify-feed|harvest|verify-market|evidence|gap-probe [--set key=value ...] [--dry-run]
+ *   node engine/ci/dispatch-public.mjs feed|verify-feed|harvest|verify-market|evidence|gap-probe|career-hosts [--set key=value ...] [--dry-run]
  *
  * Every workflow lives there: free minutes, no stored key, nothing about anyone's search. The owners' private repository runs none (owners' ruling
  * 2026-12-25, "we should be using the public repo, that is the whole point of it"; docs/40), so there is nothing private to start: a person's own
@@ -15,7 +15,7 @@ import { GITHUB_OWNER, RUNNER_REPO } from '../lib/paths.mjs';
 
 export const PUBLIC_REPO = RUNNER_REPO;
 /** The workflows a person may start (their sources: engine/release/feed-workspace). */
-export const PUBLIC_WORKFLOWS = { feed: 'feed.yml', 'verify-feed': 'verify-feed.yml', harvest: 'harvest.yml', 'verify-market': 'verify-market.yml', evidence: 'evidence.yml', 'gap-probe': 'gap-probe.yml' };
+export const PUBLIC_WORKFLOWS = { feed: 'feed.yml', 'verify-feed': 'verify-feed.yml', harvest: 'harvest.yml', 'verify-market': 'verify-market.yml', evidence: 'evidence.yml', 'gap-probe': 'gap-probe.yml', 'career-hosts': 'career-hosts.yml' };
 
 export function buildRequest(argv) {
   const [name, ...rest] = argv;
