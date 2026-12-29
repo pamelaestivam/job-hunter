@@ -970,7 +970,7 @@ export function pruneAssets(assets, { keep = 2, run, keepRawRuns = 3, holders = 
   // A part the lake's raw_index still names as the holder of a board's last payload is kept until a newer read replaces it (docs/46 5.7: the last good payload of
   // every board stays; before 2026-12-22 a board not re-read within three runs lost its bytes and its index row pointed at a deleted asset).
   const held = holders ? new Set(holders) : new Set();
-  for (const a of assets) if (!/^lake-merged-/.test(a.name) && /^(lake|part|counters)-/.test(a.name) && !a.name.includes(`-${run}`) && !(/^part-/.test(a.name) && (keptRuns.has(a.name.split('-')[1]) || held.has(a.name)))) dead.add(a.id);
+  for (const a of assets) if (!/^lake-merged-/.test(a.name) && /^(incoming--)?(lake|part|counters)-/.test(a.name) && !a.name.includes(`-${run}`) && !(/^part-/.test(a.name) && (keptRuns.has(a.name.split('-')[1]) || held.has(a.name)))) dead.add(a.id);
   return assets.filter(a => dead.has(a.id) && !a.name.includes(`-${run}`)).map(a => ({ id: a.id, name: a.name }));
 }
 

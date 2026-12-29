@@ -1,5 +1,5 @@
 {
-  "version": "0.20.0",
+  "version": "0.21.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -30,6 +30,11 @@
       "path": "engine/ci/public-repo-guard.mjs",
       "kind": "file",
       "sha256": "9480173e6f17419056f841b4a2b080373dcaa8342773eb91e3ce4ede1bd9fed7"
+    },
+    {
+      "path": "engine/ci/release-file.mjs",
+      "kind": "file",
+      "sha256": "915ad773afedf68abd722e5d9843684d267d8c27b3e5f518c179b78387575c29"
     },
     {
       "path": "engine/coverage.mjs",
@@ -1104,17 +1109,17 @@
     {
       "path": ".github/workflows/feed.yml",
       "kind": "workspace",
-      "sha256": "3ba0acbb8d81a93089ca08d69136264e563004270cd499e38442d6f479e78325"
+      "sha256": "bb056a609ebc4601c82e46fab98dfb044b8452c5460a7af4a78b152bb5e6004b"
     },
     {
       "path": ".github/workflows/feed-region.yml",
       "kind": "workspace",
-      "sha256": "c54a5ed0263be38b3363e4a752eef66c6373bad17a914e3b5eba779e63312221"
+      "sha256": "205b6385c268dde02f3850fb2a55c9d7972c69cff1f5815a3da195013cb7dc52"
     },
     {
       "path": ".github/workflows/verify-feed.yml",
       "kind": "workspace",
-      "sha256": "7a3d5b58efc297b890c1a0c7f254a284de2aac41a7597e9bd1bb9aeb810491c6"
+      "sha256": "4f7dcedae9337a8a630e3abe229b44994319209984c109dc5fff8f3b34e4b17d"
     },
     {
       "path": ".github/workflows/slot-watch.yml",
@@ -1129,22 +1134,22 @@
     {
       "path": ".github/workflows/gap-probe.yml",
       "kind": "workspace",
-      "sha256": "1b9ff4c05e6b1c97858e7b714516af28cfeb5b61fc3b570f3f83c54d611cf266"
+      "sha256": "453cf277414ddde67225d59f819b2714c69c417cc1243920297be180b4bdd1f6"
     },
     {
       "path": ".github/workflows/harvest.yml",
       "kind": "workspace",
-      "sha256": "cb7af8ccca5130cbb3a70a36ebf4f75a5c61f8dc4345184719f0fb4dfbe2ded2"
+      "sha256": "31f05e910fc4bf91279d4cad7d89878b3b14ec97a40a15479825d84de5cdf3af"
     },
     {
       "path": ".github/workflows/verify-market.yml",
       "kind": "workspace",
-      "sha256": "6878284572bb7ef82b6fb5d2a0305d8dd0528e49dc2c148539ee67eb194d8478"
+      "sha256": "8b07e4a08f44126d06520cce4e4eaad4c5a91eb8fe0a35ab89056e83c1ead774"
     },
     {
       "path": ".github/workflows/evidence.yml",
       "kind": "workspace",
-      "sha256": "0eeda0f68e66b9286a61904178db1597d890a66230bc2b8d8dec40cc09cb1f25"
+      "sha256": "7124f7daf94c362760c03aec0bfea257e61c040291736dacf9cd1dc2ffacd6cf"
     },
     {
       "path": "engine/discover.mjs",
@@ -1324,7 +1329,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "7f99358e23ddd5db61b4d9ca1a2b21e9ca067fdd23f1cbec70e64e0e66afdef7"
+      "sha256": "38e51da120fbba77ac12b7eeb5cb71c25833b1d7ccb6e258ec92e0c56272965f"
     },
     {
       "path": "engine/market-public.mjs",

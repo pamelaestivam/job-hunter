@@ -48,14 +48,14 @@ jobs:
         run: |
           mkdir -p .market
           if [ "$NEW" = "true" ]; then
-            base=$(gh api "repos/${REPO}/releases/tags/market-lake" --jq '[.assets[]|select(.name|startswith("lake-merged-"))]|sort_by(.created_at)|last|.name // empty')
+            base=$(node engine/ci/release-file.mjs newest market-lake lake-merged-)
             if [ -z "$base" ]; then echo "::error::the release market-lake holds no lake-merged-* file"; exit 1; fi
-            gh release download market-lake --repo "$REPO" --pattern "$base" --dir .market --clobber
+            node engine/ci/release-file.mjs get market-lake .market "$base"
             gunzip -c ".market/${base}" > .market/lake.sqlite
             node engine/market-public.mjs sample-draw --lake .market/lake.sqlite --n "${N:-400}" --out .market/false-open-sample.json
           else
-            gh release download market-lake --repo "$REPO" --pattern false-open-sample.json --dir .market --clobber
-            gh release download market-lake --repo "$REPO" --pattern false-open-results.json --dir .market --clobber || echo "no results yet"
+            node engine/ci/release-file.mjs get market-lake .market false-open-sample.json
+            node engine/ci/release-file.mjs get market-lake .market false-open-results.json --optional
           fi
 
       - name: Fetch each sampled posting's own page
@@ -64,4 +64,4 @@ jobs:
       - name: Publish the sample and its results
         if: ${{ always() }}
         run: |
-          for f in false-open-sample.json false-open-results.json; do if [ -s ".market/$f" ]; then gh release upload market-lake ".market/$f" --repo "$REPO" --clobber; fi; done
+          for f in false-open-sample.json false-open-results.json; do if [ -s ".market/$f" ]; then node engine/ci/release-file.mjs put market-lake ".market/$f"; fi; done

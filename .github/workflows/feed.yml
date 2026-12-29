@@ -101,11 +101,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p "$RUNNER_TEMP/v" && cd "$RUNNER_TEMP/v"
-          gh release download feed-latest --repo "$GITHUB_REPOSITORY" --pattern 'postings*.json.gz' --pattern 'liveness-*.json.gz'
-          cd "$GITHUB_WORKSPACE"; V="$RUNNER_TEMP/v"
+          V="$RUNNER_TEMP/v"
+          node engine/ci/release-file.mjs get feed-latest "$V" 'postings*.json.gz' 'liveness-*.json.gz'
           node engine/verify-workday.mjs --feeds "$V/postings.json.gz,$V/postings-remote.json.gz,$V/postings-extended.json.gz" --known "$V/liveness-bay-area.json.gz,$V/liveness-remote.json.gz,$V/liveness-extended.json.gz" --out "$V/liveness-workday.json.gz" --budget-min 110 | tee -a "$GITHUB_STEP_SUMMARY"
-          gh release upload feed-latest "$V/liveness-workday.json.gz" --clobber
+          node engine/ci/release-file.mjs put feed-latest "$V/liveness-workday.json.gz"
 
   market:
     needs: [bay-area, remote, extended, workday-pages]

@@ -67,4 +67,4 @@ jobs:
         run: |
           gh release view probe-results >/dev/null 2>&1 || gh release create probe-results --title "Refusal experiment results" --notes "One file per run of gap-probe.yml. Analyse with engine/experiments/gap-analyze.mjs."
           cp "$RUNNER_TEMP/gap-probe.json" "$RUNNER_TEMP/gap-probe-${{ github.run_id }}.json"
-          gh release upload probe-results "$RUNNER_TEMP/gap-probe-${{ github.run_id }}.json" --clobber
+          node engine/ci/release-file.mjs put probe-results "$RUNNER_TEMP/gap-probe-${{ github.run_id }}.json"
