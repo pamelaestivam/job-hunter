@@ -22,7 +22,7 @@ import { openLake } from './lib/market/schema.mjs';
 import { harvestBoard, rebuildPart, mergeParts, settleLocations, recordBoardGone, ROW_PARSERS, storedIdFits, keepLakeIds } from './lib/market/harvest.mjs';
 import { splitGroups, rowsIn, readSrCityPages, hostFloor, SR_CITY_GAP_MS, SR_CITY_MAX_PAGES, SR_CITY_PAGE_ROWS } from './lib/sr-careersite.mjs';
 import { readWorkdaySitemapBoard, workdayPathKey } from './lib/market/workday-sitemap.mjs';
-import { LIST_CEILING, SHARED_WHOLE_SHARE, keptSays, orderSharedBoards, readWorkdaySharedBoard, sharedLane } from './lib/market/workday-shared.mjs';
+import { LIST_CEILING, SHARED_WHOLE_SHARE, keptSays, orderSharedBoards, readWorkdaySharedBoard, secondHalfGap, sharedLane } from './lib/market/workday-shared.mjs';
 import { safeDecode } from './lib/workday-pages.mjs';
 import { gatedFetchText } from './lib/net-client.mjs';
 import { checkRobots } from './lib/robots.mjs';
@@ -376,6 +376,16 @@ export function splitFacet(facets, used = [], floor = 0, known = null) {
 }
 
 /**
+ * Where a list too long for one run starts: another category each time, so that runs that never reach the end still cover all of it between them. `turn` is a
+ * running number; steps of the golden ratio spread the starts evenly over the jobs without anything to remember.
+ */
+export function rotated({ ids, counts }, turn) {
+  const goal = ((turn * 0.6180339887498949) % 1) * counts.reduce((a, b) => a + b, 0); let n = 0; let at = 0;
+  while (at < ids.length - 1 && n + counts[at] <= goal) n += counts[at++];
+  return ids.map((_, i) => (at + i) % ids.length);
+}
+
+/**
  * Workday (CXS list, 20 postings a request, 2,000 results at most). Page one is unscoped: it gives the total and the location facets. A small board (60 or fewer) is read whole.
  * A larger board is read through its in-box and US-remote location values only, so it takes a handful of requests instead of up to 100; that read is a WINDOW, flagged `partial`,
  * so the merge never closes the postings it did not list. Any failing page ends the board with ITS status (the shard counts it and writes nothing for the board).
@@ -412,7 +422,7 @@ export async function readWorkdayBoard(token, c, fetchJson = liveFetchJson, paus
     const seen = new Set(); const uniq = []; let dup = 0;
     const take = pg => { for (const j of pg) { const id = idOf(j); if (id && seen.has(id)) { dup++; continue; } if (id) seen.add(id); uniq.push(j); } };
     take(first.data.jobPostings ?? []); c.pages_requested = (c.pages_requested || 0) + 1;
-    let failedAt = null; let stopped = false; let sliced = 0; let proved = true; let unsplit = 0;
+    let failedAt = null; let stopped = false; let sliced = 0; let proved = true; let unsplit = 0; let tooLong = false;
     const late = () => { if (opts.deadlineAt && (opts.now ?? Date.now)() >= opts.deadlineAt) { stopped = true; c.full_budget_stops = (c.full_budget_stops || 0) + 1; } return stopped; };   // the shard's time budget ends mid-board: what was read is kept as a window
     // One list, or, when it has 2,000 jobs or more (the list shows no job past the 2,000th), one list per category: `applied` names the categories so far.
     const readList = async (applied, one, size = null) => {
@@ -421,13 +431,23 @@ export async function readWorkdayBoard(token, c, fetchJson = liveFetchJson, paus
         c.split_lists = (c.split_lists || 0) + 1; if (!Object.keys(applied).length) { sliced = by.size; proved = by.proved; if (!proved) c.split_size_unproved = (c.split_size_unproved || 0) + 1; }
         // Page one of every category first, then their pages: a server that ignores the category is seen here, before it costs a run. It answers with
         // more jobs than the category has, or shows two categories the same jobs (a job has one category; it can have two places).
-        const slices = []; let before = null;
-        for (const [i, id] of by.ids.entries()) {
+        // ONE odd category does not end the board (2026-12-29: Accenture, 67,177 jobs by its own counts, was left at 344 for one): the server ignores the
+        // category only when the odd ones keep coming. Each is kept in the counters with its numbers.
+        const top = !Object.keys(applied).length; const need = Math.ceil(by.size / 20);
+        if (top && opts.pageLimit && need > opts.pageLimit) { tooLong = true; return; }   // no other board of this server would get a turn: read in the time left over
+        const order = top && opts.rotate != null ? rotated(by, opts.rotate) : by.ids.map((_, i) => i);
+        const slices = []; let before = null; let odd = 0; let asked = 0;
+        for (const i of order) {
+          const id = by.ids[i];
           if (late()) return; await pagePause();
           const next = { ...applied, [by.param]: [id] }; const r = await page(next, 0); c.pages_requested++;
           if (bad(r)) { failedAt = r; return; }
           const pg = r.data.jobPostings ?? []; const sig = pg.map(idOf).join('|');
-          if (Number(r.data.total ?? 0) > by.counts[i] * 1.1 + 20 || (!by.place && sig && sig === before)) { c.split_not_held = (c.split_not_held || 0) + 1; stopped = true; return; }
+          asked++; const more = Number(r.data.total ?? 0) > by.counts[i] * 1.1 + 20;
+          if (more || (!by.place && sig && sig === before)) {
+            odd++; c.split_odd = (c.split_odd || 0) + 1; if ((c.split_odd_samples ??= []).length < 8) c.split_odd_samples.push({ token, param: by.param, nth: asked, of: by.ids.length, count: by.counts[i], total: r.data.total ?? null, same_page: sig === before });
+            if (odd >= Math.min(2, by.ids.length - 1) && odd > asked * 0.25) { c.split_not_held = (c.split_not_held || 0) + 1; if (top) stopped = true; else unsplit++; return; }
+          }
           before = sig; take(pg); slices.push([next, r.data, by.counts[i]]);
         }
         for (const [next, d, count] of slices) { await readList(next, d, count); if (failedAt || stopped) return; }
@@ -443,6 +463,7 @@ export async function readWorkdayBoard(token, c, fetchJson = liveFetchJson, paus
       }
     };
     await readList({}, first.data);
+    if (tooLong) { c.shared_too_long = (c.shared_too_long || 0) + 1; return { status: 200, data: { jobPostings: uniq, total, declared_total: sliced, scoped_total: null, partial: true, too_long: true } }; }
     if (dup) c.full_duplicate_postings = (c.full_duplicate_postings || 0) + dup;
     if (unsplit) c.lists_past_ceiling_unread = (c.lists_past_ceiling_unread || 0) + unsplit;
     const totalKnown = Number.isFinite(total) && total > 0;
@@ -640,6 +661,7 @@ export async function shard(argv, deps = {}) {
   const urlFor = t => (ats === 'greenhouse' && wantKeys ? `${BOARD_URL.greenhouse(t)}?content=true` : BOARD_URL[ats](t));
   const srEndRule = { seen: 0, off: false };   // one per shard: what one board teaches about the site's page size holds for the next
   const srCityBudget = Math.max(SR_CITY_MAX_PAGES, Math.floor(budget / SR_CITY_GAP_MS / 2));   // one board may take half of the shard's requests, never less than before
+  const sharedPageLimit = Math.floor(budget / WORKDAY_FULL_PAGE_GAP_MS * 0.4);   // one employer may take this share of a server's requests before the others had their turn
   const srCityFloor = hostFloor(SR_CITY_GAP_MS, { now, sleep });   // one floor per shard: every board's groups AND city requests to the careers host queue on it
   const withoutFileJobs = r => { if (!inFile?.size || !Array.isArray(r?.data?.results)) return r; const kept = r.data.results.filter(j => !inFile.has(String(j?.shortcode || j?.id))); c.workable_in_file = (c.workable_in_file || 0) + r.data.results.length - kept.length; return { ...r, data: { ...r.data, results: kept } }; };
   const readBoard = async (b, bs, held) => {
@@ -653,10 +675,10 @@ export async function shard(argv, deps = {}) {
       const keep = r => (r?.status === 200 ? { ...r, data: keepLakeIds(r.data, kn.known, c) } : r);
       if (shared) {
         const keptAnswer = keptSays(b.robots, now());
-        c.census_boards = (c.census_boards || 0) + 1; c.census_known_paths = (c.census_known_paths || 0) + kn.paths; c.census_lake_open = (c.census_lake_open || 0) + kn.open;
+        if (!b.second) { c.census_boards = (c.census_boards || 0) + 1; c.census_known_paths = (c.census_known_paths || 0) + kn.paths; c.census_lake_open = (c.census_lake_open || 0) + kn.open; b.held_open = kn.open; }
         return keep(await readWorkdaySharedBoard(b.token, c, { fetchText: ft, fetchJson: fj, known: kn.known, expected: { sweep: sweep.get(b.token)?.postings, lake: kn.open, declared: b.declared }, list: b.list === true, says: keptAnswer,
           onSays: v => { b.robots = `${v} ${new Date(now()).toISOString().slice(0, 10)}`; noteRobots.run(`${ats}:${b.token}`, b.robots); },
-          readList: viaShared => readWorkdayBoard(b.token, c, viaShared, async () => {}, null, { full: true, deadlineAt, now, pagePause: async () => {} }) }));   // the lane itself spaces the pages
+          readList: viaShared => readWorkdayBoard(b.token, c, viaShared, async () => {}, null, { full: true, deadlineAt: b.until ?? deadlineAt, now, pagePause: async () => {}, ...(b.second ? { rotate: b.turn } : { pageLimit: sharedPageLimit }) }) }));   // the lane itself spaces the pages
       }
       if (surface !== 'census') return keep(await (surface !== 'cxs' ? readWorkdayBoardAuto(b.token, c, sweep.get(b.token), surface, { fetchText: ft, fetchJson: fj, pauseJson: wdPause, gate: checkRobots, ...(held ? { sitemap: held } : {}) })
         : readWorkdayBoard(b.token, c, fj, wdPause, facet, { full: scope === 'full', deadlineAt, now, pagePause: () => sleep(WORKDAY_FULL_PAGE_GAP_MS) })));
@@ -757,15 +779,43 @@ export async function shard(argv, deps = {}) {
         c.rate_limited++;
       } else if (item.retry && r.data?.deferred_cxs) c.rate_limited++;   // the second ask of the CXS half failed another way: the board stays a refused window
       else if (item.retry && !notAsked) c.retried_429_answered++;
+      if (shared && (r.data?.too_long || secondHalfGap(b, r.data) != null)) { (q.second ??= []).push({ b, held: r }); continue; }   // written once, below, whatever happens
       take(b, r, bs);
     }
   }
+  /**
+   * THE SECOND HALF IN THE SAME RUN (2026-12-29). A site list cut short used to wait for the next run to have its pages read, while its server stood idle: run 52415639784
+   * ended with eleven of sixteen servers done within two hours of its four, and about 60,000 jobs listed as missing on them. When a server has asked every employer once, its
+   * time goes to the pages of the boards cut short: most missing first, then an employer too long for a normal turn (half of what is left when others wait), then the
+   * boards that miss nothing and are only confirmed. The first half is held in memory and written if the pages give nothing, so no answer is lost.
+   */
+  async function secondHalves(q, ask) {
+    const list = (q.second ?? []).splice(0).map(x => { const d = x.held.data; const gap = secondHalfGap(x.b, d) ?? 0; return { ...x, gap, long: d.too_long === true || Number(d.declared_total) / 20 > sharedPageLimit }; })
+      .sort((a, b) => rank(a) - rank(b) || b.gap - a.gap || (a.b.token < b.b.token ? -1 : 1));
+    for (const [i, { b, held, long }] of list.entries()) {
+      const left = deadlineAt - now(); let r = null; const bs = { admitted: 0, skips: [], refusedAt: null, answer: null };
+      try {
+        if (!ask || halted || left < 2 * WORKDAY_FULL_PAGE_GAP_MS || cooling(familyFor(b.token))) { c.second_not_asked = (c.second_not_asked || 0) + 1; continue; }
+        c.second_asked = (c.second_asked || 0) + 1;
+        r = await readBoard({ ...b, list: true, second: true, turn: Math.floor(now() / 36e5), until: long && i < list.length - 1 ? now() + left / 2 : deadlineAt }, bs, null);
+        const wait = r.status === 429 ? r : r.data?.deferred_cxs && 'retryAfter' in r.data.deferred_cxs ? r.data.deferred_cxs : null;
+        if (wait) { hostFor(b.token).s429++; c.second_refused = (c.second_refused || 0) + 1; if (wait.retryAfterSec == null) c.s429_without_retry_after++; else { c.retry_after_max = Math.max(c.retry_after_max, wait.retryAfterSec); if (wait.retryAfterSec > RETRY_AFTER_STOP_SEC) storeCooldown(familyFor(b.token), wait.retryAfterSec, wait.retryAfter); } }
+      } finally {
+        if (r?.data?.jobPostings?.length) {
+          const got = r.data.jobPostings; c.second_read = (c.second_read || 0) + 1; c.second_rows = (c.second_rows || 0) + got.length;
+          if (got.length < SHARED_WHOLE_SHARE * Number(r.data.declared_total)) { const has = new Set(got.map(j => j.externalPath)); r.data.jobPostings = [...got, ...held.data.jobPostings.filter(j => !has.has(j.externalPath))]; }   // the pages did not reach the end: the first half still counts
+          take(b, r, bs);
+        } else take(b, { ...held, data: { ...held.data, too_long: undefined } });
+      }
+    }
+  }
+  const rank = x => (x.long ? 1 : x.gap > 0 ? 0 : 2);
   // Workday: one lane per cluster, each lane in order (as scout runs it), so a cooling cluster never holds a board of another; every other system: one queue, four workers.
   const queues = [];
   if (paced) { const byLane = new Map(); for (const b of boards) { const k = familyFor(b.token); if (!byLane.has(k)) byLane.set(k, { items: [], next: 0 }); byLane.get(k).items.push({ b, retry: false }); } queues.push(...byLane.values()); }
   else queues.push({ items: boards.map(b => ({ b, retry: false })), next: 0 });
   try {
-    await Promise.all(paced ? queues.map(q => worker(q)) : Array.from({ length: 4 }, () => worker(queues[0])));
+    await Promise.all(paced ? queues.map(async q => { let ok = false; try { await worker(q); ok = true; } finally { await secondHalves(q, ok); } }) : Array.from({ length: 4 }, () => worker(queues[0])));
   } finally { if (paced) sched.setDeadline(null); if (censusLake) censusLake.close(); }
   // What no worker reached: a board never asked is not reached; a board put back and never asked again was refused once and stays refused for this run.
   for (const q of queues) for (let i = q.next; i < q.items.length; i++) { const it = q.items[i]; if (!it.retry) { c.not_reached++; continue; } c.requeue_not_asked++; c.rate_limited++; if (it.held) take(it.b, it.held); }

@@ -81,6 +81,13 @@ export function orderSharedBoards(boards, { sizeOf = () => 0, openOf = () => 0, 
     .sort((a, b) => a.g - b.g || (a.g >= 3 ? triedAt(a.token).localeCompare(triedAt(b.token)) : 0) || b.size - a.size || (a.token < b.token ? -1 : 1));
 }
 
+/** What a site list left out, for its pages to be read in the same run: jobs missing (0 = it only confirms what is held), or null when the list was whole or the board says no size. */
+export function secondHalfGap(board, data) {
+  if (board.list || !data?.census || data.sitemap_complete !== false || data.deferred_cxs) return null;
+  const declared = Number(data.declared_total); const listed = (data.jobPostings ?? []).length; if (!(declared - listed >= LIST_MIN_GAP)) return null;
+  const gap = declared - Math.max(listed, Number(board.held_open) || 0); return gap >= Math.max(LIST_MIN_GAP, (1 - SHARED_WHOLE_SHARE) * declared) || declared === LIST_CEILING ? Math.max(gap, 1) : 0;
+}
+
 /** Read one board. `fetchText(url, opts)` and `fetchJson(url, opts)` are the caller's paced fetchers; `readList` is market-harvest's paged reader. */
 export async function readWorkdaySharedBoard(token, c, { fetchText, fetchJson, known = null, expected = {}, list = false, readList, says = null, onSays = () => {} } = {}) {
   const inc = (k, n = 1) => { c[k] = (c[k] || 0) + n; };
