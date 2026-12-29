@@ -10,7 +10,7 @@ export function renderIntegrityPage(r) {
   L.push(`Measured on lake \`${r.lake.label ?? ''}\` (${n(r.lake.rows)} rows, ${n(r.lake.open)} open) and the board sweep of ${String(r.lake.sweep_at ?? '').slice(0, 10)}. Command: \`node engine/lake-integrity.mjs --lake <file> --write\`. Design: \`docs/46-lake-integrity.md\`.`, '');
   const cl = r.clear;
   if (cl) {
-    L.push('## Is every open row accounted for?', '', `${n(cl.open)} open rows. Explained: ${n(cl.explained)} (${cl.explained_pct} %); not explained: ${n(cl.not_explained)}. Confirmed by a read or a live page in the last ${cl.valid_hours} hours (or waiting for a second read): ${n(cl.confirmed)} (${cl.confirmed_pct} %). Target: 100 % explained always, 100 % confirmed.`, '', '| Class | Rows |', '|---|---|');
+    L.push('## Is every open row accounted for?', '', `${n(cl.open)} open rows. Explained: ${n(cl.explained)} (${cl.explained_pct} %); not explained: ${n(cl.not_explained)}. Confirmed by a read or a live page in the last ${cl.valid_hours} hours (or waiting for a second read): ${n(cl.confirmed)} (${cl.confirmed_pct} %). Target: 100 % explained always, 100 % confirmed.`, ...(r.identity?.joins?.open_joined_rows ? ['', `${n(cl.open - r.identity.joins.open_joined_rows)} different jobs: ${n(r.identity.joins.open_joined_rows)} of the open rows are the same job on a second address of the same employer.`] : []), '', '| Class | Rows |', '|---|---|');
     for (const [k, v] of Object.entries(cl.classes).sort((a, b) => b[1] - a[1])) L.push(`| ${k.replace(/_/g, ' ')} | ${n(v)} |`);
     L.push('');
   }
