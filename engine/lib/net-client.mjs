@@ -301,7 +301,8 @@ export function makeTextFetcher({ headers = {}, redirect = null, wait = ms => ne
     return once(url, opts);
   };
 }
-const DROPPED = /UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET|ECONNRESET|EPIPE|EAI_AGAIN/;
+/** The error texts of a connection that dropped or was never made: the network's fault, and no word from the server. */
+export const DROPPED = /UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET|ECONNRESET|EPIPE|EAI_AGAIN/;
 
 function textFetchOnce({ headers, redirect }) {
   return async (url, { binary = false } = {}) => {
