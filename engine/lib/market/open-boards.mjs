@@ -1,0 +1,60 @@
+/**
+ * open-boards.mjs: six hiring systems whose whole board comes in ONE public answer (2026-12-29): Paylocity, Personio, Breezy, Recruitee, Teamtailor and Pinpoint.
+ *
+ * The lake had no reader for them, so about 22,000 employers were missing with no number saying so. Each publishes its board to anyone, without an account:
+ *   paylocity   the employer's own jobs page, which carries the full list as data (`window.pageData`); mostly employers in the United States
+ *   personio    /xml          breezy   /json          recruitee   /api/offers/          teamtailor   /jobs.rss          pinpoint   /postings.json
+ * Observed 2026-12-29 on a sample of seven to twelve employers each; robots.txt of each allows the address (Paylocity has none) and is asked again before every read.
+ * The employers come from the public address indexes of Common Crawl (crawl-boards.mjs).
+ *
+ * One reader for all: an answer that is not the system's own list is an error, never an empty board; an empty list is empty. Jobs marked internal are left out and counted.
+ */
+import { decodeEntities, htmlToText } from '../html.mjs';
+
+const NAMES = new Intl.DisplayNames(['en'], { type: 'region' });
+/** A country written as two letters is spelled out: "CA" as a country is Canada, never California. */
+export function countryName(code) { const s = String(code ?? '').trim(); if (!/^[A-Za-z]{2}$/.test(s)) return s; try { return NAMES.of(s.toUpperCase()) ?? s; } catch { return s; } }
+export const employerSlug = name => String(name ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || null;
+
+
+const uniq = l => [...new Set(l.filter(Boolean))];
+const place = (...p) => uniq(p.map(x => String(x ?? '').trim())).join(', ');
+const text = v => { const s = htmlToText(String(v ?? '')); return s && s.trim() ? s : null; };
+const tag = (x, n) => { const m = new RegExp(`<${n}>\\s*(?:<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|([\\s\\S]*?))\\s*</${n}>`).exec(x); return m ? (m[1] ?? decodeEntities(m[2])).trim() || null : null; };
+const tags = (x, n) => [...x.matchAll(new RegExp(`<${n}>([\\s\\S]*?)</${n}>`, 'g'))].map(m => m[1]);
+const json = s => { try { return JSON.parse(s); } catch { return null; } };
+
+/** One per system: the answer's text -> [{ id, title, department, places, url, posted, name, body }] or null when it is not the list. `internal: true` marks a job not meant for applicants. */
+export const READ = {
+  paylocity: s => {
+    const d = json(/window\.pageData\s*=\s*(\{[\s\S]*?\});?\s*<\/script>/.exec(s)?.[1]); if (!Array.isArray(d?.Jobs)) return null;
+    const name = decodeEntities(/<title>([^<]*?)\s*-\s*Job Opportunities\s*<\/title>/.exec(s)?.[1] ?? '').trim() || null;
+    return d.Jobs.map(j => { const l = j.JobLocation ?? {}; return { id: j.JobId, title: j.JobTitle, department: j.HiringDepartment, url: `https://recruiting.paylocity.com/Recruiting/Jobs/Details/${j.JobId}`, posted: j.PublishedDate, name, internal: j.IsInternal === true,
+      places: [l.City ? place(l.City, l.State, /^usa?$/i.test(l.Country ?? '') ? 'United States' : countryName(l.Country)) : j.LocationName, j.IsRemote === true ? 'Remote' : null] }; });
+  },
+  personio: (s, t) => (/<workzag-jobs\b/.test(s) && /<\/workzag-jobs>\s*$|<workzag-jobs\s*\/>/.test(s) ? tags(s, 'position').map(x => {
+    const top = x.replace(/<jobDescriptions>[\s\S]*?<\/jobDescriptions>/, '').replace(/<jobDescriptionCombined>[\s\S]*?<\/jobDescriptionCombined>/, ''); const id = tag(top, 'id');
+    return { id, title: tag(top, 'name'), department: tag(top, 'department'), places: [tag(top.replace(/<additionalOffices>[\s\S]*?<\/additionalOffices>/, ''), 'office'), ...tags(tags(top, 'additionalOffices')[0] ?? '', 'office').map(o => decodeEntities(o).trim())], url: tag(top, 'applyUrl') ?? `https://${t}.jobs.personio.de/job/${id}`, posted: tag(top, 'createdAt'), body: () => tag(x, 'jobDescriptionCombined') };
+  }) : null),
+  breezy: s => { const d = json(s); return Array.isArray(d) ? d.map(j => { const ls = j.locations?.length ? j.locations : [j.location].filter(Boolean);
+    return { id: j.id, title: j.name, department: typeof j.department === 'string' ? j.department : j.department?.name, url: j.url, posted: j.published_date, name: j.company?.name, places: [...ls.map(l => place(l.city, l.state?.name, l.country?.name) || l.name), ls.some(l => l.is_remote === true) ? 'Remote' : null] }; }) : null; },
+  recruitee: s => { const d = json(s); return Array.isArray(d?.offers) ? d.offers.map(j => { const ls = j.locations?.length ? j.locations : [{ city: j.city, state: j.state_name, country_code: j.country_code, name: j.location }];
+    return { id: j.id, title: j.title, department: j.department, url: j.careers_url, posted: j.published_at ?? j.created_at, name: j.company_name, internal: Boolean(j.status && j.status !== 'published'), places: [...ls.map(l => place(l.city, l.state, countryName(l.country_code) || l.country) || l.name), j.remote === true ? 'Remote' : null], body: () => [j.description, j.requirements].filter(Boolean).join('\n') }; }) : null; },
+  teamtailor: s => { if (!/<rss\b[^>]*teamtailor/.test(s) || !/<\/rss>\s*$/.test(s)) return null; const name = tag(s.split('<item>')[0], 'title');
+    return tags(s, 'item').map(x => { const top = x.replace(/<description>[\s\S]*?<\/description>/, ''); const url = tag(top, 'link'); return { id: /\/jobs\/(\d+)/.exec(url ?? '')?.[1] ?? tag(top, 'guid'), title: tag(top, 'title'), department: tag(top, 'tt:department'), url, posted: tag(top, 'pubDate'), name,
+      places: [...tags(top, 'tt:location').map(l => place(tag(l, 'tt:city'), tag(l, 'tt:country')) || tag(l, 'tt:name')), tag(top, 'remoteStatus') === 'fully' ? 'Remote' : null], body: () => tag(x, 'description') }; }); },
+  pinpoint: s => { const d = json(s); return Array.isArray(d?.data) ? d.data.map(j => ({ id: j.id, title: j.title, department: j.job?.department?.name, url: j.url, posted: null, places: [place(j.location?.city, j.location?.province) || j.location?.name, j.workplace_type === 'remote' ? 'Remote' : null], body: () => [j.description, j.key_responsibilities, j.skills_knowledge_expertise].filter(Boolean).join('\n') })) : null; },
+};
+export const OPEN_BOARD_SYSTEMS = Object.freeze(Object.keys(READ));
+
+/** The whole board: { jobs, declared_total }. A description is kept only for a job `wants` names. */
+export async function readOpenBoard(ats, url, token, c, fetchText, { wants = () => false } = {}) {
+  const r = await fetchText(url); if (r.status !== 200 || r.robots === 'disallowed' || typeof r.text !== 'string') return r;
+  if (/\/JobNotFound\b/i.test(r.final_url ?? '')) return { status: 404, error: 'the employer has no job page any more' };   // Paylocity says it with a redirect
+  const all = READ[ats](r.text, token); if (!all) return { status: 200, data: null, error: 'the answer is not the list of jobs', fail_evidence: { headers: {}, head: r.text.slice(0, 300) } };
+  const jobs = all.filter(j => !j.internal); if (all.length > jobs.length) c.internal_jobs_left_out = (c.internal_jobs_left_out || 0) + all.length - jobs.length;
+  return { status: 200, data: { jobs: jobs.map(({ body, internal, places, ...j }) => ({ ...j, places: uniq(places), ...(body && wants(String(j.id)) ? { description: text(body()) } : {}) })), declared_total: jobs.length } };
+}
+
+/** Rows for the lake. A Paylocity address names no employer, so there the employer's id is its name. */
+export const openBoardRows = (ats, iso) => data => (data && Array.isArray(data.jobs) ? data.jobs.map(j => ({ id: j.id, title: j.title, department: j.department ?? null, location_raw: j.places.join(' | ') || null, url: j.url ?? null, posted_at: iso(j.posted), description: j.description ?? null, employer_name: j.name ?? null, ...(ats === 'paylocity' && j.name ? { employer_id: employerSlug(j.name) } : {}) })) : null);

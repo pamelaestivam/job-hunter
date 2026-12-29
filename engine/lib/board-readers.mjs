@@ -34,6 +34,13 @@ export const BOARD_URL = {
   workable: t => `https://apply.workable.com/api/v3/accounts/${encodeURIComponent(t)}/jobs`,
   rippling: t => ripplingListUrl(t),   // the hosted pages ask for a browser check; the public board API answers (lib/rippling-feed.mjs)
   oracle: host => `https://${host}/hcmRestApi/resources/latest/recruitingCESites?onlyData=true&limit=200`,   // the server's own list of career sites; the reader goes on from it (lib/market/oracle-board.mjs)
+  // six systems whose whole board is one public answer (lib/market/open-boards.mjs)
+  paylocity: t => `https://recruiting.paylocity.com/recruiting/jobs/All/${encodeURIComponent(t)}`,
+  personio: t => `https://${t}.jobs.personio.de/xml`,
+  breezy: t => `https://${t}.breezy.hr/json`,
+  recruitee: t => `https://${t}.recruitee.com/api/offers/`,
+  teamtailor: t => `https://${t}.teamtailor.com/jobs.rss`,
+  pinpoint: t => `https://${t}.pinpointhq.com/postings.json`,
   workablefile: () => 'https://www.workable.com/boards/workable.xml',   // every open job on Workable in one published file (lib/market/workable-file.mjs)
   eightfold: host => `https://${host}/careers/sitemap.xml`,   // every open job in one file; the token is the host (lib/market/eightfold-board.mjs)
 };
@@ -50,7 +57,7 @@ export const jobviteEmbedUrl = slug => `https://jobs.jobvite.com/${encodeURIComp
 /** How many list pages of an iCIMS portal one screen reads. A bigger portal is a SAMPLE and its entry says so. */
 export const ICIMS_MAX_PAGES = 6;
 /** Systems whose every board is its own host, and so has its own robots.txt. */
-export const PER_TENANT_HOST = new Set(['workday', 'bamboohr', 'icims', 'eightfold', 'oracle']);
+export const PER_TENANT_HOST = new Set(['workday', 'bamboohr', 'icims', 'eightfold', 'oracle', 'personio', 'breezy', 'recruitee', 'teamtailor', 'pinpoint']);
 export const icimsPageUrl = (t, page) => `https://${t}.icims.com/jobs/search?ss=1&in_iframe=1&pr=${page}`;
 
 export const strip = h => decodeEntities(String(h ?? '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ')).replace(/[ \t]+/g, ' ');

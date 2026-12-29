@@ -14,6 +14,8 @@ import { checkRobots } from '../robots.mjs';
 import { LIST_READER_UA, netFetch, networkErrorText, retryAfterSeconds } from '../net-client.mjs';
 import { decodeEntities, htmlToText } from '../html.mjs';
 import { eventWriter } from './events.mjs';
+import { countryName, employerSlug } from './open-boards.mjs';
+export { countryName, employerSlug };
 
 export const WORKABLE_FILE_BOARD = 'workablefile:all';
 const TIMEOUT_MS = 12 * 60_000;
@@ -31,11 +33,6 @@ export async function openTextStream(url, { timeoutMs = TIMEOUT_MS } = {}) {
     return { status: res.status, chunks };
   } catch (e) { clearTimeout(timer); return { status: 0, error: networkErrorText(e, timeoutMs) }; }
 }
-
-const NAMES = new Intl.DisplayNames(['en'], { type: 'region' });
-/** The file writes a country as two letters, and "CA" there is Canada, never California: it is spelled out. */
-export function countryName(code) { const s = String(code ?? '').trim(); if (!/^[A-Za-z]{2}$/.test(s)) return s; try { return NAMES.of(s.toUpperCase()) ?? s; } catch { return s; } }
-export const employerSlug = name => String(name ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || null;
 
 /** A copy that does not keep the piece of the file it was cut from alive (107,047 jobs held 2 GB of it). */
 const own = s => Buffer.from(s, 'utf8').toString('utf8');
