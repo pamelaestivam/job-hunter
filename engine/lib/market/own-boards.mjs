@@ -60,22 +60,38 @@ export function ownBoards(lake, knownFor) {
 
 const name = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[.,]/g, '').replace(/\b(inc|incorporated|llc|ltd|limited|corp|corporation|company|co|plc|gmbh|ag|se|nv|bv|group|holdings?)\b/g, '').replace(/[^\p{L}\p{N}]/gu, '');
 
-/**
- * Jobs the lake already holds for the same employer on another board, for a system whose address carries no number the other board knows (SuccessFactors, a Phenom site before Taleo).
- * Same employer name, same title, same town, and never more copies than the other board has rows: the third opening of a seat the other board lists twice is kept.
- */
-export function copiesElsewhere(lake, except, { since = new Date(Date.now() - 30 * 864e5).toISOString() } = {}) {   // a row nobody confirmed for a month hides nothing
-  const boards = new Map();
-  for (const r of lake.prepare("SELECT DISTINCT board, employer_name FROM postings WHERE closed_at IS NULL AND board IS NOT NULL AND board <> ? AND board NOT LIKE 'sharedlist:%'").iterate(except)) {
-    const w = /^workday:([^|~]+)/.exec(r.board)?.[1]; for (const k of new Set([name(r.employer_name), w ? name(w) : ''])) if (k.length > 2) boards.has(k) ? boards.get(k).add(r.board) : boards.set(k, new Set([r.board]));
+/** Letters and digits only, "&" as "and": a title taken from an address has lost its punctuation. */
+const loose = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/&/g, 'and').replace(/[^\p{L}\p{N}]/gu, '');
+const TWO_NAMES = { bangalore: 'bengaluru', warszawa: 'warsaw', gurgaon: 'gurugram', munchen: 'munich', praha: 'prague', wien: 'vienna', koln: 'cologne', roma: 'rome', milano: 'milan', lisboa: 'lisbon', bucuresti: 'bucharest', newyorkcity: 'newyork', nyc: 'newyork' };
+const GENERIC = new Set(['north', 'south', 'west', 'east', 'saint', 'santa', 'heights', 'beach', 'springs', 'grove', 'valley', 'river', 'falls', 'county', 'municipality', 'center', 'centre', 'mount', 'point', 'island', 'upper', 'lower', 'great', 'grand', 'green', 'villa', 'puerto', 'united', 'states', 'remote', 'region', 'district', 'metro', 'campus', 'office']);
+const townWords = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}]+/u).filter(w => w.length > 4 && !GENERIC.has(w)).map(w => TWO_NAMES[w] ?? w);
+/** Is a stored place the town of this one? "PA Bethel Park 5335 Enterprise Blvd" is Bethel Park; Bangalore is Bengaluru. */
+const sameTown = (town, stored) => { const t = name(town); if (t.length > 2 && name(stored).includes(TWO_NAMES[t] ?? t)) return true; if (t.length > 2 && name(stored).includes(t)) return true; const have = new Set(townWords(stored)); return townWords(town).some(w => have.has(w)); };
+
+const INDEX = new WeakMap();   // one scan of the lake for a whole run: a scan per board took hours over 1,500 employers (found before the first run, 2026-12-29)
+function indexOf(lake) {
+  let x = INDEX.get(lake); if (x) return x; x = { exact: new Map(), starts: new Map(), rows: new Map() }; INDEX.set(lake, x); const put = (m, k, b) => { if (k.length > 2) m.has(k) ? m.get(k).add(b) : m.set(k, new Set([b])); };
+  for (const r of lake.prepare("SELECT DISTINCT board, employer_name FROM postings WHERE closed_at IS NULL AND board IS NOT NULL AND board NOT LIKE 'sharedlist:%'").iterate()) {
+    const w = /^workday:([^|~]+)/.exec(r.board)?.[1]; put(x.exact, name(r.employer_name), r.board); if (w) put(x.exact, name(w), r.board);
+    const words = String(r.employer_name ?? '').split(/\s+/).filter(Boolean); for (let i = 1; i < words.length; i++) { const k = name(words.slice(0, i).join(' ')); if (k.length > 4) put(x.starts, k, r.board); }
   }
-  const rows = lake.prepare('SELECT title_norm t, location_raw l FROM postings WHERE board = ? AND closed_at IS NULL AND last_seen >= ?'); const held = new Map();
+  const q = lake.prepare('SELECT title t, location_raw l FROM postings WHERE board = ? AND closed_at IS NULL AND last_seen >= ?');
+  x.of = (b, when) => { const key = `${b} ${when}`; let m = x.rows.get(key); if (!m) { m = new Map(); for (const r of q.all(b, when)) { const k = loose(r.t); m.has(k) ? m.get(k).push(r.l ?? '') : m.set(k, [r.l ?? '']); } x.rows.set(key, m); } return m; };
+  return x;
+}
+
+/**
+ * Jobs the lake already holds for the same employer on another board, for a system whose address carries no number the other board knows (SuccessFactors, Radancy, a Phenom site before Taleo).
+ * Same employer name, same title, same town, and never more copies than the other board has rows: the third opening of a seat the other board lists twice is kept. An employer whose
+ * name only begins the same ("Veeam", "Veeam Software") counts for a title of three words or more.
+ */
+export function copiesElsewhere(lake, except, { since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10) } = {}) {   // a row nobody confirmed for a month hides nothing
+  const x = indexOf(lake); const used = new Map();
   return (names, title, places) => {
-    for (const k of new Set(names.map(name))) for (const b of boards.get(k) ?? []) {
-      if (!held.has(b)) { const m = new Map(); for (const r of rows.all(b, since)) m.has(r.t) ? m.get(r.t).push(r.l ?? '') : m.set(r.t, [r.l ?? '']); held.set(b, m); }
-      const list = held.get(b).get(normTitle(title)); if (!list?.length) continue;
-      const towns = places.map(p => name(p.split(',')[0])).filter(t => t.length > 2);
-      const i = list.findIndex(l => towns.some(t => name(l).includes(t))); if (i >= 0) { list.splice(i, 1); return true; }
+    const t = loose(title); if (!t) return false; const long = String(title).trim().split(/\s+/).length > 2; const seen = new Set();
+    for (const k of new Set(names.map(name))) for (const b of [...(x.exact.get(k) ?? []), ...(long ? x.starts.get(k) ?? [] : [])]) {
+      if (b === except || seen.has(b)) continue; seen.add(b); const list = x.of(b, since).get(t); if (!list) continue;
+      const gone = used.get(list) ?? new Set(); const i = list.findIndex((l, n) => !gone.has(n) && places.some(p => sameTown(p.split(',')[0], l))); if (i >= 0) { gone.add(i); used.set(list, gone); return true; }
     }
     return false;
   };
