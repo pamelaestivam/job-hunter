@@ -509,5 +509,67 @@ export const RECRUITEE_HOSTS = unpack(`
   jobs.worldstream.com jobs.yaya.eu karriere.kapten-son.com karriere.luamaya.com karriere.plusnet.de karriere.trendtours.de karriere.umweltbundesamt.at
   work.eventix.io`);
 
+export const RADANCY_HOSTS = unpack(`
+  careers.3m.com careers.aam.com careers.adeccogroup.com careers.akronchildrens.org careers.aldi.us careers.alexion.com careers.alterdomus.com
+  careers.amgen.com careers.aoshearman.com careers.archwellhealth.com careers.arm.com careers.astrazeneca.com careers.ba.com careers.bat.com careers.bdo.co.uk
+  careers.blackrock.com careers.bluecrossmn.com careers.bupa.com.au careers.caresource.com careers.cargill.com careers.chevron.com careers.chipotle.com
+  careers.citynational.com careers.clover.com careers.consoreng.com careers.cshs.org careers.dauch.com careers.dxl.com careers.ehab.com careers.enhabit.com
+  careers.equinox.com careers.evotec.com careers.fdjunited.com careers.g4s.com careers.hager.com careers.halliburton.com careers.harris.com careers.hcsc.com
+  careers.healthmarkets.com careers.heraeus.com careers.iconplc.com careers.iehp.org careers.ing.com careers.irobot.com careers.jackhenry.com
+  careers.jazzpharma.com careers.johnmuirhealth.com careers.keurigdrpepper.com careers.l3harris.com careers.lambweston.com careers.leidos.com
+  careers.loreal.com careers.lyrahealth.com careers.massmutual.com careers.maximhealthcare.com careers.mckesson.com careers.memorialcare.org
+  careers.methodisthealth.org careers.molinahealthcare.com careers.moodys.com careers.motion.com careers.munichre.com careers.netapp.com careers.ochsner.org
+  careers.onemedical.com careers.perkinelmer.com careers.petco.com careers.primark.com careers.questdiagnostics.com careers.sensient.com
+  careers.sharkninja.com careers.sharp.com careers.solutionhealth.org careers.soundphysicians.com careers.stanfordchildrens.org careers.staples.com
+  careers.sumup.com careers.sunrun.com careers.synopsys.com careers.sysco.ca careers.sysco.com careers.syscoireland.com careers.terracon.com
+  careers.tuigroup.com careers.uhg.com careers.unilever.com careers.unitedhealthgroup.com careers.universityhealth.com careers.usa.edu careers.veeam.com
+  careers.verramobility.com careers.virginmoney.com careers.walmart.ca careers.webfleet.com careers.weitz.com careers.wipfli.com
+  careers.wolverineworldwide.com careers.yvr.ca emplois.adeccogroup.com emplois.bd.com emplois.disneycareers.com emplois.greystar.com emplois.underarmour.com
+  jobs.advancedtech.com jobs.americancareercollege.edu jobs.appliedmaterials.com jobs.aus.com jobs.avalonbay.com jobs.baxter.com jobs.bd.com jobs.bidmc.org
+  jobs.biolifeplasma.com jobs.boeing.com jobs.cancer.org jobs.capitalone.co.uk jobs.carnival.com jobs.carnivalcorp.com jobs.carolinaeasthealth.com
+  jobs.catalina.com jobs.cb2.com jobs.cedars-sinai.edu jobs.chipotle.ca jobs.chipotle.co.uk jobs.chipotle.com jobs.citi.com jobs.citibank.co.kr
+  jobs.citizensbank.com jobs.comcast.com jobs.coop.co.uk jobs.cooperhealth.org jobs.crateandbarrel.com jobs.csipharmacy.com jobs.cvhp.org
+  jobs.delltechnologies.com jobs.directtv.com jobs.directv.com jobs.empower.com jobs.encoreglobal.com jobs.eversource.com jobs.gategroup.com
+  jobs.geisinger.org jobs.genpt.com jobs.greatclips.com jobs.greystar.com jobs.hbfuller.com jobs.heraeus.com jobs.hsni.com jobs.ikea.com jobs.intuit.com
+  jobs.jabil.com jobs.jjill.com jobs.kansashealthsystem.com jobs.kindredhealthcare.com jobs.ledvance.com jobs.lindt.co.uk jobs.lindtusa.com jobs.mattel.com
+  jobs.mayoclinic.org jobs.mobilityworks.com jobs.mt.com jobs.myworldline.com jobs.nm.org jobs.onemainfinancial.com jobs.ontrac.com jobs.paloaltonetworks.com
+  jobs.parexel.com jobs.pattersoncompanies.com jobs.performancehealth.com jobs.perkinelmer.com jobs.pge.com jobs.premisehealth.com jobs.psav.com
+  jobs.radancy.com jobs.raymondjames.com jobs.rchsd.org jobs.revvity.com jobs.rexhealth.com jobs.sanofi.com jobs.santanderbank.com jobs.schwabjobs.com
+  jobs.scjohnson.com jobs.sixflags.com jobs.spectrum.com jobs.stemcell.cn jobs.stemcell.com jobs.stjosephshealth.org jobs.takeda.com jobs.thefreshmarket.com
+  jobs.thetorocompany.com jobs.uiowa.edu jobs.uncmedicalcenter.org jobs.unifirst.com jobs.veolia.com jobs.vinci.com jobs.walgreens.com jobs.wegmans.com
+  jobs.westcoastuniversity.edu karriere.adeccogroup.com karriere.dell.com karriere.galeria.de karriere.greystar.com`);
+
+export const FINDLY_HOSTS = unpack(`
+  careers.aah.org careers.advocatehealth.org careers.allinahealth.org careers.archildrens.org careers.canon.ca careers.cnhindustrial.com
+  careers.compass-canada.com careers.delawarenorth.com careers.deltek.com careers.dxc.com careers.edwardjones.ca careers.edwardjones.com careers.hgv.com
+  careers.homedepot.com careers.jupitermed.com careers.lasenza.com careers.lb.com careers.ledger.com careers.northside.com careers.radissonhotelsamericas.com
+  careers.relativity.com careers.remitly.com careers.salemhealth.org careers.scripps.org careers.stellantis.com careers.symphonytalent.com careers.td.com
+  careers.totalwine.com careers.travelers.com careers.uhhospitals.org careers.upmc.com careers.victoriassecret.com careers.whitecastle.com jobs.99only.com
+  jobs.adt.com jobs.clevelandcliffs.com jobs.clevelandclinic.org jobs.northside.com jobs.northwell.edu jobs.nyulangone.org jobs.riotinto.com jobs.td.com
+  jobs.universalparks.com jobs.utsouthwestern.edu jobs.vanguard.com join.adventhealth.com`);
+
+export const PAGEUP_HOSTS = unpack(`
+  career.mannings.com.hk career.qu.edu careers.abc.net.au careers.acu.edu.au careers.adelaide.edu.au careers.ahpra.gov.au careers.airservicesaustralia.com
+  careers.alaska.edu careers.alintaenergy.com.au careers.amsa.gov.au careers.aremedia.com.au careers.artscentremelbourne.com.au careers.astonmartin.com
+  careers.bedbathntable.com.au careers.boral.com.au careers.bsl.org.au careers.calor.co.uk careers.calstatela.edu careers.carleton.edu
+  careers.catholic.tas.edu.au careers.citybeach.com.au careers.compass-group.com.au careers.cpp.edu careers.csr.com.au careers.csub.edu careers.csudh.edu
+  careers.csueastbay.edu careers.csumb.edu careers.csus.edu careers.csusb.edu careers.csusm.edu careers.csustan.edu careers.cwi.edu careers.davidjones.com.au
+  careers.deakin.edu.au careers.designsingapore.org careers.dha.gov.au careers.dmu.edu careers.drexel.edu careers.edb.gov.sg careers.evernew.ca
+  careers.forevernew.com.au careers.frasersproperty.com.au careers.fresnostate.edu careers.hacc.edu careers.hcf.com.au careers.hkhs.com careers.hoyts.co.nz
+  careers.hoyts.com.au careers.humboldt.edu careers.indwes.edu careers.jccc.edu careers.jsu.edu careers.k-state.edu careers.lindt.com.au careers.linfox.com
+  careers.marinabaysands.com careers.marist.edu careers.massachusetts.edu careers.mater.org.au careers.mineralresources.com.au careers.missionaustralia.com.au
+  careers.mmg.com careers.moretonbay.qld.gov.au careers.msu.edu careers.mtsu.edu careers.myer.com.au careers.naa.gov.au careers.norc.org
+  careers.officeworks.com.au careers.oxy.edu careers.peteralexander.com.au careers.pfdfoods.com.au careers.pikespeak.edu careers.qube.com.au
+  careers.rac.com.au careers.redcross.org.au careers.rejectshop.com.au careers.rmu.edu careers.rpi.edu careers.sahealth.sa.gov.au
+  careers.sapowernetworks.com.au careers.sawater.com.au careers.scsu.edu careers.sdsu.edu careers.seqwater.com.au careers.sony.com.sg
+  careers.sportsgirl.com.au careers.star.com.au careers.stlcc.edu careers.sussan.com.au careers.suzannegrae.com.au careers.thegoodguys.com.au
+  careers.topgolf.com.au careers.uah.edu careers.udel.edu careers.umassd.edu careers.umassp.edu careers.uoregon.edu careers.upstate.edu careers.utas.edu.au
+  careers.utoledo.edu careers.virginaustralia.com careers.visy.com careers.widener.edu careers.wintv.com.au careers.youi.com.au jobs.anu.edu.au
+  jobs.boisestate.edu jobs.calpoly.edu jobs.calvarycare.org.au jobs.citadel.edu jobs.csuchico.edu jobs.csuci.edu jobs.csum.edu jobs.du.edu jobs.ferris.edu
+  jobs.foxsports.com.au jobs.foxtel.com.au jobs.hgtc.edu jobs.hku.hk jobs.latrobe.edu.au jobs.lcc.edu jobs.muohio.edu jobs.northmemorial.com jobs.otc.edu
+  jobs.pepperdine.edu jobs.rollins.edu jobs.rowan.edu jobs.sandiego.edu jobs.sfsu.edu jobs.shu.edu jobs.sjsu.edu jobs.tcu.edu jobs.unicef.org
+  jobs.unimelb.edu.au jobs.upstate.edu`);
+
 export const CAREER_SITE_BOARDS = Object.freeze([...PHENOM_HOSTS.map(h => `phenom:${h}`), ...SUCCESSFACTORS_HOSTS.map(h => `successfactors:${h}`), ...TEAMTAILOR_HOSTS.map(h => `teamtailor:${h}`), ...RECRUITEE_HOSTS.map(h => `recruitee:${h}`),
+  ...RADANCY_HOSTS.map(h => `radancy:${h}`), ...FINDLY_HOSTS.map(h => `findly:${h}`), ...PAGEUP_HOSTS.map(h => `pageup:${h}`),
   ...'aninebing c2c-online clientearth everstreamanalytics hexclad ilkari infor kast kqed manutd-careers russellgroup-ac-uk strandbooks truereligion'.split(' ').map(t => `pinpoint:${t}`)]);

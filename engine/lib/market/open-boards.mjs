@@ -26,6 +26,8 @@ export const employerSlug = name => String(name ?? '').normalize('NFKD').replace
 export function employerOfHost(host) {
   const l = String(host).toLowerCase().split('.'); l.pop(); if (l.length > 2 && /^(co|com|org|net|ac|gov|gob|edu)$/.test(l.at(-1))) l.pop(); return employerSlug(l.at(-1));
 }
+/** The same as a name to show: careers.td.com -> Td. */
+export const nameOfHost = host => (employerOfHost(host) ?? host).split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
 
 const uniq = l => [...new Set(l.filter(Boolean))];
 const place = (...p) => uniq(p.map(x => String(x ?? '').trim())).join(', ');

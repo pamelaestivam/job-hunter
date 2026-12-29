@@ -13,7 +13,7 @@
  */
 import { harvestBoard } from './harvest.mjs';
 import { copiesElsewhere, keepOwnState, ownBoards } from './own-boards.mjs';
-import { employerOfHost } from './open-boards.mjs';
+import { employerOfHost, nameOfHost } from './open-boards.mjs';
 
 export const PHENOM_PAGE = 500;
 export const PHENOM_WINDOW = 10000;
@@ -23,7 +23,6 @@ const ask = (from, { size = PHENOM_PAGE, fields = {}, counts = false } = {}) => 
 const words = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 /** "Houston, Texas, N/A" and "All, Texas, 00000" say nothing in the parts that are not places. */
 const cleanPlace = s => [...new Set(words(s).split(',').map(x => x.trim()).filter(x => x && !/^(n\/?a|all|\d[\d\s-]*)$/i.test(x)))].join(', ');
-const nameOfHost = host => (employerOfHost(host) ?? host).split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
 
 export function phenomJob(j) {
   const number = words(j?.jobId ?? j?.reqId); const title = words(j?.title); if (!number || !title) return null;

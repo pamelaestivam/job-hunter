@@ -409,8 +409,11 @@ export async function gatedFetchJson(url, { method = 'GET', body = null, headers
   return last;
 }
 
+/** What a request for text takes: any of it. "text/html" alone was answered 406 by servers asked for their site map (careers.uoregon.edu, the Findly file host, 2026-12-29). */
+export const ANY_TEXT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
+
 /** Robots-gated GET returning text. A host that does not resolve is reported as `dns`, because for iCIMS it means "no such portal". */
-export async function gatedFetchText(url, { timeoutMs = 25_000, accept = 'text/html' } = {}) {
+export async function gatedFetchText(url, { timeoutMs = 25_000, accept = ANY_TEXT } = {}) {
   const gate = await checkRobots(url);
   if (gate.verdict === 'disallowed') return { status: 0, robots: 'disallowed', error: gate.reason };
   const ctl = new AbortController();
