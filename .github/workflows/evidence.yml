@@ -44,7 +44,7 @@ jobs:
           test -s data/probes/latest.json
           cp data/probes/latest.json "$RUNNER_TEMP/probe.json"
           gh release view evidence-latest >/dev/null 2>&1 || gh release create evidence-latest --title "How each employer is read" --notes "What each employer's careers service answered, and proposed corrections to the employer list. Read by engine/evidence-pull.mjs." || gh release view evidence-latest >/dev/null
-          gh release upload evidence-latest "$RUNNER_TEMP/probe.json" --clobber
+          node engine/ci/release-file.mjs put evidence-latest "$RUNNER_TEMP/probe.json"
 
   repair:
     runs-on: ubuntu-latest
@@ -59,7 +59,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p data
-          gh release download feed-latest --pattern state.tar.gz --dir "$RUNNER_TEMP"
+          node engine/ci/release-file.mjs get feed-latest "$RUNNER_TEMP" state.tar.gz
           tar xzf "$RUNNER_TEMP/state.tar.gz" -C data health.json
           node -e 'const h=require("./data/health.json"); console.log(`${(h.failures??[]).length} employer(s) failed in the last read`)'
 
@@ -83,4 +83,4 @@ jobs:
           cp data/repairs/latest.json "$RUNNER_TEMP/repairs.json"
           cp data/repairs/facets-latest.json "$RUNNER_TEMP/facets.json"
           gh release view evidence-latest >/dev/null 2>&1 || gh release create evidence-latest --title "How each employer is read" --notes "What each employer's careers service answered, and proposed corrections to the employer list. Read by engine/evidence-pull.mjs." || gh release view evidence-latest >/dev/null
-          gh release upload evidence-latest "$RUNNER_TEMP/repairs.json" "$RUNNER_TEMP/facets.json" --clobber
+          node engine/ci/release-file.mjs put evidence-latest "$RUNNER_TEMP/repairs.json" "$RUNNER_TEMP/facets.json"

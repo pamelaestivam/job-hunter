@@ -108,9 +108,9 @@ jobs:
       - name: Take the newest lake and the board list
         run: |
           mkdir -p .market data/universe
-          base=$(gh api "repos/${REPO}/releases/tags/market-lake" --jq '[.assets[]|select(.name|startswith("lake-merged-"))]|sort_by(.created_at)|last|.name // empty') || base=""
+          base=$(node engine/ci/release-file.mjs newest market-lake lake-merged-)
           if [ -z "$base" ]; then echo "::error title=No lake to start from::the release market-lake holds no lake-merged-* file; an empty start would forget every posting's history"; exit 1; fi
-          gh release download market-lake --repo "$REPO" --pattern "$base" --dir .market --clobber
+          node engine/ci/release-file.mjs get market-lake .market "$base"
           gunzip -c ".market/${base}" > .market/lake.sqlite
           rm -f ".market/${base}"
           gunzip -c data/market-boards.json.gz > data/universe/board-sweep.json
@@ -137,7 +137,7 @@ jobs:
           echo "matrix=$(node -e 'const p=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(JSON.stringify({include:p.include}))' "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
           echo "planned=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).include.length)' "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
           gzip -c .market/lake.sqlite > "lake-${GITHUB_RUN_ID}.sqlite.gz"
-          gh release upload market-lake "lake-${GITHUB_RUN_ID}.sqlite.gz" --repo "$REPO" --clobber
+          node engine/ci/release-file.mjs put market-lake "lake-${GITHUB_RUN_ID}.sqlite.gz"
 
   shard:
     needs: prepare
@@ -168,7 +168,7 @@ jobs:
         run: |
           mkdir -p .market parts data/universe
           MAXMIN="${MAXMIN:-40}"; if [ "$MAXMIN" -gt 320 ]; then echo "asked for $MAXMIN minutes; 320 is the most that leaves time to save what was read"; MAXMIN=320; fi
-          gh release download market-lake --repo "$REPO" --pattern "lake-${GITHUB_RUN_ID}.sqlite.gz" --dir .market --clobber
+          node engine/ci/release-file.mjs get market-lake .market "lake-${GITHUB_RUN_ID}.sqlite.gz"
           gunzip -c ".market/lake-${GITHUB_RUN_ID}.sqlite.gz" > .market/lake.sqlite
           gunzip -c data/market-boards.json.gz > data/universe/board-sweep.json
           set -- --ats "$ATS" --slice "$SLICE" --part "parts/part-${NAME}.sqlite" --run "h-${GITHUB_RUN_ID}" --max-minutes "${MAXMIN:-40}"
@@ -178,7 +178,7 @@ jobs:
           node engine/market-harvest.mjs shard "$@"
           gzip -c "parts/part-${NAME}.sqlite" > "part-${GITHUB_RUN_ID}-${NAME}.sqlite.gz"
           cp "parts/part-${NAME}.sqlite.counters.json" "counters-${GITHUB_RUN_ID}-${NAME}.json"
-          gh release upload market-lake "part-${GITHUB_RUN_ID}-${NAME}.sqlite.gz" "counters-${GITHUB_RUN_ID}-${NAME}.json" --repo "$REPO" --clobber
+          node engine/ci/release-file.mjs put market-lake "part-${GITHUB_RUN_ID}-${NAME}.sqlite.gz" "counters-${GITHUB_RUN_ID}-${NAME}.json"
 
   merge:
     needs: [prepare, shard]
@@ -198,11 +198,12 @@ jobs:
         run: |
           mkdir -p .market parts data/universe data/market "$RUNNER_TEMP/ctr"
           T0=$(date +%s); lap() { echo "lap $1 $(( $(date +%s) - T0 ))s"; T0=$(date +%s); }
-          gh release download market-lake --repo "$REPO" --pattern "lake-${GITHUB_RUN_ID}.sqlite.gz" --dir .market --clobber
+          node engine/ci/release-file.mjs get market-lake .market "lake-${GITHUB_RUN_ID}.sqlite.gz"
           gunzip -c ".market/lake-${GITHUB_RUN_ID}.sqlite.gz" > .market/lake.sqlite
           rm -f ".market/lake-${GITHUB_RUN_ID}.sqlite.gz"
-          gh release download market-lake --repo "$REPO" --pattern "part-${GITHUB_RUN_ID}-*.sqlite.gz" --dir parts --clobber || echo "no parts (every shard failed)"
-          gh release download market-lake --repo "$REPO" --pattern "counters-${GITHUB_RUN_ID}-*.json" --dir "$RUNNER_TEMP/ctr" --clobber || true
+          # not there = every shard failed; a part that is there and cannot be brought ends the job (start it again: the parts are kept)
+          node engine/ci/release-file.mjs get market-lake parts "part-${GITHUB_RUN_ID}-*.sqlite.gz" --optional
+          node engine/ci/release-file.mjs get market-lake "$RUNNER_TEMP/ctr" "counters-${GITHUB_RUN_ID}-*.json" --optional
           for f in parts/*.sqlite.gz; do if [ -e "$f" ]; then gunzip -f "$f"; fi; done
           for f in "$RUNNER_TEMP"/ctr/counters-*.json; do if [ -e "$f" ]; then mv "$f" "${f%.json}.counters.json"; fi; done
           lap downloaded
@@ -228,7 +229,7 @@ jobs:
           # Size guard (a release asset stops at 2 GiB): a lake that no longer fits is not uploaded, so the last good one stays the base and the run says why.
           gz=$(stat -c %s "lake-merged-${GITHUB_RUN_ID}.sqlite.gz"); echo "merged lake: ${gz} bytes gz"
           if [ "$gz" -gt 1700000000 ]; then echo "::error title=Lake too large to store::${gz} bytes gz is over the 1.7 GB guard; nothing uploaded, the previous lake stays the base"; exit 1; fi
-          gh release upload market-lake "lake-merged-${GITHUB_RUN_ID}.sqlite.gz" --repo "$REPO" --clobber
+          node engine/ci/release-file.mjs put market-lake "lake-merged-${GITHUB_RUN_ID}.sqlite.gz"
           gh api --paginate "repos/${REPO}/releases/tags/market-lake" --jq '.assets' > "$RUNNER_TEMP/assets.json" || echo '[]' > "$RUNNER_TEMP/assets.json"
           node engine/market-harvest.mjs prune --assets "$RUNNER_TEMP/assets.json" --keep 2 --run "${GITHUB_RUN_ID}" --lake .market/lake.sqlite > "$RUNNER_TEMP/prune.json" || echo '[]' > "$RUNNER_TEMP/prune.json"
           for id in $(node -e 'for (const a of JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))) console.log(a.id)' "$RUNNER_TEMP/prune.json"); do gh api -X DELETE "repos/${REPO}/releases/assets/${id}" || true; done
@@ -237,7 +238,7 @@ jobs:
         env:
           PLANNED: ${{ needs.prepare.outputs.planned }}
         run: |
-          for f in market-health.json market-integrity.json false-open-sample.json false-open-results.json; do gh release download market-lake --repo "$REPO" --pattern "$f" --dir .market --clobber || echo "no $f yet"; done
+          node engine/ci/release-file.mjs get market-lake .market market-health.json market-integrity.json false-open-sample.json false-open-results.json --optional
           gunzip -c data/market-boards.json.gz > data/universe/board-sweep.json
           if [ -f .market/market-health.json ]; then cp .market/market-health.json data/market/health.json; fi
           if [ -f .market/market-integrity.json ]; then cp .market/market-integrity.json data/market/integrity.json; fi
@@ -246,10 +247,10 @@ jobs:
           node engine/market-harvest.mjs counters --dir "$RUNNER_TEMP/ctr" --merge "$RUNNER_TEMP/merge.json" --settle "$RUNNER_TEMP/settle.json" --planned "$PLANNED" --run "h-${GITHUB_RUN_ID}" || rc=$?
           node engine/lake-integrity.mjs --lake .market/lake.sqlite --label "harvest ${GITHUB_RUN_ID}" --write || echo "::warning title=Lake integrity report failed::the harvest result stands; read the log"
           cp data/market/health.json market-health.json
-          gh release upload market-lake market-health.json --repo "$REPO" --clobber
+          node engine/ci/release-file.mjs put market-lake market-health.json
           if [ -f data/market/integrity.md ]; then
             cp data/market/integrity.json market-integrity.json; cp data/market/integrity.md market-integrity.md
-            gh release upload market-lake market-integrity.json market-integrity.md --repo "$REPO" --clobber
+            node engine/ci/release-file.mjs put market-lake market-integrity.json market-integrity.md
             cat data/market/integrity.md >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ "$rc" != "0" ]; then echo "::error title=Harvest counters failed::no system answered at all, shard rows written differ from merge rows in, or a planned shard never reported (market-health.json, harvest.silent_systems and harvest.consistency)"; exit 1; fi

@@ -59,15 +59,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "${{ matrix.dir }}/feed"
-          gh release download feed-latest --pattern "${{ matrix.feed }}" --dir "${{ matrix.dir }}/feed"
-          if gh release download feed-latest --pattern "liveness-${{ matrix.region }}.json.gz" --dir "$RUNNER_TEMP" 2>/dev/null; then
+          node engine/ci/release-file.mjs get feed-latest "${{ matrix.dir }}/feed" "${{ matrix.feed }}"
+          # Not there is the only thing that means "first run"; a file that cannot be brought ends the job (engine/ci/release-file.mjs).
+          node engine/ci/release-file.mjs get feed-latest "$RUNNER_TEMP" "liveness-${{ matrix.region }}.json.gz" liveness-workday.json.gz --optional
+          if [ -f "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz" ]; then
             gunzip -c "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz" > "${{ matrix.dir }}/liveness.json"
             echo "restored the last verdicts"
           else
             echo "no earlier verdicts: this is the first run of the ${{ matrix.region }} region"; echo '{"checks":{}}' > "${{ matrix.dir }}/liveness.json"
           fi
           # The Workday jobs the last feed run checked on Workday's shared address: a fresh answer there is not asked for again here.
-          if gh release download feed-latest --pattern liveness-workday.json.gz --dir "$RUNNER_TEMP" 2>/dev/null; then
+          if [ -f "$RUNNER_TEMP/liveness-workday.json.gz" ]; then
             node engine/verify-workday.mjs --merge "$RUNNER_TEMP/liveness-workday.json.gz" --into "${{ matrix.dir }}/liveness.json" --feed "${{ matrix.dir }}/feed/${{ matrix.feed }}"
           fi
 
@@ -80,5 +82,5 @@ jobs:
         run: |
           test -s "${{ matrix.dir }}/liveness.json"
           gzip -c "${{ matrix.dir }}/liveness.json" > "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz"
-          gh release upload feed-latest "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz" --clobber
+          node engine/ci/release-file.mjs put feed-latest "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz"
           node -e 'const l=require(process.argv[1]+"/liveness.json");console.log(JSON.stringify({region:process.argv[2],verdicts:Object.keys(l.checks).length,last_batch:l.last_batch}))' "$PWD/${{ matrix.dir }}" "${{ matrix.region }}" | tee -a "$GITHUB_STEP_SUMMARY"
