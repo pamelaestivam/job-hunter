@@ -8,7 +8,7 @@
  * WHAT A ROW IS. The address ends in the title and the place run together ("data-center-technician-denver-colorado-united-states"). Checked against 2,578 jobs whose
  * title and place we hold (Microsoft, NVIDIA, Qualcomm, Micron, Netflix, PayPal): 2,574 addresses are the title followed by one of the job's places, word for
  * word. The two are told apart with the place names the database already holds (`placeNames`); an address that cannot be split keeps every word in its title and
- * names no place, and is counted. The rows are marked `census`, like Workday's: built from an address alone, so a merge never writes one over a richer row.
+ * names no place, and is counted. Nothing else writes these keys, so a later read with a better split replaces the words of an earlier one.
  */
 import { NON_CA_US_STATE, NON_US_COUNTRY } from '../place-words.mjs';
 import { parseAddressFile } from '../address-file.mjs';
@@ -44,9 +44,16 @@ export function seedEightfoldBoards(db) {
 
 const words = s => { let x = String(s ?? ''); try { x = decodeURIComponent(x); } catch { /* kept as written */ } return x.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); };
 const COUNTRY = new Set(['united states', 'united states of america', 'usa', 'us', 'uae', 'uk', 'korea', 'korea republic of', 'south korea', 'armenia', 'turkiye', 'moldova', 'moldova republic of', 'north macedonia', 'republic of north macedonia', 'taiwan', 'malaysia', 'hong kong', 'vietnam', 'thailand', 'indonesia',
-  'united arab emirates', 'saudi arabia', 'qatar', 'pakistan', 'bangladesh', 'sri lanka', ...NON_US_COUNTRY].map(words));
+  'united arab emirates', 'saudi arabia', 'qatar', 'pakistan', 'bangladesh', 'sri lanka',
+  'libya', 'suriname', 'guyana', 'algeria', 'iraq', 'kuwait', 'oman', 'bahrain', 'jordan', 'lebanon', 'cambodia', 'laos', 'myanmar', 'nepal', 'cyprus', 'malta', 'albania', 'bosnia and herzegovina', 'montenegro', 'kosovo', 'belarus',
+  'iceland', 'luxembourg', 'uzbekistan', 'kazakhstan', 'azerbaijan', 'mongolia', 'ethiopia', 'cameroon', 'ghana', 'senegal', 'ivory coast', 'angola', 'mozambique', 'tanzania', 'uganda', 'rwanda', 'zambia', 'zimbabwe', 'namibia', 'botswana', 'tunisia', 'sudan',
+  'democratic republic of the congo', 'gabon', 'papua new guinea', 'fiji', 'trinidad and tobago', 'palestine', 'brunei', 'macau', 'korea the republic of', ...NON_US_COUNTRY].map(words));
 const STATE = new Set(['california', 'ca', ...NON_CA_US_STATE].map(words));
 const REGION = x => COUNTRY.has(x) || STATE.has(x);
+/** Canada's provinces and territories, two letters. */
+const PROVINCE = new Set(['on', 'qc', 'bc', 'ab', 'mb', 'sk', 'ns', 'nb', 'nl', 'pe', 'yt', 'nt', 'nu']);
+/** Two-letter country codes some employers write before a town ("tw kaohsiung"); read only with a known town behind them. */
+const CODE = { tw: 'taiwan', my: 'malaysia', jp: 'japan', kr: 'korea', cn: 'china', sg: 'singapore', de: 'germany', fr: 'france', at: 'austria', ie: 'ireland', it: 'italy', nl: 'netherlands', il: 'israel', in: 'india', gb: 'united kingdom' };
 /** Said beside a place, or instead of a city. */
 const BESIDE = new Set(['remote', 'virtual', 'multiple locations', 'multi location']);
 /** Names of real towns that are far more often the last word of a job title. */
@@ -68,8 +75,24 @@ export function placeNames(db, { min = 5 } = {}) {
   return new Set([...n].filter(([x, k]) => k >= min && !TITLE_WORDS.has(x)).map(([x]) => x));
 }
 
+/**
+ * The last words when no country is written: a known town with its state's two letters ("andover ma"), a country code with a known town and the building's number
+ * ("tw kaohsiung 01 3108"), and, only on a board that writes no countries at all (`townOnly`), a known town by itself ("berlin").
+ */
+function splitWithoutCountry(w, towns, townOnly) {
+  const n = w.length; const at = (end, cut) => { for (let k = Math.min(4, end - 1); k >= 1; k--) { const x = w.slice(end - k, end).join(' '); const r = towns.has(x) ? cut(x, end - k) : null; if (r?.title) return r; } return null; };
+  // a province before "ca" is Canada, never California ("sudbury on ca")
+  if (n > 3 && w[n - 1] === 'ca' && PROVINCE.has(w[n - 2])) { const r = at(n - 2, (x, i) => ({ title: w.slice(0, i).join(' '), place: [x, w[n - 2], 'canada'] })); return r ?? { title: w.slice(0, n - 2).join(' '), place: [w[n - 2], 'canada'] }; }
+  if (n > 2 && w[n - 1].length === 2 && STATE.has(w[n - 1])) { const r = at(n - 1, (x, i) => ({ title: w.slice(0, i).join(' '), place: [x, w[n - 1], 'united states'] })); if (r?.title) return r; }
+  let e = n; while (e > 2 && n - e < 3 && /^\d+$/.test(w[e - 1])) e--;
+  const coded = e > 2 ? at(e, (x, i) => (i > 1 && CODE[w[i - 1]] ? { title: w.slice(0, i - 1).join(' '), place: [x, CODE[w[i - 1]]] } : null)) : null; if (coded) return coded;
+  // the building's number proves the code before it is a country, whether or not this lake knows the town ("kr yongin 03 3259")
+  if (e < n) for (let j = e - 2; j > 1 && j >= e - 4; j--) if (CODE[w[j]]) return { title: w.slice(0, j).join(' '), place: [w.slice(j + 1, e).join(' '), CODE[w[j]]] };
+  return townOnly && n > 1 ? at(n, (x, i) => ({ title: w.slice(0, i).join(' '), place: [x] })) : null;
+}
+
 /** "data center technician denver colorado united states" -> { title, place: ['denver', 'colorado', 'united states'] }; place null when the words do not split. */
-export function splitAddressWords(slug, towns) {
+export function splitAddressWords(slug, towns, { townOnly = false } = {}) {
   const w = words(slug).split(' ').filter(Boolean); const n = w.length;
   const known = x => REGION(x) || BESIDE.has(x) || towns.has(x);
   // a place is town [region] country, or country [region] [town], with what is said beside it left out of the count
@@ -85,6 +108,7 @@ export function splitAddressWords(slug, towns) {
     return null;
   };
   for (let i = Math.max(1, n - 12); i < n; i++) { const p = cut(i, []); if (p) return { title: w.slice(0, i).join(' '), place: p }; }
+  const bare = splitWithoutCountry(w, towns, townOnly); if (bare) return bare;
   // country first and a town this lake has never seen ("israel yokneam"): the last country with one to three words behind it
   for (let i = n - 2; i >= Math.max(1, n - 7); i--) for (let j = Math.min(n - 1, i + 4); j > i; j--) {
     if (n - j > 3 || !COUNTRY.has(w.slice(i, j).join(' '))) continue;
@@ -104,9 +128,12 @@ export async function readEightfoldBoard(url, c, fetchText, towns) {
   if (r.status !== 200 || r.robots === 'disallowed') return r;
   const file = parseAddressFile(r.text);
   if (!file) { c.eightfold_not_a_file = (c.eightfold_not_a_file || 0) + 1; return { ...r, data: null, error: 'the answer is not a file of job addresses' }; }
-  const jobs = []; let unsplit = 0;
+  const jobs = []; let unsplit = 0; const slugOf = e => /\/job\/\d+-([^?#]*)/.exec(e.loc)?.[1] ?? '';
+  // an employer that writes a country on fewer than half of its addresses writes the town alone on the rest
+  let countries = 0; for (const e of file.values()) if (splitAddressWords(slugOf(e), towns).place) countries++;
+  const townOnly = countries < file.size / 2;
   for (const [id, e] of file) {
-    const s = splitAddressWords(/\/job\/\d+-([^?#]*)/.exec(e.loc)?.[1] ?? '', towns); if (!s.place) unsplit++;
+    const s = splitAddressWords(slugOf(e), towns, { townOnly }); if (!s.place) unsplit++;
     jobs.push({ id, title: s.title ? show(s.title) : null, place: s.place ? showPlace(s.place) : null, url: e.loc });
   }
   c.eightfold_jobs = (c.eightfold_jobs || 0) + jobs.length; c.eightfold_place_unread = (c.eightfold_place_unread || 0) + unsplit;
