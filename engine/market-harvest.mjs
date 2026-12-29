@@ -276,7 +276,7 @@ export const WORKDAY_REQUEST_GAP_MS = 700;
 /** Pages of ONE board in a full-scope read go to one tenant host, so they keep the politeness floor of 8 seconds between requests to one host (owners' rule;
  *  the full scope added 2026-12-21 paged at 0.7 s, up to 100 pages a board). The in-box read keeps WORKDAY_REQUEST_GAP_MS until the owners rule on it. */
 export const WORKDAY_FULL_PAGE_GAP_MS = 8000;
-export const BOARD_PACE_MS = { workday: 400, greenhouse: 700, eightfold: 3000 };   // eightfold: every tenant is one vendor's server
+export const BOARD_PACE_MS = { workday: 400, greenhouse: 700, eightfold: 3000, lever: 1000, rippling: 1000 };   // eightfold: every tenant is one vendor's server
 
 /** What an answered-but-empty board looked like, in the page's own vocabulary (instrument first): size, the page title, how many posting-shaped links it held and its first words. Three per shard, so a zero-row system names its cause on the next run. */
 export function emptySample(token, data) {

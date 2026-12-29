@@ -16,7 +16,7 @@ import { openLake } from './lib/market/schema.mjs';
 import { ingestBoardSweep } from './lib/market/ingest.mjs';
 import { settleLocations } from './lib/market/harvest.mjs';
 import { seedEightfoldBoards } from './lib/market/eightfold-board.mjs';
-import { nameRegisteredBoards, seedKnownBoards } from './lib/market/known-boards.mjs';
+import { nameRegisteredBoards, retryBoards, seedKnownBoards } from './lib/market/known-boards.mjs';
 import { drawSample, runSampleFile } from './lib/market/false-open.mjs';
 import { loadCoreRegistry, loadEveryRegisteredCompany } from './lib/registry.mjs';
 import { writeJsonAtomicSync } from './lib/atomic-write.mjs';
@@ -36,7 +36,7 @@ export function ready(lakePath, sweepPath, { companies = [] } = {}) {
     const db = openLake(lakePath, { create: false });
     out.boards = ingestBoardSweep(db, readJsonFileSync(sweepPath, { results: {} })); db.close();
   }
-  { const db = openLake(lakePath, { create: false }); try { out.eightfold = seedEightfoldBoards(db); out.known = seedKnownBoards(db, companies); } finally { db.close(); } }
+  { const db = openLake(lakePath, { create: false }); try { out.eightfold = seedEightfoldBoards(db); out.known = seedKnownBoards(db, companies); out.retry = retryBoards(db); } finally { db.close(); } }
   out.settle = settleLocations(lakePath, { marks: false });
   out.families = nameFamilies(lakePath);
   return out;

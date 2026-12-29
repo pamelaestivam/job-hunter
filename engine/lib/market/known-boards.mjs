@@ -7,17 +7,20 @@
  *
  * Two sources, both added on every `market-public.mjs ready`, never overwriting a board that is there:
  *   1. the registry files, read each time, so an employer added to a registry tomorrow is in the lake on the next read;
- *   2. MORE_BOARDS (more-boards.mjs): addresses from the two public address lists (data/universe/tokens.json names them) and our candidate files that the sweep never asked.
+ *   2. MORE_BOARDS (more-boards.mjs): addresses from the two public address lists (data/universe/tokens.json names them) and our candidate files that the sweep never asked, and
+ *      the boards six Common Crawl address indexes of 2026 name (weeks 08, 21, 30, 43, 47, 51) that the lake did not list. The index is a public list of web addresses:
+ *      no employer was asked to make it. Boards whose own name says internal, private, referral, review or test are left out: they are not meant for applicants.
+ * BOARDS_TO_RETRY are boards the November sweep found no board at, yet the newest of those indexes hold live pages of: asked again until a read settles them.
  * A board is added as `error`, "nobody has read it yet", so a run asks it as a recheck and writes what it finds: read, empty or not found.
  *
  * An employer whose jobs the lake reads from Eightfold is not added a second time from Workday: the two copies could not be joined (an Eightfold address carries no
  * requisition number).
  */
 import { EIGHTFOLD_BOARDS } from './eightfold-board.mjs';
-import { MORE_BOARDS } from './more-boards.mjs';
+import { BOARDS_TO_RETRY, MORE_BOARDS } from './more-boards.mjs';
 
 /** Systems whose board address is `<system>:<token>` with the registry's own `token`. */
-const BY_TOKEN = new Set(['greenhouse', 'lever', 'ashby', 'gem', 'workable', 'bamboohr', 'jobvite']);
+const BY_TOKEN = new Set(['greenhouse', 'lever', 'ashby', 'gem', 'workable', 'bamboohr', 'jobvite', 'rippling']);
 const flat = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const ON_EIGHTFOLD = new Set(Object.entries(EIGHTFOLD_BOARDS).flatMap(([h, n]) => [flat(n), flat(h.split('.')[0])]));
 
@@ -56,6 +59,14 @@ export function seedKnownBoards(db, companies, more = MORE_BOARDS) {
     const at = b.indexOf(':'); put.run(b, b.slice(0, at), b.slice(at + 1)); have.add(b.toLowerCase()); c.added++; if (who) c.added_registered++;
   }
   db.exec('COMMIT'); return c;
+}
+
+/** A `not_found` nobody has checked since the sweep becomes "ask again" for the boards named; one a harvest has read is left as it is. */
+export function retryBoards(db, list = BOARDS_TO_RETRY) {
+  const set = db.prepare("UPDATE boards SET status = 'error' WHERE board = ? AND status = 'not_found' AND last_read_run IS NULL");
+  const want = new Set(list.map(b => b.toLowerCase())); const c = { listed: want.size, reset: 0 };
+  db.exec('BEGIN'); for (const { board } of db.prepare("SELECT board FROM boards WHERE status = 'not_found'").all()) if (want.has(board.toLowerCase())) c.reset += Number(set.run(board).changes); db.exec('COMMIT');
+  return c;
 }
 
 /**

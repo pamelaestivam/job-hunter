@@ -168,9 +168,11 @@ export function ingestBoardSweep(db, sweep, { name = 'board-sweep', rec = create
   const entries = Object.values(sweep?.results ?? {});
   // An upsert that touches only the columns the sweep owns: INSERT OR REPLACE deleted the row and erased what a harvest merge had written on it (read state, declared and scoped totals,
   // fingerprint, last read run), and an older sweep time must never overwrite a newer harvest read (lake integrity round 2 red team).
+  // Nor may it overwrite what a later read found (2026-12-29): the public harvest ingests the same 2026-11-23 file before every run, which would put a board
+  // a read had since found live back to the sweep's `not_found`, never to be asked again. A sweep no newer than the board's last read changes nothing on it.
   const stmt = db.prepare(`INSERT INTO boards (board, ats, token, status, robots, postings, last_read_at, error) VALUES (?,?,?,?,?,?,?,?)
-    ON CONFLICT(board) DO UPDATE SET ats = excluded.ats, token = excluded.token, status = excluded.status, robots = excluded.robots, postings = excluded.postings, error = excluded.error,
-      last_read_at = CASE WHEN boards.last_read_at IS NULL OR excluded.last_read_at > boards.last_read_at THEN excluded.last_read_at ELSE boards.last_read_at END`);
+    ON CONFLICT(board) DO UPDATE SET ats = excluded.ats, token = excluded.token, status = excluded.status, robots = excluded.robots, postings = excluded.postings, error = excluded.error, last_read_at = COALESCE(excluded.last_read_at, boards.last_read_at)
+      WHERE boards.last_read_at IS NULL OR excluded.last_read_at > boards.last_read_at`);
   const res = rec.run(`${name}:ingest`, (rows) => {
     const ok = [];
     const dropped = { no_ats_or_token: 0 };
