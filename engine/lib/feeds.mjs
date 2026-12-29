@@ -22,6 +22,7 @@ import { classifyLocation, VERDICT, enclosesCommuteBox, fullestPlaces, joinPlace
 import { facetValues, remoteFacetQueries } from './shared-reads.mjs';
 import { listViaDescriptor, enrichViaDescriptor } from './httpjson.mjs';
 import { checkRobots, robotsFetchImpl } from './robots.mjs';
+import { listByAddressFile } from './address-file.mjs';
 import { listViaBambooHr, enrichViaBambooHr, liveIdsViaBambooHr } from './bamboohr-feed.mjs';
 import { listViaGem, liveIdsViaGem } from './gem-feed.mjs';
 import { listViaRippling, enrichViaRippling, liveIdsViaRippling } from './rippling-feed.mjs';
@@ -45,7 +46,7 @@ import { WORKDAY_CLOSED_CODE, workdayPageFlag } from './liveness.mjs';
 import { storableAddress } from './page-memory.mjs';
 import { planPageReads, sitemapComplete, MIN_PAGES_AFTER_CLOCK } from './workday-incremental.mjs';
 import { parseSitemap as parseWorkdaySitemap, slugText, candidatesFromSitemap, workdayPathKey, titleFromTail } from './workday-pages.mjs';
-import { SCOUT_UA, RETRY_AFTER_CAP_MS, WALK_WAIT_BUDGET_MS, LONG_WAIT_SEC, retryAfterMs, requestJson, makeTextFetcher, robotsGate, gatedFetchText } from './net-client.mjs';
+import { SCOUT_UA, RETRY_AFTER_CAP_MS, WALK_WAIT_BUDGET_MS, LONG_WAIT_SEC, retryAfterMs, requestJson, makeTextFetcher, robotsGate, robotsDeclined, gatedFetchText } from './net-client.mjs';
 export { SCOUT_UA, RETRY_AFTER_CAP_MS, WALK_WAIT_BUDGET_MS, retryAfterMs };
 
 /**
@@ -1908,6 +1909,43 @@ export async function readEightfoldLane(list, read, { sleep = ms => new Promise(
   return out;
 }
 
+/** One position of an Eightfold board as a row: the same fields in a search page and in a job's own answer (which also carries the text). */
+function eightfoldRow(c, j) {
+  return job(c, {
+    ats_id: j.id,
+    title: j.name,
+    location_raw: [j.location, ...(j.locations ?? [])].filter(Boolean),
+    department: j.department ?? null,
+    // `t_create` on the older route; `postedTs` on this one, where every Microsoft and NVIDIA row had no date until 2026-12-29.
+    posted_at: (j.t_create ?? j.postedTs) ? new Date((j.t_create ?? j.postedTs) * 1000).toISOString() : null,
+    apply_url: j.canonicalPositionUrl || `https://${c.host}/careers/job/${j.id}`,
+    description: htmlToText(j.job_description ?? j.jobDescription),
+    // Kept even though the list row rarely carries it, in case a tenant IS one of the
+    // exceptions: `needsText` in enrichJob only re-fetches when description ends up short,
+    // so a tenant that genuinely does inline the description pays no extra request.
+    _enrich: j.atsJobId ?? j.id,
+    /**
+     * Eightfold's OWN position id, kept separately from the ATS one.
+     *
+     * These are two different id spaces and the detail route takes exactly one of them.
+     * Captured from paypal.eightfold.ai on 2026-08-26 with a real browser:
+     *
+     *   list row      { "id": 274908584012, "displayJobId": "R0129156", ... }
+     *   detail call   GET /api/pcsx/position_details?position_id=274908584012&domain=paypal.com&hl=en
+     *
+     * `R0129156` is PayPal's own requisition number and lands in `atsJobId`. Sending it as
+     * `position_id` is what produced 422 on every PayPal detail fetch and 404 on every
+     * Microsoft one, across three rounds of URL guessing that never touched the real
+     * defect: the URL was right from the second attempt and the ID was wrong the whole
+     * time. app.eightfold.ai hid it, because on that tenant id and displayJobId are the
+     * same number, which is why it looked like a 2-of-4 problem rather than an id-space one.
+     */
+    _position_id: j.id ?? null,
+    // The employer's own "where is this worked" field: onsite, hybrid, remote_local (observed 2026-12-28 at Microsoft, PayPal, Micron, NVIDIA and Netflix).
+    _remote_option: /^remote/i.test(String(j.workLocationOption ?? j.work_location_option ?? '')),
+});
+}
+
 const eightfold = {
   /**
    * FALSE, and it cost real roles. Measured 2026-08-25 on THREE independently probed tenants
@@ -1943,6 +1981,17 @@ const eightfold = {
    * vendor's: on run 52163632670 the remote job asked NVIDIA's board again and every Eightfold employer after it was refused.
    */
   async list(c, opts = {}) {
+    // A seat the employer marks remote only in its own field (workLocationOption) says so for the remote list; the office searches read places as before.
+    const saysRemote = j => (j._remote_option && !remoteSeatScope(j.location_raw) ? { ...j, location_raw: [...j.location_raw, 'Remote'] } : { ...j });
+    // The shared read takes the whole board from the employer's own file of job addresses (lib/address-file.mjs); a board without one is searched, as below.
+    const f = opts.addressFile ? await eightfold._listByFile(c, opts) : null;
+    if (f) {
+      if (f.eightfold_route) c.eightfold_route = f.eightfold_route;
+      const route = c.eightfold_route ?? null, { board_reported } = f;
+      // Descriptions of seats elsewhere are not carried to the remote job: they are most of the file and it would drop them.
+      const forRemote = j => { const x = saysRemote(j); return remoteSeatScope(x.location_raw) ? x : { ...x, description: '' }; };
+      return { ...f, jobs: opts.wholeBoard ? f.jobs.map(saysRemote) : f.jobs, ...(opts.sharedAreas ? (f.truncated ? {} : { whole_read: { route, board_reported, jobs: f.jobs.map(forRemote) } }) : { board_memory: undefined }) };
+    }
     const scoped = Boolean(c.locations?.length) && !opts.wholeBoard;
     const locations = scoped ? c.locations : [null];
     const totals = [];
@@ -1984,8 +2033,6 @@ const eightfold = {
     // one; this is how enrich() below knows which one without a wasted request.
     if (route) c.eightfold_route = route;
     const board_reported = totals.length === 1 && totals[0] != null ? { queries: 1, demand: totals[0], read: Math.min(out.length, totals[0]), ...(scoped ? {} : { board_total: totals[0], board_total_scope: 'whole_board' }) } : null;
-    // A seat the employer marks remote only in its own field (workLocationOption) says so for the remote list; the office searches read places as before.
-    const saysRemote = j => (j._remote_option && !remoteSeatScope(j.location_raw) ? { ...j, location_raw: [...j.location_raw, 'Remote'] } : { ...j });
     return {
       ok: true, jobs: opts.wholeBoard ? out.map(saysRemote) : out, truncated, rate_limit_retries: rateLimitRetries, rate_limit_wait_ms: rateLimitWaitMs,
       location_scoped: scoped, ...(board_reported ? { board_reported } : {}), ...(refill ? { refill } : {}), ...(refusal ? { first_refusal: refusal } : {}),
@@ -1998,6 +2045,28 @@ const eightfold = {
     };
   },
 
+  /** Read the board from its address file: the search and the job pages as `listByAddressFile` asks for them. Null when the employer has no such file. */
+  async _listByFile(c, opts) {
+    const fetchText = makeFetchText();
+    const memory = opts.boardMemory?.get(c.id) ?? null;
+    if (memory?.route) c.eightfold_route ??= memory.route;
+    return listByAddressFile(c, { memory, deadlineAt: opts.deadlineAt ?? null, preferred: opts.placeInBox ?? (() => true), slower: slowerPace }, {
+      fetchText, allowed: async u => !(await robotsDeclined(u, { fetchText })), now: () => Date.now(), wait: ms => new Promise(res => setTimeout(res, ms)),
+      fromMemory: m => job(c, { ats_id: m.ats_id, title: m.title, location_raw: m.location_raw, department: m.department, posted_at: m.posted_at, apply_url: m.apply_url, _enrich: m.handle, _position_id: m.position ?? m.ats_id, _remote_option: Boolean(m.remote) }),
+      walk: async onPage => {
+        const r = await eightfold._listOne(c, { ...opts, onPage, oneTry: true, wholeBoard: true, pagePauseMs: c.retry_pause_ms ?? 1000 }, null);
+        if (r.eightfold_route && r.ok) c.eightfold_route = r.eightfold_route;   // the job pages below follow the search's route
+        return { ...r, route: r.ok ? r.eightfold_route : null, refused: Boolean(r.first_refusal) };
+      },
+      page: async id => {
+        const r = await eightfold._detail(c, id, id, { noRetry429: true });   // the reader does the waiting
+        if (!r.ok) return r;
+        const d = eightfoldDetail(r);
+        return d.name ? { ok: true, status: 200, job: eightfoldRow(c, { ...d, id: d.id ?? id }) } : { ok: false, status: 0, error: 'the job page named no job' };
+      },
+    });
+  },
+
   async _listOne(c, opts = {}, location = null) {
     const out = [];
     let truncated = false;
@@ -2005,11 +2074,11 @@ const eightfold = {
     let walkRetries = 0;
     let walkWaitMs = 0;
     let waitedSinceGood = 0;   // waits since the last run of good pages: what the wait budget is about
-    let goodPages = 0, pagesRead = 0;
+    let goodPages = 0, pagesRead = 0, stoppedByCaller = false;
     let firstRefusal = null;
     // An employer that has rate-limited us is asked more slowly on every page, and the remote list's walk of a whole board asks slowly from the start:
     // these hosts are one vendor's and count requests by address (Qualcomm refused a second request from an address that had just asked four others).
-    let pagePause = c.page_pause_ms ?? (opts.wholeBoard ? EIGHTFOLD_PACE.whole_board_ms : 0);
+    let pagePause = opts.pagePauseMs ?? c.page_pause_ms ?? (opts.wholeBoard ? EIGHTFOLD_PACE.whole_board_ms : 0);
     const noteRefusal = r => {
       if (r.ok || ![403, 429].includes(r.status)) return;
       goodPages = 0;
@@ -2087,38 +2156,7 @@ const eightfold = {
     // Which page each posting was first seen on, and the pages that repeated one (see REPEATED POSTINGS below).
     const firstSeenAt = new Map();
     const again = new Set();
-    const rowOf = j => job(c, {
-      ats_id: j.id,
-      title: j.name,
-      location_raw: [j.location, ...(j.locations ?? [])].filter(Boolean),
-      department: j.department ?? null,
-      posted_at: j.t_create ? new Date(j.t_create * 1000).toISOString() : null,
-      apply_url: j.canonicalPositionUrl || `https://${c.host}/careers/job/${j.id}`,
-      description: htmlToText(j.job_description),
-      // Kept even though the list row rarely carries it, in case a tenant IS one of the
-      // exceptions: `needsText` in enrichJob only re-fetches when description ends up short,
-      // so a tenant that genuinely does inline the description pays no extra request.
-      _enrich: j.atsJobId ?? j.id,
-      /**
-       * Eightfold's OWN position id, kept separately from the ATS one.
-       *
-       * These are two different id spaces and the detail route takes exactly one of them.
-       * Captured from paypal.eightfold.ai on 2026-08-26 with a real browser:
-       *
-       *   list row      { "id": 274908584012, "displayJobId": "R0129156", ... }
-       *   detail call   GET /api/pcsx/position_details?position_id=274908584012&domain=paypal.com&hl=en
-       *
-       * `R0129156` is PayPal's own requisition number and lands in `atsJobId`. Sending it as
-       * `position_id` is what produced 422 on every PayPal detail fetch and 404 on every
-       * Microsoft one, across three rounds of URL guessing that never touched the real
-       * defect: the URL was right from the second attempt and the ID was wrong the whole
-       * time. app.eightfold.ai hid it, because on that tenant id and displayJobId are the
-       * same number, which is why it looked like a 2-of-4 problem rather than an id-space one.
-       */
-      _position_id: j.id ?? null,
-      // The employer's own "where is this worked" field: onsite, hybrid, remote_local (observed 2026-12-28 at Microsoft, PayPal, Micron, NVIDIA and Netflix).
-      _remote_option: /^remote/i.test(String(j.workLocationOption ?? j.work_location_option ?? '')),
-    });
+    const rowOf = j => eightfoldRow(c, j);
 
     for (let start = 0; start < CAP;) {
       // Out of the run's time: what was read is kept and said to be part of the board, never a failure of the employer.
@@ -2174,7 +2212,7 @@ const eightfold = {
        */
       noteRefusal(r);
       const transientFail = !r.ok && (r.transient || r.status === 429 || r.status >= 500);
-      if (!r.ok && (start > 0 || transientFail)) {
+      if (!r.ok && !opts.oneTry && (start > 0 || transientFail)) {
         for (let attemptNo = 1; attemptNo <= 3 && !r.ok; attemptNo++) {
           // The server's own Retry-After wins when it gave one; otherwise double from a base. A
           // refusal on the very first request is paused for longer than a mid-walk one, because
@@ -2215,6 +2253,7 @@ const eightfold = {
         if (firstSeenAt.has(x.ats_id)) { again.add(start); again.add(firstSeenAt.get(x.ats_id)); } else firstSeenAt.set(x.ats_id, start);
       }
       out.push(...rows);
+      if (opts.onPage && !opts.onPage(rows)) { truncated = true; reason = 'stopped by the caller, which has what it wanted'; stoppedByCaller = true; }
       // Terminating on `page.length < PAGE` is wrong whenever the server caps the page
       // below what we asked for, the first short page then ends pagination early and
       // reports a complete board. Trust `count`/`total` when the API gives one.
@@ -2222,13 +2261,13 @@ const eightfold = {
         ?? r.data?.data?.count ?? NaN);
       if (Number.isFinite(total)) {
         boardTotal = total;
-        if (out.length >= total) break;
+        if (out.length >= total || stoppedByCaller) break;
         if (!page.length) {
           truncated = out.length < total;
           if (truncated) reason = `the board reports ${total} postings and stopped serving after ${out.length}, retry, or page more slowly`;
           break;
         }
-      } else if (page.length < PAGE) {
+      } else if (page.length < PAGE || stoppedByCaller) {
         break;
       }
       // Advance by the real page size. A server that answers 30 to `num=50` is normal, and
@@ -2317,6 +2356,11 @@ const eightfold = {
    * The lesson is cheaper than the four rounds it cost: nobody had opened the page. See
    * data/captures/2026-08-26.json for the recorded traffic.
    */
+  async _detail(c, positionId, handle, how = {}) {
+    return req(c.eightfold_route === 'v2'
+      ? `https://${c.host}/api/apply/v2/jobs/${handle}?domain=${encodeURIComponent(c.domain)}`
+      : `https://${c.host}/api/pcsx/position_details?position_id=${positionId}&domain=${encodeURIComponent(c.domain)}&hl=en`, how);
+  },
   async enrich(c, j) {
     if (!j._enrich) return null;
     // The pcsx detail route takes Eightfold's own position id; v2 takes the ATS one it has
@@ -2324,11 +2368,7 @@ const eightfold = {
     // tenant whose list rows carry no `id` degrades to the previous behaviour rather than
     // fetching a URL with `undefined` in it.
     const pcsxId = j._position_id ?? j._enrich;
-    const url = c.eightfold_route === 'v2'
-      ? `https://${c.host}/api/apply/v2/jobs/${j._enrich}?domain=${encodeURIComponent(c.domain)}`
-      : `https://${c.host}/api/pcsx/position_details?position_id=${pcsxId}`
-        + `&domain=${encodeURIComponent(c.domain)}&hl=en`;
-    const r = await req(url);
+    const r = await eightfold._detail(c, pcsxId, j._enrich);
     // THROW rather than return null on a failed request, so the reason reaches
     // j.enrich_error via enrichJob's catch block. A bare `return null` here is
     // indistinguishable from "the tenant genuinely has no description text", which is
@@ -2337,7 +2377,7 @@ const eightfold = {
     // was no way to tell "this URL guess is wrong for their tenant" from "their board is
     // just thin" until the next run reads this.
     if (!r.ok) throw enrichFailure(`eightfold detail route (${c.eightfold_route ?? 'pcsx'})`, r);
-    const d = r.data?.data ?? r.data ?? {};
+    const d = eightfoldDetail(r);
     const text = d.jobDescription ?? d.job_description ?? d.description
       ?? d.position?.job_description ?? null;
     /**
@@ -2360,6 +2400,7 @@ const eightfold = {
 };
 
 let eightfoldDetailKeysReported = false;
+const eightfoldDetail = r => r.data?.data ?? r.data ?? {};
 
 /** Office names from an Eightfold position payload, whichever of the known fields carries them. */
 export function detailLocations(d) {

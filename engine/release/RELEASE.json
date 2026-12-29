@@ -1,5 +1,5 @@
 {
-  "version": "0.11.5",
+  "version": "0.11.6",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -162,6 +162,11 @@
       "sha256": "3c32454c9b6ae4b5179fdc6443a60fc44f16c1d844ead15df7e6ee87629d4ec1"
     },
     {
+      "path": "engine/lib/address-file.mjs",
+      "kind": "file",
+      "sha256": "0e7976a111e173dbc68e307b4045184482ef04170eaa0b9502b31a07bdf2e473"
+    },
+    {
       "path": "engine/lib/avature-page.mjs",
       "kind": "file",
       "sha256": "8422bee1876993dad680100fcead6d3b6917e24b673141fbf2055d814c4ae6a7"
@@ -284,12 +289,12 @@
     {
       "path": "engine/lib/feed.mjs",
       "kind": "file",
-      "sha256": "8a2c5b694620ad4af046afc0aa0c1cedcb45c03ac3a791db4a2c2f51d460a9d9"
+      "sha256": "d33166693a0d2ac94483d4ece7f4a0d72935b7bbd5c1e00702d40227de20a47a"
     },
     {
       "path": "engine/lib/shared-reads.mjs",
       "kind": "file",
-      "sha256": "388516ed47f45a097d85ea1f67e20279985137908b2d72849bbc67a90fd3f039"
+      "sha256": "4d9c5d93eef4f13c1fdfaae18a62fccf204272bac735743a6d2d607eb8131bf7"
     },
     {
       "path": "engine/lib/feed-guard.mjs",
@@ -304,7 +309,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "88d8e2359675e21321097519d788bebe21daf5e2537a4b4133cef585a8f88223"
+      "sha256": "d848637c8bdef23d0c4cbcfb23b5615c8cee20a462a30e7825a232d1cfe33a0f"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -939,7 +944,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "1be64473456317789ef8801526bd7d4caab8f023858a66132815a64a6a07b9cb"
+      "sha256": "64be4587bc7c8deb6e4e571f08f63675f49152d3adbbc661a28e05913fc49a9d"
     },
     {
       "path": "engine/shortlist.mjs",
@@ -1299,7 +1304,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "53a80ec7de65700b36ceea09c65803e5214eaee93b5e7ee418d4ad35a0c227e4"
+      "sha256": "b3545ddeacd76d77c589e8efd258553cba5892edf6e137108983699672effe17"
     },
     {
       "path": "engine/registry/extended-companies.json",

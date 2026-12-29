@@ -12,6 +12,7 @@
       ],
       "domain": "netflix.com",
       "eightfold_route": "v2",
+      "address_file": "https://explore.jobs.netflix.net/careers/sitemap.xml?domain=netflix.com&microsite=netflix.com",
       "locations": [
         "Los Gatos, CA"
       ],
@@ -1257,8 +1258,7 @@
       "domain": "microsoft.com",
       "careers_url": "https://jobs.careers.microsoft.com/global/en/search",
       "search_template": "https://jobs.careers.microsoft.com/global/en/search?q={q}&lc=Mountain%20View%2C%20California%2C%20United%20States&lc=Sunnyvale%2C%20California%2C%20United%20States&d=Marketing&sortBy=Most%20recent",
-      "max_offset": 4000,
-      "page_pause_ms": 3000
+      "max_offset": 4000
     },
     {
       "id": "amazon",

@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { netStats, robotsGate, retryAfterSeconds } from './lib/net-client.mjs';
 import { SHARED_READS_FILE, readSharedReads, sharedReader, takeRemoteReads, takeWholeReads, remoteOnlyOrder, remoteOnlyCount, remoteRowsToRead, buildSharedReads, encodeSharedReads } from './lib/shared-reads.mjs';
+import { boardMemory, takeBoardMemory } from './lib/address-file.mjs';
 import { listJobs, listRemoteOnly, enrichJob, applyDetail, enrichWouldFetch, feedMode, makeFetchText, WORKDAY_SHARED_HOST, setWorkdaySharedRoute, setWorkdaySharedOnly, onEightfold, readEightfoldLane } from './lib/feeds.mjs';
 import { careerSiteReader, hasCareerSite } from './lib/career-site-bodies.mjs';
 import { closeRenderer } from './lib/render-board.mjs';
@@ -1605,6 +1606,7 @@ export function previousFeedRead(path) {
     return {
       bodies: new Map(rows.filter(([, r]) => String(r.description ?? '').length >= 200).map(([k, r]) => [k, r.description])),
       places: new Map(rows.filter(([, r]) => !namesNoPlace(r.location_raw)).map(([k, r]) => [k, r.location_raw])),
+      eightfold: rows.filter(([, r]) => r.source === 'eightfold').map(([, r]) => r),
     };
   } catch (e) {
     console.error(`▸ previous feed unreadable, its descriptions and places are not carried: ${e.message}`);
@@ -2013,7 +2015,10 @@ async function main() {
   const siblingReads = readSharedReads(opt('shared-reads', ''), { log: m => console.error(m) });
   const takeShared = flag('emit-feed') && !READS_FOR_ALL
     ? sharedReader({ region: feedRegionArg, bay: siblingFeed, reads: siblingReads, isRemote: isRemoteSeat, runId: process.env.GITHUB_RUN_ID ?? null, log: m => console.error(m) }) : () => null;
+  // What earlier runs read of the boards that publish their job addresses (lib/address-file.mjs); the later jobs go on from the first one's.
+  const lastBoards = flag('emit-feed') ? boardMemory(READS_FOR_ALL ? lastReads : siblingReads, before?.eightfold ?? []) : new Map();
   const fetchOpts = {
+    addressFile: flag('emit-feed'), boardMemory: lastBoards,
     sharedAreas: READS_FOR_ALL,
     wholeBoard: BOX_MODE === 'remote',   // a remote seat is not listed under the office a registry row names (feeds.mjs eightfold.list)
     // Pages of reopened second-board closures, and in the shared sweep pages that were read and never carried into the feed: read whatever
@@ -2328,7 +2333,7 @@ async function main() {
   const boardsWithheld = withholdShrunkBoards(results, { seen: seenForFetch, previousHealth: previousHealthForOrder, isSecondBoard: isSecondBoardRead });
   for (const w of boardsWithheld) console.error(`▸ ${w.company}: its list of ${w.listed} would retire ${w.absent} of ${w.open} open postings; nothing is retired unless the next run says the same`);
 
-  const remoteReads = takeRemoteReads(results), wholeReads = takeWholeReads(results);
+  const remoteReads = takeRemoteReads(results), wholeReads = takeWholeReads(results), boards = takeBoardMemory(results, lastBoards);
   for (const [id, r] of remoteOnlyReads) remoteReads.set(id, r);
 
   // Three states, not two. A skipped employer is not a healthy one, and an employer that
@@ -2761,7 +2766,7 @@ async function main() {
     await mkdir(join(DATA_DIR, 'feed'), { recursive: true });
     await writeFileAtomic(join(DATA_DIR, 'feed', feedFileFor(feedRegion)), encodeFeed(doc));
     if (READS_FOR_ALL) {
-      const reads = buildSharedReads({ generatedAt: nowISO, perCompany: health.per_company, remoteReads, wholeReads, producedBy: process.env.GITHUB_SHA ?? null, runId: process.env.GITHUB_RUN_ID ?? null, seen: seenForFetch });
+      const reads = buildSharedReads({ generatedAt: nowISO, perCompany: health.per_company, remoteReads, wholeReads, boards, producedBy: process.env.GITHUB_SHA ?? null, runId: process.env.GITHUB_RUN_ID ?? null, seen: seenForFetch });
       await writeFileAtomic(join(DATA_DIR, 'feed', SHARED_READS_FILE), encodeSharedReads(reads));
       const w = health.per_company.filter(e => e.area_widened);
       health.shared_reads = { ...reads.summary, closed_sent: reads.closed.length, ...(remoteOnlyWorkday.length ? { remote_only: remoteOnlyCount(remoteOnlyWorkday, remoteOnlyReads) } : {}),
