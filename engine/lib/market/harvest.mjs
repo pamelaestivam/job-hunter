@@ -23,12 +23,13 @@ import { srListRows } from '../sr-careersite.mjs';   // one definition of a Smar
 import { departmentText } from '../feed.mjs';
 import { eightfoldName } from './eightfold-board.mjs';
 import { foldPlaces } from '../rippling-feed.mjs';
+import { oracleFallbackName, oracleJobUrl } from './oracle-board.mjs';
 export { srListRows };
 
 /** A readable employer name from a board token ("acme-robotics" -> "Acme Robotics"; a Workday token takes the part before its first bar). It is a placeholder: a registry or corpus name always wins (merge keeps a known name). */
 export const nameFromToken = t => String(t ?? '').replace(/^eu~/, '').split('|')[0].split('~')[0].split(/[-_.]+/).filter(Boolean).map(w => (/^[a-z]/.test(w) ? w[0].toUpperCase() + w.slice(1) : w)).join(' ') || null;
 /** A system whose token is a web host takes its names from a list; every other takes them from the token. */
-const employerNameOf = (ats, token) => (ats === 'eightfold' ? eightfoldName(token) : null) ?? nameFromToken(ats === 'rippling' ? String(token).replace(/[-_](?:careers?|jobs?)(?:[-_](?:page|board|site))?(?:-\d+)?$/i, '') : token);
+const employerNameOf = (ats, token) => (ats === 'eightfold' ? eightfoldName(token) : ats === 'oracle' ? oracleFallbackName(token) : null) ?? nameFromToken(ats === 'rippling' ? String(token).replace(/[-_](?:careers?|jobs?)(?:[-_](?:page|board|site))?(?:-\d+)?$/i, '') : token);
 const clean = v => (v == null ? null : stripEmDashes(String(v)).replace(/\s+/g, ' ').trim() || null);
 const iso = v => { if (v == null) return null; const t = typeof v === 'number' ? v : Date.parse(v); return Number.isNaN(t) ? null : new Date(t).toISOString(); };
 
@@ -147,6 +148,9 @@ ROW_PARSERS.eightfold = data => (data && Array.isArray(data.jobs) ? data.jobs.fi
 /** Rippling (lib/rippling-feed.mjs, the reader of the daily search): a top-level array, one row per job AND place, folded to one row per job. No dates on the list. */
 ROW_PARSERS.rippling = data => (Array.isArray(data) ? foldPlaces(data).map(j => ({ id: j.uuid, title: j.name, department: j.department?.label ?? null, location_raw: j.places.join(' | ') || null, url: j.url, posted_at: null })) : null);
 
+/** Oracle (one server, its career sites folded, lib/market/oracle-board.mjs): { host, jobs: [{ id, title, posted, site, name, places }] }. One server can serve several employers, so the name comes with the row. */
+ROW_PARSERS.oracle = (data, { token } = {}) => (data && Array.isArray(data.jobs) ? data.jobs.filter(j => j && j.id != null).map(j => ({ id: j.id, title: j.title, department: null, location_raw: (j.places ?? []).join(' | ') || null, url: oracleJobUrl(token, j.site, j.id), posted_at: iso(j.posted), ...(j.name ? { employer_name: j.name } : {}) })) : null);
+
 /** The lake key of a board posting: "ats:token:id" (plan 5.4). */
 /** The version of each row parser. Bump an entry when its parser changes what it reads, so a row says which reader produced it (lake integrity, docs/46 section 5). */
 export const PARSER_VERSION = Object.freeze({ default: 1, workday: 2, eightfold: 2 });   // workday 2 (2026-12-22): the id is the recognised requisition number, not bulletFields slot 0
@@ -246,7 +250,7 @@ export function harvestBoard(part, { ats, token, payload, run, partial = false, 
     const key = boardKey(ats, token, r.id);
     if (seen.has(key)) { dropped.duplicate_id++; const u1 = clean(r.url); const us = seen.get(key); if (u1 && us.size && !us.has(u1)) dropped.duplicate_id_conflict = (dropped.duplicate_id_conflict || 0) + 1; if (u1) us.add(u1); continue; }
     seen.set(key, new Set(clean(r.url) ? [clean(r.url)] : []));
-    st.run(key, `${ats}:${token}`, token, employerNameOf(ats, token), title, normTitle(title), clean(r.department), clean(r.location_raw), clean(r.url), clean(r.url), r.posted_at, r.posted_at ? 'exact' : null, run.at, run.at, run.id, ats, recordFingerprint(ats, r), parserVersion(ats));
+    st.run(key, `${ats}:${token}`, token, clean(r.employer_name) ?? employerNameOf(ats, token), title, normTitle(title), clean(r.department), clean(r.location_raw), clean(r.url), clean(r.url), r.posted_at, r.posted_at ? 'exact' : null, run.at, run.at, run.id, ats, recordFingerprint(ats, r), parserVersion(ats));
     written++;
     // a census row (built from a sitemap URL alone) is marked, so the merge keeps a stored row's richer title, place and department; it never carries a description
     if (r.census) { if (!censusIns) { part.exec('CREATE TABLE IF NOT EXISTS census_keys (key TEXT PRIMARY KEY)'); censusIns = part.prepare('INSERT OR IGNORE INTO census_keys (key) VALUES (?)'); } censusIns.run(key); censusWritten++; continue; }
@@ -297,7 +301,7 @@ export const CLOSE_EVENTS_WHY_SQL = `INSERT INTO events (key, at, run, kind, rea
  *  of SmartRecruiters, iCIMS and Jobvite turn an interstitial into an empty list). Only these may close a board on an empty read. */
 /** Share of a list's ids that may carry two addresses before the list counts as collapsed (see harvestBoard). */
 export const COLLAPSE_SHARE = 0.05;
-export const EMPTY_CLOSE_SYSTEMS = Object.freeze(['greenhouse', 'lever', 'ashby', 'gem', 'bamboohr']);
+export const EMPTY_CLOSE_SYSTEMS = Object.freeze(['greenhouse', 'lever', 'ashby', 'gem', 'bamboohr', 'rippling', 'oracle']);   // oracle: an unknown site also answers empty, so its reader says empty only from the server's own list of sites
 export const BOARD_GONE_STATUS = Object.freeze({ greenhouse: [404, 410], lever: [404, 410], ashby: [404, 410], gem: [404, 410] });
 /** Record a "no such board" answer in the part (counted by the shard; the merge decides). Returns whether it was recorded. */
 export function recordBoardGone(part, { ats, token, status, run }) {
@@ -396,7 +400,7 @@ export function mergeParts(lakePath, partPaths, { run }) {
       if (old?.partition === 'extended') { counters.skipped_extended = (counters.skipped_extended || 0) + 1; continue; } // a key held in the isolated extended partition never moves
       const keep = ['key', 'board', 'employer_id', 'employer_name', 'title', 'title_norm', 'department', 'location_raw', 'url', 'apply_url', 'posted_at', 'posted_precision', 'last_seen', 'last_listed_run', 'source', 'body_sha', 'record_fp', 'parser_version'];
       const params = Object.fromEntries(keep.map(k => [k, r[k] ?? null]));
-      params.employer_name = old?.employer_name ?? params.employer_name; params.employer_id = old?.employer_id && old.employer_id !== old.board ? old.employer_id : params.employer_id;
+      params.employer_name = old?.employer_name && !/^Unnamed employer/.test(old.employer_name) ? old.employer_name : params.employer_name ?? old?.employer_name; params.employer_id = old?.employer_id && old.employer_id !== old.board ? old.employer_id : params.employer_id;
       params.posted_at = r.posted_at ?? old?.posted_at ?? null; params.posted_precision = r.posted_at ? r.posted_precision : (old?.posted_precision ?? null);
       const census = !!(censusGet && censusGet.get(r.key));
       if (census) {

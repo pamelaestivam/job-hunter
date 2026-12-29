@@ -1,5 +1,5 @@
 {
-  "version": "0.14.0",
+  "version": "0.15.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1134,7 +1134,7 @@
     {
       "path": ".github/workflows/harvest.yml",
       "kind": "workspace",
-      "sha256": "f73ef1a2dddb3546aa9548860ac478e6205f00d7f41f85244bd23b45cf18fe7d"
+      "sha256": "67f038fee2615d41c1c963c7cfc7bbd428662dd62e5506b22dfc6b59d3a6b3af"
     },
     {
       "path": ".github/workflows/verify-market.yml",
@@ -1164,7 +1164,7 @@
     {
       "path": "engine/lib/board-readers.mjs",
       "kind": "workspace",
-      "sha256": "2f2ccc695654ec2675bcdbeb0ed2a5b7d836454e1350fb377aababcf3111f042"
+      "sha256": "9b80abba5b2db5ad2e4b4bef4e7f3d840b4603344b61e93c3f5fc348ee43666f"
     },
     {
       "path": "engine/lib/http2.mjs",
@@ -1204,7 +1204,7 @@
     {
       "path": "engine/lib/market/harvest.mjs",
       "kind": "workspace",
-      "sha256": "9a5865f7a7507175058e3009534cd324e2dca5574e21caddcb5424cd5b28f602"
+      "sha256": "f23d5a3ee8097cd01204ddd3f7ee259fbafe5725ace65c76521e92b612323642"
     },
     {
       "path": "engine/lib/market/identity.mjs",
@@ -1224,12 +1224,12 @@
     {
       "path": "engine/lib/market/integrity.mjs",
       "kind": "workspace",
-      "sha256": "7e11d0981d248ab40e4fcd9ee594564dc81d2c8ed287877878194cfca37e0be6"
+      "sha256": "3956e0095da03fc14601740b309176a7985cdbf01534a8be40e7a68bd72f1f27"
     },
     {
       "path": "engine/lib/market/known-boards.mjs",
       "kind": "workspace",
-      "sha256": "09698bb90e05830bc288d3de5a5538aef9f48bd595e35e67930faf93994c9cfb"
+      "sha256": "b0358494ddd48890dcdd2bae747389c03c2c1a075d4e76c2a6b387c2f1828973"
     },
     {
       "path": "engine/lib/market/lake-path.mjs",
@@ -1250,6 +1250,16 @@
       "path": "engine/lib/market/norm.mjs",
       "kind": "workspace",
       "sha256": "0a80f4ae9ce9f93045b3f35390e2de872cba5ac6ee23fc8fe6ef00d74b9b06b6"
+    },
+    {
+      "path": "engine/lib/market/oracle-board.mjs",
+      "kind": "workspace",
+      "sha256": "15e7de6be04b6a40e7d46ef51ded0db567ea3af9b78c3e3edf742cbe08d0f1b6"
+    },
+    {
+      "path": "engine/lib/market/oracle-sites.mjs",
+      "kind": "workspace",
+      "sha256": "c234fc24621cfe092f304dc1f73dc83674c2bac6817963fe9c1fc03db6ef9bf7"
     },
     {
       "path": "engine/lib/market/public-lake.mjs",
@@ -1299,7 +1309,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "3e8b5db9822c269c594b13940ba20d225c689e019d30a435172c8c4a50d100bc"
+      "sha256": "e278f39f4c9f9bf7ebfbe179076c82066a3afca10337dc61fa6383ad026da719"
     },
     {
       "path": "engine/market-public.mjs",
