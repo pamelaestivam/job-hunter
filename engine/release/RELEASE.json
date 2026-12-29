@@ -1,5 +1,5 @@
 {
-  "version": "0.18.0",
+  "version": "0.19.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1304,7 +1304,7 @@
     {
       "path": "engine/lib/market/workday-shared.mjs",
       "kind": "workspace",
-      "sha256": "cefbf58b49c7e33af746331f9ff82b3e27cb5d6ec72be2dea9d42dd515b6ac18"
+      "sha256": "df2438cb7a296fd01d66a3e0f5767f05d611fe8b3fc5f6648eea96d95c50de70"
     },
     {
       "path": "engine/lib/market/workday-sitemap.mjs",
@@ -1324,7 +1324,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "d887affcc8a1d02ce148cec11ebb0b1d65fa11599f319bd02dac10532c7dc8cc"
+      "sha256": "80e87c6c6cc15fe33b7b7d13957c944200d2d2b0edc8fa9bbf58907ca5763bce"
     },
     {
       "path": "engine/market-public.mjs",
