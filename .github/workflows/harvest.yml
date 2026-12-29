@@ -22,7 +22,7 @@ on:
         default: ''
         required: false
       shards:
-        description: 'Slices per system'
+        description: 'Slices per system: one number, or 1,smartrecruiters=3 where some differ'
         default: '4'
         required: false
       max_minutes:

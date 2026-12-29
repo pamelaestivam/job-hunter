@@ -861,8 +861,18 @@ export function eligibleKeys(lakePath, ats = null) {
 }
 
 /** `plan --lake f --systems greenhouse,lever --shards 4`: the matrix the workflow runs (a system with no row parser, or no boards read, is listed as skipped, never silently dropped). */
+/** The slices of one system: `--shards 4` for all of them, or `--shards 1,smartrecruiters=3` where some differ. A word that is neither is an error, not a 4. */
+export function shardsOf(spec, ats) {
+  let all = 4; let own = null;
+  for (const part of String(spec ?? 4).split(',').map(x => x.trim()).filter(Boolean)) {
+    const m = /^(?:([a-z]+)=)?(\d+)$/.exec(part); if (!m) throw new Error(`--shards: ${part} is neither a number nor <system>=<number>`);
+    if (!m[1]) all = Number(m[2]); else if (m[1] === ats) own = Number(m[2]);
+  }
+  return Math.max(1, own ?? all);
+}
+
 export function plan(argv) {
-  const lakePath = opt(argv, 'lake') ?? DEFAULT_LAKE; const shards = Math.max(1, Number(opt(argv, 'shards') ?? 4));
+  const lakePath = opt(argv, 'lake') ?? DEFAULT_LAKE; const spec = opt(argv, 'shards');
   const systems = (opt(argv, 'systems') ?? Object.keys(ROW_PARSERS).join(',')).split(',').filter(Boolean);
   const lake = openLake(lakePath, { create: false, readonly: true });
   const include = []; const skipped = [];
@@ -870,6 +880,7 @@ export function plan(argv) {
     if (!ROW_PARSERS[ats] || !BOARD_URL[ats]) { skipped.push({ ats, why: 'no row parser' }); continue; }
     const n = boardsToAsk(lake, ats).length;
     if (!n) { skipped.push({ ats, why: 'no boards read' }); continue; }
+    const shards = shardsOf(spec, ats);
     // Workday throttles by address, not by tenant host, so concurrency adds up across shards: at most 3 shards however many are asked for (run 44517331193: 24 shards were stopped within minutes); each shard paces one lane per cluster (lib/politeness.mjs).
     const k = Math.min(ats === 'workday' ? Math.min(shards, 3) : shards, Math.ceil(n / 25));
     for (let i = 0; i < k; i++) include.push({ ats, slice: `${i}/${k}`, name: `${ats}-${i}` });
