@@ -16,8 +16,9 @@ import { openLake } from './lib/market/schema.mjs';
 import { ingestBoardSweep } from './lib/market/ingest.mjs';
 import { settleLocations } from './lib/market/harvest.mjs';
 import { seedEightfoldBoards } from './lib/market/eightfold-board.mjs';
+import { nameRegisteredBoards, seedKnownBoards } from './lib/market/known-boards.mjs';
 import { drawSample, runSampleFile } from './lib/market/false-open.mjs';
-import { loadCoreRegistry } from './lib/registry.mjs';
+import { loadCoreRegistry, loadEveryRegisteredCompany } from './lib/registry.mjs';
 import { writeJsonAtomicSync } from './lib/atomic-write.mjs';
 import { bodyOf } from './lib/market/body.mjs';
 import { DEFAULT_LAKE } from './lib/market/lake-path.mjs';
@@ -29,13 +30,13 @@ import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 
 const opt = (a, n) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : null; };
 
-export function ready(lakePath, sweepPath) {
+export function ready(lakePath, sweepPath, { companies = [] } = {}) {
   const out = { boards: null };
   if (sweepPath && existsSync(sweepPath)) {
     const db = openLake(lakePath, { create: false });
     out.boards = ingestBoardSweep(db, readJsonFileSync(sweepPath, { results: {} })); db.close();
   }
-  { const db = openLake(lakePath, { create: false }); try { out.eightfold = seedEightfoldBoards(db); } finally { db.close(); } }
+  { const db = openLake(lakePath, { create: false }); try { out.eightfold = seedEightfoldBoards(db); out.known = seedKnownBoards(db, companies); } finally { db.close(); } }
   out.settle = settleLocations(lakePath, { marks: false });
   out.families = nameFamilies(lakePath);
   return out;
@@ -54,8 +55,11 @@ export async function main(argv = process.argv.slice(2)) {
     console.log(JSON.stringify(await runSampleFile(opt(argv, 'sample'), opt(argv, 'out'), { companies }))); return 0;
   }
   if (!existsSync(lake)) { console.error(`no lake at ${lake}`); return 2; }
-  if (argv[0] === 'ready') { console.log(JSON.stringify(ready(lake, opt(argv, 'sweep') ?? dataPath('universe', 'board-sweep.json')))); return 0; }
-  if (argv[0] === 'families') { console.log(JSON.stringify(nameFamilies(lake))); return 0; }
+  if (argv[0] === 'ready') { console.log(JSON.stringify(ready(lake, opt(argv, 'sweep') ?? dataPath('universe', 'board-sweep.json'), { companies: await loadEveryRegisteredCompany() }))); return 0; }
+  if (argv[0] === 'families') {
+    const companies = await loadEveryRegisteredCompany(); const w = openLake(lake, { create: false }); let named; try { named = nameRegisteredBoards(w, companies); } finally { w.close(); }
+    console.log(JSON.stringify({ ...nameFamilies(lake), named })); return 0;
+  }
   const db = openForCheck(lake);
   try {
     if (argv[0] === 'sample-draw') {

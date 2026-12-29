@@ -16,22 +16,29 @@ import { parseAddressFile } from '../address-file.mjs';
 /** host -> employer. Tenants named in the Common Crawl address index (CC-MAIN-2025-51) or in our registry, that the database holds on no other system. */
 export const EIGHTFOLD_BOARDS = Object.freeze({
   'apply.careers.microsoft.com': 'Microsoft', 'jobs.nvidia.com': 'NVIDIA', 'careers.qualcomm.com': 'Qualcomm', 'explore.jobs.netflix.net': 'Netflix', 'paypal.eightfold.ai': 'PayPal',
-  'jobs.ericsson.com': 'Ericsson', '10xgenomics.eightfold.ai': '10x Genomics', 'activision.eightfold.ai': 'Activision', 'aexp.eightfold.ai': 'American Express', 'akamai.eightfold.ai': 'Akamai',
-  'amdocs.eightfold.ai': 'Amdocs', 'arcadis.eightfold.ai': 'Arcadis', 'bayer.eightfold.ai': 'Bayer', 'bcg.eightfold.ai': 'Boston Consulting Group', 'bnymellon.eightfold.ai': 'BNY',
-  'bostonscientific.eightfold.ai': 'Boston Scientific', 'britishcouncil.eightfold.ai': 'British Council', 'climate.eightfold.ai': 'Climate', 'corteva.eightfold.ai': 'Corteva',
-  'deloitte.eightfold.ai': 'Deloitte', 'dsm.eightfold.ai': 'DSM', 'eaton.eightfold.ai': 'Eaton', 'fisherinvestments.eightfold.ai': 'Fisher Investments', 'ford.eightfold.ai': 'Ford',
-  'fortive.eightfold.ai': 'Fortive', 'gotinder.eightfold.ai': 'Tinder', 'houstonisd.eightfold.ai': 'Houston ISD', 'infineon.eightfold.ai': 'Infineon', 'jba.eightfold.ai': 'JBA',
+  'jobs.ericsson.com': 'Ericsson',
+  'amdocs.eightfold.ai': 'Amdocs', 'arcadis.eightfold.ai': 'Arcadis',
+  'bostonscientific.eightfold.ai': 'Boston Scientific', 'britishcouncil.eightfold.ai': 'British Council', 'corteva.eightfold.ai': 'Corteva',
+  'deloitte.eightfold.ai': 'Deloitte', 'dsm.eightfold.ai': 'DSM', 'eaton.eightfold.ai': 'Eaton', 'ford.eightfold.ai': 'Ford',
+  'fortive.eightfold.ai': 'Fortive', 'infineon.eightfold.ai': 'Infineon',
   'jhu.eightfold.ai': 'Johns Hopkins University', 'johndeere.eightfold.ai': 'John Deere', 'kdrp.eightfold.ai': 'Keurig Dr Pepper', 'kroger.eightfold.ai': 'Kroger', 'lamresearch.eightfold.ai': 'Lam Research',
-  'lgcns.eightfold.ai': 'LG CNS', 'mercadolibre.eightfold.ai': 'Mercado Libre', 'microsoftai.eightfold.ai': 'Microsoft AI', 'mlp.eightfold.ai': 'Millennium', 'mm-group.eightfold.ai': 'MM Group',
-  'morganstanley.eightfold.ai': 'Morgan Stanley', 'netapp.eightfold.ai': 'NetApp', 'noom.eightfold.ai': 'Noom', 'nttdata.eightfold.ai': 'NTT DATA', 'plexus.eightfold.ai': 'Plexus',
-  'prudential.eightfold.ai': 'Prudential Financial', 'ralliant.eightfold.ai': 'Ralliant', 'slb.eightfold.ai': 'SLB', 'starbucks.eightfold.ai': 'Starbucks', 'stmicroelectronics.eightfold.ai': 'STMicroelectronics',
-  'symetra.eightfold.ai': 'Symetra', 'telekom-deu.eightfold.ai': 'Deutsche Telekom', 'trinet.eightfold.ai': 'TriNet', 'ukg.eightfold.ai': 'UKG', 'vale.eightfold.ai': 'Vale', 'vialto.eightfold.ai': 'Vialto Partners',
-  'vodafone.eightfold.ai': 'Vodafone', 'zillowgroup.eightfold.ai': 'Zillow Group',
+  'lgcns.eightfold.ai': 'LG CNS', 'mercadolibre.eightfold.ai': 'Mercado Libre', 'mlp.eightfold.ai': 'Millennium', 'mm-group.eightfold.ai': 'MM Group',
+  'morganstanley.eightfold.ai': 'Morgan Stanley', 'plexus.eightfold.ai': 'Plexus',
+  'ralliant.eightfold.ai': 'Ralliant', 'slb.eightfold.ai': 'SLB', 'starbucks.eightfold.ai': 'Starbucks', 'stmicroelectronics.eightfold.ai': 'STMicroelectronics',
+  'symetra.eightfold.ai': 'Symetra', 'trinet.eightfold.ai': 'TriNet', 'ukg.eightfold.ai': 'UKG', 'vale.eightfold.ai': 'Vale', 'vialto.eightfold.ai': 'Vialto Partners',
+  'vodafone.eightfold.ai': 'Vodafone',
 });
 /** Tenants not read, because the database already holds the employer's jobs under another system: a second copy could not be joined to the first (an address carries no requisition number). */
 export const EIGHTFOLD_HELD_ELSEWHERE = Object.freeze({
   workday: ['albemarle', 'amgen', 'astrazeneca', 'bms', 'capitalone', 'chevron', 'citi', 'costar', 'desjardins', 'hp', 'medtronic', 'micron', 'modernatx', 'mtb', 'ngc', 'ptc', 'trimble', 'zebra'],
   greenhouse: ['box', 'hasbro'], icims: ['libertymutual'], jobvite: ['nutanix'], smartrecruiters: ['etihad'],
+});
+/** Tenants that answered 404 or no address file on the first read (harvest run 52460274329, 2026-12-29): the employer left Eightfold (Bayer and NetApp are on Workday). The lake keeps them as unread boards. */
+export const EIGHTFOLD_GONE = Object.freeze({
+  '10xgenomics': '10x Genomics', 'akamai': 'Akamai', 'bnymellon': 'BNY', 'netapp': 'NetApp', 'activision': 'Activision', 'bayer': 'Bayer',
+  'climate': 'Climate', 'fisherinvestments': 'Fisher Investments', 'gotinder': 'Tinder', 'jba': 'JBA', 'noom': 'Noom', 'aexp': 'American Express',
+  'bcg': 'Boston Consulting Group', 'houstonisd': 'Houston ISD', 'microsoftai': 'Microsoft AI', 'nttdata': 'NTT DATA', 'prudential': 'Prudential Financial', 'telekom-deu': 'Deutsche Telekom',
+  'zillowgroup': 'Zillow Group',
 });
 export const eightfoldName = host => EIGHTFOLD_BOARDS[host] ?? null;
 
