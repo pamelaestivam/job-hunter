@@ -10,15 +10,22 @@
  * Observed 2026-12-29 on a sample of seven to twelve employers each; robots.txt of each allows the address (Paylocity has none) and is asked again before every read.
  * The employers come from the public address indexes of Common Crawl, JazzHR's from the site maps its robots.txt names (crawl-boards.mjs).
  *
+ * A Teamtailor or Recruitee employer on its own web address (careers.acme.com) answers there with the same list; its token is that address (career-site-hosts.mjs, 2026-12-29).
+ *
  * One reader for all: an answer that is not the system's own list is an error, never an empty board; an empty list is empty. Jobs marked internal are left out and counted.
  */
 import { decodeEntities, htmlToText } from '../html.mjs';
+import { ownAddress } from '../board-readers.mjs';
 
 const NAMES = new Intl.DisplayNames(['en'], { type: 'region' });
 /** A country written as two letters is spelled out: "CA" as a country is Canada, never California. */
 export function countryName(code) { const s = String(code ?? '').trim(); if (!/^[A-Za-z]{2}$/.test(s)) return s; try { return NAMES.of(s.toUpperCase()) ?? s; } catch { return s; } }
 export const employerSlug = name => String(name ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || null;
 
+/** The employer's own name in its address: jobs.netapp.com -> netapp, careers.acme.co.uk -> acme. */
+export function employerOfHost(host) {
+  const l = String(host).toLowerCase().split('.'); l.pop(); if (l.length > 2 && /^(co|com|org|net|ac|gov|gob|edu)$/.test(l.at(-1))) l.pop(); return employerSlug(l.at(-1));
+}
 
 const uniq = l => [...new Set(l.filter(Boolean))];
 const place = (...p) => uniq(p.map(x => String(x ?? '').trim())).join(', ');
@@ -63,7 +70,8 @@ export async function readOpenBoard(ats, url, token, c, fetchText, { wants = () 
   if (/\/JobNotFound\b|jazzhr\.com\/job-seekers/i.test(r.final_url ?? '') || (ats === 'jazzhr' && /<title>JazzHR - Inactive Career Page/.test(r.text ?? ''))) return { status: 404, error: 'the employer has no job page any more' };   // Paylocity and JazzHR say it with a redirect
   const all = READ[ats](r.text, token); if (!all) return { status: 200, data: null, error: 'the answer is not the list of jobs', fail_evidence: { headers: {}, head: r.text.slice(0, 300) } };
   const jobs = all.filter(j => !j.internal); if (all.length > jobs.length) c.internal_jobs_left_out = (c.internal_jobs_left_out || 0) + all.length - jobs.length;
-  return { status: 200, data: { jobs: jobs.map(({ body, internal, places, ...j }) => ({ ...j, places: uniq(places), ...(body && wants(String(j.id)) ? { description: text(body()) } : {}) })), declared_total: jobs.length } };
+  const at = ownAddress(token) ? { employer_id: employerOfHost(token) } : {};   // a board under the employer's own address
+  return { status: 200, data: { jobs: jobs.map(({ body, internal, places, ...j }) => ({ ...j, ...at, places: uniq(places), ...(body && wants(String(j.id)) ? { description: text(body()) } : {}) })), declared_total: jobs.length } };
 }
 
 const ADP_PAGES = 100;

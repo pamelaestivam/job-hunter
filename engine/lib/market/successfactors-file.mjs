@@ -10,7 +10,7 @@
  */
 import { networkErrorText } from '../net-client.mjs';
 import { decodeEntities, htmlToText } from '../html.mjs';
-import { countryName, employerSlug } from './open-boards.mjs';
+import { countryName, employerOfHost } from './open-boards.mjs';
 
 const own = s => Buffer.from(s, 'utf8').toString('utf8');   // a copy that does not keep the piece of the file it was cut from alive
 const field = (x, n) => { const m = new RegExp(`<${n}>\\s*(?:<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|([\\s\\S]*?))\\s*</${n}>`).exec(x); return m ? own(m[1] ?? decodeEntities(m[2])).trim() || null : null; };
@@ -20,11 +20,6 @@ export function placeOf(raw) {
   const p = String(raw ?? '').split(',').map(s => s.trim()).filter(Boolean); if (p.length > 1 && /\d/.test(p.at(-1))) p.pop();
   if (/^[A-Z]{2}$/.test(p.at(-1) ?? '')) p[p.length - 1] = countryName(p.at(-1)); return [...new Set(p)].join(', ');
 }
-/** The employer's own name in its address: jobs.netapp.com -> netapp, careers.acme.co.uk -> acme. */
-export function employerOfHost(host) {
-  const l = String(host).toLowerCase().split('.'); l.pop(); if (l.length > 2 && /^(co|com|org|net|ac|gov|gob|edu)$/.test(l.at(-1))) l.pop(); return employerSlug(l.at(-1));
-}
-
 export function parseSuccessFactorsJob(xml, wants = () => false) {
   const top = xml.replace(/<description>[\s\S]*?<\/description>/, ''); const id = field(top, 'g:id') ?? field(top, 'guid'), url = field(top, 'link'); if (!id || !url) return null;
   const raw = field(top, 'g:location'); let title = field(top, 'title') ?? ''; if (raw && title.endsWith(`(${raw})`)) title = title.slice(0, -raw.length - 2).trim();

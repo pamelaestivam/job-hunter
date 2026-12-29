@@ -69,7 +69,8 @@ function employerOf(db) {
   for (const r of db.prepare("SELECT DISTINCT board, employer_id FROM postings WHERE board LIKE 'workday:%' AND employer_id IS NOT NULL AND instr(employer_id, '|') = 0 ORDER BY employer_id").all()) {
     const t = tenantOf(r.board); if (t && t.split('|')[0] !== r.employer_id && named.has(t)) continue; if (t) named.set(t, r.employer_id);
   }
-  return r => { const t = tenantOf(r.board); return t ? named.get(t) ?? t : r.employer_id; };
+  // Teamtailor and Recruitee number their jobs across all employers, and an employer can be listed by its name there and by its own web address (career-site-hosts.mjs).
+  return r => { const g = /^(teamtailor|recruitee):/.exec(r.board ?? '')?.[1]; if (g) return `${g}:`; const t = tenantOf(r.board); return t ? named.get(t) ?? t : r.employer_id; };
 }
 
 export function candidateJoins(db) {

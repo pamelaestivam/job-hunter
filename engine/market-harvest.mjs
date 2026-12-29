@@ -98,7 +98,7 @@ import { filePhenomJobs, readPhenomBoard } from './lib/market/phenom-board.mjs';
 import { readSuccessFactorsFile } from './lib/market/successfactors-file.mjs';
 import { OPEN_BOARD_SYSTEMS, readAdpBoard, readOpenBoard } from './lib/market/open-boards.mjs';
 import { openTextStream, readWorkableFile, workableHeldByFile, WORKABLE_FILE_BOARD } from './lib/market/workable-file.mjs';
-import { ownBoards } from './lib/market/own-boards.mjs';
+import { copiesElsewhere, ownBoards } from './lib/market/own-boards.mjs';
 import { SHARED_LIST, sharedListPart } from './lib/market/shared-list.mjs';
 import { readFeed } from './lib/feed.mjs';
 import { FAMILY_BY_ID } from './lib/market/families.mjs';
@@ -606,7 +606,7 @@ export async function shard(argv, deps = {}) {
   // The census looks up, per board just before its read, the keys the lake already holds open there (read-only handle, closed when the shard ends), so a
   // posting keeps its key and no whole-lake map is held in memory: path '/job/{place}/{tail}' of the stored url -> the id after the board prefix.
   // Every Workday read (not only the census) keeps the stored key of a posting at the same address (2026-12-23 review: the CXS list re-keyed 'JR - 118').
-  const censusLake = ['workday', 'phenom'].includes(ats) && existsSync(lakePath) ? openLake(lakePath, { create: false, readonly: true }) : null;
+  const censusLake = ['workday', 'phenom', 'successfactors'].includes(ats) && existsSync(lakePath) ? openLake(lakePath, { create: false, readonly: true }) : null;
   const knownCounted = new Set(); let phenomBoards = null;
   const knownFor = token => (censusLake ? censusKnown(censusLake, `workday:${token}`) : { known: new Map(), open: 0, paths: 0, badge: 0 });
   const part = openLake(partPath);
@@ -696,7 +696,12 @@ export async function shard(argv, deps = {}) {
       const r = await readPhenomBoard(urlFor(b.token), b.token, c, fj, { pause: () => sleep(BOARD_PACE_MS.phenom), late: () => now() > deadlineAt }); if (!r.data) return r;
       const was = c.rows_written; const data = filePhenomJobs(censusLake, part, r.data, { host: b.token, run, c, knownFor, own: (phenomBoards ??= ownBoards(censusLake, knownFor)) }); return { ...r, data: { ...data, filed: c.rows_written - was } };
     }
-    return OPEN_BOARD_SYSTEMS.includes(ats) ? readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : ats === 'adp' ? readAdpBoard(urlFor(b.token), b.token, c, fj, { pause: () => sleep(BOARD_PACE_MS.adp), late: () => now() > deadlineAt }) : ats === 'successfactors' ? readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : ats === 'workablefile' ? readWorkableFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${WORKABLE_FILE_BOARD}:${id}`)) }) : ats === 'oracle' ? readOracleBoard(b.token, c, fj, { deadlineAt, now, pause: () => sleep(BOARD_PACE_MS.oracle) }) : ats === 'eightfold' ? readEightfoldBoard(urlFor(b.token), c, ft, towns) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null }) : ats === 'workable' ? withoutFileJobs(await readWorkableBoard(b.token, c, fj)) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
+    if (ats === 'successfactors') {
+      const r = await readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data || !censusLake) return r;
+      const copy = copiesElsewhere(censusLake, `${ats}:${b.token}`); const jobs = r.data.jobs.filter(j => !copy([j.employer_id, j.name], j.title, j.places)); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length;
+      return { ...r, data: { ...r.data, jobs, declared_total: jobs.length } };
+    }
+    return OPEN_BOARD_SYSTEMS.includes(ats) ? readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : ats === 'adp' ? readAdpBoard(urlFor(b.token), b.token, c, fj, { pause: () => sleep(BOARD_PACE_MS.adp), late: () => now() > deadlineAt }) : ats === 'workablefile' ? readWorkableFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${WORKABLE_FILE_BOARD}:${id}`)) }) : ats === 'oracle' ? readOracleBoard(b.token, c, fj, { deadlineAt, now, pause: () => sleep(BOARD_PACE_MS.oracle) }) : ats === 'eightfold' ? readEightfoldBoard(urlFor(b.token), c, ft, towns) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null }) : ats === 'workable' ? withoutFileJobs(await readWorkableBoard(b.token, c, fj)) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
       : fj(urlFor(b.token));
   };
   // A board answered 429 goes to the END of its queue ONCE, so it is asked again after its lane has cooled; not when the server asked for longer than the run

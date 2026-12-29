@@ -20,7 +20,7 @@
  */
 import { harvestBoard } from './harvest.mjs';
 import { boardsOfRow } from './known-boards.mjs';
-import { boardOfAddress, keepOwnState, ownBoards } from './own-boards.mjs';
+import { keepOwnState, ownBoards } from './own-boards.mjs';
 
 export const SHARED_LIST = 'sharedlist';
 /** Systems where the feed's own job number is the lake's (measured 2026-12-29); srcareersite is SmartRecruiters' second address. */
@@ -86,7 +86,7 @@ export function sharedListPart(lake, part, { docs, elsewhere = [], runId, knownF
     const own = ownBoard(e.row, boards); const rest = own ?? `${SHARED_LIST}:${id}`; const groups = new Map([[rest, []]]);
     // A job of an employer without a reader can still name a board the lake reads (an iCIMS portal, the Workday address behind a career site): it belongs there.
     for (const [n, job] of e.jobs) {
-      const at = own ? null : boardOfAddress(job.url); const board = at ? boards.spell(at.board) : rest;
+      const at = own ? null : boards.at(job.url); const board = at?.board ?? rest;
       if (!groups.has(board)) groups.set(board, []); groups.get(board).push({ n: at?.id ?? n, job: at ? { ...job, key_url: at.url } : job });
     }
     let some = false;

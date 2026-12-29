@@ -20,6 +20,9 @@ export const BOX_HINTS = [
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const jitter = (base = 90) => sleep(base + Math.floor(Math.random() * base));
 
+/** A token that is the employer's own web address (careers.acme.com), not its name on the system (`acme`, or `acme.na` on Teamtailor's American server). */
+export const ownAddress = token => String(token).split('.').length > 2;
+
 export const BOARD_URL = {
   greenhouse: t => `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(t)}/jobs`,
   // Lever runs a second, European server; a board there answers 404 on the first one. Its token is written `eu~name` (2026-12-29: Mobileye, Quantinuum, OLX ... were never read)
@@ -38,8 +41,8 @@ export const BOARD_URL = {
   paylocity: t => `https://recruiting.paylocity.com/recruiting/jobs/All/${encodeURIComponent(t)}`,
   personio: t => `https://${t}.jobs.personio.de/xml`,
   breezy: t => `https://${t}.breezy.hr/json`,
-  recruitee: t => `https://${t}.recruitee.com/api/offers/`,
-  teamtailor: t => `https://${t}.teamtailor.com/jobs.rss`,
+  recruitee: t => `https://${ownAddress(t) ? t : `${t}.recruitee.com`}/api/offers/`,
+  teamtailor: t => `https://${ownAddress(t) ? t : `${t}.teamtailor.com`}/jobs.rss`,
   pinpoint: t => `https://${t}.pinpointhq.com/postings.json`,
   jazzhr: t => `https://${t}.applytojob.com/apply`,
   adp: t => { const [cid, cc] = String(t).split('|'); return `https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=${encodeURIComponent(cid)}&ccId=${encodeURIComponent(cc ?? '')}&lang=en_US&locale=en_US`; },
