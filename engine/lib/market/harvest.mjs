@@ -21,10 +21,13 @@ import { workdayParts, parseIcimsList, parseJobviteList } from '../board-readers
 import { workdayReqId } from '../feeds.mjs';
 import { srListRows } from '../sr-careersite.mjs';   // one definition of a SmartRecruiters list row, with the city route (re-exported below)
 import { departmentText } from '../feed.mjs';
+import { eightfoldName } from './eightfold-board.mjs';
 export { srListRows };
 
 /** A readable employer name from a board token ("acme-robotics" -> "Acme Robotics"; a Workday token takes the part before its first bar). It is a placeholder: a registry or corpus name always wins (merge keeps a known name). */
 export const nameFromToken = t => String(t ?? '').split('|')[0].split('~')[0].split(/[-_.]+/).filter(Boolean).map(w => (/^[a-z]/.test(w) ? w[0].toUpperCase() + w.slice(1) : w)).join(' ') || null;
+/** A system whose token is a web host takes its names from a list; every other takes them from the token. */
+const employerNameOf = (ats, token) => (ats === 'eightfold' ? eightfoldName(token) : null) ?? nameFromToken(token);
 const clean = v => (v == null ? null : stripEmDashes(String(v)).replace(/\s+/g, ' ').trim() || null);
 const iso = v => { if (v == null) return null; const t = typeof v === 'number' ? v : Date.parse(v); return Number.isNaN(t) ? null : new Date(t).toISOString(); };
 
@@ -137,6 +140,9 @@ ROW_PARSERS.smartrecruiters = (data, { token } = {}) => {
   return rows;
 };
 
+/** Eightfold (the employer's own file of job addresses, read and split by lib/market/eightfold-board.mjs): { jobs: [{ id, title, place, url }] }. No dates: the file says when a job changed, not when it was posted. */
+ROW_PARSERS.eightfold = data => (data && Array.isArray(data.jobs) ? data.jobs.filter(j => j && j.id != null).map(j => ({ id: j.id, title: j.title, department: null, location_raw: j.place ?? null, url: j.url, posted_at: null, census: true })) : null);
+
 /** The lake key of a board posting: "ats:token:id" (plan 5.4). */
 /** The version of each row parser. Bump an entry when its parser changes what it reads, so a row says which reader produced it (lake integrity, docs/46 section 5). */
 export const PARSER_VERSION = Object.freeze({ default: 1, workday: 2 });   // workday 2 (2026-12-22): the id is the recognised requisition number, not bulletFields slot 0
@@ -236,7 +242,7 @@ export function harvestBoard(part, { ats, token, payload, run, partial = false, 
     const key = boardKey(ats, token, r.id);
     if (seen.has(key)) { dropped.duplicate_id++; const u1 = clean(r.url); const us = seen.get(key); if (u1 && us.size && !us.has(u1)) dropped.duplicate_id_conflict = (dropped.duplicate_id_conflict || 0) + 1; if (u1) us.add(u1); continue; }
     seen.set(key, new Set(clean(r.url) ? [clean(r.url)] : []));
-    st.run(key, `${ats}:${token}`, token, nameFromToken(token), title, normTitle(title), clean(r.department), clean(r.location_raw), clean(r.url), clean(r.url), r.posted_at, r.posted_at ? 'exact' : null, run.at, run.at, run.id, ats, recordFingerprint(ats, r), parserVersion(ats));
+    st.run(key, `${ats}:${token}`, token, employerNameOf(ats, token), title, normTitle(title), clean(r.department), clean(r.location_raw), clean(r.url), clean(r.url), r.posted_at, r.posted_at ? 'exact' : null, run.at, run.at, run.id, ats, recordFingerprint(ats, r), parserVersion(ats));
     written++;
     // a census row (built from a sitemap URL alone) is marked, so the merge keeps a stored row's richer title, place and department; it never carries a description
     if (r.census) { if (!censusIns) { part.exec('CREATE TABLE IF NOT EXISTS census_keys (key TEXT PRIMARY KEY)'); censusIns = part.prepare('INSERT OR IGNORE INTO census_keys (key) VALUES (?)'); } censusIns.run(key); censusWritten++; continue; }
