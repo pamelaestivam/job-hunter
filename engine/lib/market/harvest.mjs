@@ -157,7 +157,7 @@ ROW_PARSERS.oracle = (data, { token } = {}) => (data && Array.isArray(data.jobs)
 ROW_PARSERS.workablefile = data => (data && Array.isArray(data.jobs) ? data.jobs.map(j => ({ id: j.id, title: j.title, department: j.department, location_raw: j.places.join(' | ') || null, url: j.url, posted_at: iso(j.date), description: j.description ?? null, employer_name: j.company, employer_id: employerSlug(j.company) })) : null);
 
 /** Paylocity, Personio, Breezy, Recruitee, Teamtailor, Pinpoint, JazzHR and ADP: the whole board is public (lib/market/open-boards.mjs). */
-for (const ats of [...OPEN_BOARD_SYSTEMS, 'adp']) ROW_PARSERS[ats] = openBoardRows(ats, iso);
+for (const ats of [...OPEN_BOARD_SYSTEMS, 'adp', 'successfactors']) ROW_PARSERS[ats] = openBoardRows(ats, iso);
 
 /** The lake key of a board posting: "ats:token:id" (plan 5.4). */
 /** The version of each row parser. Bump an entry when its parser changes what it reads, so a row says which reader produced it (lake integrity, docs/46 section 5). */
@@ -240,7 +240,7 @@ export function rebuildPart(partPath) {
 }
 
 export function harvestBoard(part, { ats, token, payload, run, partial = false, wantBodies = null, storeRawPayload = true }) {
-  const parse = ROW_PARSERS[ats];
+  const parse = Array.isArray(payload?.shared_rows) ? p => p.shared_rows : ROW_PARSERS[ats];   // shared_rows: rows another read of ours already parsed (shared-list.mjs)
   if (!parse) return { status: 'no_row_parser', in: 0, written: 0, dropped: {}, fingerprint: null };
   const rows = parse(payload, { token });
   if (partial && rows) { part.exec('CREATE TABLE IF NOT EXISTS partial_boards (board TEXT PRIMARY KEY)'); part.prepare('INSERT OR IGNORE INTO partial_boards (board) VALUES (?)').run(`${ats}:${token}`); }
@@ -258,7 +258,7 @@ export function harvestBoard(part, { ats, token, payload, run, partial = false, 
     const key = boardKey(ats, token, r.id);
     if (seen.has(key)) { dropped.duplicate_id++; const u1 = clean(r.url); const us = seen.get(key); if (u1 && us.size && !us.has(u1)) dropped.duplicate_id_conflict = (dropped.duplicate_id_conflict || 0) + 1; if (u1) us.add(u1); continue; }
     seen.set(key, new Set(clean(r.url) ? [clean(r.url)] : []));
-    st.run(key, `${ats}:${token}`, clean(r.employer_id) ?? token, clean(r.employer_name) ?? employerNameOf(ats, token), title, normTitle(title), clean(r.department), clean(r.location_raw), clean(r.url), clean(r.url), r.posted_at, r.posted_at ? 'exact' : null, run.at, run.at, run.id, ats, recordFingerprint(ats, r), parserVersion(ats));
+    st.run(key, `${ats}:${token}`, clean(r.employer_id) ?? token, clean(r.employer_name) ?? employerNameOf(ats, token), title, normTitle(title), clean(r.department), clean(r.location_raw), clean(r.url), clean(r.url), r.posted_at, r.posted_at ? 'exact' : null, r.seen_at ?? run.at, r.seen_at ?? run.at, run.id, ats, recordFingerprint(ats, r), parserVersion(ats));
     written++;
     // a census row (built from a sitemap URL alone) is marked, so the merge keeps a stored row's richer title, place and department; it never carries a description
     if (r.census) { if (!censusIns) { part.exec('CREATE TABLE IF NOT EXISTS census_keys (key TEXT PRIMARY KEY)'); censusIns = part.prepare('INSERT OR IGNORE INTO census_keys (key) VALUES (?)'); } censusIns.run(key); censusWritten++; continue; }
@@ -309,7 +309,7 @@ export const CLOSE_EVENTS_WHY_SQL = `INSERT INTO events (key, at, run, kind, rea
  *  of SmartRecruiters, iCIMS and Jobvite turn an interstitial into an empty list). Only these may close a board on an empty read. */
 /** Share of a list's ids that may carry two addresses before the list counts as collapsed (see harvestBoard). */
 export const COLLAPSE_SHARE = 0.05;
-export const EMPTY_CLOSE_SYSTEMS = Object.freeze(['greenhouse', 'lever', 'ashby', 'gem', 'bamboohr', 'rippling', 'oracle', 'paylocity', 'personio', 'breezy', 'recruitee', 'teamtailor', 'pinpoint', 'jazzhr', 'adp']);   // oracle: an unknown site also answers empty, so its reader says empty only from the server's own list of sites
+export const EMPTY_CLOSE_SYSTEMS = Object.freeze(['greenhouse', 'lever', 'ashby', 'gem', 'bamboohr', 'rippling', 'oracle', 'paylocity', 'personio', 'breezy', 'recruitee', 'teamtailor', 'pinpoint', 'jazzhr', 'adp', 'successfactors', 'sharedlist']);   // oracle: an unknown site also answers empty, so its reader says empty only from the server's own list of sites
 export const BOARD_GONE_STATUS = Object.freeze({ greenhouse: [404, 410], lever: [404, 410], ashby: [404, 410], gem: [404, 410] });
 /** Record a "no such board" answer in the part (counted by the shard; the merge decides). Returns whether it was recorded. */
 export function recordBoardGone(part, { ats, token, status, run }) {

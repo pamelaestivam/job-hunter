@@ -93,7 +93,8 @@ jobs:
           test -s "$D/feed/${{ inputs.file }}"
           tar -czf "$RUNNER_TEMP/${{ inputs.state }}" -C "$D" $(cd "$D" && ls -d seen.json read-log.json net-cooldowns.json health.json jobs.json feed/${{ inputs.file }} 2>/dev/null)
           gh release view feed-latest >/dev/null 2>&1 || gh release create feed-latest --title "Shared postings feed" --notes "The latest shared postings feeds, one file per region. engine/lib/feed.mjs defines the format."
-          node engine/ci/release-file.mjs put feed-latest "$D/feed/${{ inputs.file }}" "$RUNNER_TEMP/${{ inputs.state }}"
+          FAR="${{ inputs.file }}"; FAR="elsewhere${FAR#postings}"   # the jobs outside this area, for the job-market lake
+          node engine/ci/release-file.mjs put feed-latest "$D/feed/${{ inputs.file }}" "$RUNNER_TEMP/${{ inputs.state }}" "$D/feed/$FAR"
           if [ "${{ inputs.region }}" = "bay-area" ]; then node engine/ci/release-file.mjs put feed-latest "$D/feed/shared-reads.json.gz"; fi
           echo "${{ inputs.region }} feed size: $(stat -c %s "$D/feed/${{ inputs.file }}") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
           node -e 'const h=require(process.argv[1]+"/health.json");console.log(JSON.stringify({feed:h.feed,shared_reads:h.shared_reads??null}))' "$PWD/$D" | tee -a "$GITHUB_STEP_SUMMARY"

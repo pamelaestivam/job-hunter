@@ -128,6 +128,22 @@ export function listedOnly({ rows = [], results = [], readInFull }) {
   return out;
 }
 
+/**
+ * The title, place, date and link of the postings `listed_only` names by number, for the job-market lake (lib/market/shared-list.mjs), which holds the whole
+ * market and not one area. Written beside the feed as `elsewhere*.json.gz`, so no client downloads it. An employer whose list is read one page at a
+ * time (`selection`: a site map) is left out: a later read of it brings only what changed, and its silence about the rest would read as closed. Pure.
+ */
+export function elsewhereList({ doc, results = [] }) {
+  const rows = [];
+  for (const r of results) {
+    if (!doc.listed_only?.[r?.company] || r.selection || r.incremental) continue;
+    const want = new Set(doc.listed_only[r.company]);
+    for (const j of r.jobs ?? []) if (want.delete(j.ats_id) && j.title) rows.push([r.company, j.ats_id, j.title, j.location_raw ?? j.location ?? null, departmentText(j.department), j.posted_at_precision === 'exact' ? j.posted_at : null, j.apply_url ?? null]);
+  }
+  return { feed_version: FEED_VERSION, generated_at: doc.generated_at, region: doc.region, rows };
+}
+export const elsewhereFileFor = region => feedFileFor(region).replace(/^postings/, 'elsewhere');
+
 /** Build the feed document. Pure. */
 /**
  * The date the shared sweep itself first saw a posting, published as `feed_first_seen` when its own ledger observed it (a new posting

@@ -74,7 +74,7 @@ import { createPageClock, heldReasonFor, rollupWorkdayPages, WORKDAY_REREAD_DAYS
 import { workdayPathKey } from './lib/workday-pages.mjs';
 import { carryHeldBodies, classifyOutages } from './lib/outage.mjs';
 import { loadData } from './lib/loaders.mjs';
-import { buildFeed, encodeFeed, FEED_FILE, feedFileFor, FEED_REGIONS, readFeed, feedContract, feedRowsAsJobs, borrowFromSibling } from './lib/feed.mjs';
+import { buildFeed, encodeFeed, FEED_FILE, feedFileFor, FEED_REGIONS, readFeed, feedContract, feedRowsAsJobs, borrowFromSibling, elsewhereFileFor, elsewhereList } from './lib/feed.mjs';
 import { writeFileAtomic } from './lib/atomic-write.mjs';
 import { readJsonFileExact, readJsonFile } from './lib/loaders.mjs';
 import { PROFILE_ID as DEFAULT_PROFILE_ID, profilePath } from './lib/paths.mjs';
@@ -2765,6 +2765,7 @@ async function main() {
     }
     await mkdir(join(DATA_DIR, 'feed'), { recursive: true });
     await writeFileAtomic(join(DATA_DIR, 'feed', feedFileFor(feedRegion)), encodeFeed(doc));
+    const elsewhere = elsewhereList({ doc, results }); await writeFileAtomic(join(DATA_DIR, 'feed', elsewhereFileFor(feedRegion)), encodeFeed(elsewhere));
     if (READS_FOR_ALL) {
       const reads = buildSharedReads({ generatedAt: nowISO, perCompany: health.per_company, remoteReads, wholeReads, boards, producedBy: process.env.GITHUB_SHA ?? null, runId: process.env.GITHUB_RUN_ID ?? null, seen: seenForFetch });
       await writeFileAtomic(join(DATA_DIR, 'feed', SHARED_READS_FILE), encodeSharedReads(reads));
@@ -2774,7 +2775,7 @@ async function main() {
         remote_failed: Object.entries(reads.remote.employers).filter(([, e]) => e.state === 'failed').slice(0, 40).map(([id, e]) => ({ company: id, reason: e.reason })) };
       console.error(`▸ shared reads: ${JSON.stringify({ ...health.shared_reads, remote_failed: health.shared_reads.remote_failed.length })}`);
     }
-    health.feed = { ...doc.counts, sandbox_boards_left_out: [...sandbox] };
+    health.feed = { ...doc.counts, elsewhere: elsewhere.rows.length, sandbox_boards_left_out: [...sandbox] };
     console.error(`▸ feed: ${doc.counts.rows} postings, ${doc.counts.employers} employers ${JSON.stringify(doc.counts.by_state)}`);
   }
 

@@ -1,0 +1,125 @@
+/**
+ * shared-list.mjs: what the shared feed read goes into the job-market lake too (2026-12-29). No employer is asked anything.
+ *
+ * WHY. The lake was filled by its own readers alone. An employer on a hiring system they cannot read had no job in it, and a Workday employer whose address
+ * refuses them had none either: 103 of 621 registered employers on the lake of run 52415639784, Google, Apple, Meta, Amazon, Oracle, Intel, Adobe and Cisco
+ * among them. The shared feed reads those same employers four times a day and publishes its lists in the same repository. Nothing carried them over.
+ *
+ * TWO CASES, and the difference is who may close a job:
+ *   1. The lake has a reader for the employer's system: its jobs go under the employer's own board with the key that reader writes (18,209 of 18,214
+ *      Greenhouse rows and every Lever row matched, 2026-12-29), always as a WINDOW: it adds a job and confirms one, and never closes one. What the
+ *      lake already says of a job stays as it is.
+ *   2. It has none: the jobs go under `sharedlist:<employer id>`. The list is complete when every region that asked the employer read it in full, and
+ *      then a job that left it closes by the merge's ordinary rules. An employer whose jobs the lake holds under another board (Lam Research on Eightfold)
+ *      is not written a second time, and rows written before that board was read are closed the way any emptied board is.
+ *
+ * A feed file holds the jobs of its own area with their text, and names the rest of each board by id (`listed_only`). `elsewhere*.json.gz` carries the title and
+ * place of those (lib/feed.mjs elsewhereList). An id with neither is counted, and keeps a job the lake already holds from being closed.
+ */
+import { harvestBoard, ROW_PARSERS } from './harvest.mjs';
+import { boardsOfRow } from './known-boards.mjs';
+import { workdayPathKey } from './workday-sitemap.mjs';
+
+export const SHARED_LIST = 'sharedlist';
+/** Systems where the feed's own job number is the lake's (measured 2026-12-29); srcareersite is SmartRecruiters' second address. */
+export const OWN_BOARD = Object.freeze(['greenhouse', 'lever', 'ashby', 'bamboohr', 'gem', 'rippling', 'srcareersite', 'workday']);
+/** The published file of every Workable job holds these under its own key. */
+const COVERED = new Set(['workable']);
+const FULL = e => e.state === 'full' || e.known_whole === true;
+const flat = s => String(s ?? '').replace(/\([^)]*\)/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const place = l => [...new Set((Array.isArray(l) ? l : [l]).filter(x => typeof x === 'string' && x.trim()))].join(' | ') || null;
+const jobPage = u => String(u ?? '').replace(/^(https:\/\/jobs\.(?:ashbyhq|lever)\.co(?:m)?\/[^?#]+)\/(?:application|apply)\/?$/, '$1');
+
+/**
+ * The feed files as one list per employer: Map id -> { row (registry), at, whole, jobs: Map(ats_id -> { seen, at, title?, ... }) }. A job without a title is one the
+ * files name by number only. `seen` is false when no region that names the job read its employer in full: such a list also carries jobs kept from an earlier read.
+ */
+export function employersOf(docs, elsewhere = []) {
+  const out = new Map(); const far = new Map();
+  for (const d of elsewhere) for (const [company, id, title, location, department, posted_at, url] of d?.rows ?? []) far.set(`${company}:${id}`, { title, location_raw: place(location), department, posted_at, url: jobPage(url) });
+  for (const d of docs) {
+    const reg = new Map((d.registry ?? []).map(c => [c.id, c])); const at = d.generated_at;
+    if (!Number.isFinite(Date.parse(at))) continue;
+    for (const [id, state] of Object.entries(d.employers ?? {})) {
+      if (state.state === 'skipped' || !reg.has(id)) continue;
+      const e = out.get(id) ?? { row: reg.get(id), at, whole: true, jobs: new Map() }; out.set(id, e);
+      if (at > e.at) e.at = at; if (!FULL(state)) e.whole = false;
+    }
+    const put = (company, id, job) => {
+      const e = out.get(company); if (!e) return;
+      const now = { seen: FULL(d.employers[company]), at, ...(job ?? far.get(`${company}:${id}`) ?? {}) }; const was = e.jobs.get(String(id));
+      if (!was) { e.jobs.set(String(id), now); return; }
+      const lead = now.title && (!was.title || (now.seen && !was.seen)) ? now : was;
+      e.jobs.set(String(id), { ...lead, seen: now.seen || was.seen, at: now.seen === was.seen ? (now.at > was.at ? now.at : was.at) : (now.seen ? now.at : was.at) });
+    };
+    for (const r of d.rows ?? []) put(r.company_id, r.ats_id, { title: r.title, location_raw: place(r.location_raw), department: Array.isArray(r.department) ? r.department.join(' / ') : r.department ?? null, posted_at: r.posted_at_precision === 'exact' ? r.posted_at : null, url: jobPage(r.apply_url) });
+    for (const [company, ids] of Object.entries(d.listed_only ?? {})) for (const id of ids) put(company, id, null);   // only for an employer read in full
+  }
+  return out;
+}
+
+/** The board of the lake this employer's jobs belong under, in the spelling the lake already uses; null when the lake has no reader for it. */
+function ownBoard(row, spelled) {
+  if (!OWN_BOARD.includes(row.ats)) return null;
+  const want = row.ats === 'srcareersite' ? 'smartrecruiters:' : `${row.ats}:`; const b = boardsOfRow(row).find(x => x.startsWith(want));
+  return b ? spelled.get(b.toLowerCase()) ?? b : null;
+}
+
+/** Writes a part file `part` (open) from the feed files. Returns counters: every job named by the files is written or dropped by a named reason. */
+export function sharedListPart(lake, part, { docs, elsewhere = [], runId, knownFor = () => ({ known: new Map() }) }) {
+  const c = { ats: SHARED_LIST, slice: '0/1', planned: 0, tried: 0, read: 0, empty: 0, errors: 0, not_reached: 0, jobs_in: 0, rows_in: 0, rows_written: 0, whole: 0, own_boards: 0, new_jobs: 0, confirmed: 0,
+    dropped: { held_newer: 0, held_under_another_board: 0, in_the_workable_file: 0, only_a_number: 0, not_seen_again: 0, no_title: 0, no_job_number: 0, same_job_twice: 0 }, already_taken: 0, held_elsewhere: [] };
+  const spelled = new Map(); const readAt = new Map();
+  for (const b of lake.prepare('SELECT board, last_read_at, last_read_state FROM boards').all()) { spelled.set(b.board.toLowerCase(), b.board); readAt.set(b.board, b); }
+  const heldBy = new Map(); const most = (k, n) => { if (k && n > (heldBy.get(k) ?? 0)) heldBy.set(k, n); };
+  for (const r of lake.prepare(`SELECT board, employer_id i, employer_name n, COUNT(*) c FROM postings WHERE closed_at IS NULL AND board IS NOT NULL AND board NOT LIKE '${SHARED_LIST}:%' GROUP BY board, employer_id`).all()) { most(`id:${r.i}`, Number(r.c)); most(`name:${flat(r.n)}`, Number(r.c)); }
+  const get = lake.prepare('SELECT title, department, location_raw, url, posted_at, last_seen, closed_at FROM postings WHERE key = ?');
+  const openOn = lake.prepare('SELECT COUNT(*) c FROM postings WHERE board = ? AND closed_at IS NULL');
+  const write = (board, rows, e, partial) => {
+    const i = board.indexOf(':'); const out = harvestBoard(part, { ats: board.slice(0, i), token: board.slice(i + 1), payload: { shared_rows: rows }, run: { id: runId, at: e.at }, partial, storeRawPayload: false });
+    c.rows_in += out.in; c.rows_written += out.written; c.dropped.no_title += out.dropped.no_title ?? 0; c.dropped.same_job_twice += out.dropped.duplicate_id ?? 0; c[out.written ? 'read' : 'empty']++;
+  };
+  for (const [id, e] of [...employersOf(docs, elsewhere)].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    c.planned++; c.tried++; c.jobs_in += e.jobs.size; const who = { employer_id: id, employer_name: e.row.name };
+    if (COVERED.has(e.row.ats)) { c.dropped.in_the_workable_file += e.jobs.size; c.empty++; continue; }
+    const own = ownBoard(e.row, spelled); const board = own ?? `${SHARED_LIST}:${id}`; const rows = [];
+    if (!own) {
+      const held = Math.max(heldBy.get(`id:${id}`) ?? 0, heldBy.get(`name:${flat(e.row.name)}`) ?? 0);
+      if (held && held >= e.jobs.size / 2) {   // half: a namesake with a handful of jobs must not hide Oracle
+        c.dropped.held_under_another_board += e.jobs.size; c.held_elsewhere.push(id);
+        if (Number(openOn.get(board).c)) write(board, [], e, false); else c.empty++;
+        continue;
+      }
+      const last = readAt.get(board)?.last_read_at; if (last && last >= e.at) { c.already_taken++; c.dropped.held_newer += e.jobs.size; c.empty++; continue; }   // the same list twice is not a second read
+    }
+    const known = own && e.row.ats === 'workday' ? knownFor(own.slice('workday:'.length)).known : null;
+    for (const [n, job] of e.jobs) {
+      let key = n;
+      if (known && job.title) {
+        const path = workdayPathKey(job.url); const lower = path ? decode(path).toLowerCase() : null;
+        key = (path && (known.get(path) ?? known.get(decode(path)) ?? known.get(lower))) || ROW_PARSERS.workday({ jobPostings: [{ title: job.title, externalPath: path ?? '/', bulletFields: [n] }] }, { token: own.slice('workday:'.length) })[0].id;
+        if (key === '/') { c.dropped.no_job_number++; continue; }
+      }
+      const old = get.get(`${board}:${key}`);
+      if (old && !job.seen) { c.dropped.not_seen_again++; continue; }
+      if (own && old && ((old.last_seen ?? '') >= job.at || (old.closed_at ?? '') >= job.at)) { c.dropped.held_newer++; continue; }
+      if (!job.title && !old) { c.dropped.only_a_number++; continue; }
+      old ? c.confirmed++ : c.new_jobs++;
+      const use = !job.title || (own && old) ? old : job;
+      rows.push({ id: key, title: use.title, department: use.department, location_raw: use.location_raw, url: use.url ?? job.url ?? null, posted_at: use.posted_at ?? null, seen_at: job.at, ...who, ...(own ? { census: true } : {}) });
+    }
+    if (own) { c.own_boards++; if (!rows.length) { c.empty++; continue; } write(own, rows, e, true); continue; }
+    if (e.whole) c.whole++;
+    if (!rows.length && !e.whole) { c.empty++; continue; }
+    write(board, rows, e, !e.whole);
+  }
+  // A look at part of a board says nothing about how its own reader left it: only a board nobody has read yet takes this read as its state.
+  if (part.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_reads'").get()) {
+    const del = part.prepare('DELETE FROM board_reads WHERE board = ?');
+    for (const { board } of part.prepare('SELECT board FROM board_reads').all()) if (!board.startsWith(`${SHARED_LIST}:`) && readAt.get(board)?.last_read_state) del.run(board);
+  }
+  const lost = c.jobs_in - (c.rows_written + Object.values(c.dropped).reduce((a, b) => a + b, 0));
+  if (lost) throw new Error(`shared list counters do not add up: ${c.jobs_in} jobs named, ${lost} neither written nor dropped by a reason`);
+  return c;
+}
+function decode(p) { try { return decodeURIComponent(p); } catch { return p; } }

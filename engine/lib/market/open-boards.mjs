@@ -86,4 +86,4 @@ export async function readAdpBoard(url, token, c, fetchJson, { pause = async () 
 }
 
 /** Rows for the lake. A Paylocity address names no employer, so there the employer's id is its name. */
-export const openBoardRows = (ats, iso) => data => (data && Array.isArray(data.jobs) ? data.jobs.map(j => ({ id: j.id, title: j.title, department: j.department ?? null, location_raw: j.places.join(' | ') || null, url: j.url ?? null, posted_at: iso(j.posted), description: j.description ?? null, employer_name: j.name ?? null, ...(ats === 'paylocity' && j.name ? { employer_id: employerSlug(j.name) } : {}) })) : null);
+export const openBoardRows = (ats, iso) => data => (data && Array.isArray(data.jobs) ? data.jobs.map(j => ({ id: j.id, title: j.title, department: j.department ?? null, location_raw: j.places.join(' | ') || null, url: j.url ?? null, posted_at: iso(j.posted), description: j.description ?? null, employer_name: j.name ?? null, ...(ats === 'paylocity' && j.name ? { employer_id: employerSlug(j.name) } : {}), ...(j.employer_id ? { employer_id: j.employer_id } : {}) })) : null);
