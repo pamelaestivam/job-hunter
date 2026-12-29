@@ -75,6 +75,12 @@ export function loadCoreRegistrySync(fallback, path = CORE_REGISTRY_PATH) {
 /** The whole of extended-companies.json (the San Francisco only employers), as the file holds it. Not box-aware; see loadCoreRegistry. */
 export async function loadExtendedRegistry(fallback, path = EXTENDED_REGISTRY_PATH) { return readRegistryFile(path, fallback); }
 
+/** Every row of the three registry files, each file in its own order: for a tool that asks "do we already know this employer's board", whatever the box. A missing file gives no rows. */
+export async function loadEveryRegisteredCompany() {
+  const docs = await Promise.all([loadCoreRegistry({ companies: [] }), loadExtendedRegistry({ companies: [] }), readRegistryFile(REMOTE_ONLY_REGISTRY_PATH, { companies: [] })]);
+  return docs.flatMap(d => d.companies ?? []);
+}
+
 /**
  * The one link a person opens for a feedless employer and one search phrase, or null when the row names no address at all. The sweep and the
  * re-render both build their links here; one row with neither field used to crash the whole run (2026-12-26).

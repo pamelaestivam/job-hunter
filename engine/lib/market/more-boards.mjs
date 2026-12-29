@@ -1,0 +1,23 @@
+/** Boards the first sweep never asked (2026-12-29): in the public address lists data/universe/tokens.json names, or in our candidate files. Data only; read by known-boards.mjs. */
+export const MORE_BOARDS = Object.freeze([
+  'ashby:arkoselabs', 'ashby:cursor', 'ashby:epsilonasi', 'ashby:microagi', 'ashby:pocket', 'ashby:realremaxgroup', 'bamboohr:350', 'bamboohr:415',
+  'bamboohr:autismhopepa', 'bamboohr:ecrp', 'bamboohr:inletcoastalresorts', 'bamboohr:jusberogroupllc', 'bamboohr:spekdiagnostics',
+  'bamboohr:zoiandmindclinics', 'gem:-joinforage', 'greenhouse:103644278', 'greenhouse:113134', 'greenhouse:123', 'greenhouse:204951305985924',
+  'greenhouse:5280', 'greenhouse:540', 'greenhouse:541', 'greenhouse:550', 'greenhouse:8451', 'greenhouse:coursera', 'greenhouse:cribl', 'greenhouse:otter',
+  'greenhouse:sectoralarmfrance', 'greenhouse:sectoralarmgroup', 'greenhouse:sectoralarmitaly', 'greenhouse:sectoralarmnorway',
+  'greenhouse:sectoralarmportugal', 'greenhouse:sectoralarmspain', 'greenhouse:sectoralarmsweden', 'greenhouse:upgrade', 'greenhouse:vizmedia',
+  'greenhouse:wavelifesciencesusainc', 'greenhouse:webflow', 'greenhouse:xai', 'jobvite:power-integrations', 'lever:1776', 'lever:21', 'lever:500',
+  'smartrecruiters:1871', 'smartrecruiters:315', 'smartrecruiters:Vizrt1', 'workday:ais|wd102|Careers', 'workday:ally|wd1|Ally',
+  'workday:almirall|wd3|external', 'workday:asuprep|wd503|ASUP', 'workday:bayer|wd103|Bayer', 'workday:cmu|wd115|cmu', 'workday:comcast|wd115|comcast_careers',
+  'workday:condenast|wd115|condecareers', 'workday:cooperstandard|wd1|CooperStandard', 'workday:fitnessventures|wd503|Fitness_Ventures',
+  'workday:fntg|wd5|FNF-Careers', 'workday:gflenv|wd3|Careers', 'workday:goldenagri|wd3|SMART_InternationalCareers', 'workday:goldenagri|wd3|SMART_Walk-In',
+  'workday:greenheckgroup|wd504|external', 'workday:halozyme|wd115|halozymecareers', 'workday:hayward|wd1|External', 'workday:idexx|wd115|idexx',
+  'workday:if|wd502|careers', 'workday:japfa|wd102|External', 'workday:jumex|wd10|Tu_Carrera_Grupo_Jumex', 'workday:kearney|wd504|External',
+  'workday:lilly|wd115|lly', 'workday:lithia|wd504|PfaffCareers', 'workday:mazdausa|wd5|Mazda',
+  'workday:memorialhealth|wd108|Memorial_Health_External_Career_Site', 'workday:mvtransit|wd12|mvtransit', 'workday:netscout|wd108|Careers',
+  'workday:nib|wd105|careers', 'workday:nxp|wd116|careers', 'workday:osv-a10networks|wd503|A10CareerSite', 'workday:outrigger|wd504|outriggerenterprisesgroup',
+  'workday:sba|wd102|SBACareers', 'workday:servicenow|wd1|ServiceNow_Careers', 'workday:simmons|wd504|Simmons-Careers', 'workday:slcgov|wd115|slc',
+  'workday:smiledoctors|wd108|SD', 'workday:ssmh|wd115|ssmhealth', 'workday:takeda|wd502|external', 'workday:trinzic|wd115|trinzic_careers',
+  'workday:vhr-jazz|wd1|JazzPharmaceuticals', 'workday:viscofan|wd103|Careers', 'workday:walwil|wd3|WalleniusWilhelmsen',
+  'workday:wmeimg|wd1|wmegrpearlycareers', 'workday:zelis|wd115|zeliscareers',
+]);

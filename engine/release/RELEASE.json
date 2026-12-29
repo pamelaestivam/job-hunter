@@ -1,5 +1,5 @@
 {
-  "version": "0.12.1",
+  "version": "0.13.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -564,7 +564,7 @@
     {
       "path": "engine/lib/registry.mjs",
       "kind": "file",
-      "sha256": "ccf63bb0efe439c4caf6faf845e2f23a3771a6e3aec0a4a474a057eee99bc148"
+      "sha256": "3813870c311caf306d2a2b1f1654adfbd5b115cbc016eccd3e9b44b46f2f04c5"
     },
     {
       "path": "engine/lib/remote-body.mjs",
@@ -1184,7 +1184,7 @@
     {
       "path": "engine/lib/market/eightfold-board.mjs",
       "kind": "workspace",
-      "sha256": "08c6aac9e416307ad2d28e2403f1dd21359f3b52d0d224cf3607088ac73075c8"
+      "sha256": "1656c7678cfaf3fb6bdbe0257e94f9e1df7a735c8df1d79e6ecfdb1e2073748b"
     },
     {
       "path": "engine/lib/market/events.mjs",
@@ -1227,9 +1227,19 @@
       "sha256": "73d317c21c7fa6038baef64c32737b7741307ea724a5451c7ad7ee57db186ebc"
     },
     {
+      "path": "engine/lib/market/known-boards.mjs",
+      "kind": "workspace",
+      "sha256": "9065a7cabe1d7a6bb1e197e744558dc0fa916e73bfa12e54ef5b1e6a88190306"
+    },
+    {
       "path": "engine/lib/market/lake-path.mjs",
       "kind": "workspace",
       "sha256": "ac977daa958889a843e48c4a0cff57fd4e8e542640ec86020c1946c27719e0b6"
+    },
+    {
+      "path": "engine/lib/market/more-boards.mjs",
+      "kind": "workspace",
+      "sha256": "c276db0cd2ef3c6b4c0a62bc6ca7491f522e6ffe3c4a212c44ac598f377eb8ae"
     },
     {
       "path": "engine/lib/market/ndjson.mjs",
@@ -1294,7 +1304,7 @@
     {
       "path": "engine/market-public.mjs",
       "kind": "workspace",
-      "sha256": "64d8e8b70490e47a5472fc58dda54d0e9d03688ace4c78c03c8c210ecb175df7"
+      "sha256": "965eb296e9f4adf0508c1595909ea52fcb54872a499b534c006c2c687c5b7d7b"
     },
     {
       "path": "engine/probe.mjs",
