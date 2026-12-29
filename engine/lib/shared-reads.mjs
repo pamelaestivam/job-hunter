@@ -129,7 +129,7 @@ export function takeWholeReads(results) {
 export const CLOSED_DAYS = 60;
 
 /** Build the file. `perCompany` is health.per_company of the same run, `seen` the ledger it started from. Pure. */
-export function buildSharedReads({ generatedAt, perCompany = [], remoteReads = new Map(), wholeReads = new Map(), producedBy = null, seen = {}, runId = null }) {
+export function buildSharedReads({ generatedAt, perCompany = [], remoteReads = new Map(), wholeReads = new Map(), boards = null, producedBy = null, seen = {}, runId = null }) {
   const closed = Object.entries(seen).filter(([, v]) => v?.closed && Date.parse(generatedAt) - Date.parse(v.closed_at) < CLOSED_DAYS * 864e5).map(([k]) => k);
   const counts = {}, employers = {}, rows = [];
   for (const e of perCompany) counts[e.company] = Object.fromEntries(COUNT_FIELDS.filter(k => e[k] != null).map(k => [k, e[k]]));
@@ -142,6 +142,7 @@ export function buildSharedReads({ generatedAt, perCompany = [], remoteReads = n
   for (const e of Object.values(employers)) by_state[e.state] = (by_state[e.state] ?? 0) + 1;
   return { version: SHARED_READS_VERSION, generated_at: generatedAt, run_id: runId, produced_by_commit: producedBy, counts, closed, remote: { employers, rows },
     whole: Object.fromEntries([...wholeReads].map(([id, w]) => [id, { route: w.route ?? null, board_reported: w.board_reported ?? null, rows: w.jobs.map(feedRow) }])),
+    ...(boards ? { board_memory: boards } : {}),   // every job of the boards read from an address file, without its text: the next read asks only for what changed (lib/address-file.mjs)
     summary: { whole_boards: wholeReads.size, whole_rows: [...wholeReads.values()].reduce((n, w) => n + w.jobs.length, 0), remote_rows: rows.length, remote_employers: by_state, no_description: rows.filter(r => String(r.description ?? '').length < 200).length } };
 }
 export const encodeSharedReads = doc => gzipSync(Buffer.from(JSON.stringify(doc)));
