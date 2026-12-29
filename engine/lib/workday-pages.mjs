@@ -86,3 +86,18 @@ export function titleFromTail(path) {
   const t = safeDecode(tail).replace(WORKDAY_REQ_TAIL, '').replace(/-+/g, ' ').trim();
   return t || null;
 }
+
+/**
+ * A Workday inventory row's board token, `tenant|wdN|site`, built from the row's own URL
+ * (`https://<tenant>.<wdN>.myworkdayjobs.com/[<locale>/]<site>`). The CSV's `slug` column is `tenant/site`, which drops the
+ * shard the reader needs. Anything that is not a myworkdayjobs.com address, or names no site, is null (plan 93 phase 2).
+ */
+export function workdayTokenFromUrl(url) {
+  let u; try { u = new URL(String(url ?? '').trim()); } catch { return null; }
+  const m = /^([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com$/i.exec(u.hostname);
+  if (!m) return null;
+  const parts = u.pathname.split('/').filter(Boolean);
+  if (parts.length && /^[a-z]{2}-[A-Z]{2}$/.test(parts[0])) parts.shift();
+  if (!parts.length || parts[0] === 'wday') return null;
+  return `${m[1]}|${m[2].toLowerCase()}|${parts[0]}`;
+}

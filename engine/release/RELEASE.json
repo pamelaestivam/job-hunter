@@ -1,5 +1,5 @@
 {
-  "version": "0.23.0",
+  "version": "0.24.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -729,7 +729,7 @@
     {
       "path": "engine/lib/workday-pages.mjs",
       "kind": "file",
-      "sha256": "d612da4dcbdcff137fb84de5c68591adcbd003972723a2394db773e5c1406711"
+      "sha256": "77a67260a84c2fc8fbcc689e28e95e4bf77ddbfd2fde77d4cf17089249a90870"
     },
     {
       "path": "engine/lib/workspace-git.mjs",
@@ -1149,7 +1149,7 @@
     {
       "path": ".github/workflows/harvest.yml",
       "kind": "workspace",
-      "sha256": "6724fe22ec1c978116f88efc8d2acf1ca325a88e239e41b33ee0b7f61e3a0c14"
+      "sha256": "dcbc4ac07a93b002a9592ef35c40247c9e68a989d00f83594c898c2438d7ebee"
     },
     {
       "path": ".github/workflows/verify-market.yml",
@@ -1179,7 +1179,7 @@
     {
       "path": "engine/lib/board-readers.mjs",
       "kind": "workspace",
-      "sha256": "ecc0dc9ddc32fcde78d4ddfa7e4986696c3832fcccb84944664dca234659205d"
+      "sha256": "192203beb5fb417056ec302b36b55d56cb3248384bcd55ee8b901a1334c5dd34"
     },
     {
       "path": "engine/lib/http2.mjs",
@@ -1195,6 +1195,11 @@
       "path": "engine/lib/market/build-log.mjs",
       "kind": "workspace",
       "sha256": "d34ef512ffe3092cd855245e091c2f5f128158d8ae4b80d42a438c3963c50d92"
+    },
+    {
+      "path": "engine/lib/market/career-site-hosts.mjs",
+      "kind": "workspace",
+      "sha256": "1a0228fba4f528d089acc75dbc7bfd22239460d67c1bb4b7077aa838de2f5171"
     },
     {
       "path": "engine/lib/market/crawl-boards.mjs",
@@ -1224,7 +1229,7 @@
     {
       "path": "engine/lib/market/harvest.mjs",
       "kind": "workspace",
-      "sha256": "970339c1a8d651f73449063b5658ad7ba9b8aeaa13bcbfa3352960d202f1b419"
+      "sha256": "05eee13e8395f2daa472204a3d4e311b15defae5f44ca1513ca8c8ebaa68fe0e"
     },
     {
       "path": "engine/lib/market/identity.mjs",
@@ -1244,12 +1249,12 @@
     {
       "path": "engine/lib/market/integrity.mjs",
       "kind": "workspace",
-      "sha256": "0c10ba5ade77e593e8013d06005ef0afb4866f0e7536f08cf071990471c32d8c"
+      "sha256": "2043ec303568d14b7626bcc7bc3928f0881b173fbb4a3af87b70c0d576ca2a9b"
     },
     {
       "path": "engine/lib/market/known-boards.mjs",
       "kind": "workspace",
-      "sha256": "7c780e25005b0a25e9f8919433c576fd91d03051c8c1ce70530dcb8d49324fbd"
+      "sha256": "685f708d7a25f7ca3ffaaa096518aad5018445064c3c2c637cca8bb7cdc07a2b"
     },
     {
       "path": "engine/lib/market/lake-path.mjs",
@@ -1287,6 +1292,16 @@
       "sha256": "c234fc24621cfe092f304dc1f73dc83674c2bac6817963fe9c1fc03db6ef9bf7"
     },
     {
+      "path": "engine/lib/market/own-boards.mjs",
+      "kind": "workspace",
+      "sha256": "139033abc3365ac7750f4f0135242a63a0885c8ff5c3dbdb380fb574bf379115"
+    },
+    {
+      "path": "engine/lib/market/phenom-board.mjs",
+      "kind": "workspace",
+      "sha256": "45eb975e9a5ea1ac484a144b15a11cffe95e1eb6877c9cccc4fbb1363b140c52"
+    },
+    {
       "path": "engine/lib/market/public-lake.mjs",
       "kind": "workspace",
       "sha256": "48d9e56d95d3686b7694fe7007c02602a0d7ffde7cbf4d715a0f130845345f8c"
@@ -1299,7 +1314,7 @@
     {
       "path": "engine/lib/market/shared-list.mjs",
       "kind": "workspace",
-      "sha256": "f14a4a0e217b7101ff12f8322930569fc1f65f2b0b4b56a0f8d487fe18782bc7"
+      "sha256": "f5bf2f93569274137df10447ec29203f4d429df53a7cd83b6bd6d4b31a28b194"
     },
     {
       "path": "engine/lib/market/successfactors-file.mjs",
@@ -1349,7 +1364,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "cfa883a82cd2588829e063da4cc92d56e72a86ca1dd3ec0719bb63e35e9affaf"
+      "sha256": "b2fb9de256af8952a681a9b61d677c35bf6ccc56102b4d3fc8a37e38fa80b823"
     },
     {
       "path": "engine/market-public.mjs",

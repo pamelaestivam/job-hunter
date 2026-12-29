@@ -1,0 +1,90 @@
+/**
+ * phenom-board.mjs: an employer's open jobs from its own career site on Phenom, the way the site itself asks for them (2026-12-29).
+ *
+ * MEASURED 2026-12-29 on eBay, HPE, Adobe, Abbott, Cisco and CVS Health: `POST https://<host>/widgets` answers HTTP 200 without a token or a cookie, 500 jobs an answer in under a second,
+ * with title, place, date and the address behind the "apply" button. It answers nothing past the 10,000th job, so a longer list (CVS Health, 17,522) is asked by state and then by
+ * country. The order is asked for: without it the pages overlap (HPE gave 1,601 different jobs of 1,690, Abbott 1,998 of 1,999; with it every one). robots.txt allows the address on all six (it closes only `px-widgets`, `/apply` and the like) and is read again before every site.
+ *
+ * WHY IT MATTERS. Behind most of these sites stands Workday, and many of those Workday servers refuse us: Cisco, Adobe, Abbott's and HPE's main boards held no job at all. The site names the
+ * Workday address of every job, so the jobs go under that board with that board's key (own-boards.mjs), as a WINDOW: they add and confirm, and never close. A job behind a system the lake
+ * does not read goes under `phenom:<host>`.
+ *
+ * The hosts come from the registry and from public DNS (engine/experiments/career-hosts.mjs).
+ */
+import { harvestBoard } from './harvest.mjs';
+import { boardOfAddress, keepOwnState, ownBoards } from './own-boards.mjs';
+import { employerOfHost } from './successfactors-file.mjs';
+
+export const PHENOM_PAGE = 500;
+export const PHENOM_WINDOW = 10000;
+/** A job its own board closed this recently is not opened again by a career site that may be a day behind. */
+export const FRESH_CLOSE_DAYS = 3;
+const ask = (from, { size = PHENOM_PAGE, fields = {}, counts = false } = {}) => ({ method: 'POST', body: { ddoKey: 'refineSearch', from, jobs: true, counts, ...(counts ? { all_fields: ['country', 'state'] } : {}), size, keywords: '', global: true, selected_fields: fields, sort: { order: 'desc', field: 'postedDate' }, pageName: 'search-results', siteType: 'external' } });
+const words = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+/** "Houston, Texas, N/A" and "All, Texas, 00000" say nothing in the parts that are not places. */
+const cleanPlace = s => [...new Set(words(s).split(',').map(x => x.trim()).filter(x => x && !/^(n\/?a|all|\d[\d\s-]*)$/i.test(x)))].join(', ');
+const nameOfHost = host => (employerOfHost(host) ?? host).split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+
+export function phenomJob(j) {
+  const number = words(j?.jobId ?? j?.reqId); const title = words(j?.title); if (!number || !title) return null;
+  const more = Array.isArray(j.multi_location) && j.multi_location.length > 1 ? j.multi_location.map(cleanPlace) : [];
+  const url = /^https?:\/\//.test(j.applyUrl ?? '') ? j.applyUrl.replace(/\/apply\/?(\?.*)?$/, '') : null;
+  return { number, seq: words(j.jobSeqNo) || number, title, url, department: words(Array.isArray(j.multi_category) ? j.multi_category.join(' / ') : j.category) || null, posted: j.postedDate ?? null, places: [...new Set([cleanPlace(j.cityStateCountry || j.location), ...more].filter(Boolean))] };
+}
+
+/** The whole list of one site: { jobs, declared_total, partial? }. Partial unless every job the site counts was handed over. */
+export async function readPhenomBoard(url, host, c, fetchJson, { pause = async () => {}, late = () => false } = {}) {
+  const seen = new Map(); let asked = 0; let unread = 0; let last = null;
+  const page = async (from, o) => {
+    if (asked && late()) return null; if (asked) await pause(); asked++;
+    const r = await fetchJson(url, ask(from, o)); last = r; const s = r.data?.refineSearch; const l = s?.data?.jobs;
+    if (r.status !== 200 || r.robots === 'disallowed' || !Array.isArray(l) || !Number.isFinite(Number(s.totalHits))) return null;
+    for (const j of l) { const x = phenomJob(j); if (!x) unread++; else if (!seen.has(x.seq)) seen.set(x.seq, x); }
+    return { total: Number(s.totalHits), n: l.length, groups: s.data.aggregations ?? [] };
+  };
+  const pages = async (total, fields, from = 0) => { for (let at = from; at < Math.min(total, PHENOM_WINDOW); at += PHENOM_PAGE) if (!await page(at, { fields, size: Math.min(PHENOM_PAGE, PHENOM_WINDOW - at) })) return false; return true; };
+  const first = await page(0, { counts: true });
+  if (!first) return last.status === 200 && last.data ? { status: 200, data: null, error: 'the answer is not the list of jobs' } : last;
+  let ok = true;
+  if (first.total <= PHENOM_WINDOW) ok = await pages(first.total, {}, PHENOM_PAGE);
+  else {
+    c.phenom_split = (c.phenom_split || 0) + 1;
+    for (const field of ['state', 'country']) for (const [value, n] of Object.entries(first.groups.find(g => g.field === field)?.value ?? {}).sort((a, b) => b[1] - a[1])) {
+      if (!ok || seen.size + unread >= first.total) break; if (field === 'country' && n > PHENOM_WINDOW) continue; ok = await pages(n, { [field]: [value] });
+    }
+  }
+  const short = Math.max(0, first.total - seen.size); if (short) c.phenom_short = (c.phenom_short || 0) + short; if (unread) c.phenom_unread = (c.phenom_unread || 0) + unread;
+  return { status: 200, data: { host, jobs: [...seen.values()], declared_total: first.total, ...(ok && !short ? {} : { partial: true }) } };
+}
+
+/**
+ * Splits a site's jobs: those behind a system the lake reads are written under that system's board, the rest are returned as the rows of `phenom:<host>`.
+ * Every job is written, returned or dropped by a named reason (c.phenom_dropped).
+ */
+export function filePhenomJobs(lake, part, data, { host, run, knownFor, c, own = ownBoards(lake, knownFor) }) {
+  const d = (c.phenom_dropped ??= { on_another_board_of_the_employer: 0, closed_by_its_own_board: 0, no_job_number: 0, same_number_twice: 0 });
+  const get = lake.prepare('SELECT title, department, location_raw, url, posted_at, closed_at FROM postings WHERE key = ?');
+  const rows = [], filed = new Map(), ids = new Set(); const recent = Date.parse(run.at) - FRESH_CLOSE_DAYS * 864e5;
+  const iso = s => { const t = Date.parse(s ?? ''); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
+  for (const j of data.jobs) {
+    const at = boardOfAddress(j.url);
+    if (!at) {
+      const id = ids.has(j.number) ? j.seq : j.number; if (ids.has(id)) { d.same_number_twice++; continue; } ids.add(id);
+      rows.push({ id, title: j.title, department: j.department, location_raw: j.places.join(' | ') || null, url: j.url ?? `https://${host}/us/en/job/${encodeURIComponent(j.seq)}`, posted_at: iso(j.posted), employer_id: employerOfHost(host), employer_name: nameOfHost(host) }); continue;
+    }
+    const board = own.spell(at.board); const id = at.id ?? own.workdayId(board, { ...j, url: at.url }); if (!id) { d.no_job_number++; continue; }
+    const key = `${board}:${id}`; if (ids.has(key)) { d.same_number_twice++; continue; } ids.add(key);
+    const old = get.get(key);
+    if (old?.closed_at && Date.parse(old.closed_at) > recent) { d.closed_by_its_own_board++; continue; }
+    if (!old && own.onSibling(board, id, j.title)) { d.on_another_board_of_the_employer++; continue; }
+    c[old ? 'phenom_confirmed' : 'phenom_new'] = (c[old ? 'phenom_confirmed' : 'phenom_new'] || 0) + 1;
+    const use = old ?? { title: j.title, department: j.department, location_raw: j.places.join(' | ') || null, url: j.url, posted_at: iso(j.posted) };
+    if (!filed.has(board)) filed.set(board, []); filed.get(board).push({ id, title: use.title, department: use.department, location_raw: use.location_raw, url: use.url ?? j.url, posted_at: use.posted_at, census: true });
+  }
+  for (const [board, list] of filed) {
+    const i = board.indexOf(':'); const o = harvestBoard(part, { ats: board.slice(0, i), token: board.slice(i + 1), payload: { shared_rows: list }, run, partial: true, storeRawPayload: false });
+    c.rows_in += o.in; c.rows_written += o.written; c.phenom_filed_boards = (c.phenom_filed_boards || 0) + 1;
+  }
+  keepOwnState(part, own.state, filed.keys());
+  return { shared_rows: rows, declared_total: rows.length, ...(data.partial ? { partial: true } : {}) };
+}
