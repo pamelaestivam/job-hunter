@@ -18,6 +18,7 @@
  */
 import { EIGHTFOLD_BOARDS } from './eightfold-board.mjs';
 import { BOARDS_TO_RETRY, MORE_BOARDS } from './more-boards.mjs';
+import { ORACLE_SITES } from './oracle-sites.mjs';
 
 /** Systems whose board address is `<system>:<token>` with the registry's own `token`. */
 const BY_TOKEN = new Set(['greenhouse', 'lever', 'ashby', 'gem', 'workable', 'bamboohr', 'jobvite', 'rippling']);
@@ -36,6 +37,7 @@ export function boardsOfRow(row) {
   if (BY_TOKEN.has(row.ats) && row.token) out.push(`${row.ats}:${row.token}`);
   if (row.ats === 'eightfold' && row.host && EIGHTFOLD_BOARDS[row.host]) out.push(`eightfold:${row.host}`);
   const sr = /careers\.smartrecruiters\.com\/([A-Za-z0-9_-]+)/.exec(row.careers_url ?? '')?.[1]; if (row.ats === 'srcareersite' && sr) out.push(`smartrecruiters:${sr}`);
+  const ora = /^https:\/\/([^/]+\.oraclecloud\.com)\//.exec(row.descriptor?.endpoint?.url ?? '')?.[1]; if (ora && ORACLE_SITES[ora]) out.push(`oracle:${ora}`);
   for (const o of [row, row.previous_ats]) { const w = workdayOf(o); if (w) out.push(w); }
   return [...new Set(out)];
 }
@@ -49,7 +51,7 @@ export function knownBoards(companies = [], more = MORE_BOARDS) {
 }
 
 /** Adds the known boards the lake does not list, whatever the letter case it holds them in. Returns counts on both sides: listed = held + added. */
-export function seedKnownBoards(db, companies, more = MORE_BOARDS) {
+export function seedKnownBoards(db, companies, more = [...MORE_BOARDS, ...Object.keys(ORACLE_SITES).map(h => `oracle:${h}`)]) {
   const have = new Set(db.prepare('SELECT board FROM boards').all().map(r => r.board.toLowerCase()));
   const put = db.prepare("INSERT OR IGNORE INTO boards (board, ats, token, status, postings) VALUES (?, ?, ?, 'error', 0)");
   const c = { listed: 0, held: 0, added: 0, added_registered: 0 };

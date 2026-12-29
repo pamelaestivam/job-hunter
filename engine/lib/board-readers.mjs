@@ -33,6 +33,7 @@ export const BOARD_URL = {
   gem: t => `https://api.gem.com/job_board/v0/${encodeURIComponent(t)}/job_posts/`,
   workable: t => `https://apply.workable.com/api/v3/accounts/${encodeURIComponent(t)}/jobs`,
   rippling: t => ripplingListUrl(t),   // the hosted pages ask for a browser check; the public board API answers (lib/rippling-feed.mjs)
+  oracle: host => `https://${host}/hcmRestApi/resources/latest/recruitingCESites?onlyData=true&limit=200`,   // the server's own list of career sites; the reader goes on from it (lib/market/oracle-board.mjs)
   eightfold: host => `https://${host}/careers/sitemap.xml`,   // every open job in one file; the token is the host (lib/market/eightfold-board.mjs)
 };
 
@@ -48,7 +49,7 @@ export const jobviteEmbedUrl = slug => `https://jobs.jobvite.com/${encodeURIComp
 /** How many list pages of an iCIMS portal one screen reads. A bigger portal is a SAMPLE and its entry says so. */
 export const ICIMS_MAX_PAGES = 6;
 /** Systems whose every board is its own host, and so has its own robots.txt. */
-export const PER_TENANT_HOST = new Set(['workday', 'bamboohr', 'icims', 'eightfold']);
+export const PER_TENANT_HOST = new Set(['workday', 'bamboohr', 'icims', 'eightfold', 'oracle']);
 export const icimsPageUrl = (t, page) => `https://${t}.icims.com/jobs/search?ss=1&in_iframe=1&pr=${page}`;
 
 export const strip = h => decodeEntities(String(h ?? '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ')).replace(/[ \t]+/g, ' ');
