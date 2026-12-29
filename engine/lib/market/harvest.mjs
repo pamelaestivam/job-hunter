@@ -141,11 +141,11 @@ ROW_PARSERS.smartrecruiters = (data, { token } = {}) => {
 };
 
 /** Eightfold (the employer's own file of job addresses, read and split by lib/market/eightfold-board.mjs): { jobs: [{ id, title, place, url }] }. No dates: the file says when a job changed, not when it was posted. */
-ROW_PARSERS.eightfold = data => (data && Array.isArray(data.jobs) ? data.jobs.filter(j => j && j.id != null).map(j => ({ id: j.id, title: j.title, department: null, location_raw: j.place ?? null, url: j.url, posted_at: null, census: true })) : null);
+ROW_PARSERS.eightfold = data => (data && Array.isArray(data.jobs) ? data.jobs.filter(j => j && j.id != null).map(j => ({ id: j.id, title: j.title, department: null, location_raw: j.place ?? null, url: j.url, posted_at: null })) : null);
 
 /** The lake key of a board posting: "ats:token:id" (plan 5.4). */
 /** The version of each row parser. Bump an entry when its parser changes what it reads, so a row says which reader produced it (lake integrity, docs/46 section 5). */
-export const PARSER_VERSION = Object.freeze({ default: 1, workday: 2 });   // workday 2 (2026-12-22): the id is the recognised requisition number, not bulletFields slot 0
+export const PARSER_VERSION = Object.freeze({ default: 1, workday: 2, eightfold: 2 });   // workday 2 (2026-12-22): the id is the recognised requisition number, not bulletFields slot 0
 export const parserVersion = ats => PARSER_VERSION[ats] ?? PARSER_VERSION.default;
 /** The fingerprint of one record as the parser read it (what a rebuild from raw must reproduce). */
 export function recordFingerprint(ats, r) {
