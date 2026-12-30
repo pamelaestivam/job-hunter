@@ -33,7 +33,7 @@ export const EIGHTFOLD_BOARDS = Object.freeze({
   'jobs.kraftheinz.com': 'Kraft Heinz', 'jobs.cerner.com': 'Cerner', 'careers.kering.com': 'Kering', 'jobs.ccep.com': 'Coca-Cola Europacific Partners', 'careers.atb.com': 'ATB Financial', 'careers.appliedmaterials.com': 'Applied Materials',
   'careers.neom.com': 'NEOM', 'jobs.circana.com': 'Circana', 'careers.oxxo.com': 'OXXO', 'jobs.worley.com': 'Worley', 'careers.premierhealth.com': 'Premier Health', 'careers.fluor.com': 'Fluor', 'jobs.faurecia.com': 'Forvia', 'careers.dpr.com': 'DPR Construction',
   'citi.eightfold.ai': 'Citi', 'hp.eightfold.ai': 'HP', 'costar.eightfold.ai': 'CoStar', 'dexcom.eightfold.ai': 'Dexcom', 'globalfoundries.eightfold.ai': 'GlobalFoundries', 'on.eightfold.ai': 'On', 'curriculumassociates.eightfold.ai': 'Curriculum Associates', 'aarp.eightfold.ai': 'AARP',
-  'jobs.softtek.com': 'Softtek', 'careers.stradaglobal.com': 'Strada', 'careers.bimbobakeriesusa.com': 'Bimbo Bakeries USA', 'jobs.uniqagroup.com': 'UNIQA', 'jobs.cbts.com': 'CBTS',
+  'jobs.softtek.com': 'Softtek', 'careers.stradaglobal.com': 'Strada', 'careers.bimbobakeriesusa.com': 'Bimbo Bakeries USA', 'jobs.uniqagroup.com': 'UNIQA', 'jobs.cbts.com': 'CBTS', 'careers.vizientinc.com': 'Vizient',
 });
 /**
  * Tenants not read, because the database already holds the employer's jobs under another system. Compare the COUNTS before adding one here: Citi, HP and CoStar stood in this list while their Workday

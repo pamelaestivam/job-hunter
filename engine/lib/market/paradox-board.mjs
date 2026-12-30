@@ -82,15 +82,22 @@ export async function readParadoxBoard(url, host, c, fetchText, { held = new Map
     }
   } else {
     const states = (start.facets ?? []).find(f => f.field === 'state')?.facet_field_keyvalue ?? []; let open = true;
+    // One page of the middle can fail, or be answered with the empty front page (MEASURED 2026-12-30: page 200 of Jimmy John's 396; the read had ended at page 42 there and at 898 of 2,330 of Dunkin').
+    // So such a page is asked again at the end, once, and only three of them in a row end the walk. A refusal (403, 429) ends the whole read at once.
+    const again = []; const ask = async (p, filter) => {
+      await pause(); bump('paradox_pages'); const r = await fetchText(`https://${host}/jobs/page/${p}${filter ? `?filter%5Bstate%5D%5B0%5D=${encodeURIComponent(filter)}` : ''}`); if ([403, 429].includes(r.status) || r.robots === 'disallowed') open = false;
+      const l = ok(r) ? stateOfPage(r.text)?.jobSearch?.jobs : null; if (Array.isArray(l) && l.length) { take(l); return true; } bump(Array.isArray(l) ? 'paradox_blank_page' : 'paradox_page_failed'); return false;
+    };
     const walk = async (n, filter, from) => {
+      let bad = 0;
       for (let p = from; open && p <= Math.ceil(Math.min(n, PARADOX_WINDOW) / size) && !done(); p++) {
         if (late()) { open = false; bump('paradox_cut'); return; }
-        await pause(); bump('paradox_pages'); const r = await fetchText(`https://${host}/jobs/page/${p}${filter ? `?filter%5Bstate%5D%5B0%5D=${encodeURIComponent(filter)}` : ''}`); const l = ok(r) ? stateOfPage(r.text)?.jobSearch?.jobs : null;
-        if (!Array.isArray(l)) { open = false; bump('paradox_page_failed'); return; } if (!l.length) return; take(l);
+        if (await ask(p, filter)) bad = 0; else { again.push([p, filter]); if (++bad === 3) return; }
       }
     };
     if (total <= PARADOX_WINDOW || !states.length) await walk(total, null, 2);
     else { bump('paradox_split'); const turn = day % states.length; for (const s of [...states.slice(turn), ...states.slice(0, turn)]) await walk(Number(s.doc_count), s.original_value, 1); }
+    for (const [p, filter] of again) { if (!open || late() || done()) break; if (await ask(p, filter)) bump('paradox_page_again'); }
   }
 
   const jobs = [...found.values()]; const known = map ? [...map.keys()].filter(id => !found.has(id) && held.has(id)) : [];

@@ -65,7 +65,7 @@ export async function readAvatureBoard(url, host, c, fetchText, { towns = new Se
     if (late()) { bump('avature_cut'); break; }
     await pause(); bump('avature_pages'); const r = await fetchText(`${url}?${a.word}RecordsPerPage=${a.size || a.jobs.length}&${a.word}Offset=${at}`); if (!ok(r)) { bump('avature_page_failed'); break; }
     const p = listOfPage(r.text, host, towns); const before = found.size; for (const j of p.jobs) if (!found.has(j.id)) found.set(j.id, j);
-    if (found.size === before) { if (++idle > 1 || !p.jobs.length) { whole = a.total === null || found.size >= a.total; break; } } else idle = 0;   // the end answers an empty page, or its last page again
+    if (found.size === before) { if (++idle > 1) { whole = a.total === null || found.size >= a.total; break; } } else idle = 0;   // the end answers an empty page, or its last page again; one empty page is asked a second time before it is believed (paradox-board.mjs)
     at += p.jobs.length; if (a.total !== null && found.size >= a.total) whole = true;
   }
   if (!whole && a.total !== null) bump('avature_short', Math.max(0, a.total - found.size));

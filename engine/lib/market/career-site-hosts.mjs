@@ -579,7 +579,7 @@ export const FINDLY_HOSTS = unpack(`
 
 export const PAGEUP_HOSTS = unpack(`
   jobs.vt.edu jobs.illinoisstate.edu careers.jcu.edu.au www.utoledo.edu careers.tafensw.edu.au careers.lsuhsc.edu careers.usc.edu.au www.jwu.edu jobs.jwu.edu
-  careers.untsystem.edu careers.rldatix.com careers.lctcs.edu
+  careers.untsystem.edu careers.rldatix.com careers.lctcs.edu jobs.wichita.edu
   careers.adairs.com.au
   career.mannings.com.hk career.qu.edu careers.abc.net.au careers.acu.edu.au careers.adelaide.edu.au careers.ahpra.gov.au careers.airservicesaustralia.com
   careers.alaska.edu careers.alintaenergy.com.au careers.amsa.gov.au careers.aremedia.com.au careers.artscentremelbourne.com.au careers.astonmartin.com
