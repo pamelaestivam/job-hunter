@@ -52,7 +52,7 @@ export const WHY = Object.freeze(Object.fromEntries([
   ...said('closed', 'its vendor has no public list (Brassring, Cadient) or closes it (UKG)', 'archerdaniels bestbuy hobbylobby publix petsmart gamestop'),
   ...said('closed', 'its career address does not answer', 'marathonpetroleum upmc aramco stellantis heineken bharti mckinsey hcl medstar bjc skanska'),
   ...said('closed', 'hires through a government or franchise site that is not its own', 'usps nasa veterans nhs subway'),
-  ...said('owed', 'its own career site, no reader yet', 'performancefood aramark edeka creditagricole lvmh leclerc laposte eni inditex mercadona ahold danone sainsbury posco softbank mahindra axisbank tencent alibaba xiaomi ambev shopify wesfarmers mtn mit ucla dillards wyndham mercedes equinor enbridge ulta icici edf'),
+  ...said('owed', 'its own career site, no reader yet', 'performancefood edeka creditagricole lvmh leclerc laposte eni inditex mercadona ahold danone sainsbury posco softbank mahindra axisbank alibaba xiaomi ambev shopify wesfarmers mtn mit ucla dillards wyndham mercedes equinor enbridge ulta icici edf'),
 ]));
 const plain = x => String(x ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const NOT_A_NAME = /^(www|careers?|jobs?|com|org|net|co|uk|de|fr|apply|work|karriere)$/;

@@ -16,7 +16,7 @@
 import { decodeEntities, htmlToText, jsonLdBlocks, parseJsonLdBody } from '../html.mjs';
 import { NAMED_JOBS } from './career-site-hosts.mjs';
 import { countryName, employerOfHost } from './open-boards.mjs';
-import { readBeesiteList, readSchwarzList } from './schwarz-board.mjs';
+import { OWN_LISTS } from './schwarz-board.mjs';
 import { showSlug } from './site-map-boards.mjs';
 
 /** /<...>/<word>/<number>/<title>/ ; a number has four digits or more (Pratt writes `132-25384`) and is not a year (`/events/2026/open-day/`); Hilti adds the language to it (`21056-en`). */
@@ -80,7 +80,7 @@ export async function readHappydanceBoard(url, host, c, fetchText, { held = new 
   const named = NAMED_JOBS[host] ?? {}; if (named.index) url = `https://${host}${named.index}`; pages = named.pages ?? pages;
   const bump = (k, n = 1) => { c[k] = (c[k] || 0) + n; }; const whole = s => /<\/(urlset|sitemapindex)>(\s|<!--[^>]*-->)*$|<urlset\b[^>]*\/>\s*$/.test(s); const bad = (t, why) => ({ status: 200, data: null, error: why, fail_evidence: { headers: {}, head: String(t).slice(0, 300) } });
   if (named.list) {   // the site's own search answers, a hundred jobs to a page
-    const d = await (named.list === 'beesite' ? readBeesiteList : readSchwarzList)(host, fetchText, { pause, late, count: bump }); if (d.answer) return d.answer.status === 200 ? bad(d.answer.text, 'the answer is not the list of this site') : d.answer; bump('happydance_jobs', d.jobs.length); bump('happydance_list_short', d.short);
+    const d = await OWN_LISTS[named.list](host, fetchText, { pause, late, count: bump }); if (d.answer) return d.answer.status === 200 ? bad(d.answer.text, 'the answer is not the list of this site') : d.answer; bump('happydance_jobs', d.jobs.length); bump('happydance_list_short', d.short);
     return { status: 200, data: { jobs: d.jobs.map(j => ({ ...j, name: named.name ?? null, employer_id: named.employer ?? employerOfHost(host) })), declared_total: d.total, ...(d.short > Math.max(2, d.total * 0.002) ? { partial: true } : {}) } };
   }
   if (named.feed) {   // the employer's own feed of open jobs, everything in one answer

@@ -40,3 +40,24 @@ export async function readBeesiteList(host, fetchText, { count = () => {} } = {}
   }
   count('happydance_on_other_board', there); const total = d.SearchResultCountAll - there; return { jobs: [...jobs.values()], total, short: Math.max(0, total - jobs.size) };
 }
+
+/** Tencent (2026-12-30): the service its own career site asks, 1,880 jobs with their text, 500 to a page. Its Workday board, which held 318 of them, asks not to be read since 2026-12-29.
+ *  The day it gives is that of the last change, not of the posting, so none is taken. */
+export const TENCENT_PAGE = 500;
+export const tencentUrl = page => `https://careers.tencent.com/tencentcareer/api/post/Query?pageIndex=${page}&pageSize=${TENCENT_PAGE}&language=en-us&area=`;
+export async function readTencentList(host, fetchText, { pause = async () => {}, late = () => false } = {}) {
+  const jobs = new Map(); let total = null; const said = x => String(x ?? '').replace(/\s+/g, ' ').trim();
+  for (let page = 1; total === null || (page - 1) * TENCENT_PAGE < total; page++) {
+    if (page > 1) { if (late()) break; await pause(); } const r = await fetchText(tencentUrl(page)); let d = null; try { d = JSON.parse(r.text).Data; } catch { /* below */ }
+    if (r.status !== 200 || !Array.isArray(d?.Posts) || !Number.isInteger(d.Count)) { if (page === 1) return { answer: r }; break; } total = d.Count; const before = jobs.size;
+    for (const j of d.Posts) {
+      const id = said(j.PostId), title = said(j.RecruitPostName); if (!/^\d+$/.test(id) || !title) continue;
+      jobs.set(id, { id, title, url: `https://${host}/jobdesc.html?postId=${id}`, department: said(j.CategoryName) || null, posted: null, places: [[j.LocationName, j.CountryName].map(said).filter((x, i, a) => x && a.indexOf(x) === i).join(', ')].filter(Boolean) });
+    }
+    if (jobs.size === before) break;
+  }
+  return { jobs: [...jobs.values()], total, short: Math.max(0, total - jobs.size) };
+}
+
+/** `list` of a site in NAMED_JOBS -> its reader. */
+export const OWN_LISTS = Object.freeze({ schwarz: readSchwarzList, beesite: readBeesiteList, tencent: readTencentList });
