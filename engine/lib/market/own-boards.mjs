@@ -83,6 +83,18 @@ const REMOTE_ONLY = /\bremote\b/i;
 const UNNAMED = /^(\d+|multiple) locations?$/i;
 const rowPlaces = l => { const m = UNNAMED.exec(String(l).trim()); return m ? Number(m[1]) || 50 : String(l).split(' | ').length; };
 
+/**
+ * WHO KEEPS A JOB THAT TWO BOARDS LIST. The readers of these systems leave out what another board holds. With no order between them, each of two such boards saw the other's row and both
+ * dropped the job: two reads later it was closed on both while it was open (found 2026-12-30 before the second read: careers.chipotle.com and jobs.chipotle.com, 8,197 jobs; Vistra on Phenom and
+ * SuccessFactors). So a board gives way only to one before it in this order, the first board in line never does, and no job is dropped everywhere. A system not named here never leaves
+ * a job out and is before all of them. The last four know a copy by the hiring system's own number, whatever the employer is called; the others only by its name, so they stand first.
+ * A reader that starts to leave jobs out has to be added here: a test compares this list with the harvest.
+ */
+export const GIVES_WAY = Object.freeze(['successfactors', 'pageup', 'eightfold', 'phenom', 'findly', 'radancy', 'dejobs', 'avature', 'paradox', 'happydance', 'taleo']);
+const rank = board => GIVES_WAY.indexOf(String(board).split(':')[0]);
+/** Does `mine` leave a job to `other`? Never both ways, and never in a circle: it is one line of boards. */
+export function givesWayTo(mine, other) { const a = rank(mine), b = rank(other); return a !== b ? b < a : b < 0 ? mine !== other : other < mine; }
+
 const INDEX = new WeakMap();   // one scan of the lake for a whole run: a scan per board took hours over 1,500 employers (found before the first run, 2026-12-29)
 function indexOf(lake) {
   let x = INDEX.get(lake); if (x) return x; x = { exact: new Map(), starts: new Map(), rows: new Map() }; INDEX.set(lake, x); const put = (m, k, b, short = 2) => { if (k.length > short) m.has(k) ? m.get(k).add(b) : m.set(k, new Set([b])); };
@@ -105,7 +117,7 @@ export function copiesElsewhere(lake, except, { since = new Date(Date.now() - 30
   return (names, title, places) => {
     const t = loose(title); if (!t) return false; const long = String(title).trim().split(/\s+/).length > 2; const seen = new Set();
     for (const k of new Set(names.map(name))) for (const b of [...(x.exact.get(k) ?? []), ...(long ? x.starts.get(k) ?? [] : [])]) {
-      if (b === except || seen.has(b)) continue; seen.add(b); const list = x.of(b, since).get(t); if (!list) continue;
+      if (b === except || seen.has(b) || !givesWayTo(except, b)) continue; seen.add(b); const list = x.of(b, since).get(t); if (!list) continue;
       // A row stands for as many copies as it has places: "Austin | Dallas" for two, and "3 Locations", which names none of them, for three.
       const gone = used.get(list) ?? new Map(); const left = n => rowPlaces(list[n]) - (gone.get(n) ?? 0); let i = list.findIndex((l, n) => left(n) > 0 && places.some(p => samePlace(p, l)));
       if (i < 0 && places.length) i = list.findIndex((l, n) => UNNAMED.test(l) && left(n) > 0); if (i >= 0) { gone.set(i, (gone.get(i) ?? 0) + 1); used.set(list, gone); return true; }
@@ -114,15 +126,23 @@ export function copiesElsewhere(lake, except, { since = new Date(Date.now() - 30
   };
 }
 
+const SYSTEM = new WeakMap();
+/** The open jobs of one system by number, gathered once for a run: one site under two addresses (careers.harris.com, careers.l3harris.com) has the same numbers and no name in common. */
+function sameSystem(lake, system, since, plainId) {
+  const all = SYSTEM.get(lake) ?? SYSTEM.set(lake, new Map()).get(lake); const k = `${system} ${since}`; if (all.has(k)) return all.get(k); const m = new Map(); all.set(k, m);
+  for (const r of lake.prepare('SELECT key, board, title FROM postings WHERE board >= ? AND board < ? AND closed_at IS NULL AND last_seen >= ?').iterate(`${system}:`, `${system};`, since)) { const n = plainId(r.key.slice(r.board.length + 1)); if (/\d{4}/.test(n)) m.has(n) ? m.get(n).push(r) : m.set(n, [r]); }
+  return m;
+}
+
 /**
  * Which of a career site's jobs the lake already holds under the employer's own hiring system, by the job number both of them print. Returns the ids.
  * The names need not agree: careers.cushmanwakefield.com is workday:cw, and 1,886 of its 1,933 jobs were held there; SAP's are under SmartRecruiters, 1,171 of 1,658 (lake of run 52658553947).
  * Numbers alone prove nothing, two employers both count from 10,000: a board is this employer's own when five jobs or more agree in number AND title, and they are at least half of the shared numbers.
  */
-export function numbersElsewhere(lake, except, jobs, { since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10) } = {}) {
+export function numbersElsewhere(lake, except, jobs, { since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), system = null } = {}) {
   const plainId = x => String(x).replace(/[^0-9a-z]/gi, '').toLowerCase(); const mine = new Map(jobs.map(j => [plainId(j.id), j]).filter(([n]) => /\d{4}/.test(n))); const boards = new Map();
-  if (mine.size) for (const r of lake.prepare("SELECT key, board, title FROM postings WHERE closed_at IS NULL AND board IS NOT NULL AND board <> ? AND board NOT LIKE 'sharedlist:%' AND last_seen >= ?").iterate(except, since)) {
-    const j = mine.get(plainId(r.key.slice(r.board.length + 1))); if (!j) continue; const b = boards.get(r.board) ?? boards.set(r.board, { ids: new Set(), agree: 0 }).get(r.board); b.ids.add(j.id); if (loose(r.title) === loose(j.title)) b.agree++;
+  if (mine.size) for (const r of system ? [...mine.keys()].flatMap(n => sameSystem(lake, system, since, plainId).get(n) ?? []) : lake.prepare("SELECT key, board, title FROM postings WHERE closed_at IS NULL AND board IS NOT NULL AND board <> ? AND board NOT LIKE 'sharedlist:%' AND last_seen >= ?").iterate(except, since)) {
+    const j = mine.get(plainId(r.key.slice(r.board.length + 1))); if (!j || r.board === except || !givesWayTo(except, r.board)) continue; const b = boards.get(r.board) ?? boards.set(r.board, { ids: new Set(), agree: 0 }).get(r.board); b.ids.add(j.id); if (loose(r.title) === loose(j.title)) b.agree++;
   }
   return new Set([...boards.values()].filter(b => b.agree >= 5 && b.agree * 2 >= b.ids.size).flatMap(b => [...b.ids]));
 }
