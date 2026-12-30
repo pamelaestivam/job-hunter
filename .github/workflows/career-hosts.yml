@@ -3,7 +3,7 @@ name: career-hosts
 # Which hiring system stands behind a company's own career address (jobs.<company>, careers.<company>): first asked of public DNS resolvers, then,
 # where DNS says nothing, seen on the front page of that address (robots.txt and one page for each employer, no list and no job). The names come from the public list of the million best-known domains (tranco-list.eu) and from
 # the official list of web endings (iana.org), because some companies own one (careers.abb). It says nothing about any person
-# or search. The results are the release files career-hosts-<run id>.json and career-look-<run id>.json; a person or a session starts it, about once a quarter.
+# or search. The results are the release files career-hosts-, career-look- and career-maps-<run id>.json; a person or a session starts it, about once a quarter.
 
 on:
   workflow_dispatch:
@@ -17,6 +17,14 @@ on:
       look_top:
         description: 'Of how many of the best-known domains to look at the front page where DNS says nothing (0 = none)'
         default: '200000'
+      maps_top:
+        description: 'Of how many of the best-known domains to ask the site map whether it lists job pages (0 = none)'
+        default: '100000'
+      look:
+        description: 'Whether to look at the front pages (false = only the site maps)'
+        type: choice
+        options: ['true', 'false']
+        default: 'true'
       look_from:
         description: 'Run number of an earlier career-hosts run: skip DNS and look at the front pages its answers left open'
         default: ''
@@ -25,7 +33,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: career-hosts
+  group: career-hosts-${{ inputs.look }}   # a search of the site maps alone may run beside the long one
 
 defaults:
   run:
@@ -69,8 +77,39 @@ jobs:
           mv "career-hosts-${FROM}.json" "career-hosts-${GITHUB_RUN_ID}.json"
 
       - name: Look at the front pages DNS says nothing about
+        if: ${{ inputs.look != 'false' }}
         run: node engine/experiments/career-look.mjs --in "career-hosts-${GITHUB_RUN_ID}.json" --out "career-look-${GITHUB_RUN_ID}.json" --budget-min 170 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep what was seen
         if: ${{ always() && hashFiles('career-look-*.json') != '' }}
         run: node engine/ci/release-file.mjs put probe-results "career-look-${GITHUB_RUN_ID}.json"
+
+  # Employers that keep their jobs on their own pages and name no hiring system (Gap Inc., Accenture, 2026-12-30): their own site map says so. robots.txt, the map, and two job pages for each.
+  maps:
+    needs: ask
+    if: ${{ inputs.maps_top != '0' && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Ask the site maps for job pages
+        env:
+          TOP: ${{ inputs.maps_top }}
+          FROM: ${{ inputs.look_from }}
+        run: |
+          FROM="${FROM:-$GITHUB_RUN_ID}"
+          if ! [[ "$FROM" =~ ^[0-9]+$ ]]; then echo "::error title=look_from::a run number is digits only"; exit 1; fi
+          node engine/ci/release-file.mjs get probe-results . "career-hosts-${FROM}.json"
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/top.zip" https://tranco-list.eu/top-1m.csv.zip
+          unzip -p "$RUNNER_TEMP/top.zip" > "$RUNNER_TEMP/top.csv"
+          node engine/market-job-maps.mjs --in "career-hosts-${FROM}.json" --domains "$RUNNER_TEMP/top.csv" --top "$TOP" --out "career-maps-${GITHUB_RUN_ID}.json" --at-once 200 --budget-min 200 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep what was found
+        if: ${{ always() && hashFiles('career-maps-*.json') != '' }}
+        run: node engine/ci/release-file.mjs put probe-results "career-maps-${GITHUB_RUN_ID}.json"

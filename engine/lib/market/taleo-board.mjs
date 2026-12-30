@@ -87,7 +87,7 @@ export async function readTaleoBoard(token, c, fetchText, fetchJson, { sections 
         if (total === null) { total = n; pages = Math.ceil(n / (Number(a.data.pagingData.pageSize) || 25)); towns = (a.data.facetResults ?? []).find(f => f.id === 'LOCATION')?.facetValueResults ?? []; }
         bad = 0; if (again && l.length) bump('taleo_page_again'); size.set(p, l.length); for (const q of l) { const x = taleoJob(q, token, s); if (x) rows.set(x.id, x); else bump('taleo_unread_jobs'); }
       }
-      return { total, rows, towns, whole: size.size >= pages && rows.size >= total * TALEO_SHOWN };
+      return { total, rows, towns, whole: size.size >= pages && (rows.size >= total * TALEO_SHOWN || total <= 5) };
     };
     const g = await list(null); if (!g.rows) { failed = g; unread++; bump('taleo_sections_unread'); continue; }
     read++; bump('taleo_sections_read'); bump('taleo_counted_not_shown', Math.max(0, g.total - g.rows.size)); if (!g.whole) { unread++; bump('taleo_sections_cut'); }

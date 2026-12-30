@@ -80,13 +80,13 @@ export const LOOKUPS_AT_ONCE = 256;
 export const choked = ({ looked = 0, no_answer = 0 }) => looked >= 500 && no_answer > 0.8 * looked;
 
 /** Every name once. The robots.txt answers are dropped every `saveEvery` names: each host is asked once, so none is needed again. */
-export async function lookAll(names, { atOnce = 300, budgetMs = 90 * 60000, fetchImpl = netFetch, onEach = () => {}, saveEvery = 5000 } = {}) {
+export async function lookAll(names, { atOnce = 300, budgetMs = 90 * 60000, fetchImpl = netFetch, onEach = () => {}, saveEvery = 5000, one = look } = {}) {
   const c = { names: names.length, looked: 0, not_reached: 0 }; const until = Date.now() + budgetMs; let i = 0;
-  await Promise.all(Array.from({ length: Math.min(atOnce, names.length) }, async () => { while (i < names.length) { const n = names[i++]; if (Date.now() > until) { c.not_reached++; continue; } let r; try { r = await look(n, { fetchImpl }); } catch (e) { r = { state: 'no_answer', host: n, why: String(e?.message ?? e).slice(0, 80) }; } c.looked++; c[r.state] = (c[r.state] ?? 0) + 1; onEach(n, r); if (c.looked % saveEvery === 0) _clearRobotsCache(); } }));
+  await Promise.all(Array.from({ length: Math.min(atOnce, names.length) }, async () => { while (i < names.length) { const n = names[i++]; if (Date.now() > until) { c.not_reached++; continue; } let r; try { r = await one(n, { fetchImpl }); } catch (e) { r = { state: 'no_answer', host: n, why: String(e?.message ?? e).slice(0, 80) }; } c.looked++; c[r.state] = (c[r.state] ?? 0) + 1; onEach(n, r); if (c.looked % saveEvery === 0) _clearRobotsCache(); } }));
   return c;
 }
 
-const opt = (a, n, d = null) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : d; };
+export const opt = (a, n, d = null) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : d; };
 /** Adds one part's answers to the whole. */
 export function addPart(all, part) {
   for (const [k, v] of Object.entries(part.counts ?? {})) all.counts[k] = (all.counts[k] ?? 0) + v; for (const [k, v] of Object.entries(part.why ?? {})) all.why[k] = (all.why[k] ?? 0) + v; Object.assign(all.sites, part.sites); return all;
@@ -96,22 +96,22 @@ export function addPart(all, part) {
  * The names are read in parts of `--part` names, each in a process of its own, and the result is written after every part. One process for all of them ran out of memory after 98 minutes and left
  * nothing (run 52669654643): whatever a hundred thousand connections leave behind now ends with their part, and a part that dies is counted and costs its own names only.
  */
-export async function main(argv) {
+export async function main(argv, { one = look, namesOf = l => l, self = fileURLToPath(import.meta.url), pass = [] } = {}) {   // market-job-maps.mjs asks another question of its names in the same way
   const file = opt(argv, 'in'), out = opt(argv, 'out'); if (!file || !out) { console.error('usage: career-look.mjs --in <career-hosts file> --out <file.json> [--at-once n] [--budget-min n] [--part n]'); return 2; }
-  const names = JSON.parse(readFileSync(file, 'utf8')).look ?? []; const atOnce = Number(opt(argv, 'at-once', 300)), until = Date.now() + Number(opt(argv, 'budget-min', 90)) * 60000; const from = opt(argv, 'from');
+  const names = namesOf(JSON.parse(readFileSync(file, 'utf8')).look ?? []); const atOnce = Number(opt(argv, 'at-once', 300)), until = Date.now() + Number(opt(argv, 'budget-min', 90)) * 60000; const from = opt(argv, 'from');
   if (from !== null) {
-    const sites = {}, why = {}; const counts = await lookAll(names.slice(Number(from), Number(opt(argv, 'to'))), { atOnce, budgetMs: until - Date.now(), onEach: (n, r) => { if (r.marks?.length || r.boards?.length) sites[n] = { host: r.host, marks: r.marks, boards: r.boards }; else if (r.why) why[r.why] = (why[r.why] ?? 0) + 1; } });
+    const sites = {}, why = {}; const counts = await lookAll(names.slice(Number(from), Number(opt(argv, 'to'))), { atOnce, budgetMs: until - Date.now(), one, onEach: (n, r) => { if (r.state === 'listed') { const { state, ...x } = r; sites[n] = x; } else if (r.marks?.length || r.boards?.length) sites[n] = { host: r.host, marks: r.marks, boards: r.boards }; else if (r.why) why[r.why] = (why[r.why] ?? 0) + 1; } });
     writeFileSync(out, JSON.stringify({ counts, why, sites })); return 0;
   }
   const all = { counts: { names: 0, looked: 0, not_reached: 0, parts_failed: 0 }, why: {}, sites: {} }; const size = Number(opt(argv, 'part', 10000)); const top = o => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 40)); let sum = null;
   const save = () => {
-    const by = {}, boards = {}; for (const s of Object.values(all.sites)) for (const m of s.marks) by[m] = (by[m] ?? 0) + 1; for (const b of new Set(Object.values(all.sites).flatMap(s => s.boards))) { const k = b.split(':')[0]; boards[k] = (boards[k] ?? 0) + 1; }
+    const by = {}, boards = {}; for (const s of Object.values(all.sites)) for (const m of s.marks ?? []) by[m] = (by[m] ?? 0) + 1; for (const b of new Set(Object.values(all.sites).flatMap(s => s.boards ?? []))) { const k = b.split(':')[0]; boards[k] = (boards[k] ?? 0) + 1; }
     sum = { counts: all.counts, marks: top(by), boards: top(boards), why: top(all.why) }; writeFileSync(out, JSON.stringify({ generated_at: new Date().toISOString(), ...sum, sites: all.sites }));
   };
   save();
   for (let at = 0; at < names.length; at += size) {
     const n = Math.min(size, names.length - at); const left = (until - Date.now()) / 60000; if (left <= 0) { all.counts.names += n; all.counts.not_reached += n; continue; }
-    const file2 = `${out}.part`; rmSync(file2, { force: true }); const p = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--in', file, '--out', file2, '--from', String(at), '--to', String(at + n), '--at-once', String(atOnce), '--budget-min', String(left)], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, UV_THREADPOOL_SIZE: String(LOOKUPS_AT_ONCE) } });
+    const file2 = `${out}.part`; rmSync(file2, { force: true }); const p = spawnSync(process.execPath, [self, '--in', file, '--out', file2, '--from', String(at), '--to', String(at + n), '--at-once', String(atOnce), '--budget-min', String(left), ...pass], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, UV_THREADPOOL_SIZE: String(LOOKUPS_AT_ONCE) } });
     if (p.status === 0 && existsSync(file2)) addPart(all, JSON.parse(readFileSync(file2, 'utf8'))); else { all.counts.names += n; all.counts.parts_failed++; }
     rmSync(file2, { force: true }); save(); console.error(`${at + n} of ${names.length}: ${Object.keys(all.sites).length} sites name their system, ${JSON.stringify(all.counts)}`);
     if (choked(all.counts)) { console.error(`stopped: ${all.counts.no_answer} of ${all.counts.looked} addresses did not answer, which is this program and not the web`); console.log(JSON.stringify(sum, null, 1)); return 1; }

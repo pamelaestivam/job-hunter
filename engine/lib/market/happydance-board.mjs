@@ -37,6 +37,17 @@ export function jobsOfMap(urls, host = null) {
   return jobs;
 }
 
+/** A feed whose items say "US, Arizona, Buckeye | Hair Stylist | $10 - $25 | Ref: AZ1545453W00CB2" -> jobs. */
+export function jobsOfFeed(xml, host) {
+  const jobs = new Map(); const field = (x, n) => decodeEntities(new RegExp(`<${n}>\\s*(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?\\s*</${n}>`).exec(x)?.[1] ?? '').trim();
+  for (const [, x] of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    let u; try { u = new URL(field(x, 'link')); } catch { continue; } const id = /\/(\d+)\/?$/.exec(u.pathname)?.[1]; const title = field(x, 'title'); if (u.hostname !== host || !id || !title) continue;
+    const [land, state, ...town] = field(x, 'description').split(' | ')[0].split(',').map(p => p.trim()); const at = [town.join(', '), state, land === 'US' ? 'United States' : land ? countryName(land) : null].filter(Boolean).join(', '); const day = Date.parse(field(x, 'pubDate'));
+    jobs.set(id, { id, title, url: u.origin + u.pathname, places: at ? [at] : [], posted: Number.isFinite(day) ? new Date(day).toISOString().slice(0, 10) : null });
+  }
+  return [...jobs.values()];
+}
+
 /** A job's own page -> { title, places, posted, description }, or null when it names no place. */
 export function jobOfPage(html) {
   for (const block of jsonLdBlocks(html)) {   // the tag here is written `application/ld&#x2B;json`: the shared reader knows
@@ -63,6 +74,10 @@ export function jobOfAddress(url, html) {
 export async function readHappydanceBoard(url, host, c, fetchText, { held = new Map(), pages = 100, pause = async () => {}, late = () => false, wants = () => false, day = Math.floor(Date.now() / 864e5), elsewhere = () => new Set() } = {}) {
   const named = NAMED_JOBS[host] ?? {}; if (named.index) url = `https://${host}${named.index}`; pages = named.pages ?? pages;
   const bump = (k, n = 1) => { c[k] = (c[k] || 0) + n; }; const whole = s => /<\/(urlset|sitemapindex)>(\s|<!--[^>]*-->)*$|<urlset\b[^>]*\/>\s*$/.test(s); const bad = (t, why) => ({ status: 200, data: null, error: why, fail_evidence: { headers: {}, head: String(t).slice(0, 300) } });
+  if (named.feed) {   // the employer's own feed of open jobs, everything in one answer
+    const f = await fetchText(`https://${host}${named.feed}`); if (f.status !== 200 || f.robots === 'disallowed' || typeof f.text !== 'string') return f; if (!/<\/rss>\s*$/.test(f.text)) return bad(f.text, 'the answer is not a whole feed');
+    const all = jobsOfFeed(f.text, host); bump('happydance_jobs', all.length); return { status: 200, data: { jobs: all.map(j => ({ ...j, department: null, name: named.name ?? null, employer_id: employerOfHost(host) })), declared_total: all.length } };
+  }
   const r = await fetchText(url); if (r.status !== 200 || r.robots === 'disallowed' || typeof r.text !== 'string') return r;
   if (!whole(r.text)) return bad(r.text, 'the answer is not a whole site map');
   let urls = locs(r.text);
@@ -82,7 +97,7 @@ export async function readHappydanceBoard(url, host, c, fetchText, { held = new 
   const leads = new Set(lead); const from = unknown.length > pages && rest.length ? (day * pages) % rest.length : 0; const open = new Set([...lead, ...rest.slice(from), ...rest.slice(0, from)].slice(0, pages));
   const inOrder = named.first ? [...lead, ...found.keys()].filter((id, i) => i < lead.length || !leads.has(id)).map(id => found.get(id)) : found.values();
   for (const { lang, ...j } of inOrder) {
-    const base = { ...j, department: null, name: null, employer_id, posted: null, places: [] }; const had = held.get(j.id); if (had) { jobs.push({ ...base, ...had }); continue; }
+    const base = { ...j, department: null, name: named.name ?? null, employer_id, posted: null, places: [] }; const had = held.get(j.id); if (had) { jobs.push({ ...base, ...had }); continue; }
     if (stopped || !open.has(j.id) || late()) { bump('happydance_pages_owed'); jobs.push(base); continue; }
     await pause(); bump('happydance_pages'); const p = await fetchText(j.url);
     if (p.status === 404 || p.status === 410) { bump('happydance_page_gone'); continue; }   // taken down since the map was written
