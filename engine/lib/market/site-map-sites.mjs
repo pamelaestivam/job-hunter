@@ -5,7 +5,7 @@
  * job pages of each. These are the ones the database held nowhere, or held fewer jobs of than the site lists; read by happydance-board.mjs like the other entries of NAMED_JOBS.
  * A job another board of the employer holds is left to that board (own-boards.mjs: by number, and by employer, title and town), so a line here never makes a second copy of a job with a known place.
  *
- * The last 30 came from the search of the 100,000 best-known names (run 52818266022, 2026-12-30). www.randstad.com stays out: its map names 97,409 pages and the older ones carry no job any more, so an
+ * The last 29 came from the search of the 100,000 best-known names (run 52818266022, 2026-12-30). www.randstad.com stays out: its map names 97,409 pages and the older ones carry no job any more, so an
  * address there proves nothing; Randstad France is read only from the job data on each page.
  *
  * NOT here, on purpose: job boards and newspapers (clearancejobs, hh.ru, jobtarget, internshala and 150 more), investors' lists of other companies' jobs, and sites the database reads whole elsewhere
