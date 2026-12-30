@@ -570,6 +570,13 @@ export const PAGEUP_HOSTS = unpack(`
   jobs.pepperdine.edu jobs.rollins.edu jobs.rowan.edu jobs.sandiego.edu jobs.sfsu.edu jobs.shu.edu jobs.sjsu.edu jobs.tcu.edu jobs.unicef.org
   jobs.unimelb.edu.au jobs.upstate.edu`);
 
+/** Happydance builds the site and another system holds the jobs. Of its 46 employers these are the ones whose jobs the lake did not have, or whose own system refuses readers (2026-12-30);
+ *  the others (Box, Uber, Gartner, Regeneron, BAYADA and so on) are read whole from their own system. */
+export const HAPPYDANCE_HOSTS = unpack(`
+  careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.criteo.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com
+  careers.gulfstream.com careers.hilti.group careers.mgmresorts.com careers.prattindustries.com careers.richemont.com careers.thrivent.com jobs.adp.com jobs.fidelity.com
+  jobs.nationalgrid.com jobs.sap.com`);
+
 export const CAREER_SITE_BOARDS = Object.freeze([...PHENOM_HOSTS.map(h => `phenom:${h}`), ...SUCCESSFACTORS_HOSTS.map(h => `successfactors:${h}`), ...TEAMTAILOR_HOSTS.map(h => `teamtailor:${h}`), ...RECRUITEE_HOSTS.map(h => `recruitee:${h}`),
-  ...RADANCY_HOSTS.map(h => `radancy:${h}`), ...FINDLY_HOSTS.map(h => `findly:${h}`), ...PAGEUP_HOSTS.map(h => `pageup:${h}`),
+  ...RADANCY_HOSTS.map(h => `radancy:${h}`), ...FINDLY_HOSTS.map(h => `findly:${h}`), ...PAGEUP_HOSTS.map(h => `pageup:${h}`), ...HAPPYDANCE_HOSTS.map(h => `happydance:${h}`),
   ...'aninebing c2c-online clientearth everstreamanalytics hexclad ilkari infor kast kqed manutd-careers russellgroup-ac-uk strandbooks truereligion'.split(' ').map(t => `pinpoint:${t}`)]);

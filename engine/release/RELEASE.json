@@ -1,5 +1,5 @@
 {
-  "version": "0.27.4",
+  "version": "0.28.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1149,7 +1149,7 @@
     {
       "path": ".github/workflows/harvest.yml",
       "kind": "workspace",
-      "sha256": "f9ae88240b33658ee78738ff74010cf0290bc426dab04be1ab2408251563794a"
+      "sha256": "7a6223eceed386f4789a8f9fbe14180d9117b3e6ce6773a9b45938a5fcea38b6"
     },
     {
       "path": ".github/workflows/verify-market.yml",
@@ -1179,7 +1179,7 @@
     {
       "path": "engine/lib/board-readers.mjs",
       "kind": "workspace",
-      "sha256": "561ea6cbcd4563860f70cbd4d305cfacf3da7a8fb33613573f99015a124c3ebd"
+      "sha256": "dc73e222bc50e71378f860cbcf6dab1286c8e92ffba90da9befd0d68113cdaa6"
     },
     {
       "path": "engine/lib/http2.mjs",
@@ -1199,7 +1199,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "d6c2829c41c7d816b17b7d087c2c5dff1bd9bba15471ab72d85c1dd282afd5e5"
+      "sha256": "054a704b45e6b5feb5e488d81ad1c0e71a4e9181890c00d6ffe353c0464e26e6"
     },
     {
       "path": "engine/lib/market/crawl-boards.mjs",
@@ -1227,9 +1227,14 @@
       "sha256": "33dc16cac53570b11f70acaa767d1f7deeca755e23f0c0121e9e0f41299aaf8f"
     },
     {
+      "path": "engine/lib/market/happydance-board.mjs",
+      "kind": "workspace",
+      "sha256": "0713c595a0d1a2b832b3af51ed8c0bd2695961403045832fb083096c46e305eb"
+    },
+    {
       "path": "engine/lib/market/harvest.mjs",
       "kind": "workspace",
-      "sha256": "b5f855aa5b720f2898be2891ecab6cc3729aa0b5c19ee4d474746c1813f8f43d"
+      "sha256": "a42e5077e39d2c025c65e0c62caca307e07711163df552cffeb160edb5efa3df"
     },
     {
       "path": "engine/lib/market/identity.mjs",
@@ -1249,7 +1254,7 @@
     {
       "path": "engine/lib/market/integrity.mjs",
       "kind": "workspace",
-      "sha256": "4e483bfcee46c99098fe54cd3ba6d7e4bde57fefc8e2315e9e0c2251eff028e9"
+      "sha256": "f34a08b6fcf27f37a6f32578ab88690b93510d4eb31801ec1ee76283cfba822e"
     },
     {
       "path": "engine/lib/market/known-boards.mjs",
@@ -1319,7 +1324,7 @@
     {
       "path": "engine/lib/market/site-map-boards.mjs",
       "kind": "workspace",
-      "sha256": "0ae4e5f6767a6be1373c2626c920e4f7d6ff7ffa126819e972ac227aec7271e1"
+      "sha256": "49d53e56938e9007ebee4ce1c5adc1dac8d3661302126683d1113b0c580aef9b"
     },
     {
       "path": "engine/lib/market/successfactors-file.mjs",
@@ -1369,7 +1374,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "d5e10b508b3dafbf928101893190b5b82c4153520d50fe14f946bb35f6a5177a"
+      "sha256": "2de493926404dd54c9af5abe334134dad8fea00ce47fdab2115cb519f7fe73a6"
     },
     {
       "path": "engine/market-public.mjs",
