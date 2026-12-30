@@ -1,5 +1,5 @@
 {
-  "version": "0.30.1",
+  "version": "0.30.2",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -69,7 +69,7 @@
     {
       "path": "engine/experiments/career-look.mjs",
       "kind": "file",
-      "sha256": "ef9a8cdbd2b1c30e0081f7194f0a532236077a467b82dd5bf27b4876ae7fd65c"
+      "sha256": "3f6c175c0c5f371750e9c8d9b573992bb267040c1cfb9e27fcc69f95c4192886"
     },
     {
       "path": "engine/experiments/gap-probe.mjs",
@@ -624,7 +624,7 @@
     {
       "path": "engine/lib/robots.mjs",
       "kind": "file",
-      "sha256": "668225014e9374a8df40fd567ada8fdc143f027df90d26e3531bf6d2850946ae"
+      "sha256": "4edc3e5a00b8da75f32b0f45969652b1b821d30fa01ef213eff1c79653e8d060"
     },
     {
       "path": "engine/lib/routes.mjs",
