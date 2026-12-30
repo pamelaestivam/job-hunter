@@ -82,6 +82,7 @@ export const UNKNOWN = 'unknown';
  * records the page's own wording so the next entry is added from evidence rather than invented.
  */
 export const CLOSED_PHRASES = [
+  'job posting is not found or expired',   // NEOGOV, an agency's page of a job that closed (2026-12-30): HTTP 200 and 115,000 characters of the site's own privacy text
   'no longer accepting applications',
   'no longer accepting application',
   'this job is no longer available',

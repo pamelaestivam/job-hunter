@@ -25,6 +25,7 @@ import { checkRobots, robotsFetchImpl } from './robots.mjs';
 import { listByAddressFile } from './address-file.mjs';
 import { listViaBambooHr, enrichViaBambooHr, liveIdsViaBambooHr } from './bamboohr-feed.mjs';
 import { listViaGem, liveIdsViaGem } from './gem-feed.mjs';
+import { enrichViaNeogov, listViaNeogov, liveIdsViaNeogov } from './neogov-feed.mjs';
 import { listViaRippling, enrichViaRippling, liveIdsViaRippling } from './rippling-feed.mjs';
 import { listViaEmbedded, liveIdsViaEmbedded } from './embedded-list.mjs';
 import { listViaJobXml, liveIdsViaJobXml } from './jobxml-feed.mjs';
@@ -2670,10 +2671,19 @@ const rendered = {
   },
 };
 
+// A public employer's board on governmentjobs.com (lib/neogov-feed.mjs). The header asks for the list without the page around it, as the agency's own page does.
+const neogovDeps = () => ({ ...bamboohrDeps(), fetchText: makeFetchText({ headers: { 'x-requested-with': 'XMLHttpRequest' } }) });
+const neogov = {
+  completeDescriptions: false,
+  async list(c) { return listViaNeogov(c, neogovDeps()); },
+  async enrich(c, j) { return enrichViaNeogov(c, j, neogovDeps()); },
+  async liveIds(c) { return liveIdsViaNeogov(c, neogovDeps()); },
+};
+
 export const ADAPTERS = {
   srcareersite,
   greenhouse, lever, ashby, workable, smartrecruiters, workday, eightfold, httpjson, jsonld,
-  boqresults, bamboohr, gem, rippling, embedded, jobxml, rendered,
+  boqresults, bamboohr, gem, rippling, neogov, embedded, jobxml, rendered,
 };
 
 export const SUPPORTED_ATS = Object.keys(ADAPTERS);

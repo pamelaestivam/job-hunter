@@ -89,7 +89,7 @@ export async function readHappydanceBoard(url, host, c, fetchText, { held = new 
   const bump = (k, n = 1) => { c[k] = (c[k] || 0) + n; }; const whole = s => /<\/(urlset|sitemapindex)>(\s|<!--[^>]*-->)*$|<urlset\b[^>]*\/>\s*$/.test(s); const bad = (t, why) => ({ status: 200, data: null, error: why, fail_evidence: { headers: {}, head: String(t).slice(0, 300) } });
   if (named.list) {   // the site's own search answers, a hundred jobs to a page
     const d = await OWN_LISTS[named.list](host, fetchText, { pause, late, count: bump }); if (d.answer) return d.answer.status === 200 ? bad(d.answer.text, 'the answer is not the list of this site') : d.answer; bump('happydance_jobs', d.jobs.length); bump('happydance_list_short', d.short);
-    return { status: 200, data: { jobs: d.jobs.map(j => ({ ...j, name: named.name ?? null, employer_id: named.employer ?? employerOfHost(host) })), declared_total: d.total, ...(d.short > Math.max(2, d.total * 0.002) ? { partial: true } : {}) } };
+    return { status: 200, data: { jobs: d.jobs.map(j => ({ name: named.name ?? null, employer_id: named.employer ?? employerOfHost(host), ...j })), declared_total: d.total, ...(d.short > Math.max(2, d.total * 0.002) ? { partial: true } : {}) } };
   }
   if (named.feed) {   // the employer's own feed of open jobs, everything in one answer
     const f = await fetchText(`https://${host}${named.feed}`); if (f.status !== 200 || f.robots === 'disallowed' || typeof f.text !== 'string') return f; if (!/<\/rss>\s*$/.test(f.text)) return bad(f.text, 'the answer is not a whole feed');

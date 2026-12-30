@@ -212,7 +212,7 @@ export const FAMILIES = {
  * for its hiring system needs (a Workday row without host, tenant and site fetches nothing and says nothing). */
 export const REGISTRY_ATS_REQUIRES = {
   greenhouse: ['token'], lever: ['token'], ashby: ['token'], workable: ['token'], smartrecruiters: ['token'], bamboohr: ['token'],
-  gem: ['token'], rippling: ['token'], srcareersite: ['token'],
+  gem: ['token'], rippling: ['token'], neogov: ['token'], srcareersite: ['token'],
   workday: ['host', 'tenant', 'site'],
   eightfold: ['host', 'domain'],
   httpjson: ['descriptor.endpoint'],
