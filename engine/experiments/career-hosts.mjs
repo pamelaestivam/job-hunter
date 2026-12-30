@@ -18,6 +18,7 @@ export const RESOLVERS = Object.freeze(['8.8.8.8', '8.8.4.4', '1.1.1.1', '1.0.0.
 export const PREFIXES = Object.freeze(['jobs', 'careers']);
 export const MORE_PREFIXES = Object.freeze(['career', 'job', 'karriere', 'recruiting', 'emplois', 'work', 'join', 'talent', 'hiring', 'apply']);
 export const MORE_TOP = 150000;
+export const DEJOBS_ADDRESS = '50.19.241.165';
 
 /** alias ending -> hiring system. */
 export const VENDORS = Object.freeze([
@@ -67,6 +68,7 @@ export function answer(buf) {
 
 /** The names to ask, best-known domains first. */
 export function* namesOf(domains, { moreTop = MORE_TOP } = {}) {
+  for (const l of new Set(domains.map(d => d.split('.')[0]))) yield `${l}.jobs`;   // burnsmcd.jobs: the ending employers hold their own job sites under
   for (let i = 0; i < domains.length; i++) for (const p of i < moreTop ? [...PREFIXES, ...MORE_PREFIXES] : PREFIXES) yield `${p}.${domains[i]}`;
 }
 export const domainsOf = (text, top = Infinity) => {
@@ -117,7 +119,8 @@ export async function main(argv) {
     else if (a.addresses.length) plain.push([name, a.addresses[0], a.names[0] ?? '']);
   } });
   // SuccessFactors gives its sites a few addresses of their own, so a name that points at one without an alias is one too (its reader then finds the job file, or does not).
-  const own = addressesOf.successfactors ?? new Set(); let by = 0; for (const [n, ip] of plain) if (own.has(ip)) { hosts.successfactors[n] = `address ${ip}`; by++; }
+  // DirectEmployers stands every employer at one address (measured 2026-12-30).
+  let by = 0; for (const v of ['successfactors', 'dejobs']) { const own = addressesOf[v] ?? new Set(); if (v === 'dejobs') own.add(DEJOBS_ADDRESS); for (const [n, ip] of plain) if (own.has(ip)) { (hosts[v] ??= {})[n] = `address ${ip}`; by++; } }
   const tally = Object.fromEntries(Object.entries(hosts).map(([k, v]) => [k, Object.keys(v).length]).sort((x, y) => y[1] - x[1]));
   // The addresses whose front page is worth one look (career-look.mjs): the larger domains whose alias says nothing. An address or an alias that very many names share is a parked name.
   const share = new Map(); for (const [, ip, alias] of plain) for (const k of [ip, alias]) if (k) share.set(k, (share.get(k) ?? 0) + 1);

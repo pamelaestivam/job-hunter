@@ -1,5 +1,5 @@
 /**
- * site-map-boards.mjs: an employer's open jobs from the site map of its own career site, for three systems that write the job's title and town in its address (2026-12-29).
+ * site-map-boards.mjs: an employer's open jobs from the site map of its own career site, for four systems that write the job's title and town in its address (2026-12-29).
  *
  * RADANCY (TalentBrew). MEASURED 2026-12-29 on 23 employers found by the DNS question (engine/experiments/career-hosts.mjs): 20 answered with one uniform file, `https://<host>/sitemap.xml`, 16,000 jobs in all
  * (UnitedHealth 6,534, IKEA 1,276, Palo Alto Networks 1,168, Intuit 588). Their robots.txt refuses `/search-jobs/` and nothing else, so the search is never asked and the file is.
@@ -11,11 +11,16 @@
  * FINDLY (now Radancy's too). `https://<host>/jobsitemap` hands over the file its vendor writes each day: `/job/<number>/<title>-<town>-<two letters>/`. MEASURED 2026-12-29: Home Depot 25,066 jobs,
  * Cleveland Clinic 2,643, DXC 1,382; eleven listed jobs of eleven opened were live. The two letters are a state or a country, and only the whole file says which (`codeReader`).
  *
+ * DIRECTEMPLOYERS (dejobs). `https://<host>/sitemaps/jobs_1.xml`, `/<town>-<state or three-letter country>/<title>/<32 letters and digits>/job/`. MEASURED 2026-12-30: Burns & McDonnell 2,224, Kimley-Horn 1,296, 24 Hour Fitness 1,198.
+ * Every site stands at ONE address (50.19.241.165), so DNS finds them all, the employer's own `<employer>.jobs` name included. A job offered in several towns has one address for each, and nothing in the file says they are one:
+ * each is a row, and `site_map_town_copies` counts the rows whose title the same file holds in another town. The file is numbered; a second one has not been seen, so a full first file (50,000) is a window.
+ *
  * PAGEUP. `https://<host>/sitemap.xml`, `/jobs/<title>-<town>-<state>-<country>-<id>` (Michigan State 474). Mostly universities and hospitals.
  */
 import { decodeEntities } from '../html.mjs';
+import { DEJOBS_SITES } from './career-site-hosts.mjs';
 import { splitAddressWords } from './eightfold-board.mjs';
-import { countryName, employerOfHost } from './open-boards.mjs';
+import { countryName, employerOfHost, employerSlug } from './open-boards.mjs';
 
 const CAP = 500;
 /** /job/<town>/<title>/<organisation>/<number>; a site in another language writes its own word for job, and only a job ends in a number this long. */
@@ -91,13 +96,32 @@ export function parsePageUpMap(xml, host, towns) {
   return { jobs: [...jobs.values()], unplaced, declared_total: jobs.size };
 }
 
-const PARSE = { radancy: parseRadancyMap, findly: parseFindlyMap, pageup: parsePageUpMap };
+const PROVINCES = Object.freeze({ ab: 'Alberta', bc: 'British Columbia', mb: 'Manitoba', nb: 'New Brunswick', nl: 'Newfoundland and Labrador', ns: 'Nova Scotia', on: 'Ontario', pe: 'Prince Edward Island', qc: 'Quebec', sk: 'Saskatchewan', nt: 'Northwest Territories', nu: 'Nunavut', yt: 'Yukon' });
+const THREE = Object.freeze(Object.fromEntries(`usa us|can ca|mex mx|bra br|arg ar|chl cl|col co|per pe|ecu ec|ury uy|cri cr|pan pa|gtm gt|slv sv|hnd hn|dom do|pri pr|jam jm|tto tt|gbr gb|irl ie|fra fr|deu de|nld nl|bel be|lux lu|che ch|aut at|esp es|prt pt|ita it|grc gr|dnk dk|swe se|nor no|fin fi|isl is|pol pl|cze cz|svk sk|hun hu|rou ro|bgr bg|srb rs|hrv hr|svn si|est ee|lva lv|ltu lt|ukr ua|rus ru|tur tr|isr il|are ae|sau sa|qat qa|kwt kw|bhr bh|omn om|jor jo|lbn lb|irq iq|egy eg|mar ma|tun tn|dza dz|zaf za|nga ng|ken ke|gha gh|eth et|tza tz|uga ug|ago ao|moz mz|zmb zm|ind in|pak pk|bgd bd|lka lk|npl np|chn cn|hkg hk|mac mo|twn tw|jpn jp|kor kr|sgp sg|mys my|tha th|vnm vn|idn id|phl ph|khm kh|mmr mm|mng mn|kaz kz|uzb uz|geo ge|arm am|aze az|cyp cy|mlt mt|aus au|nzl nz|gum gu|png pg`.split('|').map(x => x.split(' '))));
+const DE_JOB = /^https?:\/\/[^/]+\/([^/]+)\/([^/]+)\/([0-9A-F]{32})\/job\/?$/i; const FULL_MAP = 50000;
+/** `kansas-city-mo`, `mumbai-ind`, `texas-usa`, `virtual-usa` -> the words of the place, or null when its last word is no state and no country. */
+export function placeOfDeJob(slug) {
+  const m = /^(?:(.+)-)?([a-z]{2,3})$/i.exec(slug); if (!m) return null; const code = m[2].toLowerCase(); const town = !m[1] || /^none$/i.test(m[1]) ? [] : /^(virtual|remote)$/i.test(m[1]) ? ['Remote'] : [showSlug(m[1].toLowerCase())];
+  if (code === 'pr' || code === 'gu' || code === 'vi') return [...town, countryName(code)].filter((x, i, l) => l.indexOf(x) === i);
+  const end = STATES[code] ? [STATES[code], 'United States'] : PROVINCES[code] ? [PROVINCES[code], 'Canada'] : THREE[code] ? [countryName(THREE[code])] : null; return end && [...town, ...end].filter((x, i, l) => l.indexOf(x) === i);
+}
+export function parseDeJobsMap(xml, host, towns, c = {}) {
+  const urls = list(xml); if (!urls) return null; const jobs = new Map(), titles = new Map(); const name = DEJOBS_SITES[host] ?? null, employer_id = name ? employerSlug(name) : employerOfHost(host); let unplaced = 0;
+  for (const url of urls) {
+    const m = DE_JOB.exec(url); if (!m) continue; const place = placeOfDeJob(m[1]), id = m[3].toUpperCase(); if (jobs.has(id)) continue; if (!place) unplaced++; const title = showSlug(m[2]); if (!title) continue;
+    jobs.set(id, { id, title, department: null, posted: null, name, employer_id, url, places: [place ? place.join(', ') : showSlug(m[1])] }); titles.set(title, (titles.get(title) ?? new Set()).add(m[1]));
+  }
+  if (!jobs.size && urls.length) return null; let copies = 0; for (const s of titles.values()) copies += s.size - 1; c.site_map_town_copies = (c.site_map_town_copies || 0) + copies;
+  return { jobs: [...jobs.values()], unplaced, declared_total: jobs.size, ...(urls.length >= FULL_MAP ? { partial: true } : {}) };
+}
+
+const PARSE = { radancy: parseRadancyMap, findly: parseFindlyMap, pageup: parsePageUpMap, dejobs: parseDeJobsMap };
 export const SITE_MAP_SYSTEMS = Object.freeze(Object.keys(PARSE));
 
 /** One board, one request. `towns` comes from the lake the shard reads (placeNames of eightfold-board.mjs). */
 export async function readSiteMapBoard(ats, url, c, fetchText, towns) {
   const r = await fetchText(url); if (r.status !== 200 || r.robots === 'disallowed' || typeof r.text !== 'string') return r;
-  const d = PARSE[ats](r.text.replace(/^\uFEFF/, ''), new URL(url).hostname, towns); if (!d) return { status: 200, data: null, error: 'the answer is not the site map of this system', fail_evidence: { headers: {}, head: r.text.slice(0, 300) } };
+  const d = PARSE[ats](r.text.replace(/^\uFEFF/, ''), new URL(url).hostname, towns, c); if (!d) return { status: 200, data: null, error: 'the answer is not the site map of this system', fail_evidence: { headers: {}, head: r.text.slice(0, 300) } };
   c.site_map_jobs = (c.site_map_jobs || 0) + d.jobs.length; c.site_map_place_unread = (c.site_map_place_unread || 0) + d.unplaced; if (d.partial) c.site_map_windows = (c.site_map_windows || 0) + 1;
   const { unplaced, ...data } = d; return { status: 200, data };
 }
