@@ -18,7 +18,7 @@ on:
         description: 'Of how many of the best-known domains to look at the front page where DNS says nothing (0 = none)'
         default: '200000'
       maps_top:
-        description: 'Of how many of the best-known domains to ask the site map whether it lists job pages (0 = none)'
+        description: 'Of how many of the best-known domains to ask the site map whether it lists job pages (0 = none); the word listed asks the sites on our own lists'
         default: '100000'
       look:
         description: 'Whether to look at the front pages (false = only the site maps)'
@@ -108,6 +108,7 @@ jobs:
           node engine/ci/release-file.mjs get probe-results . "career-hosts-${FROM}.json"
           curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/top.zip" https://tranco-list.eu/top-1m.csv.zip
           unzip -p "$RUNNER_TEMP/top.zip" > "$RUNNER_TEMP/top.csv"
+          if ! [[ "$TOP" =~ ^([0-9]+|listed)$ ]]; then echo "::error title=maps_top::a number, or the word listed"; exit 1; fi
           node engine/market-job-maps.mjs --in "career-hosts-${FROM}.json" --domains "$RUNNER_TEMP/top.csv" --top "$TOP" --out "career-maps-${GITHUB_RUN_ID}.json" --at-once 200 --budget-min 200 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep what was found

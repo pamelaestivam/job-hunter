@@ -63,6 +63,8 @@ export async function jobMap(name, { fetchImpl = netFetch, timeoutMs = 20000, en
 /** The best-known `www.` addresses first, then the career addresses DNS named; a site on our lists is read already. */
 export function main(argv) {
   const list = opt(argv, 'domains'), top = opt(argv, 'top', '100000'); const listed = new Set(CAREER_SITE_BOARDS.map(b => b.slice(b.indexOf(':') + 1)));
+  // --top listed: the sites on our lists themselves. 644 of them failed and their employers were held nowhere (2026-12-30); Lidl Germany (14,689 jobs) and Johns Hopkins (1,121) had a map under the wrong system.
+  if (top === 'listed') return lookThrough(argv, { one: jobMap, namesOf: () => [...listed].filter(h => /\./.test(h) && !/\.(homerun\.co|softgarden\.(io|de)|teamtailor\.com|recruitee\.com)$/.test(h)), self: fileURLToPath(import.meta.url), pass: ['--top', top] });
   const namesOf = look => [...new Set([...(list ? domainsOf(readFileSync(list, 'utf8'), Number(top)).map(d => `www.${d}`) : []), ...look])].filter(n => !listed.has(n));
   return lookThrough(argv, { one: jobMap, namesOf, self: fileURLToPath(import.meta.url), pass: list ? ['--domains', list, '--top', top] : [] });
 }

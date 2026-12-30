@@ -16,6 +16,7 @@
 import { decodeEntities, htmlToText, jsonLdBlocks, parseJsonLdBody } from '../html.mjs';
 import { NAMED_JOBS } from './career-site-hosts.mjs';
 import { countryName, employerOfHost } from './open-boards.mjs';
+import { readSchwarzList } from './schwarz-board.mjs';
 import { showSlug } from './site-map-boards.mjs';
 
 /** /<...>/<word>/<number>/<title>/ ; a number has four digits or more (Pratt writes `132-25384`) and is not a year (`/events/2026/open-day/`); Hilti adds the language to it (`21056-en`). */
@@ -29,7 +30,8 @@ export function jobsOfMap(urls, host = null) {
   if (named) {
     for (const url of urls) {
       let u; try { u = new URL(url); } catch { continue; } const m = u.hostname === host ? named.job.exec(u.pathname + u.search) : null; if (!m) continue; const lang = /^\/en(US)?\//.test(u.pathname) ? 0 : 1;
-      if (!jobs.has(m[1]) || lang < jobs.get(m[1]).lang) jobs.set(m[1], { id: m[1], url, title: named.bare ? null : showSlug((m[2] ?? m[1]).replace(/-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, '')), lang });
+      const id = m.groups?.id ?? m[1], said = m.groups?.title ?? m[2] ?? id;
+      if (!jobs.has(id) || lang < jobs.get(id).lang) jobs.set(id, { id, url, title: named.bare ? null : showSlug(said.replace(/-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, '')), lang });
     }
     return jobs;
   }
@@ -74,6 +76,10 @@ export function jobOfAddress(url, html) {
 export async function readHappydanceBoard(url, host, c, fetchText, { held = new Map(), pages = 100, pause = async () => {}, late = () => false, wants = () => false, day = Math.floor(Date.now() / 864e5), elsewhere = () => new Set() } = {}) {
   const named = NAMED_JOBS[host] ?? {}; if (named.index) url = `https://${host}${named.index}`; pages = named.pages ?? pages;
   const bump = (k, n = 1) => { c[k] = (c[k] || 0) + n; }; const whole = s => /<\/(urlset|sitemapindex)>(\s|<!--[^>]*-->)*$|<urlset\b[^>]*\/>\s*$/.test(s); const bad = (t, why) => ({ status: 200, data: null, error: why, fail_evidence: { headers: {}, head: String(t).slice(0, 300) } });
+  if (named.list) {   // the site's own search answers, a hundred jobs to a page
+    const d = await readSchwarzList(host, fetchText, { pause, late }); if (d.answer) return d.answer.status === 200 ? bad(d.answer.text, 'the answer is not the list of this site') : d.answer; bump('happydance_jobs', d.jobs.length); bump('happydance_list_short', d.short);
+    return { status: 200, data: { jobs: d.jobs.map(j => ({ ...j, name: named.name ?? null, employer_id: named.employer ?? employerOfHost(host) })), declared_total: d.total, ...(d.short > Math.max(2, d.total * 0.002) ? { partial: true } : {}) } };
+  }
   if (named.feed) {   // the employer's own feed of open jobs, everything in one answer
     const f = await fetchText(`https://${host}${named.feed}`); if (f.status !== 200 || f.robots === 'disallowed' || typeof f.text !== 'string') return f; if (!/<\/rss>\s*$/.test(f.text)) return bad(f.text, 'the answer is not a whole feed');
     const all = jobsOfFeed(f.text, host); bump('happydance_jobs', all.length); return { status: 200, data: { jobs: all.map(j => ({ ...j, department: null, name: named.name ?? null, employer_id: employerOfHost(host) })), declared_total: all.length } };

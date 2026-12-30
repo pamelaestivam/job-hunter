@@ -75,17 +75,17 @@ export const PHENOM_HOSTS = unpack(`
 
 export const SUCCESSFACTORS_HOSTS = unpack(`
   jobdetails.nestle.com
-  careers.ovhcloud.com careers.ryanair.com jobs.aa.com jobs.hopkinsmedicine.org jobs.tfl.gov.uk jobs.fu-berlin.de jobs.kaufland.de career.1and1.org
-  careers.illinois.gov careers.lidl.com illinois.jobs2web.com jobs.lidl.de careers.ioh.co.id jobs.uoguelph.ca careers.uoguelph.ca emplois.lidl.fr
+  careers.ovhcloud.com careers.ryanair.com jobs.aa.com jobs.tfl.gov.uk jobs.fu-berlin.de jobs.kaufland.de career.1and1.org
+  careers.illinois.gov illinois.jobs2web.com careers.ioh.co.id jobs.uoguelph.ca careers.uoguelph.ca 
   career.kotsovolos.gr karriere-muenchen.jobs.hr.cloud.sap jobs.iadb.org jobs.boehringer-ingelheim.com jobsearch.createyourowncareer.com careers.bhp.com
   careers.hidglobal.com careers.deutsche-boerse.com careers.postoffice.co.uk karriere.post.at www.rehau.jobs careers.asianpaints.com
-  careers.mfemediaforeurope.com www.dentsplysirona.com careers.lidl.co.uk careers.octave.com careers.hkexpress.com www.careers.canadalife.com careers.jlr.com
+  careers.mfemediaforeurope.com www.dentsplysirona.com careers.octave.com careers.hkexpress.com www.careers.canadalife.com careers.jlr.com
   careers.virgingalactic.com careers.gates.com careers.criver.com jobs.gent.be careers.kwsp.gov.my career.thailandpost.co.th karriere.hofer.at jobs.epson.eu
-  www.mann-hummel.com jobs.arkema.com www.tsbcareers.co.uk careers.univarsolutions.com jobs.lidl.hu jobs.lidl.bg jobs.fluvius.be careers.adama.com
+  www.mann-hummel.com jobs.arkema.com www.tsbcareers.co.uk careers.univarsolutions.com jobs.fluvius.be careers.adama.com
   careers.indragroup.com careers.daltile.com careers.jameshardie.com jobs.sealedair.com kiewitcareers.kiewit.com careers.frieslandcampina.com careers.hkpc.org
-  careers.hoag.org jobs.helmholtz-berlin.de careers.xlsmart.co.id jobs.galp.com careers.sunpharma.com karriere.mh-hannover.de karriere.mhh.de team.lidl.ch
+  careers.hoag.org jobs.helmholtz-berlin.de careers.xlsmart.co.id jobs.galp.com careers.sunpharma.com karriere.mh-hannover.de karriere.mhh.de 
   careers.asmodee.com career.sonepar.com ministrycareers.education.govt.nz jobs.swissport.com jobs.ausnetservices.com.au jobs.bce.ca careers.cpp.canon
-  karriere.cpp.canon careers.manoloblahnik.com careers.newellbrands.com jobs.lidl.ie careers.puig.com careers.nhghealth.com.sg careers.i-car.com
+  karriere.cpp.canon careers.manoloblahnik.com careers.newellbrands.com careers.puig.com careers.nhghealth.com.sg careers.i-car.com
   careers.lexhealth.com www.pilatus-aircraft.com jobs.chsinc.com careers.tuigroup.com www.tdcx.com careers.smrt.com.sg careers.digitalecosystem.az jobs.swk.de
   careers.pttep.com www.nestlejobs.com careers.femsa.com
   jobs.vista.com jobs.postfinance.ch careers.qatarenergylng.qa careers.theredsea.sa jobs.pan-american-energy.com careers.geistlich.com
@@ -571,7 +571,7 @@ export const RADANCY_HOSTS = unpack(`
   jobs.westcoastuniversity.edu karriere.adeccogroup.com karriere.dell.com karriere.galeria.de karriere.greystar.com`);
 
 export const FINDLY_HOSTS = unpack(`
-  careers.westernunion.com jobs.adventhealth.com jobs.criver.com careers.cleanharbors.com
+  careers.westernunion.com jobs.adventhealth.com jobs.criver.com 
   careers.aah.org careers.advocatehealth.org careers.allinahealth.org careers.archildrens.org careers.canon.ca careers.cnhindustrial.com
   careers.compass-canada.com careers.delawarenorth.com careers.deltek.com careers.dxc.com careers.edwardjones.ca careers.edwardjones.com careers.hgv.com
   careers.homedepot.com careers.jupitermed.com careers.lasenza.com careers.lb.com careers.ledger.com careers.northside.com careers.radissonhotelsamericas.com
@@ -605,6 +605,13 @@ export const PAGEUP_HOSTS = unpack(`
   jobs.pepperdine.edu jobs.rollins.edu jobs.rowan.edu jobs.sandiego.edu jobs.sfsu.edu jobs.shu.edu jobs.sjsu.edu jobs.tcu.edu jobs.unicef.org
   jobs.unimelb.edu.au jobs.upstate.edu`);
 
+/** Lidl, one program in every country (schwarz-board.mjs). */
+export const LIDL_SITES = unpack(`
+  jobs.lidl.de careers.lidl.com careers.lidl.co.uk jobs.lidl.ie emplois.lidl.fr team.lidl.ch jobs.lidl.hu jobs.lidl.bg karriere.lidl.at
+  werkenbijlidl.nl kariera.lidl.pl lavoro.lidl.it empleo.lidl.es kariera.lidl.cz karriere.lidl.dk jobb.lidl.se tyopaikat.lidl.fi werkenbijlidl.be
+  cariere.lidl.ro kariera.lidl.sk karijera.lidl.hr kariera.lidl.si karijera.lidl.rs karjera.lidl.lt karjera.lidl.lv karjaar.lidl.ee kariera.lidl.gr
+`);
+
 /**
  * Sites read by happydance-board.mjs whose job addresses end in a name, not in a number: host -> how a job's path reads (group 1: the job's id, group 2 if any: its words) and which parts
  * of the site map to read. Mercedes-Benz writes each job once in each language with the same last code. Not here: jobs.colruytgroup.com, whose map (5,173) still lists closed jobs.
@@ -620,18 +627,22 @@ export const NAMED_JOBS = Object.freeze({
   'jobs.leehealth.org': { name: 'Lee Health', job: /^\/job\/(\d+)\/([^/]+)\/?$/, bare: true, pages: 600 },
   // Sport Clips: 3,466 salon jobs in one feed, each with its place ("US, Arizona, Buckeye | Hair Stylist | $10 - $25 | Ref: ...") and day.
   'jobs.sportclips.com': { name: 'Sport Clips', feed: '/feeds/jobs-rss' },
+  // Johns Hopkins Medicine: 1,121 jobs, the address says title, department, state, town and hospital in one line, so the page is asked.
+  'jobs.hopkinsmedicine.org': { name: 'Johns Hopkins Medicine', job: /^\/job\/(\d+)\/([^/]+)\/?$/, bare: true, pages: 1200 },
+  'careers.cleanharbors.com': { name: 'Clean Harbors', job: /^\/job\/[0-9a-f]{24}\/(?<title>[^/]+)\/.*\/(?<id>\d+)\/?$/, pages: 1200 },   // the first part is the department; 49 of them hold 1,072 jobs
+  ...Object.fromEntries(LIDL_SITES.map(h => [h, { name: 'Lidl', employer: 'lidl', list: 'schwarz' }])),
 });
 
 /** (The first lines are other builders' sites with the same two things, a map of every job and job data on each job's page: Dana-Farber and UVM Health by Buyer Advertising, Cloud Software Group by Clinch, SitusAMC, Mercedes-Benz.)
  *  Happydance builds the site and another system holds the jobs. Of its 46 employers these are the ones whose jobs the lake did not have, or whose own system refuses readers (2026-12-30);
  *  the others (Box, Uber, Gartner, Regeneron, BAYADA and so on) are read whole from their own system. */
-export const HAPPYDANCE_HOSTS = unpack(`
-  uvmhealthcareers.org careers.cloud.com careers.situsamc.com jobs.mercedes-benz.com www.accenture.com www.gapinc.com jobs.leehealth.org jobs.sportclips.com
+export const HAPPYDANCE_HOSTS = Object.freeze([...unpack(`
+  uvmhealthcareers.org careers.cloud.com careers.situsamc.com jobs.mercedes-benz.com www.accenture.com www.gapinc.com jobs.leehealth.org jobs.sportclips.com jobs.hopkinsmedicine.org careers.cleanharbors.com
   careers.dana-farber.org
   careers.hubspot.com
   careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com
   careers.gulfstream.com careers.hilti.group careers.mgmresorts.com careers.prattindustries.com careers.richemont.com careers.thrivent.com jobs.adp.com jobs.fidelity.com
-  jobs.nationalgrid.com jobs.sap.com`);
+  jobs.nationalgrid.com jobs.sap.com`), ...LIDL_SITES]);
 
 /** NAS Recruitment builds the site (2026-12-30, nas-board.mjs): host -> the employer's name as people write it (the site's list does not carry it). */
 export const NAS_SITES = Object.freeze({
