@@ -728,7 +728,7 @@
     },
     {
       "id": "oura",
-      "name": "Oura",
+      "name": "ŌURA",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA, United States",
@@ -1247,7 +1247,7 @@
     },
     {
       "id": "span",
-      "name": "Span",
+      "name": "SPAN",
       "ats": "ashby",
       "sites": [
         "San Francisco",
@@ -1382,7 +1382,7 @@
     },
     {
       "id": "horizon3ai",
-      "name": "Horizon3ai",
+      "name": "Horizon3.ai",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -1392,7 +1392,7 @@
     },
     {
       "id": "airapps",
-      "name": "Airapps",
+      "name": "Air Apps",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -1492,7 +1492,7 @@
     },
     {
       "id": "clickhouse",
-      "name": "Clickhouse",
+      "name": "ClickHouse",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -1542,7 +1542,7 @@
     },
     {
       "id": "heartflowinc",
-      "name": "Heartflowinc",
+      "name": "Heartflow",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -1552,7 +1552,7 @@
     },
     {
       "id": "assorthealth",
-      "name": "Assorthealth",
+      "name": "Assort Health",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -1623,7 +1623,7 @@
     },
     {
       "id": "pumpcareers",
-      "name": "Pumpcareers",
+      "name": "Pump",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -1733,7 +1733,7 @@
     },
     {
       "id": "afterquery",
-      "name": "Afterquery",
+      "name": "AfterQuery",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -1743,7 +1743,7 @@
     },
     {
       "id": "meckaai",
-      "name": "Mecka.Ai",
+      "name": "Mecka AI",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -1775,7 +1775,7 @@
     },
     {
       "id": "angellist",
-      "name": "Angellist",
+      "name": "AngelList",
       "ats": "lever",
       "sites": [
         "San Francisco, CA"
@@ -1785,7 +1785,7 @@
     },
     {
       "id": "lightningai",
-      "name": "Lightningai",
+      "name": "Lightning AI",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -1825,7 +1825,7 @@
     },
     {
       "id": "mgtinsurance",
-      "name": "Mgtinsurance",
+      "name": "MGT Insurance",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -1895,7 +1895,7 @@
     },
     {
       "id": "xdof",
-      "name": "Xdof",
+      "name": "XDOF",
       "ats": "ashby",
       "sites": [
         "San Mateo, CA"
@@ -1985,7 +1985,7 @@
     },
     {
       "id": "artificialanalysis",
-      "name": "Artificialanalysis",
+      "name": "Artificial Analysis",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -2065,7 +2065,7 @@
     },
     {
       "id": "mavenclinic",
-      "name": "Mavenclinic",
+      "name": "Maven Clinic",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -2145,7 +2145,7 @@
     },
     {
       "id": "bstocksolutions",
-      "name": "Bstocksolutions",
+      "name": "B-Stock",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -2155,7 +2155,7 @@
     },
     {
       "id": "marianaminerals",
-      "name": "Marianaminerals",
+      "name": "Mariana Minerals",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -2175,7 +2175,7 @@
     },
     {
       "id": "usekernel",
-      "name": "Usekernel",
+      "name": "Kernel",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -2195,7 +2195,7 @@
     },
     {
       "id": "ohalogenetics",
-      "name": "Ohalogenetics",
+      "name": "Ohalo Genetics",
       "ats": "greenhouse",
       "sites": [
         "South San Francisco, CA",
@@ -2216,7 +2216,7 @@
     },
     {
       "id": "centerforartificialintelligencesafetyinc",
-      "name": "Centerforartificialintelligencesafetyinc",
+      "name": "Center for AI Safety",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -2236,7 +2236,7 @@
     },
     {
       "id": "eliseai",
-      "name": "Eliseai",
+      "name": "EliseAI",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -2276,7 +2276,7 @@
     },
     {
       "id": "aircallioinc",
-      "name": "Aircallioinc",
+      "name": "Aircall",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -2306,7 +2306,7 @@
     },
     {
       "id": "mochihealth",
-      "name": "Mochihealth",
+      "name": "Mochi Health",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -2336,7 +2336,7 @@
     },
     {
       "id": "aiuc",
-      "name": "Aiuc",
+      "name": "AIUC",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -2446,7 +2446,7 @@
     },
     {
       "id": "textnowinc",
-      "name": "Textnowinc",
+      "name": "TextNow",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -2476,7 +2476,7 @@
     },
     {
       "id": "windfalldata",
-      "name": "Windfalldata",
+      "name": "Windfall Data",
       "ats": "lever",
       "sites": [
         "San Francisco, CA"
@@ -2536,7 +2536,7 @@
     },
     {
       "id": "cloudzero",
-      "name": "Cloudzero",
+      "name": "CloudZero",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -2577,7 +2577,7 @@
     },
     {
       "id": "aechelontechnology",
-      "name": "Aechelontechnology",
+      "name": "Aechelon Technology",
       "ats": "greenhouse",
       "sites": [
         "South San Francisco, CA",
@@ -2638,7 +2638,7 @@
     },
     {
       "id": "openstandard",
-      "name": "Openstandard",
+      "name": "Open Standard",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -2668,7 +2668,7 @@
     },
     {
       "id": "akasa",
-      "name": "Akasa",
+      "name": "AKASA",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -2708,7 +2708,7 @@
     },
     {
       "id": "siftstack",
-      "name": "Siftstack",
+      "name": "Sift",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -2739,7 +2739,7 @@
     },
     {
       "id": "betterup",
-      "name": "Betterup",
+      "name": "BetterUp",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -2769,7 +2769,7 @@
     },
     {
       "id": "lightsource",
-      "name": "Lightsource",
+      "name": "LightSource",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -2799,7 +2799,7 @@
     },
     {
       "id": "alphasights",
-      "name": "Alphasights",
+      "name": "AlphaSights",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -2863,7 +2863,7 @@
     },
     {
       "id": "classdojo",
-      "name": "Classdojo",
+      "name": "ClassDojo",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -2915,7 +2915,7 @@
     },
     {
       "id": "peregrinetechnologies",
-      "name": "Peregrinetechnologies",
+      "name": "Peregrine Technologies",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -2945,7 +2945,7 @@
     },
     {
       "id": "rothys",
-      "name": "Rothys",
+      "name": "Rothy's",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -2955,7 +2955,7 @@
     },
     {
       "id": "obexp",
-      "name": "Obexp",
+      "name": "OBE",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -2975,7 +2975,7 @@
     },
     {
       "id": "westmonroe4",
-      "name": "Westmonroe4",
+      "name": "West Monroe",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -2985,7 +2985,7 @@
     },
     {
       "id": "hpiq",
-      "name": "Hpiq",
+      "name": "HP IQ",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -3035,7 +3035,7 @@
     },
     {
       "id": "mirumpharmaceuticals",
-      "name": "Mirumpharmaceuticals",
+      "name": "Mirum Pharmaceuticals",
       "ats": "greenhouse",
       "sites": [
         "Foster City, CA"
@@ -3045,7 +3045,7 @@
     },
     {
       "id": "aerovect",
-      "name": "Aerovect",
+      "name": "AeroVect",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA",
@@ -3087,7 +3087,7 @@
     },
     {
       "id": "radai",
-      "name": "Radai",
+      "name": "Rad AI",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -3117,7 +3117,7 @@
     },
     {
       "id": "axiombio",
-      "name": "Axiombio",
+      "name": "Axiom Bio",
       "ats": "ashby",
       "sites": [
         "South San Francisco, CA",
@@ -3168,7 +3168,7 @@
     },
     {
       "id": "bunkerhillhealth",
-      "name": "Bunkerhillhealth",
+      "name": "Bunkerhill Health",
       "ats": "ashby",
       "sites": [
         "Sf, CA"
@@ -3218,7 +3218,7 @@
     },
     {
       "id": "ycombinator",
-      "name": "Ycombinator",
+      "name": "Y Combinator",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -3228,7 +3228,7 @@
     },
     {
       "id": "10alabs",
-      "name": "10alabs",
+      "name": "10a Labs",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -3248,7 +3248,7 @@
     },
     {
       "id": "latchbio",
-      "name": "Latchbio",
+      "name": "LatchBio",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -3258,7 +3258,7 @@
     },
     {
       "id": "primeintellect",
-      "name": "Primeintellect",
+      "name": "Prime Intellect",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -3298,7 +3298,7 @@
     },
     {
       "id": "ieqcapital",
-      "name": "Ieqcapital",
+      "name": "IEQ Capital",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA",
@@ -3379,7 +3379,7 @@
     },
     {
       "id": "sfcompute",
-      "name": "Sfcompute",
+      "name": "SF Compute",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -3399,7 +3399,7 @@
     },
     {
       "id": "universalagi",
-      "name": "Universalagi",
+      "name": "UniversalAGI",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -3419,7 +3419,7 @@
     },
     {
       "id": "gigaml",
-      "name": "Gigaml",
+      "name": "GigaML",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -3429,7 +3429,7 @@
     },
     {
       "id": "academyofartuniversity",
-      "name": "Academyofartuniversity",
+      "name": "Academy of Art University",
       "ats": "workday",
       "host": "academyofartuniversity.wd5.myworkdayjobs.com",
       "tenant": "academyofartuniversity",
@@ -3481,7 +3481,7 @@
     },
     {
       "id": "assembledhq",
-      "name": "Assembledhq",
+      "name": "Assembled",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -3491,7 +3491,7 @@
     },
     {
       "id": "aureliussystems",
-      "name": "Aureliussystems",
+      "name": "Aurelius Systems",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -3511,7 +3511,7 @@
     },
     {
       "id": "datologyai",
-      "name": "Datologyai",
+      "name": "DatologyAI",
       "ats": "ashby",
       "sites": [
         "San Mateo, CA"
@@ -3571,7 +3571,7 @@
     },
     {
       "id": "doss",
-      "name": "Doss",
+      "name": "DOSS",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -3601,7 +3601,7 @@
     },
     {
       "id": "valeriehealth",
-      "name": "Valeriehealth",
+      "name": "Valerie Health",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -3621,7 +3621,7 @@
     },
     {
       "id": "blackrock",
-      "name": "Blackrock",
+      "name": "BlackRock",
       "ats": "workday",
       "host": "blackrock.wd1.myworkdayjobs.com",
       "tenant": "blackrock",
@@ -3643,7 +3643,7 @@
     },
     {
       "id": "linqapp",
-      "name": "Linqapp",
+      "name": "Linq",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -3853,7 +3853,7 @@
     },
     {
       "id": "rogerhealthcare",
-      "name": "Rogerhealthcare",
+      "name": "Roger Healthcare",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -3873,7 +3873,7 @@
     },
     {
       "id": "nexhealth",
-      "name": "Nexhealth",
+      "name": "NexHealth",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -3905,7 +3905,7 @@
     },
     {
       "id": "agentmail",
-      "name": "Agentmail",
+      "name": "AgentMail",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -3945,7 +3945,7 @@
     },
     {
       "id": "onoshealth",
-      "name": "Onoshealth",
+      "name": "Onos Health",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -4015,7 +4015,7 @@
     },
     {
       "id": "mrbeastyoutube",
-      "name": "Mrbeastyoutube",
+      "name": "Beast Industries (MrBeast)",
       "ats": "greenhouse",
       "sites": [
         "San Mateo, CA",
@@ -4056,7 +4056,7 @@
     },
     {
       "id": "apolloresearch",
-      "name": "Apolloresearch",
+      "name": "Apollo Research",
       "ats": "lever",
       "sites": [
         "San Francisco, CA"
@@ -4127,7 +4127,7 @@
     },
     {
       "id": "kineticsystems",
-      "name": "Kineticsystems",
+      "name": "Kinetic Systems",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -4168,7 +4168,7 @@
     },
     {
       "id": "squintai",
-      "name": "Squint.Ai",
+      "name": "Squint.ai",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -4238,7 +4238,7 @@
     },
     {
       "id": "onetrust",
-      "name": "Onetrust",
+      "name": "OneTrust",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -4248,7 +4248,7 @@
     },
     {
       "id": "launchsquad",
-      "name": "Launchsquad",
+      "name": "LaunchSquad",
       "ats": "lever",
       "sites": [
         "Sf, CA"
@@ -4399,7 +4399,7 @@
     },
     {
       "id": "jackmortonworldwide",
-      "name": "Jackmortonworldwide",
+      "name": "Jack Morton Worldwide",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -4409,7 +4409,7 @@
     },
     {
       "id": "methodcommunications",
-      "name": "Methodcommunications",
+      "name": "Method Communications",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -4429,7 +4429,7 @@
     },
     {
       "id": "canvasmedical",
-      "name": "Canvasmedical",
+      "name": "Canvas Medical",
       "ats": "lever",
       "sites": [
         "San Francisco, CA"
@@ -4619,7 +4619,7 @@
     },
     {
       "id": "gravityclimate",
-      "name": "Gravityclimate",
+      "name": "Gravity Climate",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -4649,7 +4649,7 @@
     },
     {
       "id": "moderntreasury",
-      "name": "Moderntreasury",
+      "name": "Modern Treasury",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -4689,7 +4689,7 @@
     },
     {
       "id": "stradahq",
-      "name": "Stradahq",
+      "name": "Strada",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -4699,7 +4699,7 @@
     },
     {
       "id": "superdial",
-      "name": "Superdial",
+      "name": "SuperDial",
       "ats": "ashby",
       "sites": [
         "Burlingame, CA"
@@ -4729,7 +4729,7 @@
     },
     {
       "id": "payjoy",
-      "name": "Payjoy",
+      "name": "PayJoy",
       "ats": "lever",
       "sites": [
         "San Francisco, CA"
@@ -4820,7 +4820,7 @@
     },
     {
       "id": "livekit",
-      "name": "Livekit",
+      "name": "LiveKit",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -4830,7 +4830,7 @@
     },
     {
       "id": "motherduck",
-      "name": "Motherduck",
+      "name": "MotherDuck",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -4840,7 +4840,7 @@
     },
     {
       "id": "onecrew",
-      "name": "Onecrew",
+      "name": "OneCrew",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -4850,7 +4850,7 @@
     },
     {
       "id": "onme",
-      "name": "Onme",
+      "name": "On Me",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -4930,7 +4930,7 @@
     },
     {
       "id": "withpulley",
-      "name": "Withpulley",
+      "name": "Pulley",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -4940,7 +4940,7 @@
     },
     {
       "id": "applytonumeral",
-      "name": "Applytonumeral",
+      "name": "Numeral",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -4950,7 +4950,7 @@
     },
     {
       "id": "collectivehealth",
-      "name": "Collectivehealth",
+      "name": "Collective Health",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -4980,7 +4980,7 @@
     },
     {
       "id": "fronterahealth",
-      "name": "Fronterahealth",
+      "name": "Frontera Health",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -5064,7 +5064,7 @@
     },
     {
       "id": "inscribeai",
-      "name": "Inscribeai",
+      "name": "Inscribe",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -5124,7 +5124,7 @@
     },
     {
       "id": "trashlab",
-      "name": "Trashlab",
+      "name": "TrashLab",
       "ats": "gem",
       "sites": [
         "San Francisco, CA"
@@ -5134,7 +5134,7 @@
     },
     {
       "id": "emergentlabsinc",
-      "name": "Emergentlabsinc",
+      "name": "Emergent",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -5164,7 +5164,7 @@
     },
     {
       "id": "manifoldbio",
-      "name": "Manifoldbio",
+      "name": "Manifold Bio",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -5204,7 +5204,7 @@
     },
     {
       "id": "backerkit",
-      "name": "Backerkit",
+      "name": "BackerKit",
       "ats": "lever",
       "sites": [
         "San Francisco, CA"
@@ -5294,7 +5294,7 @@
     },
     {
       "id": "permitflow",
-      "name": "Permitflow",
+      "name": "PermitFlow",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -5374,7 +5374,7 @@
     },
     {
       "id": "culturebiosciences",
-      "name": "Culturebiosciences",
+      "name": "Culture Biosciences",
       "ats": "greenhouse",
       "sites": [
         "South San Francisco, CA",
@@ -5395,7 +5395,7 @@
     },
     {
       "id": "elliemd",
-      "name": "Elliemd",
+      "name": "EllieMD",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -5415,7 +5415,7 @@
     },
     {
       "id": "homelight",
-      "name": "Homelight",
+      "name": "HomeLight",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -5425,7 +5425,7 @@
     },
     {
       "id": "ifrsfoundation",
-      "name": "Ifrsfoundation",
+      "name": "IFRS Foundation",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -5455,7 +5455,7 @@
     },
     {
       "id": "sohohouseco",
-      "name": "Sohohouseco",
+      "name": "Soho House & Co",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -5465,7 +5465,7 @@
     },
     {
       "id": "thehutgroup",
-      "name": "Thehutgroup",
+      "name": "THG (The Hut Group)",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -5475,7 +5475,7 @@
     },
     {
       "id": "canarytechnologies",
-      "name": "Canarytechnologies",
+      "name": "Canary Technologies",
       "ats": "lever",
       "sites": [
         "San Francisco, CA"
@@ -5545,7 +5545,7 @@
     },
     {
       "id": "reflectionai",
-      "name": "Reflectionai",
+      "name": "Reflection AI",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -5585,7 +5585,7 @@
     },
     {
       "id": "gokenamericallc",
-      "name": "Gokenamericallc",
+      "name": "Goken America",
       "ats": "greenhouse",
       "sites": [
         "Foster City, CA"
@@ -5595,7 +5595,7 @@
     },
     {
       "id": "lilasciences",
-      "name": "Lilasciences",
+      "name": "Lila Sciences",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -5605,7 +5605,7 @@
     },
     {
       "id": "peakenergy",
-      "name": "Peakenergy",
+      "name": "Peak Energy",
       "ats": "greenhouse",
       "sites": [
         "Burlingame, CA"
@@ -5625,7 +5625,7 @@
     },
     {
       "id": "gomotive",
-      "name": "Gomotive",
+      "name": "Motive",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -5657,7 +5657,7 @@
     },
     {
       "id": "larkinstreetyouthservices",
-      "name": "Larkinstreetyouthservices",
+      "name": "Larkin Street Youth Services",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA",
@@ -5668,7 +5668,7 @@
     },
     {
       "id": "eikontherapeutics",
-      "name": "Eikontherapeutics",
+      "name": "Eikon Therapeutics",
       "ats": "greenhouse",
       "sites": [
         "Millbrae, CA"
@@ -5688,7 +5688,7 @@
     },
     {
       "id": "haydenai",
-      "name": "Haydenai",
+      "name": "Hayden AI",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -5748,7 +5748,7 @@
     },
     {
       "id": "environmentalscienceassociates",
-      "name": "Environmentalscienceassociates",
+      "name": "Environmental Science Associates",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -5758,7 +5758,7 @@
     },
     {
       "id": "realchemistry",
-      "name": "Realchemistry",
+      "name": "Real Chemistry",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -5768,7 +5768,7 @@
     },
     {
       "id": "airgarage",
-      "name": "Airgarage",
+      "name": "AirGarage",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA",
@@ -5779,7 +5779,7 @@
     },
     {
       "id": "taylordesign",
-      "name": "Taylordesign",
+      "name": "Taylor Design",
       "ats": "bamboohr",
       "sites": [
         "San Francisco, CA"
@@ -5800,7 +5800,7 @@
     },
     {
       "id": "bishopfox",
-      "name": "Bishopfox",
+      "name": "Bishop Fox",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -5810,7 +5810,7 @@
     },
     {
       "id": "firstglobalmanagementservicesinc",
-      "name": "Firstglobalmanagementservicesinc",
+      "name": "FIRST Global Management Services",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -5820,7 +5820,7 @@
     },
     {
       "id": "peets",
-      "name": "Peets",
+      "name": "Peet's Coffee",
       "ats": "workday",
       "host": "peets.wd12.myworkdayjobs.com",
       "tenant": "peets",
@@ -5877,7 +5877,7 @@
     },
     {
       "id": "calicolabs",
-      "name": "Calicolabs",
+      "name": "Calico Labs",
       "ats": "greenhouse",
       "sites": [
         "South San Francisco, CA",
@@ -5898,7 +5898,7 @@
     },
     {
       "id": "chaidiscovery",
-      "name": "Chaidiscovery",
+      "name": "Chai Discovery",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -5968,7 +5968,7 @@
     },
     {
       "id": "virbiotechnologyinc",
-      "name": "Virbiotechnologyinc",
+      "name": "Vir Biotechnology",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -6008,7 +6008,7 @@
     },
     {
       "id": "multiplylabs",
-      "name": "Multiplylabs",
+      "name": "Multiply Labs",
       "ats": "lever",
       "sites": [
         "San Francisco, CA"
@@ -6028,7 +6028,7 @@
     },
     {
       "id": "caredxinc",
-      "name": "Caredxinc",
+      "name": "CareDx",
       "ats": "greenhouse",
       "sites": [
         "Brisbane, CA"
@@ -6088,7 +6088,7 @@
     },
     {
       "id": "shortstory",
-      "name": "Shortstory",
+      "name": "Short Story",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA",
@@ -6099,7 +6099,7 @@
     },
     {
       "id": "amaehealth",
-      "name": "Amaehealth",
+      "name": "Amae Health",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA",
@@ -6110,7 +6110,7 @@
     },
     {
       "id": "crypto",
-      "name": "Crypto",
+      "name": "Crypto.com",
       "ats": "lever",
       "sites": [
         "San Francisco, CA"
@@ -6172,7 +6172,7 @@
     },
     {
       "id": "versemedical",
-      "name": "Versemedical",
+      "name": "Verse Medical",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -6192,7 +6192,7 @@
     },
     {
       "id": "labanswer",
-      "name": "Labanswer",
+      "name": "LabAnswer",
       "ats": "srcareersite",
       "sites": [
         "San Francisco, CA",
@@ -6214,7 +6214,7 @@
     },
     {
       "id": "workwhilejobs",
-      "name": "Workwhilejobs",
+      "name": "WorkWhile",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -6236,7 +6236,7 @@
     },
     {
       "id": "hubblenetwork",
-      "name": "Hubblenetwork",
+      "name": "Hubble Network",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -6276,7 +6276,7 @@
     },
     {
       "id": "tamarindbio",
-      "name": "Tamarindbio",
+      "name": "Tamarind Bio",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -6296,7 +6296,7 @@
     },
     {
       "id": "everbluepartners",
-      "name": "Everbluepartners",
+      "name": "EverBlue Partners",
       "ats": "bamboohr",
       "sites": [
         "San Francisco, CA"
@@ -6368,7 +6368,7 @@
     },
     {
       "id": "circleci",
-      "name": "Circleci",
+      "name": "CircleCI",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -6421,7 +6421,7 @@
     },
     {
       "id": "humanarchive",
-      "name": "Humanarchive",
+      "name": "Human Archive",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -6441,7 +6441,7 @@
     },
     {
       "id": "rainfallhealth",
-      "name": "Rainfallhealth",
+      "name": "Rainfall Health",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -6471,7 +6471,7 @@
     },
     {
       "id": "runsybil",
-      "name": "Runsybil",
+      "name": "RunSybil",
       "ats": "gem",
       "sites": [
         "San Francisco, CA"
@@ -6491,7 +6491,7 @@
     },
     {
       "id": "blinkhealth",
-      "name": "Blinkhealth",
+      "name": "Blink Health",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -6501,7 +6501,7 @@
     },
     {
       "id": "calahealth",
-      "name": "Calahealth",
+      "name": "Cala Health",
       "ats": "greenhouse",
       "sites": [
         "San Mateo, CA"
@@ -6511,7 +6511,7 @@
     },
     {
       "id": "mazetherapeutics",
-      "name": "Mazetherapeutics",
+      "name": "Maze Therapeutics",
       "ats": "greenhouse",
       "sites": [
         "South San Francisco, CA",
@@ -6543,7 +6543,7 @@
     },
     {
       "id": "paradigmai",
-      "name": "Paradigmai",
+      "name": "Paradigm AI",
       "ats": "ashby",
       "sites": [
         "San Francisco, CA"
@@ -6573,7 +6573,7 @@
     },
     {
       "id": "artisanpartners",
-      "name": "Artisanpartners",
+      "name": "Artisan Partners",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -6603,7 +6603,7 @@
     },
     {
       "id": "britecore",
-      "name": "Britecore",
+      "name": "BriteCore",
       "ats": "lever",
       "sites": [
         "San Mateo, CA"
@@ -6613,7 +6613,7 @@
     },
     {
       "id": "sideinc",
-      "name": "Sideinc",
+      "name": "Side",
       "ats": "lever",
       "sites": [
         "San Francisco, CA"
@@ -6623,7 +6623,7 @@
     },
     {
       "id": "walkme",
-      "name": "Walkme",
+      "name": "WalkMe",
       "ats": "lever",
       "sites": [
         "San Francisco, CA"
@@ -6665,7 +6665,7 @@
     },
     {
       "id": "morrisonexpress",
-      "name": "Morrisonexpress",
+      "name": "Morrison Express",
       "ats": "bamboohr",
       "sites": [
         "San Francisco, CA"
@@ -6675,7 +6675,7 @@
     },
     {
       "id": "habitathealth",
-      "name": "Habitathealth",
+      "name": "Habitat Health",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -6685,7 +6685,7 @@
     },
     {
       "id": "lauderesearchinstitute",
-      "name": "Lauderesearchinstitute",
+      "name": "Laude Research Institute",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -6727,7 +6727,7 @@
     },
     {
       "id": "nbbj",
-      "name": "Nbbj",
+      "name": "NBBJ",
       "ats": "jsonld",
       "sites": [
         "San Francisco, CA"
@@ -6771,7 +6771,7 @@
     },
     {
       "id": "businesswire",
-      "name": "Businesswire",
+      "name": "Business Wire",
       "ats": "lever",
       "sites": [
         "San Francisco, CA"
@@ -6852,7 +6852,7 @@
     },
     {
       "id": "bessemerventurepartners",
-      "name": "Bessemerventurepartners",
+      "name": "Bessemer Venture Partners",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -6862,7 +6862,7 @@
     },
     {
       "id": "blueroseresearch",
-      "name": "Blueroseresearch",
+      "name": "Blue Rose Research",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -6872,7 +6872,7 @@
     },
     {
       "id": "cannondesign",
-      "name": "Cannondesign",
+      "name": "CannonDesign",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -6902,7 +6902,7 @@
     },
     {
       "id": "omidyarnetwork",
-      "name": "Omidyarnetwork",
+      "name": "Omidyar Network",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -6912,7 +6912,7 @@
     },
     {
       "id": "precisionmedicinegroup",
-      "name": "Precisionmedicinegroup",
+      "name": "Precision Medicine Group",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"
@@ -6922,7 +6922,7 @@
     },
     {
       "id": "quinstreet",
-      "name": "Quinstreet",
+      "name": "QuinStreet",
       "ats": "greenhouse",
       "sites": [
         "Foster City, CA"
@@ -6932,7 +6932,7 @@
     },
     {
       "id": "supportingstrategies",
-      "name": "Supportingstrategies",
+      "name": "Supporting Strategies",
       "ats": "greenhouse",
       "sites": [
         "San Francisco, CA"

@@ -20,6 +20,7 @@
  * The board is the SERVER (`oracle:<host>`), because its sites list many of the same jobs: a job is kept once, under its requisition number.
  * Sites are the ones the public web address index names (oracle-sites.mjs). A site whose name says internal, referral or test is not read.
  */
+import { nameOfBoard } from './name-in-text.mjs';
 import { BOARD_URL } from '../board-readers.mjs';
 import { ORACLE_SITES } from './oracle-sites.mjs';
 
@@ -34,6 +35,8 @@ export const oracleListUrl = (host, site, offset, category = null, region = null
   + `&finder=findReqs;siteNumber=${encodeURIComponent(site)},facetsList=NONE,${category ? `lastSelectedFacet=${region ? 'LOCATIONS' : 'CATEGORIES'},selectedCategoriesFacet=${encodeURIComponent(category)},` : ''}${region ? `${category ? '' : 'lastSelectedFacet=LOCATIONS,'}selectedLocationsFacet=${encodeURIComponent(region)},` : ''}limit=${PAGE},offset=${offset},sortBy=POSTING_DATES_DESC`);
 export const oracleCategoriesUrl = (host, site) => api(host, `recruitingCEJobRequisitions?onlyData=true&expand=categoriesFacet&finder=findReqs;siteNumber=${encodeURIComponent(site)},facetsList=CATEGORIES,limit=1,offset=0`);
 export const oracleRegionsUrl = (host, site, town = null) => api(host, `recruitingCEJobRequisitions?onlyData=true&expand=locationsFacet&finder=findReqs;siteNumber=${encodeURIComponent(site)},facetsList=LOCATIONS,${town ? `keyword=${encodeURIComponent(town)},` : ''}limit=1,offset=0`);
+const DETAIL_TEXT = ['CorporateDescriptionStr', 'OrganizationDescriptionStr', 'ExternalDescriptionStr', 'ExternalResponsibilitiesStr', 'ExternalQualificationsStr'];
+export const oracleDetailUrl = (host, site, id) => api(host, `recruitingCEJobRequisitionDetails?finder=ById;Id=${encodeURIComponent(id)},siteNumber=${encodeURIComponent(site)}&onlyData=true&expand=all`);
 export const oracleJobUrl = (host, site, id) => `https://${host}/hcmUI/CandidateExperience/en/sites/${encodeURIComponent(site)}/job/${encodeURIComponent(id)}`;
 
 /** The employer in a site's name: "Careers at Marriott" is Marriott, "CHS Career Site" is CHS, and "Candidate Experience site" names nobody (null). */
@@ -57,7 +60,7 @@ const slim = (r, site, name) => ({ id: String(r.Id), title: r.Title, posted: r.P
  * One server, whole. `fetchJson(url)` answers { status, data, robots, error }. A refusal of the first request is the board's answer; a failure after it leaves what was
  * read, marked `partial`, so the merge closes nothing.
  */
-export async function readOracleBoard(host, c, fetchJson, { sites = ORACLE_SITES[host], pause = async () => {}, deadlineAt = Infinity, now = Date.now } = {}) {
+export async function readOracleBoard(host, c, fetchJson, { sites = ORACLE_SITES[host], pause = async () => {}, deadlineAt = Infinity, now = Date.now, named = null, day } = {}) {   // named: what the lake already calls this server's employer
   const bump = (k, n = 1) => { c[k] = (c[k] || 0) + n; };
   const first = await fetchJson(BOARD_URL.oracle(host)); if (first.status !== 200 || first.robots === 'disallowed') return first;
   if (!Array.isArray(first.data?.items)) return { ...first, data: null, error: 'the server answered without a list of career sites' };
@@ -133,6 +136,12 @@ export async function readOracleBoard(host, c, fetchJson, { sites = ORACLE_SITES
   for (const { l, p0 } of lists) if (!(p0.total <= DEPTH ? (await readList(l, null, p0)).whole : await readBig(l, p0))) { partial = true; bump('oracle_sites_short'); }
   // nothing was read because the server refused or failed: that is the answer, not an empty board
   if (!jobs.size && partial && last && last.status !== 200) return last;
+  if (jobs.size && ![...jobs.values()].some(j => j.name)) {   // no career site of this server names the employer: its jobs do
+    const number = new Map([...wanted.values()].map(l => [l.path ?? l.number, l.number]));
+    const says = named ?? await nameOfBoard([...jobs.values()], async j => { if (now() > deadlineAt || refused()) return false; await pause(); const r = await fetchJson(oracleDetailUrl(host, number.get(j.site) ?? j.site, j.id)); last = r; const d = r.status === 200 ? r.data?.items?.[0] : null;
+      return refused() ? false : d ? DETAIL_TEXT.map(k => d[k]).filter(Boolean).join('<br>') : null; }, { day, count: bump });
+    if (says) for (const j of jobs.values()) j.name = says;
+  }
   bump('oracle_jobs', jobs.size); if (jobs.size && ![...jobs.values()].some(j => j.name)) bump('oracle_unnamed_boards');
   return { status: 200, data: { host, jobs: [...jobs.values()], declared_total: partial ? declared ?? 0 : jobs.size, ...(partial ? { partial: true } : {}) } };
 }

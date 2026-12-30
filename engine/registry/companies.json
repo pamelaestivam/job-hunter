@@ -5552,7 +5552,7 @@
     },
     {
       "id": "flextronics",
-      "name": "Flextronics",
+      "name": "Flex (Flextronics)",
       "ats": "workday",
       "host": "flextronics.wd1.myworkdayjobs.com",
       "tenant": "flextronics",
@@ -5602,7 +5602,7 @@
     },
     {
       "id": "amainc",
-      "name": "Amainc",
+      "name": "AMA",
       "ats": "workday",
       "host": "amainc.wd12.myworkdayjobs.com",
       "tenant": "amainc",
@@ -5857,7 +5857,7 @@
     },
     {
       "id": "logsite",
-      "name": "Logsite",
+      "name": "Surefox",
       "ats": "workday",
       "host": "logsite.wd12.myworkdayjobs.com",
       "tenant": "logsite",
@@ -5886,7 +5886,7 @@
     },
     {
       "id": "sec",
-      "name": "SEC",
+      "name": "Samsung Electronics (SEC)",
       "ats": "workday",
       "host": "sec.wd3.myworkdayjobs.com",
       "tenant": "sec",
@@ -6053,7 +6053,7 @@
     },
     {
       "id": "whitecap",
-      "name": "Whitecap",
+      "name": "White Cap",
       "ats": "workday",
       "host": "whitecap.wd1.myworkdayjobs.com",
       "tenant": "whitecap",
@@ -6206,7 +6206,7 @@
     },
     {
       "id": "blueowl",
-      "name": "Blueowl",
+      "name": "Blue Owl",
       "ats": "workday",
       "host": "blueowl.wd1.myworkdayjobs.com",
       "tenant": "blueowl",
@@ -6858,7 +6858,7 @@
     },
     {
       "id": "lw",
-      "name": "Lw",
+      "name": "Latham & Watkins",
       "ats": "jsonld",
       "sites": [
         "Redwood City, CA"
@@ -6963,7 +6963,7 @@
     },
     {
       "id": "save",
-      "name": "save",
+      "name": "SAVE",
       "ats": "bamboohr",
       "sites": [
         "Fremont, CA"
@@ -8475,7 +8475,7 @@
     },
     {
       "id": "capitalone",
-      "name": "Capitalone",
+      "name": "Capital One",
       "ats": "workday",
       "host": "capitalone.wd12.myworkdayjobs.com",
       "tenant": "capitalone",
@@ -8496,7 +8496,7 @@
     },
     {
       "id": "mmc",
-      "name": "MMC",
+      "name": "Marsh McLennan",
       "ats": "workday",
       "host": "mmc.wd1.myworkdayjobs.com",
       "tenant": "mmc",
@@ -8538,7 +8538,7 @@
     },
     {
       "id": "ceritypartners",
-      "name": "Ceritypartners",
+      "name": "Cerity Partners",
       "ats": "workday",
       "host": "ceritypartners.wd12.myworkdayjobs.com",
       "tenant": "ceritypartners",
@@ -8615,7 +8615,7 @@
     },
     {
       "id": "mydpr",
-      "name": "Mydpr",
+      "name": "DPR Construction",
       "ats": "workday",
       "host": "mydpr.wd5.myworkdayjobs.com",
       "tenant": "mydpr",
@@ -8637,7 +8637,7 @@
     },
     {
       "id": "usbank",
-      "name": "Usbank",
+      "name": "U.S. Bank",
       "ats": "workday",
       "host": "usbank.wd1.myworkdayjobs.com",
       "tenant": "usbank",
@@ -8732,7 +8732,7 @@
     },
     {
       "id": "westernalliancebank",
-      "name": "Westernalliancebank",
+      "name": "Western Alliance Bank",
       "ats": "workday",
       "host": "westernalliancebank.wd5.myworkdayjobs.com",
       "tenant": "westernalliancebank",
@@ -8892,7 +8892,7 @@
     },
     {
       "id": "nextracker",
-      "name": "Nextracker",
+      "name": "Nextpower (Nextracker)",
       "ats": "workday",
       "host": "nextracker.wd5.myworkdayjobs.com",
       "tenant": "nextracker",
@@ -9507,7 +9507,7 @@
     },
     {
       "id": "maxinsights",
-      "name": "Maxinsights",
+      "name": "MaxInsights",
       "ats": "ashby",
       "sites": [
         "Santa Clara, CA"
@@ -9684,7 +9684,7 @@
     },
     {
       "id": "gunder",
-      "name": "Gunder",
+      "name": "Gunderson Dettmer",
       "ats": "workday",
       "host": "gunder.wd5.myworkdayjobs.com",
       "tenant": "gunder",
@@ -10059,7 +10059,7 @@
     },
     {
       "id": "thekey",
-      "name": "Thekey",
+      "name": "TheKey",
       "ats": "workday",
       "host": "thekey.wd1.myworkdayjobs.com",
       "tenant": "thekey",
@@ -10089,7 +10089,7 @@
     },
     {
       "id": "sixarchitects",
-      "name": "Sixarchitects",
+      "name": "19six Architects",
       "ats": "bamboohr",
       "sites": [
         "San Jose, CA"
