@@ -7,6 +7,10 @@
 const unpack = s => Object.freeze(s.trim().split(/\s+/));
 
 export const PHENOM_HOSTS = unpack(`
+  www.yelp.careers www.careers.philips.com careers.nhl.com careers.toyota.com careers.honeywell.com careers.airasia.com careers.aircanada.com
+  careers.hellofresh.com careers.hugoboss.com colescareers.com.au jobs.bmo.com careers.rtx.com www.airarabiagroupcareers.com careers.manulife.com
+  jobs.kuehne-nagel.com www.careers.signify.com careers.justeattakeaway.com careers.umms.org careers.uth.tmc.edu careers.bakerhughes.com
+  careers.venetianlasvegas.com careers.tiaa.org careers.wexinc.com careers.acrisure.com careers.gradyhealth.org careers.catalent.com
   careers.uofmhealthsparrow.org
   careers.marsh.com careers.michaels.com talent.lowes.com
   career.lanxess.com career.lpl.com careers.academy.com careers.actalentservices.com careers.activision.com careers.activisionblizzard.com careers.adobe.com
@@ -68,6 +72,19 @@ export const PHENOM_HOSTS = unpack(`
   jobs.vistra.com jobs.vwr.com jobs.wkkellogg.com join.capgemini.com join.disneycareers.com karriere.dhl.de recruiting.mdlz.com www.jobs.abbott`);
 
 export const SUCCESSFACTORS_HOSTS = unpack(`
+  careers.ovhcloud.com careers.ryanair.com jobs.aa.com jobs.hopkinsmedicine.org jobs.tfl.gov.uk jobs.fu-berlin.de jobs.kaufland.de career.1and1.org
+  careers.illinois.gov careers.lidl.com illinois.jobs2web.com jobs.lidl.de careers.ioh.co.id jobs.uoguelph.ca careers.uoguelph.ca emplois.lidl.fr
+  career.kotsovolos.gr karriere-muenchen.jobs.hr.cloud.sap jobs.iadb.org jobs.boehringer-ingelheim.com jobsearch.createyourowncareer.com careers.bhp.com
+  careers.hidglobal.com careers.deutsche-boerse.com careers.postoffice.co.uk karriere.post.at www.rehau.jobs careers.asianpaints.com
+  careers.mfemediaforeurope.com www.dentsplysirona.com careers.lidl.co.uk careers.octave.com careers.hkexpress.com www.careers.canadalife.com careers.jlr.com
+  careers.virgingalactic.com careers.gates.com careers.criver.com jobs.gent.be careers.kwsp.gov.my career.thailandpost.co.th karriere.hofer.at jobs.epson.eu
+  www.mann-hummel.com jobs.arkema.com www.tsbcareers.co.uk careers.univarsolutions.com jobs.lidl.hu jobs.lidl.bg jobs.fluvius.be careers.adama.com
+  careers.indragroup.com careers.daltile.com careers.jameshardie.com jobs.sealedair.com kiewitcareers.kiewit.com careers.frieslandcampina.com careers.hkpc.org
+  careers.hoag.org jobs.helmholtz-berlin.de careers.xlsmart.co.id jobs.galp.com careers.sunpharma.com karriere.mh-hannover.de karriere.mhh.de team.lidl.ch
+  careers.asmodee.com career.sonepar.com ministrycareers.education.govt.nz jobs.swissport.com jobs.ausnetservices.com.au jobs.bce.ca careers.cpp.canon
+  karriere.cpp.canon careers.manoloblahnik.com careers.newellbrands.com jobs.lidl.ie careers.puig.com careers.nhghealth.com.sg careers.i-car.com
+  careers.lexhealth.com www.pilatus-aircraft.com jobs.chsinc.com careers.tuigroup.com www.tdcx.com careers.smrt.com.sg careers.digitalecosystem.az jobs.swk.de
+  careers.pttep.com www.nestlejobs.com careers.femsa.com
   jobs.vista.com jobs.postfinance.ch careers.qatarenergylng.qa careers.theredsea.sa jobs.pan-american-energy.com careers.geistlich.com
   apply.action.com apply.dadeschools.net apply.mottmac.com
   career.airserbia.com career.chowtaifook.com career.dat.de career.deutsche-boerse.com career.deutz.com career.emart.com career.enercon.de career.fanuc.eu
@@ -283,6 +300,10 @@ export const SUCCESSFACTORS_HOSTS = unpack(`
   recruiting.finma.ch recruiting.southernglazers.com`);
 
 export const TEAMTAILOR_HOSTS = unpack(`
+  jobs.boredpanda.com careers.bambuser.com career.netigate.net careers.manomano.jobs careers.fyul.com jobs.starstableentertainment.com apply.stockbit.com
+  www.dfds.com jobsearch.london.edu jobs.swedbank.com careers.wowcher.co.uk www.karriere.herold.at careers.footasylum.com careers.bitrefill.com
+  career.formalize.com jobs.zavamed.careers jobs.thestage.co.uk careers.cdon.com careers.iloq.com careers.oatly.com karriar.skandia.se careers.apm.org.uk
+  careers.wsetglobal.com careers.headway.inc careers.coolbet.ee jobs.bigmammagroup.com career.billogram.com www.elexon.co.uk
   apply.ioi.dk talent.arianespace.com
   career.academicpositions.com career.adfenix.com career.adtraction.com career.agorapulse.com career.airahome.com career.albacross.com career.ascom.com
   career.autoliv.com career.avanza.se career.avenga.com career.bambora.com career.bannerflow.com career.barnebys.com career.bridebook.com career.bubbleroom.se
@@ -515,6 +536,8 @@ export const RECRUITEE_HOSTS = unpack(`
   work.eventix.io`);
 
 export const RADANCY_HOSTS = unpack(`
+  www.careers.ford.com www.jobs.abbott jobs.carrier.com jobs.knitwellgroup.com search.jobs.barclays careers.kroll.com www.disneycareers.com
+  careers.rochesterregional.org www.ttecjobs.com jobs.saia.com jobs.chsinc.com jobs.vantive.com
   careers.3m.com careers.aam.com careers.adeccogroup.com careers.akronchildrens.org careers.aldi.us careers.alexion.com careers.alterdomus.com
   careers.amgen.com careers.aoshearman.com careers.archwellhealth.com careers.arm.com careers.astrazeneca.com careers.ba.com careers.bat.com careers.bdo.co.uk
   careers.blackrock.com careers.bluecrossmn.com careers.bupa.com.au careers.caresource.com careers.cargill.com careers.chevron.com careers.chipotle.com
@@ -545,6 +568,7 @@ export const RADANCY_HOSTS = unpack(`
   jobs.westcoastuniversity.edu karriere.adeccogroup.com karriere.dell.com karriere.galeria.de karriere.greystar.com`);
 
 export const FINDLY_HOSTS = unpack(`
+  careers.westernunion.com jobs.adventhealth.com jobs.criver.com careers.cleanharbors.com
   careers.aah.org careers.advocatehealth.org careers.allinahealth.org careers.archildrens.org careers.canon.ca careers.cnhindustrial.com
   careers.compass-canada.com careers.delawarenorth.com careers.deltek.com careers.dxc.com careers.edwardjones.ca careers.edwardjones.com careers.hgv.com
   careers.homedepot.com careers.jupitermed.com careers.lasenza.com careers.lb.com careers.ledger.com careers.northside.com careers.radissonhotelsamericas.com
@@ -554,6 +578,8 @@ export const FINDLY_HOSTS = unpack(`
   jobs.universalparks.com jobs.utsouthwestern.edu jobs.vanguard.com join.adventhealth.com`);
 
 export const PAGEUP_HOSTS = unpack(`
+  jobs.vt.edu jobs.illinoisstate.edu careers.jcu.edu.au www.utoledo.edu careers.tafensw.edu.au careers.lsuhsc.edu careers.usc.edu.au www.jwu.edu jobs.jwu.edu
+  careers.untsystem.edu careers.rldatix.com careers.lctcs.edu
   careers.adairs.com.au
   career.mannings.com.hk career.qu.edu careers.abc.net.au careers.acu.edu.au careers.adelaide.edu.au careers.ahpra.gov.au careers.airservicesaustralia.com
   careers.alaska.edu careers.alintaenergy.com.au careers.amsa.gov.au careers.aremedia.com.au careers.artscentremelbourne.com.au careers.astonmartin.com
@@ -579,6 +605,7 @@ export const PAGEUP_HOSTS = unpack(`
 /** Happydance builds the site and another system holds the jobs. Of its 46 employers these are the ones whose jobs the lake did not have, or whose own system refuses readers (2026-12-30);
  *  the others (Box, Uber, Gartner, Regeneron, BAYADA and so on) are read whole from their own system. */
 export const HAPPYDANCE_HOSTS = unpack(`
+  careers.hubspot.com
   careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com
   careers.gulfstream.com careers.hilti.group careers.mgmresorts.com careers.prattindustries.com careers.richemont.com careers.thrivent.com jobs.adp.com jobs.fidelity.com
   jobs.nationalgrid.com jobs.sap.com`);
@@ -586,6 +613,14 @@ export const HAPPYDANCE_HOSTS = unpack(`
 /** Paradox builds the site (2026-12-30): 118 in public DNS, 103 with jobs. Left out are second addresses of a listed site (jobs.loves.com, jobs.supercuts.com inside careers.regiscorp.com and so on) and
  *  Compass Group, whose 14,559 jobs the lake reads from SAP SuccessFactors. */
 export const PARADOX_HOSTS = unpack(`
+  careers.nike.com careers.marriott.com careers.t-mobile.com employment.ucsd.edu www.gapinc.com careers.rituals.com careers.bms.com huntington-careers.com
+  careers.lablue.com jobs.chipotle.com careers.converse.com careers.labcorp.com careers.mskcc.org jobs.carrier.com careers.bjs.com careers.nationwide.com
+  careers.mckesson.com careers.shoppersdrugmart.ca careers.dollargeneral.com careers.bhp.com jobs.papajohns.com nl.jobs.jumbo.com jobs.johnsoncontrols.com
+  jobs.unitedrentals.com jobs.olivegarden.com careers.greatwolf.com www.greatwolf.com careers.owenscorning.com careers.gevernova.com careers.7-eleven.com
+  careers.lennar.com careers.shakeshack.com www.hitachienergy.com careers.dana-farber.org careers.umgc.edu careers.octave.com careers.rochesterregional.org
+  jobs.freseniusmedicalcare.com careers.loblaw.ca jobs.vailresortscareers.com www.campingworldjobs.com careers.elevancehealth.com kiewitcareers.kiewit.com
+  careers.phillips66.com gfs.com careers.gflenv.com jobs.saia.com penske.jobs careers.newellbrands.com jobs.mrhandyman.com jobs.sportclips.com
+  jobs.leehealth.org careers.skipton.co.uk careers.seasons52.com www.nestlejobs.com
   careers.americold.com careers.aptivepestcontrol.com careers.arbys.com careers.auntieannes.com careers.avalara.com careers.avantorsciences.com
   careers.baskinrobbins.com careers.bathandbodyworks.com careers.bonefishgrill.com careers.buffalowildwings.com careers.carmax.com
   careers.carrabbas.com careers.carters.com careers.carvel.com careers.cinnabon.com careers.dunkindonuts.com careers.equinix.com careers.fedex.com
@@ -617,7 +652,7 @@ export const AVATURE_SITES = Object.freeze(Object.fromEntries(unpack(`
 
 /** DirectEmployers sites that are the employer's own (its `.jobs` name, its own domain, or where its own career address leads), found 2026-12-30 by one address in public DNS and in the public address index. Left out: employers read on their own hiring system already, states' job portals, and the vendor's copies of other employers. */
 // "Name|other name": what the lake calls the same employer on its own hiring system, so that a job held there is not written twice.
-export const DEJOBS_SITES = Object.freeze({ 'aecom.jobs': 'AECOM|Aecom2', 'pearson.jobs': 'Pearson', 'burnsmcd.jobs': 'Burns & McDonnell', 'kimley-horn.dejobs.org': 'Kimley-Horn', 'careers.24hourfitness.com': '24 Hour Fitness', 'grifols.jobs': 'Grifols', 'cuny.jobs': 'City University of New York', 'coloradospringsutilities.jobs': 'Colorado Springs Utilities', 'frontdoor.jobs': 'Frontdoor', 'hawaiipacifichealth.jobs': "Hawai'i Pacific Health", 'honeybaked.jobs': 'HoneyBaked Ham', 'sandia.jobs': 'Sandia National Laboratories', 'mdandersoncareers.jobs': 'MD Anderson Cancer Center', 'perduecareers.jobs': 'Perdue Farms', 'transdevna.jobs': 'Transdev North America', 'upscareers.jobs': 'UPS', 'usp.jobs': 'USP', 'zurichna.jobs': 'Zurich North America', 'texashealth.jobs': 'Texas Health Resources', 'heart.jobs': 'American Heart Association', 'dciinc.jobs': 'Dialysis Clinic, Inc.', 'lawsonproducts.jobs': 'Lawson Products', 'www.caci.jobs': 'CACI', 'teradata.dejobs.org': 'Teradata', 'parhealth.dejobs.org': 'Par Health',
+export const DEJOBS_SITES = Object.freeze({ 'jobs.enterprise.com': 'Enterprise Mobility|Enterprise', 'careers.waystar.com': 'Waystar', 'aecom.jobs': 'AECOM|Aecom2', 'pearson.jobs': 'Pearson', 'burnsmcd.jobs': 'Burns & McDonnell', 'kimley-horn.dejobs.org': 'Kimley-Horn', 'careers.24hourfitness.com': '24 Hour Fitness', 'grifols.jobs': 'Grifols', 'cuny.jobs': 'City University of New York', 'coloradospringsutilities.jobs': 'Colorado Springs Utilities', 'frontdoor.jobs': 'Frontdoor', 'hawaiipacifichealth.jobs': "Hawai'i Pacific Health", 'honeybaked.jobs': 'HoneyBaked Ham', 'sandia.jobs': 'Sandia National Laboratories', 'mdandersoncareers.jobs': 'MD Anderson Cancer Center', 'perduecareers.jobs': 'Perdue Farms', 'transdevna.jobs': 'Transdev North America', 'upscareers.jobs': 'UPS', 'usp.jobs': 'USP', 'zurichna.jobs': 'Zurich North America', 'texashealth.jobs': 'Texas Health Resources', 'heart.jobs': 'American Heart Association', 'dciinc.jobs': 'Dialysis Clinic, Inc.', 'lawsonproducts.jobs': 'Lawson Products', 'www.caci.jobs': 'CACI', 'teradata.dejobs.org': 'Teradata', 'parhealth.dejobs.org': 'Par Health',
   'ur.jobs': 'United Rentals', 'whitecap.jobs': 'White Cap', 'sanfordcareers.com': 'Sanford Health|Sanford', 'burlingtonstores.jobs': 'Burlington', 'genesishcc.dejobs.org': 'Genesis HealthCare', 'dowjones.jobs': 'Dow Jones', 'jobs.sci-corp.com': 'Service Corporation International',
   'careers.brown-forman.com': 'Brown-Forman', 'tiaa.jobs': 'TIAA', 'graybar.jobs': 'Graybar', 'valmont.jobs': 'Valmont', 'covenanthealth.jobs': 'Covenant Health Texas|Providence', 'sagehospitality.jobs': 'Sage Hospitality|Careers Sagehospitality',
   'careers.tradesmeninternational.com': 'Tradesmen International|Jobs Tradesmen|Careers2 Tradesmen|TradesmenInternational3', 'ryder-drivers.jobs': 'Ryder|Driver Ryder|Rydercareers Ryder|Warehouse Ryder', 'ryder-logistics.jobs': 'Ryder|Driver Ryder|Rydercareers Ryder|Warehouse Ryder',
@@ -625,6 +660,7 @@ export const DEJOBS_SITES = Object.freeze({ 'aecom.jobs': 'AECOM|Aecom2', 'pears
 
 /** softgarden: a word without a dot is <word>.softgarden.io, `<word>.career.softgarden.de` and the employers' own addresses are written whole. Public address index (four 2026 crawls) and public DNS. */
 export const SOFTGARDEN_HOSTS = Object.freeze(unpack(`
+  karriere.bvb.de career.universal-music.de karriere.schuhcenter.de www.fitx.de career.th-deg.de jobs.schuelerhilfe.de
   365grad a-rosa abatec abc-kochwerk abcompanies abeking abel-gruppe abl-technic1 achat-hotels.career.softgarden.de ackerhotel aco-guss aco-passavant acogmbh actemium actemium-schweiz aebjobs aero-pflegedienst aerzener-brot aga agacareit
   agaplesion-bathildis agaplesion-bergedorf agaplesion-catering agaplesion-elisabethenstift agaplesion-hagen agaplesion-hamburg agaplesion-heidelberg agaplesion-jobs agaplesion-karriere agaplesion-kassel agaplesion-logistik
   agaplesion-medizintechnik agaplesion-mittelhessen agaplesion-ratingen agaplesion-reinigung agaplesion-salem agaplesion-schaumburg agaplesion-ulm agaplesion-wuppertal agaplesionbethaniendiakonieggmbh agilitaschweiz.career.softgarden.de
@@ -740,6 +776,7 @@ export const SOFTGARDEN_HOSTS = Object.freeze(unpack(`
 
 /** Homerun: a word without a dot is <word>.homerun.co. */
 export const HOMERUN_HOSTS = Object.freeze(unpack(`
+  hello.ludus.com jobs.winkelstraat.nl
   013-poppodium 10uur 2manydots 414 51north a-insights aanmelder acato ace adamtoren adapta admin agency agencyleroy ahsf aihr aknostic al-manassa-al-shababyeh alfred almanac alva-technologies amare amsterdamboats angi-studio annonu
   answrd apc appear appical applicaagency apply.nts.live appraisd appsignal argonandconetherlands arkitech aroma-club artica-therapeutics artis asif-ventures1 assist-digital athemes atni aurai avance-impact avy awake b-amsterdam
   bakkenbaeck bannerwise barkas barkas-aps basecamp-research bbeng beaninsider beerwulf beerze-bulten bielkeyang bigcom bigspark biocollabs bippinbits bitonic blendle blue-sky-roofing bluegem-bv bnbmanager boat-bike-tours boldking boloo1

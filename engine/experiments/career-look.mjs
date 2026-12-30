@@ -34,7 +34,7 @@ export function boardOfLink(url) {
   let u; try { u = new URL(url); } catch { return null; }
   const h = u.hostname.toLowerCase(), first = u.pathname.split('/').filter(Boolean)[0]; const t = /^[A-Za-z0-9][A-Za-z0-9_.%-]{1,80}$/.test(first ?? '') ? first : null; let m;
   if (/\.myworkdayjobs\.com$/.test(h)) { const w = workdayTokenFromUrl(url); return w ? `workday:${w}` : null; }
-  if (/^(job-)?boards(\.eu)?\.greenhouse\.io$/.test(h)) { const f = first === 'embed' ? u.searchParams.get('for') : t; return f ? `greenhouse:${h.includes('.eu.') ? 'eu~' : ''}${f}` : null; }
+  if (/^(job-)?boards(\.eu)?\.greenhouse\.io$/.test(h)) { const f = first === 'embed' ? u.searchParams.get('for') : t; return f ? `greenhouse:${f}` : null; }
   if (/^jobs(\.eu)?\.lever\.co$/.test(h)) return t ? `lever:${h.includes('.eu.') ? 'eu~' : ''}${t}` : null;
   if (h === 'jobs.ashbyhq.com') return t ? `ashby:${t}` : null;
   if (/^(careers|jobs)\.smartrecruiters\.com$/.test(h)) return t ? `smartrecruiters:${t}` : null;

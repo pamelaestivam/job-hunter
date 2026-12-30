@@ -5,7 +5,22 @@
 const unpack = o => Object.freeze(Object.entries(o).flatMap(([ats, list]) => list.trim().split(/\s+/).map(t => `${ats}:${t.replace(/%20/g, ' ')}`)));
 
 export const MORE_BOARDS = unpack({
+  jazzhr: `
+    jibjab awfcsevadg bibleproject peerspot cityofprovidence realtyonegroup affinda`,
+  personio: `
+    moebel-de signaturit amorelie adelphi-consult`,
+  teamtailor: `
+    upcloud printfulinc dfdsglobal dfdsonland dfdsatsea sdworxgroup sdworxnv wowcher-1676895404 sovendus thestagemediacompany cdon-1645609319 skandia bre-1729757562 indigoresearch elexon`,
+  pinpoint: `
+    fifa-careers dazn jobs-aligntech hawk-eye skyshowtime skyword surrealdb adanola priorygroup butlins mintvelvet vc3 citizenm torbaycouncil pod-point womenforwomen`,
+  recruitee: `
+    parrot oost bsource`,
+  icims: `
+    workforce-usu jobs-sixflags careers-riverbed emea-apj-riverbed ehccareers-emory spontaneous-jandenul`,
+  breezy: `
+    spectrumvoip reed-college elopage`,
   ashby: `
+    xe webfx ServiceTitan hargreaves-lansdown ria-money-transfer LogicGate rebtel patronus qonto mavria
     1five A1%20Garage%20Door%20Service Agrigistics Alterra-Labs Anomaly Anori Anthos%20Capital Applied%20Compute AstralisFoundation B%20Garage
     Blackpoint%20Cyber CMI Cint Citizen%20Health CoachHub%20Careers Community%20Phone Cred%20Platform DimRed Diode Dominion%20Dynamics Edison%20Scientific
     Elveo Fermi%20AI Flock%20Safety Foresight%20Diagnostics%20Inc. Fort%20Health Forward%20Financing Frontier-Radiology GR8-TECH Gordian%20Software
@@ -41,6 +56,7 @@ export const MORE_BOARDS = unpack({
     uncovr urban.health usebasis variance verahealth verustruct vettura virtue-AI volley-inc voltagepark.com wakefield wallstreetbets wealthbox withdefault
     within-ai within.ai wordly.ai%20careers wordware.ai worldmechanics www.qogita.com xoul yuma zerohomes`,
   bamboohr: `
+    dealmoon remixglobal
     350 415 autismhopepa ecrp inletcoastalresorts jusberogroupllc newsroom spekdiagnostics zoiandmindclinics`,
   gem: `
     -joinforage 12100collective-com 2080hr-com 321-the-agency 4c-hr-consulting aarden-ai ablejobs-co abstract-ventures abundant acceleragp accellor
@@ -115,6 +131,7 @@ export const MORE_BOARDS = unpack({
     welcome-newborn well-copy wellfound-com wintro-ai withlumena-com withpantheon-ai work-elites-l-l-c- workup-health worth-search wyllo xed-ro xyloplan-com
     ybl yc-stealth yeet yomo-xyz yondu-ai zalos-ai zensors-com zerobroker-com zerostatelabs-com zillow-group-ats zonar-systems zorrorx`,
   greenhouse: `
+    plos strato bereal creativefabrica gymshark sportygroup helloprivacy xebiaportugal
     0verwatch 103644278 113134 123 12345 1pyra 204951305985924 4psnl 5280 540 541 550 8451 abacusfinancegroup academyofartsandtechnology acme acmelock acsg
     adams-engineers addictivedesertdesigns adelphicommunications adelphigrouplimited adelphivaluesproveuk advertisementstrikeltd aegissortation
     aequitasecokgaa aestheticphysicianspc affle ai71 aifss2026 allbright altevarcm am-mech amediumcorporation americanpropertymanagement annexwealthmanagement
@@ -191,6 +208,7 @@ export const MORE_BOARDS = unpack({
     wee-care-day-school western-growers-association westhealth wilsonart windriver winplususa winterwoodinc-careers wirelessvision work-at-whereoware
     workithealth worldfirst wri zodiac`,
   lever: `
+    markforged futo-org
     1776 21 500 eu~Expana eu~aavelabs eu~abzena eu~aevi eu~amicustherapeutics eu~amo eu~asobostudio eu~blackshark eu~byborgenterprises eu~cirrus eu~coinspaid
     eu~controlai eu~coretechsecurity eu~creatio eu~csmcy eu~diabolocom eu~easol eu~efficioconsulting eu~eneba eu~engelvoelkers eu~everseen
     eu~evolved-aerospace eu~frontier eu~genomines eu~hkr eu~imgarena eu~infinitygroup eu~innogames eu~ivcevidensia eu~jacquemus eu~jutromedical eu~kaiko
@@ -199,6 +217,7 @@ export const MORE_BOARDS = unpack({
     eu~seb eu~second eu~sggc eu~silverfin eu~skaylink eu~sportalliance eu~stellar eu~supercharge eu~swave eu~threecolts eu~tomtom eu~tradelink eu~tsugu
     eu~tuumplatform eu~unzer eu~visionrt eu~volta-medical eu~vwgds eu~westernacher eu~wypoon eu~xentral eu~xm eu~xtb eu~yokoy`,
   rippling: `
+    bollandbranch mei-employment
     10-west-reg 11fs-group-ltd 15-lightyears-careers 1nhealth 3rd-mil 3rd-street-youth-center-clinic 3rllc 410-medical-inc 4ag aaca aalo-atomics
     aalyria-careers aamedical aapcho aapd-jobs ab-spectrum abax-health abel-construction-jobs abh-newhampshire-careers abh-ohio-careers
     able-insurance-job-board ablefs absencesoft abw-appliances accelerant acceleration-academies accelint-holdings-llc accelinthypergiant accelintjobboardtest
@@ -447,6 +466,7 @@ export const MORE_BOARDS = unpack({
     iristelehealth lionbridge maehealthinc mcdonaldsaustralia moralisweb3technology nextdatum oneclick-ui onepoint paloaltonetworks paynearme photobucket
     rawabiholding remycointreau risanthealth skim soprasteria2 tatsuworks timocomgmbh1 totalqualitylogistics windriver xUnlocked yldp`,
   workday: `
+    nike|wd1|nke2 ghc|wd1|Foreign_Policy_Careers jointcommission|wd1|JC mutualofomaha|wd108|External neat|wd501|neatcareers lewisandclark|wd5|Faculty happen|wd1|External acushnetgolf|wd12|ACU-SkilledTrades itron|wd5|Itron_Production frc|wd107|careers breakthru|wd5|BBG-Canada gksoftware|wd103|GK
     9dot|wd503|Alltech_careers 9dot|wd503|BBF_Careers 9dot|wd503|PIE-AZ_Careers 9dot|wd503|PIE-ID_Careers 9dot|wd503|RMPR_Careers aah|wd115|Scotland-External
     abcsupply|wd1|abcinteriors abinbev|wd1|BCBU abinbev|wd1|CCC abinbev|wd1|GHA abinbev|wd1|GHQ abinbev|wd1|IND abinbev|wd1|NGA abinbev|wd1|PY abinbev|wd1|SAB
     abinbev|wd1|UGA abinbev|wd1|UKI abinbev|wd1|can acaciumgroup|wd3|Sumo_External_Careers accaglobal|wd3|ACCA accelentertainment|wd12|FPCareers
