@@ -1,5 +1,5 @@
 {
-  "version": "0.31.2",
+  "version": "0.32.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -69,7 +69,7 @@
     {
       "path": "engine/experiments/career-look.mjs",
       "kind": "file",
-      "sha256": "3f6c175c0c5f371750e9c8d9b573992bb267040c1cfb9e27fcc69f95c4192886"
+      "sha256": "d7ffcae2f4e2433f5d87a0e66d81e542be3319ce248e84d26b9205f13d194591"
     },
     {
       "path": "engine/experiments/gap-probe.mjs",
@@ -1209,7 +1209,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "03153fffc6984331fc0ade0a3271f768ad5daea18d903e5aa12152991803417c"
+      "sha256": "61aa49f35bd578402458d1b9323dbe2171a087e276b5e485d53e0a7ef774af2a"
     },
     {
       "path": "engine/lib/market/careerplug-board.mjs",
@@ -1284,7 +1284,7 @@
     {
       "path": "engine/lib/market/more-boards.mjs",
       "kind": "workspace",
-      "sha256": "1b2b8b5a4fa624cd7a5daa36717eecc9d273a411f81ffd57ebf5ad813269e232"
+      "sha256": "76c034adbbc1830e54f7d33c19aafa5b11c32c3c034c609a41cdd285a56f0123"
     },
     {
       "path": "engine/lib/market/ndjson.mjs",
@@ -1309,7 +1309,7 @@
     {
       "path": "engine/lib/market/oracle-sites.mjs",
       "kind": "workspace",
-      "sha256": "c234fc24621cfe092f304dc1f73dc83674c2bac6817963fe9c1fc03db6ef9bf7"
+      "sha256": "f414c66a1ee790265bec9d094cfe4b26adc0a052f16c82d0f0ae150223d94f18"
     },
     {
       "path": "engine/lib/market/own-boards.mjs",
