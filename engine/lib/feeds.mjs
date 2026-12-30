@@ -25,6 +25,7 @@ import { checkRobots, robotsFetchImpl } from './robots.mjs';
 import { listByAddressFile } from './address-file.mjs';
 import { listViaBambooHr, enrichViaBambooHr, liveIdsViaBambooHr } from './bamboohr-feed.mjs';
 import { listViaGem, liveIdsViaGem } from './gem-feed.mjs';
+import { enrichViaPageUp, listViaPageUp, liveIdsViaPageUp } from './pageup-feed.mjs';
 import { enrichViaNeogov, listViaNeogov, liveIdsViaNeogov } from './neogov-feed.mjs';
 import { listViaRippling, enrichViaRippling, liveIdsViaRippling } from './rippling-feed.mjs';
 import { listViaEmbedded, liveIdsViaEmbedded } from './embedded-list.mjs';
@@ -2680,10 +2681,19 @@ const neogov = {
   async liveIds(c) { return liveIdsViaNeogov(c, neogovDeps()); },
 };
 
+// An employer's own list on PageUp (lib/pageup-feed.mjs): one request is the whole board, the text is on the job's page.
+const pageupDeps = () => ({ ...bamboohrDeps(), fetchText: makeFetchText() });
+const pageup = {
+  completeDescriptions: false,
+  async list(c) { return listViaPageUp(c, pageupDeps()); },
+  async enrich(c, j) { return enrichViaPageUp(c, j, pageupDeps()); },
+  async liveIds(c) { return liveIdsViaPageUp(c, pageupDeps()); },
+};
+
 export const ADAPTERS = {
   srcareersite,
   greenhouse, lever, ashby, workable, smartrecruiters, workday, eightfold, httpjson, jsonld,
-  boqresults, bamboohr, gem, rippling, neogov, embedded, jobxml, rendered,
+  boqresults, bamboohr, gem, rippling, neogov, pageup, embedded, jobxml, rendered,
 };
 
 export const SUPPORTED_ATS = Object.keys(ADAPTERS);
