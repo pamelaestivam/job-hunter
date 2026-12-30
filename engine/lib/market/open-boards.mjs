@@ -24,6 +24,7 @@ export const employerSlug = name => String(name ?? '').normalize('NFKD').replace
 
 /** The employer's own name in its address: jobs.netapp.com -> netapp, careers.acme.co.uk -> acme. */
 export function employerOfHost(host) {
+  const shared = /^([^.]+)\.(?:dejobs\.org|softgarden\.io|career\.softgarden\.de|homerun\.co)$/i.exec(host); if (shared) return employerSlug(shared[1]);   // kimley-horn.dejobs.org: the site is the vendor's, the first word is the employer
   const l = String(host).toLowerCase().split('.'); l.pop(); if (l.length > 2 && /^(co|com|org|net|ac|gov|gob|edu)$/.test(l.at(-1))) l.pop(); return employerSlug(l.at(-1));
 }
 /** The same as a name to show: careers.td.com -> Td. */
@@ -64,6 +65,33 @@ READ.jazzhr = s => {
   const said = (x, w) => decodeEntities(new RegExp(`${w}:</span>\\s*([^<]*)`).exec(x)?.[1] ?? '').trim() || null;
   return s.slice(at).split(old >= 0 ? 'class="resumator-job ' : "list-group-item-heading'>").slice(1).map(x => { const m = /<a href="([^"]*\/apply\/([A-Za-z0-9]+)[^"]*)"[^>]*>([\s\S]*?)<\/a>/.exec(x); return { id: m?.[2], title: m ? decodeEntities(m[3]).trim() : null, url: m?.[1], department: icon(x, 'fa-sitemap') ?? said(x, 'Department'), posted: null, name, places: [icon(x, 'fa-map-marker') ?? said(x, 'Location')] }; });
 };
+/**
+ * SOFTGARDEN (2026-12-30; 1,342 employers at <name>.softgarden.io, 167 at <name>.career.softgarden.de, 74 on their own address). The first kind draws its whole list on one page, which also states every job's number
+ * (`complete_job_id_list`): a page that draws fewer jobs than it numbers is no answer. The others hand over `/jobs.feed.json`, one schema.org entry for each job with its date, places and words, and say how many.
+ * Three employers that have both gave the same count in both (25, 27, 31). The same job has the same number everywhere, so an employer with two addresses is filed once (`unclaimed`).
+ */
+READ.softgarden = (s, t) => {
+  if (/^\s*\{/.test(s)) {
+    const d = json(s); if (d?.['@type'] !== 'DataFeed' || !Array.isArray(d.dataFeedElement) || (d.numberOfItems ?? 0) > d.dataFeedElement.length) return null;
+    return d.dataFeedElement.map(e => { const j = e.item ?? e; const ls = [j.jobLocation ?? []].flat(); return { id: /\/jobs?\/(\d+)/.exec(j.url ?? j['@id'] ?? '')?.[1] ?? j.identifier?.value, title: decodeEntities(j.title ?? ''), department: null, url: j.url ?? (j['@id'] ? String(j['@id']).split('#')[0] : null), posted: j.datePosted ?? null, name: j.hiringOrganization?.name ?? null,
+      places: [...ls.map(l => place(l.address?.addressLocality, l.address?.addressRegion === l.address?.addressLocality ? null : l.address?.addressRegion, countryName(l.address?.addressCountry?.name ?? l.address?.addressCountry))), j.jobLocationType === 'TELECOMMUTE' ? 'Remote' : null], body: () => j.description }; });
+  }
+  const said = /complete_job_id_list\s*=\s*(?:jobs_selected\s*=\s*)?\[([\d,\s]*)\]/.exec(s); if (!said) return /staffit\.webclient\.webfrontend/.test(s) && /<\/html>\s*$/.test(s) && !/\/job\/\d/.test(s) ? [] : null; const ids = said[1].split(',').map(x => x.trim()).filter(Boolean);
+  const twice = x => text(decodeEntities(x ?? '')); const name = twice(/<title>[^<|]*\|\s*([^<]*)<\/title>/.exec(s)?.[1]);
+  const jobs = s.split(/<div class="matchElement" id="job_id_/).slice(1).map(x => { const id = /^\d+/.exec(x)?.[0]; const a = new RegExp(`<a href="[^"]*?/job/(${id}/[^"?]*)[^"]*"[^>]*>([\\s\\S]*?)</a>`).exec(x); const day = /matchValue date">\s*(?:(\d{1,2})\.(\d{1,2})|(\d{1,2})\/(\d{1,2}))[./](\d{2})\s*</.exec(x);
+    return { id, title: a ? decodeEntities(a[2]).trim() : null, department: null, url: a ? `https://${t}/job/${decodeEntities(a[1])}` : null, posted: day ? `20${day[5]}-${(day[2] ?? day[3]).padStart(2, '0')}-${(day[1] ?? day[4]).padStart(2, '0')}` : null, name, places: [...x.matchAll(/location-view-item">([^<]*)</g)].map(m => decodeEntities(m[1]).trim().replace(/\s*,$/, '')) }; });
+  return new Set(jobs.filter(j => j.title).map(j => j.id)).size < new Set(ids).size ? null : jobs;
+};
+/** HOMERUN (2026-12-30; about 630 employers, mostly Dutch): the front page carries the whole list as data, with its places and departments. The same job has the same number at both of an employer's addresses. */
+READ.homerun = s => {
+  const m = /<job-list\s+v-bind=(?:"([^"]*)"|'([^']*)')/.exec(s); const d = m?.[1] ? json(decodeEntities(m[1])) : json((m?.[2] ?? '').replace(/&#0?39;/g, "'")); const c = d?.content; if (!Array.isArray(c?.vacancies)) return null; const of = l => new Map((l ?? []).map(x => [x.id, x])); const at = of(c.locations), dep = of(c.departments);
+  const name = text(/og:site_name"\s+content="([^"]*)"/.exec(s)?.[1]) ?? text(/<title>([^<]*)/.exec(s)?.[1]);
+  return c.vacancies.map(j => { const l = at.get(j.location_id); return { id: j.id, title: j.title, department: dep.get(j.department_id)?.name ?? null, url: j.url, posted: null, name, places: [l?.locality ? place(l.locality, l.region, countryName(l.country)) : l?.name] }; });
+};
+/** Jobs of one softgarden or Homerun board that no other board holds. `claims` = job number -> board, filled from the lake and by this run; the board that holds a number keeps it. */
+export function unclaimed(claims, token, jobs) {
+  return jobs.filter(j => { const id = String(j.id); const by = claims.get(id); if (by && by !== token) return false; claims.set(id, token); return true; });
+}
 export const OPEN_BOARD_SYSTEMS = Object.freeze(Object.keys(READ));
 
 /** The whole board: { jobs, declared_total }. A description is kept only for a job `wants` names. */

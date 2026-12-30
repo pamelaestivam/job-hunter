@@ -42,9 +42,11 @@ const NAMED = {
   frac12: '½', frac14: '¼', frac34: '¾', euro: '€', pound: '£', yen: '¥', cent: '¢',
 };
 
+const MARKS = { uml: '\u0308', acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', cedil: '\u0327', ring: '\u030a', caron: '\u030c' };
 /** Decode the HTML entities an ATS actually emits. */
 export function decodeEntities(s) {
   return String(s)
+    .replace(/&([A-Za-z])(uml|acute|grave|circ|tilde|cedil|ring|caron);/g, (_, letter, mark) => (letter + MARKS[mark]).normalize('NFC')).replace(/&szlig;/g, '\u00df')   // M&uuml;hl: case matters, so before the names below
     .replace(/&([a-zA-Z][a-zA-Z0-9]{1,9});/g, (whole, name) => {
       const hit = NAMED[name.toLowerCase()];
       // Unknown names are LEFT ALONE rather than dropped. A literal `&mdash;` in her digest
