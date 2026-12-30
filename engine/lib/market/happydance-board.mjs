@@ -72,6 +72,14 @@ export function jobOfAddress(url, html) {
   return m && h ? { title: h, places: [`${showSlug(m[2])}, ${m[1].toUpperCase()}`], posted: null, description: null } : null;
 }
 
+/** A page without job data that names one job behind its "apply" (https://x.wd3.myworkdayjobs.com/Careers/job/Falmouth-UK/Electrician_R0032553-1/apply): its headline and the place that address says, or null. Fugro,
+ *  Sandvik and Cygnet, 2026-12-30: their Workday boards ask not to be read and their own sites, which allow it, hold every job. The Workday address is only looked at, never asked. */
+export function jobOfApplyLink(html) {
+  const s = String(html ?? ''); const there = new Map([...s.matchAll(/https:\/\/[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com\/(?:[^"'\s<>?#]*?\/)?job\/([^/"'\s<>?#]+)\/[^/"'\s<>?#]*_([A-Za-z0-9-]+)/g)].map(m => [m[2], m[1]]));
+  const h = decodeEntities(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(s)?.[1]?.replace(/<[^>]+>/g, ' ') ?? '').replace(/\s+/g, ' ').trim(); if (there.size !== 1 || !h) return null;
+  let at; try { at = decodeURIComponent([...there.values()][0]); } catch { return null; } const place = at.replace(/^USA?-([A-Z]{2})-(.+)$/, '$2---$1').replace(/---/g, ', ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim(); return place ? { title: h, places: [place], posted: null, description: null } : null;
+}
+
 /**
  * One site. `held`: number -> { title, places, posted } of the jobs whose page an earlier read opened. At most `pages` job pages are opened, `pause` apart, until `late()`.
  * A site whose map cannot be read whole answers with the failure and closes nothing.
@@ -99,7 +107,7 @@ export async function readHappydanceBoard(url, host, c, fetchText, { held = new 
   }
   const days = named.days ? new Map([...r.text.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>\s*<lastmod>(\d{4}-\d\d-\d\d)/g)].map(m => [decodeEntities(m[1]), m[2]])) : null;   // the map says the day of each job
   const found = jobsOfMap(urls, host); if (!found.size && !urls.some(u => u.includes(`://${host}/`))) return bad(r.text, 'the site map names no page of this site');
-  const employer_id = employerOfHost(host); const jobs = []; let stopped = false; bump('happydance_jobs', found.size);
+  const employer_id = named.employer ?? employerOfHost(host); const jobs = []; let stopped = false; bump('happydance_jobs', found.size);
   // `twin`: the numbers the lake holds on the employer's other board are listed there and not here.
   if (named.twin) { const there = elsewhere(named.twin); let n = 0; for (const id of [...found.keys()]) if (there.has(id.toUpperCase())) { found.delete(id); n++; } bump('happydance_on_other_board', n); }
   // Which pages: the next `pages` of the unknown ones, starting elsewhere each day, because a job the lake holds under another system stays unknown here and must not be opened first forever.
@@ -112,7 +120,7 @@ export async function readHappydanceBoard(url, host, c, fetchText, { held = new 
     await pause(); bump('happydance_pages'); const p = await fetchText(j.url);
     if (p.status === 404 || p.status === 410) { bump('happydance_page_gone'); continue; }   // taken down since the map was written
     if (p.status === 429 || p.status === 403 || p.robots === 'disallowed') { stopped = true; bump('happydance_pages_refused'); (c.happydance_refusals ??= []).push({ host, status: p.status, robots: p.robots ?? null, said: String(p.refusal?.head ?? p.fail_evidence?.head ?? p.text ?? p.error ?? '').replace(/\s+/g, ' ').slice(0, 160) }); jobs.push(base); continue; }   // the list is read; the pages wait for another day
-    const got = p.status === 200 && typeof p.text === 'string' ? jobOfPage(p.text) ?? jobOfAddress(j.url, p.text) : null; if (!got) { bump('happydance_page_unread'); jobs.push(base); continue; }
+    const got = p.status === 200 && typeof p.text === 'string' ? jobOfPage(p.text) ?? jobOfAddress(j.url, p.text) ?? jobOfApplyLink(p.text) : null; if (!got) { bump('happydance_page_unread'); jobs.push(base); continue; }
     const { description, title, ...rest } = got; jobs.push({ ...base, ...rest, ...(title ? { title } : {}), ...(description && wants(j.id) ? { description } : {}) });
   }
   const listed = named.bare ? jobs.filter(j => j.title) : jobs; if (named.bare) bump('happydance_untitled_owed', jobs.length - listed.length);   // a number alone says nothing to a reader

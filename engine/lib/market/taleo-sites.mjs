@@ -4,6 +4,7 @@
  * A name is written only where the address plainly says which employer it is; the others are shown by their address.
  */
 export const TALEO_SITES = Object.freeze({
+  aa080: 'sdp_external_career_section', aa243: 'ex port+pathways intern', 'tas-daimler': 'ex', 'tas-moxa': 'mx_ext', 'tas-sktelecom': 'ex', tufts: 'ext',
   aarcorp: '2 xcelle', acenda: 'ex', acthealth: 'external', adb: '2 1', adeccogroup: 'ADEX', adelaidecity: 'ext', adhbrac: '.wai_ext .tar_ext 10360 2 .lak_ext 1 10361 10520', adibegypt: 'ex', adventist: 'ahs',
   afrasiabank: 'abl_external', agnicoeagle: '2', aicpa: 'AICPA_ExternalCS', aircanada: '2', aku: 'ex ad3%2B26%2Bbelow%2Bcareer%2Bsection in',
   albertahs: 'ahs_external_career_site apl_external_career_site covenant_external_career_site', altayer: 'ex', ansell: 'ex', arabbank: 'ab_external', ardent: 'dreamworld', asr: 'ext', asrcenergy: 'in', atkcareers: '093 03 events',
@@ -51,6 +52,7 @@ export const TALEO_SITES = Object.freeze({
   wsp: 'globalcareersection', wvu: 'faculty staff wvumtemps wvu_research staff.m', xl: '001xlcatlinexternalcareersection', xoriant: 'ex', zionsbancorp: 'indeedexternal',
 });
 export const TALEO_NAMES = Object.freeze({
+  aa080: 'School District of Philadelphia', aa243: 'Port of Seattle', 'tas-daimler': 'Mercedes-Benz', 'tas-moxa': 'Moxa', 'tas-sktelecom': 'SK Telecom', tufts: 'Tufts Medicine',
   aarcorp: 'AAR Corp', adb: 'Asian Development Bank', adeccogroup: 'Adecco Group', adibegypt: 'ADIB Egypt', adventist: 'Adventist Health', agnicoeagle: 'Agnico Eagle', aicpa: 'AICPA', aircanada: 'Air Canada',
   aku: 'Aga Khan University', albertahs: 'Alberta Health Services', altayer: 'Al Tayer Group', arabbank: 'Arab Bank', axa: 'AXA', axp: 'American Express', baesystems: 'BAE Systems', baptisthlth: 'Baptist Health South Florida',
   beallsinc: 'Bealls', bracbank: 'BRAC Bank', bswhealth: 'Baylor Scott & White Health', caegypt: 'Credit Agricole Egypt', capecodhc: 'Cape Cod Healthcare', ccsd: 'Clark County School District', cfopitt: 'University of Pittsburgh',

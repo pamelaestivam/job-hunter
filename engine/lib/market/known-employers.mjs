@@ -10,30 +10,30 @@
 const NAMES = `
   walmart amazon unitedhealth optum=taleo:uhg apple cvs=workday:cvshealth| exxon=successfactors:jobs.exxonmobil.com alphabet|google mckesson cencora|amerisource costco jpmorgan|chase microsoft
   cardinalhealth chevron cigna ford bankofamerica|ghr=workday:ghr| generalmotors|^gm elevance citi centene homedepot|home~depot marathonpetroleum kroger phillips66 fanniemae walgreens valero meta
-  verizon att|at&t comcast wellsfargo goldman freddiemac target humana statefarm tesla morganstanley johnsonjohnson|jnj archerdaniels|^adm pepsico ups fedex disney dell lowes procter|^pg|^p&g
+  verizon att|at&t comcast wellsfargo goldman freddiemac target humana statefarm tesla morganstanley johnsonjohnson|jnj=workday:jj| archerdaniels|^adm pepsico ups fedex disney dell lowes procter|^pg|^p&g
   energytransfer boeing albertsons sysco rtx=workday:globalhr| generalelectric|geaerospace lockheed=eightfold:lockheedmartin.eightfold.ai americanexpress caterpillar
-  metlife=avature:www.metlifecareers.com hca progressive ibm deere nvidia stonex=icims:english-stonex merck conocophillips pfizer delta td ti|synnex publix allstate cisco nationwide charter abbvie
+  metlife=avature:www.metlifecareers.com hca ^progressive ibm deere nvidia stonex=icims:english-stonex ^merck=workday:msd| conocophillips pfizer delta td tdsynnex|synnex publix allstate cisco nationwide ^charter=radancy:jobs.spectrum.com abbvie
   newyorklife intel tjx prudential hp|^hpinc unitedairlines|^united performancefood tyson=workday:tysonfoods| americanairlines|^aa libertymutual nike oracle enterpriseproducts=taleo:epco capitalone
-  plains worldkinect=workday:wfscorp| aig cocacola|coca-cola tiaa chs brsitol|bristol|bms dow bestbuy|best~buy thermofisher massmutual usaa generaldynamics|^gd travelers warnerbros|wbd
+  plains worldkinect=workday:wfscorp| aig cocacola|coca-cola tiaa chs brsitol|bristol|bms dow bestbuy|best~buy thermofisher massmutual usaa generaldynamics|^gd=workday:gdit| travelers warnerbros|wbd
   usbank|u.s.~bank abbott northropgrumman|ngc honeywell dollargeneral|dollar~general qualcomm truist philipmorris=phenom:join.pmicareers.com jabil enterprise|^erac nucor salesforce pnc cummins
-  netflix paccar msc jacobs abm=oracle:eiqg.fa.us2. aramark sodexo compass starbucks mcdonald subway wendys=workday:carlislellc|wd5|wendys-careers tacobell kfc pizzahut=happydance:jobs.pizzahut.com
-  burgerking dominos chipotle marriott hilton hyatt ihg accor wyndham volkswagen toyota stellantis bmw mercedes hyundai honda nissan=workday:alliance|wd3|nissanjobs
+  netflix paccar msc ^jacobs abm=oracle:eiqg.fa.us2. aramark sodexo compass starbucks mcdonald subway wendys=workday:carlislellc|wd5|wendys-careers tacobell kfc pizzahut=happydance:jobs.pizzahut.com
+  burgerking=phenom:careers.rbi.com dominos chipotle marriott hilton hyatt ihg accor wyndham volkswagen toyota stellantis bmw mercedes hyundai honda nissan=workday:alliance|wd3|nissanjobs
   renault=workday:alliancewd|wd3|renault-group-careers volvo siemens bosch thyssenkrupp|thyssen basf=successfactors:basf.jobs bayer continental zf|zfgroup deutschepost|dhl telekom
   deutschebank=workday:db| allianz munichre sap adidas henkel lufthansa rewe edeka aldi lidl metro schwarz fresenius infineon merckgroup=phenom:careers.emdgroup.com rwe eon|e-on vonovia
   airbus=workday:ag|wd3|airbus totalenergies carrefour=icims:recrute1-carrefour axa bnpparibas creditagricole societegenerale=happydance:careers.societegenerale.com lvmh loreal sanofi danone engie
-  edf orange vinci bouygues saintgobain|saint-gobain schneider michelin veolia capgemini auchan leclerc sncf laposte safran thales kering hermes shell bp hsbc=eightfold:portal.careers.hsbc.com
-  barclays lloyds natwest tesco sainsbury morrisons asda unilever gsk astrazeneca riotinto vodafone bt|btgroup nhs diageo rollsroyce|rolls-royce baesystems
+  edf ^orange vinci bouygues saintgobain|saint-gobain schneider michelin veolia capgemini auchan leclerc sncf laposte ^safran thales kering hermes shell bp hsbc=eightfold:portal.careers.hsbc.com
+  barclays ^lloyds=workday:lbg| natwest tesco sainsbury morrisons asda unilever gsk astrazeneca riotinto vodafone bt|btgroup nhs diageo rollsroyce|rolls-royce baesystems
   jlr|jaguar=successfactors:www.jaguarlandrovercareers.com compassgroup jcb nestle=successfactors:jobdetails.nestle.com novartis roche glencore ubs zurich abb migros=happydance:jobs.migros.ch coop
-  swissre lafargeholcim|holcim eni enel=avature:jobs.enel.com intesa unicredit generali leonardo santander telefonica bbva iberdrola inditex|zara repsol mercadona ferrovial philips ing ahold
-  heineken asml abnamro=happydance:www.werkenbijabnamro.nl rabobank randstad akzonobel ikea ericsson hm|h&m volvocars nordea equinor telenor maersk novonordisk carlsberg nokia kone samsung
-  lg=greenhouse:lgelectronics sk|skhynix posco sony hitachi panasonic toshiba mitsubishi softbank fujitsu canon nec takeda uniqlo|fastretailing tata reliance infosys wipro hcl tcs mahindra icici
+  swissre lafargeholcim|holcim eni enel=avature:jobs.enel.com intesa unicredit ^generali leonardo santander telefonica bbva iberdrola inditex|zara repsol mercadona ferrovial philips ing ahold
+  heineken asml abnamro=happydance:www.werkenbijabnamro.nl rabobank randstad akzonobel ikea ericsson hm|h&m volvocars nordea equinor=workday:equinor| telenor maersk novonordisk carlsberg nokia kone samsung=workday:sec|
+  lg=greenhouse:lgelectronics sk|skhynix posco sony hitachi panasonic toshiba mitsubishi softbank fujitsu canon nec takeda uniqlo|fastretailing tata ^reliance infosys wipro hcl tataconsultancy mahindra icici
   hdfc axisbank flipkart bharti|airtel huawei tencent alibaba bytedance|tiktok lenovo xiaomi byd jd|jdcom petrobras vale itau bradesco ambev jbs natura embraer cemex femsa
   bimbo=eightfold:careers.bimbobakeriesusa.com rbc scotiabank bmo cibc manulife sunlife loblaw telus rogers|rogers couchetard|circlek magna bombardier shopify cn|cnrail suncor enbridge bhp
   commbank=workday:cba|wd3| westpac=oracle:ebuu.fa.ap1. anz nab telstra woolworths=avature:careers.woolworthsgroup.com.au coles wesfarmers qantas macquarie=avature:recruitment.macquarie.com sabic
   aramco emirates etihad adnoc qatarairways dpworld mtn standardbank shoprite sasol naspers=ashby:prosus kaiser ascension commonspirit=radancy:www.commonspirit.careers trinityhealth tenet providence
   sutter mayoclinic clevelandclinic=workday:ccf|wd1| massgeneral|mgb upmc northwell advocate mountsinai nyu=icims:careers-nyu hopkins=happydance:jobs.hopkinsmedicine.org dukehealth|duke stanford
-  harvard yale mit columbia cornell upenn|penn umich ucla ucsf universityofwashington|uwmedicine=workday:uw|wd5|UWHires texas=workday:utaustin| banner intermountain=workday:imh|wd108| geisinger
-  ochsner bjc christus=happydance:careers.christushealth.org bswhealth|baylor atriumhealth=findly:careers.advocatehealth.org novant wakemed sentara inova medstar usps veterans|va.gov nasa
+  harvard yale mit ^columbia|columbiauniversity=happydance:opportunities.columbia.edu cornell upenn|penn umich ucla ucsf universityofwashington|uwmedicine=workday:uw|wd5|UWHires texas=workday:utaustin| banner intermountain=workday:imh|wd108| geisinger
+  ochsner bjc christus=happydance:careers.christushealth.org bswhealth|baylor atriumhealth=findly:careers.advocatehealth.org ^novant|novanthealth wakemed sentara inova medstar usps veterans|va.gov nasa
   lanl=nas:lanl.jobs sandia ornl|oakridge pnnl lawrence teradyne=successfactors:jobs.teradyne.com tractorsupply=successfactors:www.tractorsupply.careers
   pricechopper=successfactors:careers.northeastgrocery.com hobbylobby harborfreight michaels petco petsmart gamestop kohls macys=oracle:ebwh.fa.us2.oraclecloud.com nordstrom
   gap=happydance:www.gapinc.com ross=nas:jobs.rossstores.com burlington dillards jcpenney sephora ulta footlocker dickssportinggoods|dicks autozone oreilly|o'reilly advanceauto carmax carvana
@@ -46,13 +46,13 @@ const NAMES = `
 const said = (state, why, names) => names.split(' ').map(n => [n, { state, why }]);
 export const WHY = Object.freeze(Object.fromEntries([
   ...said('waiting', 'its career site is on iCIMS, offline since 2026-12-17', 'statefarm pepsico costco footlocker jcpenney pennymac wakemed mountsinai axa alaskaair'),
-  ...said('closed', 'its site or its robots.txt refuses a reader', 'tesla energytransfer delta telekom henkel lufthansa saintgobain sncf jcb panasonic fujitsu itau bradesco petrobras hermes harborfreight msc hdfc flipkart skywest pnnl sabic shoprite umich jpmorgan conocophillips hca bnpparibas natwest rabobank nab sony tata ubs goldman emirates volvocars'),
-  ...said('closed', 'its site answers with a check for a person', 'ibm'),
+  ...said('closed', 'its site or its robots.txt refuses a reader', 'tesla energytransfer delta telekom henkel lufthansa saintgobain sncf jcb panasonic fujitsu itau bradesco petrobras hermes harborfreight msc hdfc flipkart skywest pnnl sabic shoprite umich jpmorgan conocophillips hca bnpparibas natwest rabobank nab sony tata tataconsultancy progressive safran ubs goldman emirates volvocars'),
+  ...said('closed', 'its site answers with a check for a person', 'ibm jacobs'),
   ...said('closed', 'its Workday board asks not to be read', 'riotinto bp'),
   ...said('closed', 'its vendor has no public list (Brassring, Cadient) or closes it (UKG)', 'archerdaniels bestbuy hobbylobby publix petsmart gamestop'),
-  ...said('closed', 'its career address does not answer', 'marathonpetroleum upmc aramco stellantis heineken bharti mckinsey hcl medstar bjc skanska'),
+  ...said('closed', 'its career address does not answer', 'marathonpetroleum upmc aramco stellantis heineken bharti mckinsey hcl medstar bjc skanska novant'),
   ...said('closed', 'hires through a government or franchise site that is not its own', 'usps nasa veterans nhs subway'),
-  ...said('owed', 'its own career site, no reader yet', 'performancefood edeka creditagricole lvmh leclerc laposte eni inditex mercadona ahold danone sainsbury posco softbank mahindra axisbank alibaba xiaomi ambev shopify wesfarmers mtn mit ucla dillards wyndham mercedes equinor enbridge ulta icici edf'),
+  ...said('owed', 'its own career site, no reader yet', 'performancefood orange generali reliance edeka creditagricole lvmh leclerc laposte eni inditex mercadona ahold danone sainsbury posco softbank mahindra axisbank alibaba xiaomi ambev shopify wesfarmers mtn mit ucla dillards wyndham mercedes equinor enbridge ulta icici edf'),
 ]));
 const plain = x => String(x ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const NOT_A_NAME = /^(www|careers?|jobs?|com|org|net|co|uk|de|fr|apply|work|karriere)$/;
