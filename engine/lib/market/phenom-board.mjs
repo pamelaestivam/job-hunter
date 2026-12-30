@@ -12,7 +12,7 @@
  * The hosts come from the registry and from public DNS (engine/experiments/career-hosts.mjs).
  */
 import { harvestBoard } from './harvest.mjs';
-import { copiesElsewhere, keepOwnState, ownBoards } from './own-boards.mjs';
+import { copiesElsewhere, keepOwnState, numbersElsewhere, ownBoards } from './own-boards.mjs';
 import { employerOfHost, nameOfHost } from './open-boards.mjs';
 
 export const PHENOM_PAGE = 500;
@@ -59,20 +59,24 @@ export async function readPhenomBoard(url, host, c, fetchJson, { pause = async (
 /**
  * Splits a site's jobs: those behind a system the lake reads are written under that system's board, the rest are returned as the rows of `phenom:<host>`.
  * Every job is written, returned or dropped by a named reason (c.phenom_dropped).
+ * Paradox and Avature sites are filed the same way (`ats`): there a job brings its own address on the site (`page`) and the number the site knows it by (`row_id`), and what the lake holds under the
+ * hiring system's number is recognised by it whatever the employer is called there (own-boards.mjs numbersElsewhere).
  */
-export function filePhenomJobs(lake, part, data, { host, run, knownFor, c, own = ownBoards(lake, knownFor) }) {
+export function filePhenomJobs(lake, part, data, { host, run, knownFor, c, own = ownBoards(lake, knownFor), ats = 'phenom' }) {
   const d = (c.phenom_dropped ??= { on_another_board_of_the_employer: 0, closed_by_its_own_board: 0, no_job_number: 0, same_number_twice: 0, held_under_another_name: 0, listed_by_another_site: 0 });
   // Two career sites of one employer list the same job (US and Canada, a brand and its parent): the part holds it once, so it is written and counted once.
   const inPart = part.prepare('SELECT 1 x FROM postings WHERE key = ?');
   const get = lake.prepare('SELECT title, department, location_raw, url, posted_at, closed_at FROM postings WHERE key = ?');
   let copy = null; const rows = [], filed = new Map(), ids = new Set(); const recent = Date.parse(run.at) - FRESH_CLOSE_DAYS * 864e5;
   const iso = s => { const t = Date.parse(s ?? ''); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
+  const known = ats === 'phenom' ? new Set() : numbersElsewhere(lake, `${ats}:${host}`, data.jobs.filter(j => !own.at(j.url)).map(j => ({ id: j.number, title: j.title })));
   for (const j of data.jobs) {
     const at = own.at(j.url);
     if (!at) {
-      const id = ids.has(j.number) ? j.seq : j.number; if (ids.has(id)) { d.same_number_twice++; continue; } ids.add(id);
-      copy ??= copiesElsewhere(lake, `phenom:${host}`); if (copy([nameOfHost(host)], j.title, j.places)) { d.held_under_another_name++; continue; }
-      rows.push({ id, title: j.title, department: j.department, location_raw: j.places.join(' | ') || null, url: j.url ?? `https://${host}/us/en/job/${encodeURIComponent(j.seq)}`, posted_at: iso(j.posted), employer_id: employerOfHost(host), employer_name: nameOfHost(host) }); continue;
+      if (known.has(j.number)) { d.held_under_another_name++; continue; }
+      const id = j.row_id ?? (ids.has(j.number) ? j.seq : j.number); if (ids.has(id)) { d.same_number_twice++; continue; } ids.add(id);
+      copy ??= copiesElsewhere(lake, `${ats}:${host}`); if (copy([nameOfHost(host)], j.title, j.places)) { d.held_under_another_name++; continue; }
+      rows.push({ id, title: j.title, department: j.department, location_raw: j.places.join(' | ') || null, url: j.page ?? j.url ?? `https://${host}/us/en/job/${encodeURIComponent(j.seq)}`, posted_at: iso(j.posted), employer_id: employerOfHost(host), employer_name: nameOfHost(host) }); continue;
     }
     const board = at.board; const id = at.id ?? own.workdayId(board, { ...j, url: at.url }); if (!id) { d.no_job_number++; continue; }
     const key = `${board}:${id}`; if (ids.has(key)) { d.same_number_twice++; continue; } ids.add(key);
