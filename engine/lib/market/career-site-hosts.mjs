@@ -7,7 +7,7 @@
 const unpack = s => Object.freeze(s.trim().split(/\s+/));
 
 export const PHENOM_HOSTS = unpack(`
-  www.kcecareers.com www.rgarecareers.com
+  www.kcecareers.com www.rgarecareers.com workwithus.circlek.com career.electroluxgroup.com hdsupply.jobs careers.evercommerce.com www.spinmastercareers.com careers.phenom.com
   careers.abb careers.cai.io
   www.yelp.careers www.careers.philips.com careers.nhl.com careers.toyota.com careers.honeywell.com careers.airasia.com careers.aircanada.com
   careers.hellofresh.com careers.hugoboss.com colescareers.com.au jobs.bmo.com careers.rtx.com www.airarabiagroupcareers.com careers.manulife.com
@@ -605,14 +605,23 @@ export const PAGEUP_HOSTS = unpack(`
   jobs.pepperdine.edu jobs.rollins.edu jobs.rowan.edu jobs.sandiego.edu jobs.sfsu.edu jobs.shu.edu jobs.sjsu.edu jobs.tcu.edu jobs.unicef.org
   jobs.unimelb.edu.au jobs.upstate.edu`);
 
-/** Sites read by happydance-board.mjs whose job addresses end in a name, not in a number: host -> the folder the jobs are in. */
-export const NAMED_JOBS = Object.freeze({ 'careers.cloud.com': 'jobs', 'careers.situsamc.com': 'job-detail' });
+/**
+ * Sites read by happydance-board.mjs whose job addresses end in a name, not in a number: host -> how a job's path reads (group 1: the job's id, group 2 if any: its words) and which parts
+ * of the site map to read. Mercedes-Benz writes each job once in each language with the same last code. Not here: jobs.colruytgroup.com, whose map (5,173) still lists closed jobs.
+ */
+export const NAMED_JOBS = Object.freeze({
+  'careers.cloud.com': { job: /^\/jobs\/([a-z0-9][a-z0-9-]{7,})\/?$/i }, 'careers.situsamc.com': { job: /^\/job-detail\/([a-z0-9][a-z0-9-]{7,})\/?$/i },
+  'jobs.mercedes-benz.com': { job: /^\/[a-zA-Z]{2,4}\/(?=.*-(mer[0-9a-z]+)$)(.+)-\d+-mer[0-9a-z]+$/, parts: /\/(en|de|enUS|hu)-sitemap\.xml$/ },
+  // Accenture: one file of job numbers a country, 30,069 open jobs on 2026-12-30 (its Workday list shows 2,000 at a time and its categories add up to twice that). The address holds no word of
+  // the title (`bare`), so a job is listed once its page was opened: `first` countries first, `pages` a run, and never one the lake holds on Accenture's Workday board (`twin`).
+  'www.accenture.com': { index: '/sitemap-index.xml', parts: /\/[a-z]{2}-[a-z]{2}\/jobpostings-sitemap\.xml$/, job: /^\/[a-z]{2}-[a-z]{2}\/careers\/jobdetails\?id=([A-Z0-9][A-Z0-9-]{3,})_[a-z-]{2,7}$/i, bare: true, first: /\/(us|ca)-en\//, pages: 1200, twin: 'workday:accenture|' },
+});
 
-/** (The first lines are other builders' sites with the same two things, a map of every job and job data on each job's page: Dana-Farber and UVM Health by Buyer Advertising, Cloud Software Group by Clinch, SitusAMC.)
+/** (The first lines are other builders' sites with the same two things, a map of every job and job data on each job's page: Dana-Farber and UVM Health by Buyer Advertising, Cloud Software Group by Clinch, SitusAMC, Mercedes-Benz.)
  *  Happydance builds the site and another system holds the jobs. Of its 46 employers these are the ones whose jobs the lake did not have, or whose own system refuses readers (2026-12-30);
  *  the others (Box, Uber, Gartner, Regeneron, BAYADA and so on) are read whole from their own system. */
 export const HAPPYDANCE_HOSTS = unpack(`
-  uvmhealthcareers.org careers.cloud.com careers.situsamc.com
+  uvmhealthcareers.org careers.cloud.com careers.situsamc.com jobs.mercedes-benz.com www.accenture.com
   careers.dana-farber.org
   careers.hubspot.com
   careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com

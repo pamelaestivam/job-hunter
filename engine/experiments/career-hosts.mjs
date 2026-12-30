@@ -72,6 +72,12 @@ export function* namesOf(domains, { moreTop = MORE_TOP, endings = [] } = {}) {
   for (const l of new Set(domains.map(d => d.split('.')[0]))) yield `${l}.jobs`;   // burnsmcd.jobs: the ending employers hold their own job sites under
   for (let i = 0; i < domains.length; i++) for (const p of i < moreTop ? [...PREFIXES, ...MORE_PREFIXES] : PREFIXES) yield `${p}.${domains[i]}`;
 }
+/**
+ * The vendor's own name for an employer: circlek.phenompeople.com exists because Circle K is a customer (a made-up name does not), and leads to workwithus.circlek.com, a word no list of
+ * first names holds (7,728 jobs, 2,808 more than the lake had, 2026-12-30). A name found is looked at first by career-look.mjs, which follows it to the employer's address.
+ */
+export const VENDOR_ZONES = Object.freeze(['phenompeople.com']);
+export function* vendorNamesOf(domains, top = 300000) { for (const l of new Set(domains.slice(0, top).map(d => d.split('.')[0]))) if (/^[a-z0-9-]{3,40}$/.test(l)) for (const z of VENDOR_ZONES) yield `${l}.${z}`; }
 /** The web endings a company can own (.abb, .bosch): the official list without the two-letter countries and the coded ones. An ending nobody uses for jobs just gives no answer. */
 export const endingsOf = text => text.split('\n').map(l => l.trim().toLowerCase()).filter(l => /^[a-z]{3,}$/.test(l));
 export const domainsOf = (text, top = Infinity) => {
@@ -114,9 +120,10 @@ const opt = (a, n, d = null) => { const i = a.indexOf(`--${n}`); return i >= 0 ?
 export async function main(argv) {
   const file = opt(argv, 'domains'), out = opt(argv, 'out'); if (!file || !out) { console.error('usage: career-hosts.mjs --domains <file> --out <file.json> [--top n] [--qps n] [--budget-min n]'); return 2; }
   const domains = domainsOf(readFileSync(file, 'utf8'), Number(opt(argv, 'top', 1000000))); const endings = opt(argv, 'endings') ? endingsOf(readFileSync(opt(argv, 'endings'), 'utf8')) : [];
-  const hosts = {}, plain = []; const addressesOf = {};
-  const counts = await askAll(namesOf(domains, { endings }), { qps: Number(opt(argv, 'qps', 1000)), budgetMs: Number(opt(argv, 'budget-min', 100)) * 60000, onAnswer: (name, a) => {
+  const hosts = {}, plain = [], customers = []; const addressesOf = {}; const every = function* () { yield* vendorNamesOf(domains); yield* namesOf(domains, { endings }); };
+  const counts = await askAll(every(), { qps: Number(opt(argv, 'qps', 1000)), budgetMs: Number(opt(argv, 'budget-min', 100)) * 60000, onAnswer: (name, a) => {
     if (!a.addresses.length && !a.names.length) return;
+    if (VENDOR_ZONES.some(z => name.endsWith(`.${z}`))) { customers.push(name); return; }
     const v = vendorOf(a.names);
     if (v) { (hosts[v] ??= {})[name] = a.names.slice(0, 2).join(' '); (addressesOf[v] ??= new Set()); for (const x of a.addresses) addressesOf[v].add(x); }
     else if (a.addresses.length) plain.push([name, a.addresses[0], a.names[0] ?? '']);
@@ -127,11 +134,11 @@ export async function main(argv) {
   const tally = Object.fromEntries(Object.entries(hosts).map(([k, v]) => [k, Object.keys(v).length]).sort((x, y) => y[1] - x[1]));
   // The addresses whose front page is worth one look (career-look.mjs): the larger domains whose alias says nothing. An address or an alias that very many names share is a parked name.
   const share = new Map(); for (const [, ip, alias] of plain) for (const k of [ip, alias]) if (k) share.set(k, (share.get(k) ?? 0) + 1);
-  const larger = new Set([...domains.slice(0, Number(opt(argv, 'look-top', 200000))), ...endings]); const look = plain.filter(([n, ip, alias]) => larger.has(n.slice(n.indexOf('.') + 1)) && share.get(ip) <= 200 && (!alias || share.get(alias) <= 200)).map(x => x[0]);
+  const larger = new Set([...domains.slice(0, Number(opt(argv, 'look-top', 200000))), ...endings]); const aliases = new Set(Object.values(hosts).flatMap(o => Object.values(o)).flatMap(v => v.split(' '))); const look = customers.filter(n => !aliases.has(n)).concat(plain.filter(([n, ip, alias]) => larger.has(n.slice(n.indexOf('.') + 1)) && share.get(ip) <= 200 && (!alias || share.get(alias) <= 200)).map(x => x[0]));
   // Aliases of systems nobody named yet: what to look at next.
   const other = {}; for (const [, , alias] of plain) if (alias) { const e = alias.split('.').slice(-2).join('.'); other[e] = (other[e] ?? 0) + 1; }
-  writeFileSync(out, JSON.stringify({ generated_at: new Date().toISOString(), domains: domains.length, endings: endings.length, counts, by_address: by, tally, other_aliases: Object.entries(other).sort((a, b) => b[1] - a[1]).slice(0, 300), hosts, look }, null, 0));
-  console.log(JSON.stringify({ domains: domains.length, endings: endings.length, counts, by_address: by, tally, look: look.length, other: Object.entries(other).sort((a, b) => b[1] - a[1]).slice(0, 60) }, null, 1));
+  writeFileSync(out, JSON.stringify({ generated_at: new Date().toISOString(), domains: domains.length, endings: endings.length, counts, customers: customers.length, by_address: by, tally, other_aliases: Object.entries(other).sort((a, b) => b[1] - a[1]).slice(0, 300), hosts, look }, null, 0));
+  console.log(JSON.stringify({ domains: domains.length, endings: endings.length, counts, customers: customers.length, by_address: by, tally, look: look.length, other: Object.entries(other).sort((a, b) => b[1] - a[1]).slice(0, 60) }, null, 1));
   return counts.asked ? 0 : 1;
 }
 if (isEntrypoint(import.meta.url)) runAsCommand(() => main(process.argv.slice(2)));
