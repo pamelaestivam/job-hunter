@@ -83,7 +83,7 @@ function indexOf(lake) {
 /**
  * Jobs the lake already holds for the same employer on another board, for a system whose address carries no number the other board knows (SuccessFactors, Radancy, a Phenom site before Taleo).
  * Same employer name, same title, same town, and never more copies than the other board has rows: the third opening of a seat the other board lists twice is kept. An employer whose
- * name only begins the same ("Veeam", "Veeam Software") counts for a title of three words or more.
+ * name only begins the same ("Veeam", "Veeam Software") counts for a title of three words or more. A job that names no place is kept: a second copy is better than a lost job.
  */
 export function copiesElsewhere(lake, except, { since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10) } = {}) {   // a row nobody confirmed for a month hides nothing
   const x = indexOf(lake); const used = new Map();
@@ -95,6 +95,19 @@ export function copiesElsewhere(lake, except, { since = new Date(Date.now() - 30
     }
     return false;
   };
+}
+
+/**
+ * Which of a career site's jobs the lake already holds under the employer's own hiring system, by the job number both of them print. Returns the ids.
+ * The names need not agree: careers.cushmanwakefield.com is workday:cw, and 1,886 of its 1,933 jobs were held there; SAP's are under SmartRecruiters, 1,171 of 1,658 (lake of run 52658553947).
+ * Numbers alone prove nothing, two employers both count from 10,000: a board is this employer's own when five jobs or more agree in number AND title, and they are at least half of the shared numbers.
+ */
+export function numbersElsewhere(lake, except, jobs, { since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10) } = {}) {
+  const plainId = x => String(x).replace(/[^0-9a-z]/gi, '').toLowerCase(); const mine = new Map(jobs.map(j => [plainId(j.id), j]).filter(([n]) => /\d{4}/.test(n))); const boards = new Map();
+  if (mine.size) for (const r of lake.prepare("SELECT key, board, title FROM postings WHERE closed_at IS NULL AND board IS NOT NULL AND board <> ? AND board NOT LIKE 'sharedlist:%' AND last_seen >= ?").iterate(except, since)) {
+    const j = mine.get(plainId(r.key.slice(r.board.length + 1))); if (!j) continue; const b = boards.get(r.board) ?? boards.set(r.board, { ids: new Set(), agree: 0 }).get(r.board); b.ids.add(j.id); if (loose(r.title) === loose(j.title)) b.agree++;
+  }
+  return new Set([...boards.values()].filter(b => b.agree >= 5 && b.agree * 2 >= b.ids.size).flatMap(b => [...b.ids]));
 }
 
 /** A look at part of a board says nothing about how its own reader left it: only a board nobody has read yet takes this read as its state. */
