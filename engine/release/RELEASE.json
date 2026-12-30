@@ -1,5 +1,5 @@
 {
-  "version": "0.34.11",
+  "version": "0.34.12",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -69,7 +69,7 @@
     {
       "path": "engine/experiments/career-look.mjs",
       "kind": "file",
-      "sha256": "075a4982b80c9ab5dcb4514a382e770cf534504dd22b1a5d1ced2e90cd4eb3ad"
+      "sha256": "b8bd42b0fedfaf7662dd2d6ca83e7e1df1372f4a54b9333fb01b75344915c442"
     },
     {
       "path": "engine/experiments/gap-probe.mjs",
@@ -629,7 +629,7 @@
     {
       "path": "engine/lib/robots.mjs",
       "kind": "file",
-      "sha256": "17646dc4edc36ab39a2af733982d75c397af5b5d7e64fee30187cbee92d958e7"
+      "sha256": "ce0a618cdcb237752da98e9282ccd5f2d02207888f5eef91c136c50ce3cd081a"
     },
     {
       "path": "engine/lib/routes.mjs",
@@ -1154,7 +1154,7 @@
     {
       "path": ".github/workflows/career-hosts.yml",
       "kind": "workspace",
-      "sha256": "cb2ef61db8be956e6259d1e71e0b8e381940344e5673bd7372a30e08087d1532"
+      "sha256": "bfd0eeb632ace6a58a1e33b880eb3a6b7943ca1c4963211d3963919b90a88bbc"
     },
     {
       "path": ".github/workflows/harvest.yml",
@@ -1174,7 +1174,7 @@
     {
       "path": "engine/discover.mjs",
       "kind": "workspace",
-      "sha256": "dae0e2b0190cb5107522da5bdc99383b23eeaf82ae2e4ce2aa497364654ae9d1"
+      "sha256": "bc659f1a1f14581d96beb2bfa889d512f23b0d7450c734e705e7c8dcf23255d6"
     },
     {
       "path": "engine/lake-integrity.mjs",
@@ -1449,7 +1449,7 @@
     {
       "path": "engine/probe.mjs",
       "kind": "workspace",
-      "sha256": "4f5fc80be8b14eedbe4bd82716c9c2ac71f141693d9afd0d5370af6bc49f0a87"
+      "sha256": "bc60737c25991287e45f33c2c43cc30c6e8675f5db1f3b6ef27f01c3165e0874"
     },
     {
       "path": ".nvmrc",

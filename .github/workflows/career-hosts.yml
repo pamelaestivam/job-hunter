@@ -112,7 +112,7 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/top.zip" https://tranco-list.eu/top-1m.csv.zip
           unzip -p "$RUNNER_TEMP/top.zip" > "$RUNNER_TEMP/top.csv"
           if ! [[ "$TOP" =~ ^([0-9]+|listed)$ ]]; then echo "::error title=maps_top::a number, or the word listed"; exit 1; fi
-          node engine/market-job-maps.mjs --in "career-hosts-${FROM}.json" --domains "$RUNNER_TEMP/top.csv" --top "$TOP" --out "career-maps-${GITHUB_RUN_ID}.json" --at-once 200 --budget-min 200 | tee -a "$GITHUB_STEP_SUMMARY"
+          node engine/market-job-maps.mjs --in "career-hosts-${FROM}.json" --domains "$RUNNER_TEMP/top.csv" --top "$TOP" --out "career-maps-${GITHUB_RUN_ID}.json" --at-once 200 --part 4000 --part-min 15 --budget-min 200 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep what was found
         if: ${{ always() && hashFiles('career-maps-*.json') != '' }}

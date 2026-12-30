@@ -28,27 +28,28 @@
  *   whose entire premise is not pretending absence is evidence.
  */
 
-import { netFetch, networkErrorText } from './net-client.mjs';
+import { netFetch, networkErrorText, withBody } from './net-client.mjs';
 
 const UA_TOKEN = 'youwork-jobscout';
 const CACHE = new Map();   // origin -> parsed rules (or a fetch failure)
 
-/** Turn one robots.txt path pattern into an anchored regexp. */
-function patternToRegExp(pattern) {
-  let anchoredEnd = false;
-  let p = pattern;
-  if (p.endsWith('$')) { anchoredEnd = true; p = p.slice(0, -1); }
-  const escaped = p
-    .split('*')
-    .map(seg => seg.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-    .join('.*');
-  return new RegExp(`^${escaped}${anchoredEnd ? '$' : ''}`);
+/**
+ * One robots.txt path pattern as a matcher: `*` is any run of characters, a closing `$` is the end of the path.
+ * Read piece by piece and never as a regular expression: `*a*a*a*a*a*b` made one took 21 seconds on a path of 120 letters and hours with two stars more (2026-12-30).
+ */
+function patternMatcher(pattern) {
+  const toEnd = pattern.endsWith('$'); const [first, ...rest] = (toEnd ? pattern.slice(0, -1) : pattern).split('*'); const last = toEnd && rest.length ? rest.pop() : null;
+  return path => {
+    if (!path.startsWith(first)) return false; let at = first.length; if (toEnd && last === null) return at === path.length;
+    for (const piece of rest) { const i = path.indexOf(piece, at); if (i < 0) return false; at = i + piece.length; }
+    return last === null || (path.length - last.length >= at && path.endsWith(last));
+  };
 }
 
 /**
  * Parse a robots.txt body into the rule set that applies to ONE user agent.
  *
- * Returns `{ rules: [{allow, pattern, length, re}], groupMatched }`.
+ * Returns `{ rules: [{allow, pattern, length, matches}], groupMatched }`.
  */
 export function parseRobots(body, agent = UA_TOKEN) {
   const lines = String(body ?? '').split(/\r?\n/);
@@ -83,7 +84,7 @@ export function parseRobots(body, agent = UA_TOKEN) {
         allow: field === 'allow',
         pattern: value,
         length: value.length,
-        re: patternToRegExp(value),
+        matches: patternMatcher(value),
       });
     }
   }
@@ -109,7 +110,7 @@ export function parseRobots(body, agent = UA_TOKEN) {
 export function isAllowedBy(parsed, path) {
   let best = null;
   for (const r of parsed.rules) {
-    if (!r.re.test(path)) continue;
+    if (!r.matches(path)) continue;
     if (!best || r.length > best.length || (r.length === best.length && r.allow && !best.allow)) {
       best = r;
     }
@@ -144,7 +145,7 @@ export async function robotsFor(origin, { fetchImpl = netFetch, agent = UA_TOKEN
       // 401/403 on robots.txt itself is odd. Treat as unknown rather than permissive.
       result = { ok: false, status: res.status, error: `robots.txt returned HTTP ${res.status}` };
     } else {
-      const body = await res.text();
+      const body = await withBody(ctl, () => res.text());   // the timer above ended with the headers: a server that drips its robots.txt held a reader for ever (2026-12-30)
       result = { ok: true, status: res.status, parsed: parseRobots(body, agent), maps: [...body.matchAll(/^\s*sitemap:\s*(\S+)/gim)].map(m => m[1]).slice(0, 20) };   // the site maps the employer names there
     }
   } catch (e) {
