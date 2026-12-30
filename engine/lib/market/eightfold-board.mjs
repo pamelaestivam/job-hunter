@@ -32,7 +32,7 @@ export const EIGHTFOLD_BOARDS = Object.freeze({
   'careers.frontier.com': 'Frontier Communications', 'careers.elcompanies.com': 'The Estee Lauder Companies', 'jobs.dolby.com': 'Dolby', 'jobs.whirlpool.com': 'Whirlpool', 'careers.insight.com': 'Insight Enterprises', 'careers.lumen.com': 'Lumen',
   'jobs.kraftheinz.com': 'Kraft Heinz', 'jobs.cerner.com': 'Cerner', 'careers.kering.com': 'Kering', 'jobs.ccep.com': 'Coca-Cola Europacific Partners', 'careers.atb.com': 'ATB Financial', 'careers.appliedmaterials.com': 'Applied Materials',
   'careers.neom.com': 'NEOM', 'jobs.circana.com': 'Circana', 'careers.oxxo.com': 'OXXO', 'jobs.worley.com': 'Worley', 'careers.premierhealth.com': 'Premier Health', 'careers.fluor.com': 'Fluor', 'jobs.faurecia.com': 'Forvia', 'careers.dpr.com': 'DPR Construction',
-  'citi.eightfold.ai': 'Citi', 'hp.eightfold.ai': 'HP', 'costar.eightfold.ai': 'CoStar', 'aarp.eightfold.ai': 'AARP',
+  'citi.eightfold.ai': 'Citi', 'hp.eightfold.ai': 'HP', 'costar.eightfold.ai': 'CoStar', 'dexcom.eightfold.ai': 'Dexcom', 'globalfoundries.eightfold.ai': 'GlobalFoundries', 'on.eightfold.ai': 'On', 'curriculumassociates.eightfold.ai': 'Curriculum Associates', 'aarp.eightfold.ai': 'AARP',
   'jobs.softtek.com': 'Softtek', 'careers.stradaglobal.com': 'Strada', 'careers.bimbobakeriesusa.com': 'Bimbo Bakeries USA', 'jobs.uniqagroup.com': 'UNIQA', 'jobs.cbts.com': 'CBTS',
 });
 /**

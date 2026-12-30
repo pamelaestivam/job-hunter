@@ -7,6 +7,7 @@
 const unpack = s => Object.freeze(s.trim().split(/\s+/));
 
 export const PHENOM_HOSTS = unpack(`
+  careers.uofmhealthsparrow.org
   careers.marsh.com careers.michaels.com talent.lowes.com
   career.lanxess.com career.lpl.com careers.academy.com careers.actalentservices.com careers.activision.com careers.activisionblizzard.com careers.adobe.com
   careers.aflglobal.com careers.ageas.co.uk careers.akzonobel.com careers.alight.com careers.allianz.com careers.almo.com careers.amerch.com
@@ -67,6 +68,7 @@ export const PHENOM_HOSTS = unpack(`
   jobs.vistra.com jobs.vwr.com jobs.wkkellogg.com join.capgemini.com join.disneycareers.com karriere.dhl.de recruiting.mdlz.com www.jobs.abbott`);
 
 export const SUCCESSFACTORS_HOSTS = unpack(`
+  jobs.vista.com jobs.postfinance.ch careers.qatarenergylng.qa careers.theredsea.sa jobs.pan-american-energy.com careers.geistlich.com
   apply.action.com apply.dadeschools.net apply.mottmac.com
   career.airserbia.com career.chowtaifook.com career.dat.de career.deutsche-boerse.com career.deutz.com career.emart.com career.enercon.de career.fanuc.eu
   career.ita-airways.com career.karlstorz.com career.krones.com career.nexans.com career.one-line.com career.palfinger.com career.rosenberger.com
@@ -552,6 +554,7 @@ export const FINDLY_HOSTS = unpack(`
   jobs.universalparks.com jobs.utsouthwestern.edu jobs.vanguard.com join.adventhealth.com`);
 
 export const PAGEUP_HOSTS = unpack(`
+  careers.adairs.com.au
   career.mannings.com.hk career.qu.edu careers.abc.net.au careers.acu.edu.au careers.adelaide.edu.au careers.ahpra.gov.au careers.airservicesaustralia.com
   careers.alaska.edu careers.alintaenergy.com.au careers.amsa.gov.au careers.aremedia.com.au careers.artscentremelbourne.com.au careers.astonmartin.com
   careers.bedbathntable.com.au careers.boral.com.au careers.bsl.org.au careers.calor.co.uk careers.calstatela.edu careers.carleton.edu
