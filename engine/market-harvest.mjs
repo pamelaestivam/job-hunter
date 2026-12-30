@@ -100,7 +100,7 @@ import { readHappydanceBoard } from './lib/market/happydance-board.mjs';
 import { readSuccessFactorsFile } from './lib/market/successfactors-file.mjs';
 import { OPEN_BOARD_SYSTEMS, readAdpBoard, readOpenBoard } from './lib/market/open-boards.mjs';
 import { openTextStream, readWorkableFile, workableHeldByFile, WORKABLE_FILE_BOARD } from './lib/market/workable-file.mjs';
-import { copiesElsewhere, ownBoards } from './lib/market/own-boards.mjs';
+import { copiesElsewhere, numbersElsewhere, ownBoards } from './lib/market/own-boards.mjs';
 import { SHARED_LIST, sharedListPart } from './lib/market/shared-list.mjs';
 import { readFeed } from './lib/feed.mjs';
 import { FAMILY_BY_ID } from './lib/market/families.mjs';
@@ -711,7 +711,8 @@ export async function shard(argv, deps = {}) {
     if (ats === 'successfactors' || ats === 'happydance' || SITE_MAP_SYSTEMS.includes(ats)) {
       const r = ats === 'happydance' ? await readHappydanceBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `happydance:${b.token}`), pages: Math.max(50, Math.floor(budget / 3500 * 4 / Math.max(1, boards.length))),
         pause: () => sleep(BOARD_PACE_MS.happydance), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : SITE_MAP_SYSTEMS.includes(ats) ? await readSiteMapBoard(ats, urlFor(b.token), c, ft, towns) : await readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data || !censusLake) return r;
-      const copy = copiesElsewhere(censusLake, `${ats}:${b.token}`); const jobs = r.data.jobs.filter(j => !copy([j.employer_id, j.name], j.title, j.places)); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length;
+      const held = ats === 'happydance' && censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs) : new Set();   // these addresses carry the hiring system's own job number
+      const copy = copiesElsewhere(censusLake, `${ats}:${b.token}`); const jobs = r.data.jobs.filter(j => !held.has(j.id) && !copy([j.employer_id, j.name], j.title, j.places)); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length;
       return { ...r, data: { ...r.data, jobs, declared_total: jobs.length } };
     }
     return OPEN_BOARD_SYSTEMS.includes(ats) ? readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : ats === 'adp' ? readAdpBoard(urlFor(b.token), b.token, c, fj, { pause: () => sleep(BOARD_PACE_MS.adp), late: () => now() > deadlineAt }) : ats === 'workablefile' ? readWorkableFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${WORKABLE_FILE_BOARD}:${id}`)) }) : ats === 'oracle' ? readOracleBoard(b.token, c, fj, { deadlineAt, now, pause: () => sleep(BOARD_PACE_MS.oracle) }) : ats === 'eightfold' ? readEightfoldBoard(urlFor(b.token), c, ft, towns) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null }) : ats === 'workable' ? withoutFileJobs(await readWorkableBoard(b.token, c, fj)) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)

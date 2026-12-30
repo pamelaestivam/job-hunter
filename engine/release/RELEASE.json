@@ -1,5 +1,5 @@
 {
-  "version": "0.28.2",
+  "version": "0.28.3",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1204,7 +1204,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "679070a84482a02598ae852f7341ccd565ef10db553cacfc67c303b608c58479"
+      "sha256": "4acde82256e47c1767aca4e6766c95b57cfa4d4cb1cbe7f49b7e903d5e5a9ac2"
     },
     {
       "path": "engine/lib/market/crawl-boards.mjs",
@@ -1304,7 +1304,7 @@
     {
       "path": "engine/lib/market/own-boards.mjs",
       "kind": "workspace",
-      "sha256": "ce371200e63ec94a4a02e573d9f846eb6c33a7dace1b576757efbd68422c7546"
+      "sha256": "e93dffce840781413a4a4b18195d43887819067ada64f315c14af5c832618d42"
     },
     {
       "path": "engine/lib/market/phenom-board.mjs",
@@ -1379,7 +1379,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "2de493926404dd54c9af5abe334134dad8fea00ce47fdab2115cb519f7fe73a6"
+      "sha256": "8ca157ff07c4a0b88852367cb83fe8fbdcbbb53000762f862bdf601506a4335c"
     },
     {
       "path": "engine/market-public.mjs",

@@ -574,7 +574,7 @@ export const PAGEUP_HOSTS = unpack(`
 /** Happydance builds the site and another system holds the jobs. Of its 46 employers these are the ones whose jobs the lake did not have, or whose own system refuses readers (2026-12-30);
  *  the others (Box, Uber, Gartner, Regeneron, BAYADA and so on) are read whole from their own system. */
 export const HAPPYDANCE_HOSTS = unpack(`
-  careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.criteo.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com
+  careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com
   careers.gulfstream.com careers.hilti.group careers.mgmresorts.com careers.prattindustries.com careers.richemont.com careers.thrivent.com jobs.adp.com jobs.fidelity.com
   jobs.nationalgrid.com jobs.sap.com`);
 
