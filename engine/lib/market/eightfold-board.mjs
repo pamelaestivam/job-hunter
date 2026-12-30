@@ -18,7 +18,7 @@ export const EIGHTFOLD_BOARDS = Object.freeze({
   'apply.careers.microsoft.com': 'Microsoft', 'jobs.nvidia.com': 'NVIDIA', 'careers.qualcomm.com': 'Qualcomm', 'explore.jobs.netflix.net': 'Netflix', 'paypal.eightfold.ai': 'PayPal',
   'jobs.ericsson.com': 'Ericsson',
   'amdocs.eightfold.ai': 'Amdocs', 'arcadis.eightfold.ai': 'Arcadis',
-  'bostonscientific.eightfold.ai': 'Boston Scientific', 'britishcouncil.eightfold.ai': 'British Council', 'corteva.eightfold.ai': 'Corteva',
+  'nab.eightfold.ai': 'National Australia Bank', 'bostonscientific.eightfold.ai': 'Boston Scientific', 'britishcouncil.eightfold.ai': 'British Council', 'corteva.eightfold.ai': 'Corteva',
   'deloitte.eightfold.ai': 'Deloitte', 'dsm.eightfold.ai': 'DSM', 'eaton.eightfold.ai': 'Eaton', 'ford.eightfold.ai': 'Ford',
   'fortive.eightfold.ai': 'Fortive', 'infineon.eightfold.ai': 'Infineon',
   'jhu.eightfold.ai': 'Johns Hopkins University', 'johndeere.eightfold.ai': 'John Deere', 'kdrp.eightfold.ai': 'Keurig Dr Pepper', 'kroger.eightfold.ai': 'Kroger', 'lamresearch.eightfold.ai': 'Lam Research',

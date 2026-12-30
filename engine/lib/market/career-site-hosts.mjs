@@ -7,6 +7,7 @@
 const unpack = s => Object.freeze(s.trim().split(/\s+/));
 
 export const PHENOM_HOSTS = unpack(`
+  www.kcecareers.com www.rgarecareers.com
   careers.abb careers.cai.io
   www.yelp.careers www.careers.philips.com careers.nhl.com careers.toyota.com careers.honeywell.com careers.airasia.com careers.aircanada.com
   careers.hellofresh.com careers.hugoboss.com colescareers.com.au jobs.bmo.com careers.rtx.com www.airarabiagroupcareers.com careers.manulife.com
@@ -604,9 +605,14 @@ export const PAGEUP_HOSTS = unpack(`
   jobs.pepperdine.edu jobs.rollins.edu jobs.rowan.edu jobs.sandiego.edu jobs.sfsu.edu jobs.shu.edu jobs.sjsu.edu jobs.tcu.edu jobs.unicef.org
   jobs.unimelb.edu.au jobs.upstate.edu`);
 
-/** Happydance builds the site and another system holds the jobs. Of its 46 employers these are the ones whose jobs the lake did not have, or whose own system refuses readers (2026-12-30);
+/** Sites read by happydance-board.mjs whose job addresses end in a name, not in a number: host -> the folder the jobs are in. */
+export const NAMED_JOBS = Object.freeze({ 'careers.cloud.com': 'jobs', 'careers.situsamc.com': 'job-detail' });
+
+/** (The first lines are other builders' sites with the same two things, a map of every job and job data on each job's page: Dana-Farber and UVM Health by Buyer Advertising, Cloud Software Group by Clinch, SitusAMC.)
+ *  Happydance builds the site and another system holds the jobs. Of its 46 employers these are the ones whose jobs the lake did not have, or whose own system refuses readers (2026-12-30);
  *  the others (Box, Uber, Gartner, Regeneron, BAYADA and so on) are read whole from their own system. */
 export const HAPPYDANCE_HOSTS = unpack(`
+  uvmhealthcareers.org careers.cloud.com careers.situsamc.com
   careers.dana-farber.org
   careers.hubspot.com
   careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com

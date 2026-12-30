@@ -14,6 +14,7 @@
  * Several of these employers' Workday addresses refuse readers in robots.txt. That stays so: this reads another site, which allows it.
  */
 import { decodeEntities, htmlToText, jsonLdBlocks, parseJsonLdBody } from '../html.mjs';
+import { NAMED_JOBS } from './career-site-hosts.mjs';
 import { countryName, employerOfHost } from './open-boards.mjs';
 import { showSlug } from './site-map-boards.mjs';
 
@@ -24,7 +25,8 @@ const english = lang => (/^(en|en-us|us-en|usa|us)$/i.test(lang) ? 0 : /^(en-[a-
 
 /** The addresses of a map -> number -> { id, url, title }, the English page of each job first. */
 export function jobsOfMap(urls, host = null) {
-  const jobs = new Map();
+  const jobs = new Map(); const folder = NAMED_JOBS[host];
+  if (folder) { for (const url of urls) { const m = new RegExp(`^https://${host.replace(/\./g, '\\.')}/${folder}/([a-z0-9][a-z0-9-]{7,})/?$`, 'i').exec(url); if (m) jobs.set(m[1], { id: m[1], url, title: showSlug(m[1].replace(/-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, '')), lang: 0 }); } return jobs; }
   for (const url of urls) { const m = JOB.exec(url); if (!m || (host && new URL(url).hostname !== host)) continue; const lang = english(m[1] ?? ''); const had = jobs.get(m[2]); if (!had || lang < had.lang) jobs.set(m[2], { id: m[2], url, title: showSlug(m[3]), lang }); }
   return jobs;
 }
@@ -40,6 +42,12 @@ export function jobOfPage(html) {
   const li = [...html.matchAll(/<li\b[^>]*>[\s\S]*?<\/li>/g)].map(m => m[0]).find(x => /#map-marker|job-meta-location/.test(x)); if (!li) return null;
   const place = decodeEntities(li.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').replace(/^\s*Location\s+/, '').trim().split(' / ').map(x => x.trim()).filter(Boolean).join(', ');
   const title = /<meta property="og:title" content="([^"]*)"/.exec(html)?.[1]; return place ? { title: title ? decodeEntities(title).trim() : null, places: [place], posted: null, description: null } : null;
+}
+
+/** A page without job data whose address says the town ("x-ray-technologist-us-vt-berlin-130-fisher-rd", UVM Health, 2026-12-30): its headline and that town, or null. */
+export function jobOfAddress(url, html) {
+  const m = /-us-([a-z]{2})-([a-z][a-z-]*?)-\d[^/]*\/?$/.exec(url); const h = decodeEntities(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1]?.replace(/<[^>]+>/g, ' ') ?? '').replace(/\s+/g, ' ').trim();
+  return m && h ? { title: h, places: [`${showSlug(m[2])}, ${m[1].toUpperCase()}`], posted: null, description: null } : null;
 }
 
 /**
@@ -68,7 +76,7 @@ export async function readHappydanceBoard(url, host, c, fetchText, { held = new 
     await pause(); bump('happydance_pages'); const p = await fetchText(j.url);
     if (p.status === 404 || p.status === 410) { bump('happydance_page_gone'); continue; }   // taken down since the map was written
     if (p.status === 429 || p.status === 403 || p.robots === 'disallowed') { stopped = true; bump('happydance_pages_refused'); (c.happydance_refusals ??= []).push({ host, status: p.status, robots: p.robots ?? null, said: String(p.refusal?.head ?? p.fail_evidence?.head ?? p.text ?? p.error ?? '').replace(/\s+/g, ' ').slice(0, 160) }); jobs.push(base); continue; }   // the list is read; the pages wait for another day
-    const got = p.status === 200 && typeof p.text === 'string' ? jobOfPage(p.text) : null; if (!got) { bump('happydance_page_unread'); jobs.push(base); continue; }
+    const got = p.status === 200 && typeof p.text === 'string' ? jobOfPage(p.text) ?? jobOfAddress(j.url, p.text) : null; if (!got) { bump('happydance_page_unread'); jobs.push(base); continue; }
     const { description, title, ...rest } = got; jobs.push({ ...base, ...rest, ...(title ? { title } : {}), ...(description && wants(j.id) ? { description } : {}) });
   }
   return { status: 200, data: { jobs, declared_total: jobs.length } };
