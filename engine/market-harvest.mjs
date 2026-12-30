@@ -97,6 +97,7 @@ import { readOracleBoard } from './lib/market/oracle-board.mjs';
 import { filePhenomJobs, readPhenomBoard } from './lib/market/phenom-board.mjs';
 import { readSiteMapBoard, SITE_MAP_SYSTEMS } from './lib/market/site-map-boards.mjs';
 import { readHappydanceBoard } from './lib/market/happydance-board.mjs';
+import { readTaleoBoard } from './lib/market/taleo-board.mjs';
 import { readParadoxBoard } from './lib/market/paradox-board.mjs';
 import { readAvatureBoard } from './lib/market/avature-board.mjs';
 import { readSuccessFactorsFile } from './lib/market/successfactors-file.mjs';
@@ -298,7 +299,7 @@ export const WORKDAY_REQUEST_GAP_MS = 700;
  *  the full scope added 2026-12-21 paged at 0.7 s, up to 100 pages a board). The in-box read keeps WORKDAY_REQUEST_GAP_MS until the owners rule on it. */
 export const WORKDAY_FULL_PAGE_GAP_MS = 8000;
 const ONE_NUMBER = new Set(['softgarden', 'homerun']);   // one job number at every address of the system
-export const BOARD_PACE_MS = { workday: 400, greenhouse: 700, eightfold: 3000, lever: 1000, rippling: 1000, oracle: 1000, paylocity: 4000, personio: 12000, breezy: 2000, recruitee: 2000, teamtailor: 2000, pinpoint: 2000, jazzhr: 2000, adp: 3000, successfactors: 3000, phenom: 3000, radancy: 3000, findly: 5000, pageup: 5000, dejobs: 5000, softgarden: 2000, homerun: 2000, happydance: 3000, paradox: 2000, avature: 3000 };   // eightfold: every tenant is one vendor's server; personio refused every runner after about 400 boards at 2000 (run 52482906307)
+export const BOARD_PACE_MS = { workday: 400, greenhouse: 700, eightfold: 3000, lever: 1000, rippling: 1000, oracle: 1000, paylocity: 4000, personio: 12000, breezy: 2000, recruitee: 2000, teamtailor: 2000, pinpoint: 2000, jazzhr: 2000, adp: 3000, successfactors: 3000, phenom: 3000, radancy: 3000, findly: 5000, pageup: 5000, dejobs: 5000, softgarden: 2000, homerun: 2000, taleo: 2000, happydance: 3000, paradox: 2000, avature: 3000 };   // eightfold: every tenant is one vendor's server; personio refused every runner after about 400 boards at 2000 (run 52482906307)
 
 /** What an answered-but-empty board looked like, in the page's own vocabulary (instrument first): size, the page title, how many posting-shaped links it held and its first words. Three per shard, so a zero-row system names its cause on the next run. */
 export function emptySample(token, data) {
@@ -617,13 +618,13 @@ export async function shard(argv, deps = {}) {
   const towns = ['eightfold', 'findly', 'pageup', 'avature'].includes(ats) ? placeNames(lake) : null;   // the words that end an address are told from its title by the towns the lake holds
   // A Workable job the published file already holds is not written a second time under its employer's own board.
   // A softgarden or Homerun job has one number at every address its employer has: the board that holds it keeps it.
-  const claims = ONE_NUMBER.has(ats) ? new Map(lake.prepare('SELECT key FROM postings WHERE ats = ? AND closed_at IS NULL').all(ats).map(r => { const [, t, id] = r.key.split(':'); return [id, t]; })) : null;
+  const claims = ONE_NUMBER.has(ats) ? new Map(lake.prepare('SELECT key FROM postings WHERE board LIKE ? AND closed_at IS NULL').all(`${ats}:%`).map(r => { const [, t, id] = r.key.split(':'); return [id, t]; })) : null;
   const inFile = ats === 'workable' ? workableHeldByFile(lake) : null;
   lake.close();
   // The census looks up, per board just before its read, the keys the lake already holds open there (read-only handle, closed when the shard ends), so a
   // posting keeps its key and no whole-lake map is held in memory: path '/job/{place}/{tail}' of the stored url -> the id after the board prefix.
   // Every Workday read (not only the census) keeps the stored key of a posting at the same address (2026-12-23 review: the CXS list re-keyed 'JR - 118').
-  const censusLake = ['workday', 'phenom', 'paradox', 'avature', 'eightfold', 'successfactors', 'happydance', ...SITE_MAP_SYSTEMS].includes(ats) && existsSync(lakePath) ? openLake(lakePath, { create: false, readonly: true }) : null;
+  const censusLake = ['workday', 'phenom', 'paradox', 'avature', 'eightfold', 'successfactors', 'happydance', 'taleo', ...SITE_MAP_SYSTEMS].includes(ats) && existsSync(lakePath) ? openLake(lakePath, { create: false, readonly: true }) : null;
   const knownCounted = new Set(); let phenomBoards = null;
   const knownFor = token => (censusLake ? censusKnown(censusLake, `workday:${token}`) : { known: new Map(), open: 0, paths: 0, badge: 0 });
   const part = openLake(partPath);
@@ -723,10 +724,10 @@ export async function shard(argv, deps = {}) {
       const r = ats === 'paradox' ? await readParadoxBoard(urlFor(b.token), b.token, c, ft, { ...o, held: placedJobs(censusLake, `paradox:${b.token}`), behind: u => Boolean(own.at(u)) }) : await readAvatureBoard(urlFor(b.token), b.token, c, ft, { ...o, towns, held: placedJobs(censusLake, `avature:${b.token}`), pages: Math.max(100, Math.floor(budget / 3500 * 4 / Math.max(1, boards.length))) });
       if (!r.data) return r; const was = c.rows_written; const data = filePhenomJobs(censusLake, part, r.data, { host: b.token, run, c, knownFor, own, ats }); return { ...r, data: { ...data, filed: c.rows_written - was } };
     }
-    if (ats === 'successfactors' || ats === 'happydance' || SITE_MAP_SYSTEMS.includes(ats)) {
-      const r = ats === 'happydance' ? await readHappydanceBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `happydance:${b.token}`), pages: Math.max(50, Math.floor(budget / 3500 * 4 / Math.max(1, boards.length))),
+    if (ats === 'successfactors' || ats === 'happydance' || ats === 'taleo' || SITE_MAP_SYSTEMS.includes(ats)) {
+      const r = ats === 'taleo' ? await readTaleoBoard(b.token, c, ft, fj, { pause: () => sleep(BOARD_PACE_MS.taleo), late: () => now() > deadlineAt }) : ats === 'happydance' ? await readHappydanceBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `happydance:${b.token}`), pages: Math.max(50, Math.floor(budget / 3500 * 4 / Math.max(1, boards.length))),
         pause: () => sleep(BOARD_PACE_MS.happydance), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : SITE_MAP_SYSTEMS.includes(ats) ? await readSiteMapBoard(ats, urlFor(b.token), c, ft, towns) : await readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data || !censusLake) return r;
-      const held = ats === 'happydance' && censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs) : new Set();   // these addresses carry the hiring system's own job number
+      const held = (ats === 'happydance' || ats === 'taleo') && censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs) : new Set();   // these addresses carry the hiring system's own job number
       const copy = copiesElsewhere(censusLake, `${ats}:${b.token}`); const jobs = r.data.jobs.filter(j => !held.has(j.id) && !copy([j.employer_id, j.name], j.title, j.places)); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length;
       return { ...r, data: { ...r.data, jobs, declared_total: jobs.length } };
     }

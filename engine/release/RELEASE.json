@@ -1,5 +1,5 @@
 {
-  "version": "0.29.0",
+  "version": "0.30.0",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1154,7 +1154,7 @@
     {
       "path": ".github/workflows/harvest.yml",
       "kind": "workspace",
-      "sha256": "d5fddbd0e1f555c975759527cba1a8c3296f4f949f4961e3af084cc5c3ce9e65"
+      "sha256": "5d53ff21cfb61673afee476902a0cb9a7ed085dad1fe6ff5f908180e0a83fbee"
     },
     {
       "path": ".github/workflows/verify-market.yml",
@@ -1184,7 +1184,7 @@
     {
       "path": "engine/lib/board-readers.mjs",
       "kind": "workspace",
-      "sha256": "b7a3008ef741f717dba3bbde54e30d2b05a09c15ee08f8e2239ef77d3c72b175"
+      "sha256": "51db991f343c58af6881cc6f9a5d02851eca0da59095e68e120d07e54114bbf4"
     },
     {
       "path": "engine/lib/http2.mjs",
@@ -1244,7 +1244,7 @@
     {
       "path": "engine/lib/market/harvest.mjs",
       "kind": "workspace",
-      "sha256": "4ccc308641256c4061e7f7c6613b82b4b61c0018551e560d524291650b0336c5"
+      "sha256": "ee78d607323f45cf50ecabdd1ea055eda3ab3ed55199438fd7e3b5bf95e5e5c9"
     },
     {
       "path": "engine/lib/market/identity.mjs",
@@ -1264,12 +1264,12 @@
     {
       "path": "engine/lib/market/integrity.mjs",
       "kind": "workspace",
-      "sha256": "abb9a1b5e1a3a794a1f85c132a657853acff3fcecbf41f59face3494b00fabb2"
+      "sha256": "3c69157d5d9fbe8de3b6cf1b017060d46c562ad8d0244c207da759c633bfaea7"
     },
     {
       "path": "engine/lib/market/known-boards.mjs",
       "kind": "workspace",
-      "sha256": "2796739e702ab870de357cdbd8929046b86c0ccd40f0774783a7c62df3e007a0"
+      "sha256": "3ec05ebf3688b8298f0da0c184b4cae664800a5c573135a022a6b1e0eb908b2d"
     },
     {
       "path": "engine/lib/market/lake-path.mjs",
@@ -1352,6 +1352,16 @@
       "sha256": "71ba50dd1c7809c0d8f34ae8d66a1dd79a5bb8c51ea68892843293e63a20f3a4"
     },
     {
+      "path": "engine/lib/market/taleo-board.mjs",
+      "kind": "workspace",
+      "sha256": "27f6690212783003a00bad2c0c89d4555215d8107846673c360919ebc5f7c3d1"
+    },
+    {
+      "path": "engine/lib/market/taleo-sites.mjs",
+      "kind": "workspace",
+      "sha256": "9804893231bca6ae58bff4799ad13c7b1b487de6e04ab78c7a0f595063ef0939"
+    },
+    {
       "path": "engine/lib/market/verify-queue.mjs",
       "kind": "workspace",
       "sha256": "a18e10445e593eb8ba9eb30245c3d174e27602b6cbcaf3d594a6adcdd54714ba"
@@ -1389,7 +1399,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "8fbc5560927842bdac8ff1b691965ed1286dabfe736875af82c45dcd245d5c62"
+      "sha256": "71facdf39dcc427a1bcc10fe6e7b92864ca201cc1d87e613d43079576ce34d1c"
     },
     {
       "path": "engine/market-public.mjs",
