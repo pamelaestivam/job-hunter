@@ -22,7 +22,7 @@ import { openLake } from './lib/market/schema.mjs';
 import { harvestBoard, rebuildPart, mergeParts, settleLocations, recordBoardGone, ROW_PARSERS, storedIdFits, keepLakeIds } from './lib/market/harvest.mjs';
 import { splitGroups, rowsIn, readSrCityPages, hostFloor, SR_CITY_GAP_MS, SR_CITY_MAX_PAGES, SR_CITY_PAGE_ROWS } from './lib/sr-careersite.mjs';
 import { readWorkdaySitemapBoard, workdayPathKey } from './lib/market/workday-sitemap.mjs';
-import { LIST_CEILING, SHARED_WHOLE_SHARE, keptSays, orderSharedBoards, readWorkdaySharedBoard, secondHalfGap, sharedLane } from './lib/market/workday-shared.mjs';
+import { LIST_CEILING, SHARED_WHOLE_SHARE, SHORT_LIST_DAYS, WHOLE_DAYS, keptSays, orderSharedBoards, readWorkdaySharedBoard, secondHalfGap, sharedLane } from './lib/market/workday-shared.mjs';
 import { safeDecode } from './lib/workday-pages.mjs';
 import { DROPPED, gatedFetchText } from './lib/net-client.mjs';
 import { checkRobots } from './lib/robots.mjs';
@@ -601,6 +601,10 @@ export async function shard(argv, deps = {}) {
     // its attempts are remembered under their own name: a refusal by the employer's own address says nothing about this one
     const at = new Map(hasAttempts ? lake.prepare("SELECT board, at FROM board_attempts WHERE board LIKE 'workday-shared:%'").all().map(x => [x.board.slice('workday-shared:'.length), x.at]) : []);
     boards = orderSharedBoards(boards, { sizeOf: t => Number(sweep.get(t)?.postings) || 0, openOf: t => openBy.get(t) ?? 0, triedAt: t => String(at.get(t) ?? ''), now: now(), maxPages: Math.floor(budget / WORKDAY_FULL_PAGE_GAP_MS * 0.8) });
+    // two dates beside the attempts, under their own names: when a board's site list was last found cut short, and when its pages were last read to the end
+    const dates = like => new Map(hasAttempts ? lake.prepare('SELECT board, at FROM board_attempts WHERE board LIKE ?').all(`${like}:%`).map(x => [x.board.slice(like.length + 1), x.at]) : []);
+    const shortAt = dates('workday-short'); const wholeAt = dates('workday-whole');
+    boards = boards.map(b => ({ ...b, short: now() - Date.parse(shortAt.get(b.token) ?? '') < SHORT_LIST_DAYS * 864e5, whole_at: wholeAt.get(b.token) ?? (b.last_read_state === 'complete' ? b.last_read_at : null) ?? '' }));   // a board stored as complete was read to its end then
   } else if (sweep) { boards = orderWorkdayBoards(boards, sweep, triedAt, onlyBoard ? 'all' : (opt(argv, 'pass') ?? 'all'), surface === 'census' ? 'full' : 'box'); /* a named board is read whatever the pass says */ } else boards = boards.sort((a, b) => triedAt(a.token).localeCompare(triedAt(b.token)) || (a.token < b.token ? -1 : 1));
   if (wantBoards) boards = boards.sort((a, b) => (wantBoards.get(`${ats}:${b.token}`) || 0) - (wantBoards.get(`${ats}:${a.token}`) || 0) || (a.token < b.token ? -1 : 1));
   if (ats === 'oracle') boards = biggestOracleFirst(lake, boards);
@@ -633,6 +637,8 @@ export async function shard(argv, deps = {}) {
   part.exec('CREATE TABLE IF NOT EXISTS host_cooldowns (key TEXT PRIMARY KEY, until TEXT, said TEXT)');
   part.exec('CREATE TABLE IF NOT EXISTS board_robots (board TEXT PRIMARY KEY, verdict TEXT)');
   const noteRobots = part.prepare('INSERT OR REPLACE INTO board_robots (board, verdict) VALUES (?, ?)');
+  part.exec('CREATE TABLE IF NOT EXISTS count_reads (board TEXT PRIMARY KEY, total INTEGER, at TEXT)');
+  const noteCount = part.prepare('INSERT OR REPLACE INTO count_reads (board, total, at) VALUES (?, ?, ?)');
   const noteAttempt = part.prepare('INSERT OR REPLACE INTO board_attempts (board, at) VALUES (?, ?)');
   const run = { id: opt(argv, 'run') ?? `h-${Date.now()}`, at: new Date().toISOString() };
   const c = { ats, slice: `${si}/${sn}`, tried: 0, read: 0, empty: 0, not_found: 0, refused_robots: 0, rate_limited: 0, errors: 0, rows_in: 0, rows_written: 0, dropped: {}, hosts: {}, not_reached: 0, run: run.id, sweep_universe: universe, sweep_in_box_boards: sweep ? boards.filter(b => sweep.get(b.token)?.in_box > 0).length : null, retry_after_max: 0, s429_without_retry_after: 0, skipped_for_cooldown: 0, boards_walled: 0, requeued_429: 0, retried_429_answered: 0, retry_attempts: 0, requeue_not_asked: 0 };
@@ -705,7 +711,7 @@ export async function shard(argv, deps = {}) {
       if (shared) {
         const keptAnswer = keptSays(b.robots, now());
         if (!b.second) { c.census_boards = (c.census_boards || 0) + 1; c.census_known_paths = (c.census_known_paths || 0) + kn.paths; c.census_lake_open = (c.census_lake_open || 0) + kn.open; b.held_open = kn.open; }
-        return keep(await readWorkdaySharedBoard(b.token, c, { fetchText: ft, fetchJson: fj, known: kn.known, expected: { sweep: sweep.get(b.token)?.postings, lake: kn.open, declared: b.declared }, list: b.list === true, says: keptAnswer,
+        return keep(await readWorkdaySharedBoard(b.token, c, { fetchText: ft, fetchJson: fj, known: kn.known, expected: { sweep: sweep.get(b.token)?.postings, lake: kn.open, declared: b.declared }, list: b.list === true, short: b.short === true, onShort: () => noteAttempt.run(`workday-short:${b.token}`, new Date(now()).toISOString()), says: keptAnswer,
           onSays: v => { b.robots = `${v} ${new Date(now()).toISOString().slice(0, 10)}`; noteRobots.run(`${ats}:${b.token}`, b.robots); },
           readList: viaShared => readWorkdayBoard(b.token, c, viaShared, async () => {}, null, { full: true, deadlineAt: b.until ?? deadlineAt, now, pagePause: async () => {}, ...(b.second ? { rotate: b.turn } : { pageLimit: sharedPageLimit }) }) }));   // the lane itself spaces the pages
       }
@@ -771,17 +777,20 @@ export async function shard(argv, deps = {}) {
     // A 200 that parsed to ZERO rows (an empty list, or a shape no parser knows) keeps the answer itself, three per host key, so a system that reads nothing names why.
     if ((out.status === 'shape_unknown' || (out.status === 'read' && !out.in)) && bs?.answer) { const k = hostKey(ats, b.token); const l = ((c.parsed_empty_samples ??= {})[k] ??= []); if (l.length < 3) l.push({ ...bs.answer, parse: out.status === 'read' ? 'empty' : 'shape_unknown' }); }
     if (out.status !== 'read') { c.errors++; return; }
+    if (shared && out.state === 'complete') noteAttempt.run(`workday-whole:${b.token}`, new Date(now()).toISOString());
+    // a count says something only of a board once read to its end: before that, a job never seen and one closed could cancel out
+    if (shared && r.data.count_total && now() - Date.parse(b.whole_at) < 2 * WHOLE_DAYS * 864e5) { noteCount.run(`${ats}:${b.token}`, r.data.count_total, run.at); c.counts_noted = (c.counts_noted || 0) + 1; }
     if (!out.in && !r.data.filed) { c.empty++; if ((c.empty_samples ??= []).length < 3) c.empty_samples.push(emptySample(b.token, r.data)); return; }
     c.read++; c.rows_in += out.in; c.rows_written += out.written;
     if (b.recheck) { c.rechecks_found++; c.rechecks_rows = (c.rechecks_rows || 0) + out.in; }
     for (const [k, v] of Object.entries(out.dropped)) c.dropped[k] = (c.dropped[k] || 0) + v;
   };
-  async function worker(q) {
+  async function worker(q, end = Infinity) {
     for (;;) {
       if (halted || now() - t0 > budget) return;
       // The pointer moves only when there is a board (2026-12-29): four workers share the queue, and one that found it empty moved the pointer past the end, so a board another worker
       // then put back was neither asked nor counted.
-      if (q.next >= q.items.length) return;
+      if (q.next >= Math.min(end, q.items.length)) return;
       const item = q.items[q.next++];
       const b = item.b; const fk = familyFor(b.token); let probe = false;
       if (item.again) { if (!c.read && c.tried >= 25) { lose(item); continue; } c.requeued_dropped = (c.requeued_dropped || 0) + 1; }
@@ -853,8 +862,9 @@ export async function shard(argv, deps = {}) {
    */
   async function secondHalves(q, ask) {
     const list = (q.second ?? []).splice(0).map(x => { const d = x.held.data; const gap = secondHalfGap(x.b, d) ?? 0; return { ...x, gap, long: d.too_long === true || Number(d.declared_total) / 20 > sharedPageLimit }; })
-      .sort((a, b) => rank(a) - rank(b) || b.gap - a.gap || (a.b.token < b.b.token ? -1 : 1));
+      .sort((a, b) => rank(a) - rank(b) || b.gap - a.gap || String(a.b.whole_at ?? '').localeCompare(String(b.b.whole_at ?? '')) || (a.b.token < b.b.token ? -1 : 1));   // nothing missing: the one read whole longest ago first
     for (const [i, { b, held, long }] of list.entries()) {
+      const d = held.data; if (d.count_total && d.count_total === (Number(b.held_open) || 0) + (Number(d.look_new) || 0) && now() - Date.parse(b.whole_at) < WHOLE_DAYS * 864e5) { c.second_settled = (c.second_settled || 0) + 1; take(b, held); continue; }   // its count agrees: nothing to read again
       const left = deadlineAt - now(); let r = null; const bs = { admitted: 0, skips: [], refusedAt: null, answer: null };
       try {
         if (!ask || halted || left < 2 * WORKDAY_FULL_PAGE_GAP_MS || cooling(familyFor(b.token))) { c.second_not_asked = (c.second_not_asked || 0) + 1; continue; }
@@ -877,7 +887,11 @@ export async function shard(argv, deps = {}) {
   if (paced) { const byLane = new Map(); for (const b of boards) { const k = familyFor(b.token); if (!byLane.has(k)) byLane.set(k, { items: [], next: 0 }); byLane.get(k).items.push({ b, retry: false }); } queues.push(...byLane.values()); }
   else queues.push({ items: boards.map(b => ({ b, retry: false })), next: 0 });
   try {
-    await Promise.all(paced ? queues.map(async q => { let ok = false; try { await worker(q); ok = true; } finally { await secondHalves(q, ok); } }) : Array.from({ length: 4 }, () => worker(queues[0])));
+    await Promise.all(paced ? queues.map(async q => {
+      // The boards due, then their pages, and only then the boards asked a day and a half ago or less: with the last ones in front, the pages of a large server never had a turn.
+      const due = shared ? q.items.filter(x => x.b.g < 4).length : Infinity;
+      for (const end of due < q.items.length ? [due, Infinity] : [Infinity]) { let ok = false; try { await worker(q, end); ok = true; } finally { await secondHalves(q, ok); } }
+    }) : Array.from({ length: 4 }, () => worker(queues[0])));
   } finally { if (paced) sched.setDeadline(null); if (censusLake) censusLake.close(); }
   // What no worker reached: a board never asked is not reached; a board put back and never asked again was refused once and stays refused for this run.
   for (const q of queues) for (let i = q.next; i < q.items.length; i++) { const it = q.items[i]; if (it.again) { lose(it); continue; } if (!it.retry) { c.not_reached++; continue; } c.requeue_not_asked++; c.rate_limited++; if (it.held) take(it.b, it.held); }

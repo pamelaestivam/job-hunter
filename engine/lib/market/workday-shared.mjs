@@ -17,10 +17,18 @@
  *      close anything).
  *   3. When the list has fewer jobs than the count we hold, that count may be weeks old: the board's own total is asked for (one request). A list
  *      that reaches it is whole. One that does not is a window, and its board is read from the paged list on a later turn (`list: true`).
+ *
+ * THE QUICK LOOK (2026-12-30). One whole pass of the server wd1 is about 17,000 requests, 39 hours, and a run gives it four, so its large boards were read every four days and
+ * nothing said which of them had changed. The paged list is newest first (306 of 308 boards tested) and names its total on every page:
+ *   - a board of SMALL_BOARD jobs or fewer is read from the list, whole, for the one or two requests its site list costs, and such a read also closes what is gone;
+ *   - a board whose site list is known to be cut short is not asked for that list again for SHORT_LIST_DAYS: its newest page is read, and the next ones until a page brings nothing
+ *     new. Every new job for one or two requests, and the total says whether anything closed (harvest.mjs confirmByCount);
+ *   - the whole read is for the boards whose count disagrees, and for each one every WHOLE_DAYS.
  */
 import { workdayParts } from '../board-readers.mjs';
 import { workdaySharedApiUrl, workdaySharedLaneKey } from '../politeness.mjs';
 import { readWorkdaySitemapBoard } from './workday-sitemap.mjs';
+import { lakeIdOf } from './harvest.mjs';
 
 /** A site list this close to the board's own total is the whole board: the two are asked seconds apart and boards move. */
 export const SHARED_WHOLE_SHARE = 0.98;
@@ -30,6 +38,18 @@ const LIST_WINDOW = 100;
 export const LIST_MIN_GAP = 20;
 /** A list shows at most this many jobs, and most servers write exactly this number for a board that has more: such a count is a floor, never a total. */
 export const LIST_CEILING = 2000;
+
+/** Read from the paged list, whole: at 20 jobs a page this is what the site list and the total cost. */
+export const SMALL_BOARD = 40;
+export const SHORT_LIST_DAYS = 30;
+export const WHOLE_DAYS = 7;
+/** Pages of one quick look: a board with more new jobs than this is read whole in the second half. */
+export const LOOK_PAGES = 5;
+/** 'Posted Today' 0, 'Posted 3 Days Ago' 3, 'Posted 30+ Days Ago' 30; null when the employer shows no date (or another language), so the order is not known. */
+export function postedAge(text) {
+  const t = String(text ?? '').toLowerCase(); if (/\btoday\b/.test(t)) return 0; if (/\byesterday\b/.test(t)) return 1;
+  const m = /\b(\d+)\+?\s+days?\b/.exec(t); return m ? Number(m[1]) : null;
+}
 
 export const sharedSitemapUrl = token => { const w = workdayParts(token); return `https://${w.shard}.myworkdaysite.com/recruiting/${w.tenant}/${w.site}/siteMap.xml`; };
 export const sharedSiteUrl = token => sharedSitemapUrl(token).replace(/\/siteMap\.xml$/, '');
@@ -60,14 +80,14 @@ export const FIRST_READ_MIN = 50;
  * then small boards never read, then the oldest. A board asked in the last `restDays` goes last, EXCEPT one whose stored read is that same site list, cut
  * short: its pages are the second half of one read (found 2026-12-27: 1,240 boards with 331,872 missing jobs would have waited two days, then been paged late).
  */
-export function orderSharedBoards(boards, { sizeOf = () => 0, openOf = () => 0, triedAt = () => '', now = Date.now(), restDays = 2, maxPages = LIST_CEILING / 20 } = {}) {
+export function orderSharedBoards(boards, { sizeOf = () => 0, openOf = () => 0, triedAt = () => '', now = Date.now(), restDays = 1.5, maxPages = LIST_CEILING / 20 } = {}) {
   const halfRead = b => b.last_read_state === 'window' && b.window_reason === 'sitemap_window' && Date.parse(triedAt(b.token)) - Date.parse(b.last_read_at) < SAME_RUN_MS;
   const rested = b => { const t = Date.parse(triedAt(b.token)); return !(now - t < restDays * 864e5); };
   const atCeiling = b => Number(b.declared) === LIST_CEILING;   // how many it really has is not known until it is read by category (readWorkdayBoard)
   // Already read by category: its site list says nothing new (100 entries and "2000"), and reading it first would only forget the size and cost a turn.
   const overCeiling = b => b.last_read_state === 'window' && b.window_reason === 'list_ceiling' && Number(b.declared) > LIST_CEILING;
   const group = b => {
-    const waits = !rested(b);   // asked in the last two days: whatever came back, others go first
+    const waits = !rested(b);   // asked in the last day and a half (a read is good for two days): whatever came back, others go first
     if (waits && !halfRead(b)) return 4;
     if (b.last_read_state == null) return sizeOf(b.token) >= FIRST_READ_MIN ? 0 : 2;
     if (atCeiling(b) && !waits) return 1;
@@ -77,7 +97,8 @@ export function orderSharedBoards(boards, { sizeOf = () => 0, openOf = () => 0, 
   // Paged only when the last read was a site list cut short and the pages can reach the end within this run (`maxPages` requests); otherwise the one-request
   // list is read again. A board the pages cannot finish would else cost the same requests on every run and keep the others waiting (review 2026-12-27).
   const paged = b => (b.window_reason === 'sitemap_window' || overCeiling(b) || (atCeiling(b) && b.last_read_state === 'complete')) && Number(b.declared) / 20 <= maxPages;
-  return boards.map(b => { const g = group(b); return { ...b, list: (g === 1 || (g === 3 && overCeiling(b))) && paged(b), g, size: g === 1 ? (atCeiling(b) ? LIST_CEILING : Number(b.declared) - openOf(b.token)) : sizeOf(b.token) }; })
+  const small = b => { const n = Number(b.declared) || Number(sizeOf(b.token)) || 0; return n > 0 && n <= SMALL_BOARD; };
+  return boards.map(b => { const g = group(b); return { ...b, list: small(b) || ((g === 1 || (g === 3 && overCeiling(b))) && paged(b)), g, size: g === 1 ? (atCeiling(b) ? LIST_CEILING : Number(b.declared) - openOf(b.token)) : sizeOf(b.token) }; })
     .sort((a, b) => a.g - b.g || (a.g >= 3 ? triedAt(a.token).localeCompare(triedAt(b.token)) : 0) || b.size - a.size || (a.token < b.token ? -1 : 1));
 }
 
@@ -85,11 +106,11 @@ export function orderSharedBoards(boards, { sizeOf = () => 0, openOf = () => 0, 
 export function secondHalfGap(board, data) {
   if (board.list || !data?.census || data.sitemap_complete !== false || data.deferred_cxs) return null;
   const declared = Number(data.declared_total); const listed = (data.jobPostings ?? []).length; if (!(declared - listed >= LIST_MIN_GAP)) return null;
-  const gap = declared - Math.max(listed, Number(board.held_open) || 0); return gap >= Math.max(LIST_MIN_GAP, (1 - SHARED_WHOLE_SHARE) * declared) || declared === LIST_CEILING ? Math.max(gap, 1) : 0;
+  const gap = declared - Math.max(listed, (Number(board.held_open) || 0) + (Number(data.look_new) || 0)); return gap >= Math.max(LIST_MIN_GAP, (1 - SHARED_WHOLE_SHARE) * declared) || declared === LIST_CEILING ? Math.max(gap, 1) : 0;
 }
 
 /** Read one board. `fetchText(url, opts)` and `fetchJson(url, opts)` are the caller's paced fetchers; `readList` is market-harvest's paged reader. */
-export async function readWorkdaySharedBoard(token, c, { fetchText, fetchJson, known = null, expected = {}, list = false, readList, says = null, onSays = () => {} } = {}) {
+export async function readWorkdaySharedBoard(token, c, { fetchText, fetchJson, known = null, expected = {}, list = false, short = false, onShort = () => {}, readList, says = null, onSays = () => {} } = {}) {
   const inc = (k, n = 1) => { c[k] = (c[k] || 0) + n; };
   const viaShared = (url, o) => fetchJson(workdaySharedApiUrl(url), o);
   if (!says) {
@@ -100,13 +121,17 @@ export async function readWorkdaySharedBoard(token, c, { fetchText, fetchJson, k
   }
   if (says === 'declined') return { status: 0, robots: 'disallowed', data: null, error: 'the employer closed this career site to automatic readers' };
   if (list) { inc('shared_paged_boards'); return readList(viaShared); }
+  const w = workdayParts(token); const page = offset => viaShared(`https://${w.host}/wday/cxs/${w.tenant}/${w.site}/jobs`, { method: 'POST', body: { appliedFacets: {}, limit: 20, offset, searchText: '' } });
+  if (short) {   // its site list was cut short last time: the newest jobs and the total are asked for instead
+    const first = await page(0); if (first.status !== 200 || !Array.isArray(first.data?.jobPostings) || !Number.isFinite(Number(first.data.total))) return { ...first, data: null, error: first.error ?? 'no list' };
+    inc('shared_quick_looks'); return quickLook(first, { page, known, inc, siteList: [], held: Number(expected.lake) || 0 });
+  }
   const sm = await readWorkdaySitemapBoard(token, c, { fetchText, census: true, known, expected, maxPages: 0, listUrl: sharedSitemapUrl(token) });
   if (sm.status !== 200 || !sm.data) return sm;
   inc('shared_site_lists');
   const entries = sm.data.total;
   if (sm.data.sitemap_complete && entries !== LIST_WINDOW) return sm;   // exactly 100 may be the cut, whatever small count an old sweep left
-  const w = workdayParts(token);
-  const first = await viaShared(`https://${w.host}/wday/cxs/${w.tenant}/${w.site}/jobs`, { method: 'POST', body: { appliedFacets: {}, limit: 20, offset: 0, searchText: '' } });
+  const first = await page(0);
   // a refusal is the board's own answer: the shard stores the server's wait, and the site list already read is kept
   if (first.status === 429) return { ...sm, data: { ...sm.data, deferred_cxs: { retryAfter: first.retryAfter ?? null, retryAfterSec: first.retryAfterSec ?? null } } };
   const total = first.status === 200 && Number.isFinite(Number(first.data?.total)) ? Number(first.data.total) : null;
@@ -115,6 +140,30 @@ export async function readWorkdaySharedBoard(token, c, { fetchText, fetchJson, k
   inc('shared_totals_asked');
   const whole = total !== LIST_CEILING && entries >= SHARED_WHOLE_SHARE * total && !(entries === LIST_WINDOW && total > LIST_WINDOW);
   inc(whole ? 'shared_whole_by_total' : 'shared_window_by_total');
-  if (!whole) inc('shared_missing_by_total', total - entries);
+  if (!whole) { inc('shared_missing_by_total', total - entries); onShort(); return quickLook(first, { page, known, inc, siteList: sm.data.jobPostings, held: Number(expected.lake) || 0 }); }
   return { ...sm, data: { ...sm.data, sitemap_complete: whole, window_why: whole ? null : 'short_vs_total', declared_total: total } };
+}
+
+/**
+ * The top of a newest-first list, down to the first page that brings nothing new. `count_total` is given only when the read can carry the claim: it reached jobs already held (or the
+ * end), the pages were in order by their own dates, and the total is a count and not the list's ceiling. A refusal keeps what was read and is the board's own answer.
+ */
+async function quickLook(first, { page, known, inc, siteList, held }) {
+  const total = Number(first.data.total); const listed = new Map(); let fresh = 0; let reached = false; let sorted = true; let age = -1; let refused = null; let r = first; let n = 0;
+  const isNew = j => !lakeIdOf(known, j.externalPath);
+  for (;;) {
+    const rows = (r.data.jobPostings ?? []).filter(j => j?.externalPath); let here = 0; n++;
+    for (const j of rows) { const a = postedAge(j.postedOn); if (a == null || a < age) sorted = false; else age = a; if (listed.has(j.externalPath)) { sorted = false; continue; } listed.set(j.externalPath, j); if (isNew(j)) { fresh++; here++; } }
+    if (rows.length === 0 && n * 20 < total) { sorted = false; break; }
+    if (!here || n * 20 >= total) { reached = true; break; }
+    if (n >= LOOK_PAGES || total - held > LOOK_PAGES * 20) break;   // more is missing than a look can bring: its pages are read whole in the second half
+    r = await page(n * 20); inc('shared_look_pages');
+    if (r.status !== 200 || !r.data) { refused = r; break; }
+  }
+  inc('shared_look_new', fresh); if (!reached) inc('shared_look_not_reached'); if (!sorted) inc('shared_look_unordered');
+  const has = new Set([...listed.keys()].map(p => String(p).toLowerCase()));   // the list's own title and place, never the address's, when both name a job
+  const rest = siteList.filter(j => !has.has(String(j.externalPath).toLowerCase()));
+  const counted = reached && sorted && total > 0 && total < LIST_CEILING;
+  return { status: 200, data: { jobPostings: [...listed.values(), ...rest], total: listed.size + rest.length, partial: true, census: true, sitemap_complete: false, window_why: 'short_vs_total', declared_total: total, look_new: fresh + rest.filter(isNew).length,
+    ...(counted ? { count_total: total } : {}), ...(refused?.status === 429 ? { deferred_cxs: { retryAfter: refused.retryAfter ?? null, retryAfterSec: refused.retryAfterSec ?? null } } : {}) } };
 }
