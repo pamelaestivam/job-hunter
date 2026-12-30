@@ -1,5 +1,5 @@
 {
-  "version": "0.34.2",
+  "version": "0.34.3",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -69,7 +69,7 @@
     {
       "path": "engine/experiments/career-look.mjs",
       "kind": "file",
-      "sha256": "6f3014f9dd9fe12417946de6e1c63a6cad803c9373f8b7b2e53a1b4dcfc6ff6c"
+      "sha256": "fe31f7073d2806bcfc20ca700ed3fdd86eb2d342cd74d8d6afb56560a5cb2c35"
     },
     {
       "path": "engine/experiments/gap-probe.mjs",
@@ -624,7 +624,7 @@
     {
       "path": "engine/lib/robots.mjs",
       "kind": "file",
-      "sha256": "4edc3e5a00b8da75f32b0f45969652b1b821d30fa01ef213eff1c79653e8d060"
+      "sha256": "17646dc4edc36ab39a2af733982d75c397af5b5d7e64fee30187cbee92d958e7"
     },
     {
       "path": "engine/lib/routes.mjs",
@@ -1149,7 +1149,7 @@
     {
       "path": ".github/workflows/career-hosts.yml",
       "kind": "workspace",
-      "sha256": "6a78037caaab6df804012b84aa043148da5c4084f27fe36acbb728cc9f768efe"
+      "sha256": "deb8dc7e2e574af5e4381c7964a36613b1052795bdd6f9421e36d65f7c9f4a66"
     },
     {
       "path": ".github/workflows/harvest.yml",
@@ -1209,7 +1209,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "5cc001962aafa6417023c076a1c2b80f7333b7d02a068f2a4c89b0685409a712"
+      "sha256": "ae01c3fd26544277d99c0bd336fb0852c7faafa96af974b07f41d8b8fe0e5e8d"
     },
     {
       "path": "engine/lib/market/careerplug-board.mjs",
@@ -1244,7 +1244,7 @@
     {
       "path": "engine/lib/market/happydance-board.mjs",
       "kind": "workspace",
-      "sha256": "d988879affac41b3237894cb8639612fbf017b3df66326d05e7b7e90f93eefb2"
+      "sha256": "9cd87d84d415011f2216f3c34447fd7451e9571568d88e723b0472c7a5c14f99"
     },
     {
       "path": "engine/lib/market/harvest.mjs",
@@ -1364,7 +1364,7 @@
     {
       "path": "engine/lib/market/taleo-board.mjs",
       "kind": "workspace",
-      "sha256": "9f47d6bfa6dddacc8bb3043036512924b8be7a5bb0c900c1902dd4f7deb1daa7"
+      "sha256": "83764b3c0fb060c5a5bae8b9072ad5d4ea41375c8178d5691e48adedf46ce26e"
     },
     {
       "path": "engine/lib/market/taleo-sites.mjs",
@@ -1410,6 +1410,11 @@
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
       "sha256": "68f1d4139daa9a019120d6b35deaeb5083e94756345dcaeea32eca8cbefa3450"
+    },
+    {
+      "path": "engine/market-job-maps.mjs",
+      "kind": "workspace",
+      "sha256": "38afe7a67c58f9d56ddfee79936fc42442e80440a7d0975caee6eaadb5481902"
     },
     {
       "path": "engine/market-public.mjs",

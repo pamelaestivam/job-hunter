@@ -144,7 +144,8 @@ export async function robotsFor(origin, { fetchImpl = netFetch, agent = UA_TOKEN
       // 401/403 on robots.txt itself is odd. Treat as unknown rather than permissive.
       result = { ok: false, status: res.status, error: `robots.txt returned HTTP ${res.status}` };
     } else {
-      result = { ok: true, status: res.status, parsed: parseRobots(await res.text(), agent) };
+      const body = await res.text();
+      result = { ok: true, status: res.status, parsed: parseRobots(body, agent), maps: [...body.matchAll(/^\s*sitemap:\s*(\S+)/gim)].map(m => m[1]).slice(0, 20) };   // the site maps the employer names there
     }
   } catch (e) {
     result = { ok: false, status: 0, error: networkErrorText(e, timeoutMs) || 'robots.txt fetch failed' };

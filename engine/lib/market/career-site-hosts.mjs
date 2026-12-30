@@ -615,13 +615,18 @@ export const NAMED_JOBS = Object.freeze({
   // Accenture: one file of job numbers a country, 30,069 open jobs on 2026-12-30 (its Workday list shows 2,000 at a time and its categories add up to twice that). The address holds no word of
   // the title (`bare`), so a job is listed once its page was opened: `first` countries first, `pages` a run, and never one the lake holds on Accenture's Workday board (`twin`).
   'www.accenture.com': { index: '/sitemap-index.xml', parts: /\/[a-z]{2}-[a-z]{2}\/jobpostings-sitemap\.xml$/, job: /^\/[a-z]{2}-[a-z]{2}\/careers\/jobdetails\?id=([A-Z0-9][A-Z0-9-]{3,})_[a-z-]{2,7}$/i, bare: true, first: /\/(us|ca)-en\//, pages: 1200, twin: 'workday:accenture|' },
+  // Gap Inc. (4,538 open jobs on 2026-12-30, none of them held: robots.txt closes its search and not its job pages) writes the job as /w33/78/<title>; Lee Health as /job/21857/<title, unit and town>.
+  'www.gapinc.com': { name: 'Gap Inc.', job: /^\/en-us\/jobs\/(w\d\d\/\d\d\/([^/]+))\/?$/, pages: 1200 },
+  'jobs.leehealth.org': { name: 'Lee Health', job: /^\/job\/(\d+)\/([^/]+)\/?$/, bare: true, pages: 600 },
+  // Sport Clips: 3,466 salon jobs in one feed, each with its place ("US, Arizona, Buckeye | Hair Stylist | $10 - $25 | Ref: ...") and day.
+  'jobs.sportclips.com': { name: 'Sport Clips', feed: '/feeds/jobs-rss' },
 });
 
 /** (The first lines are other builders' sites with the same two things, a map of every job and job data on each job's page: Dana-Farber and UVM Health by Buyer Advertising, Cloud Software Group by Clinch, SitusAMC, Mercedes-Benz.)
  *  Happydance builds the site and another system holds the jobs. Of its 46 employers these are the ones whose jobs the lake did not have, or whose own system refuses readers (2026-12-30);
  *  the others (Box, Uber, Gartner, Regeneron, BAYADA and so on) are read whole from their own system. */
 export const HAPPYDANCE_HOSTS = unpack(`
-  uvmhealthcareers.org careers.cloud.com careers.situsamc.com jobs.mercedes-benz.com www.accenture.com
+  uvmhealthcareers.org careers.cloud.com careers.situsamc.com jobs.mercedes-benz.com www.accenture.com www.gapinc.com jobs.leehealth.org jobs.sportclips.com
   careers.dana-farber.org
   careers.hubspot.com
   careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com
@@ -638,14 +643,13 @@ export const NAS_SITES = Object.freeze({
  *  Compass Group, whose 14,559 jobs the lake reads from SAP SuccessFactors. Twenty-nine more only wear its chat window and have no list of its making (BHP, McKesson, Olive Garden, Dana-Farber and so on;
  *  run 52741249481): they are read through the system that does make their list. */
 export const PARADOX_HOSTS = unpack(`
-  careers.nike.com careers.marriott.com careers.t-mobile.com employment.ucsd.edu www.gapinc.com careers.bms.com
-  careers.converse.com careers.labcorp.com jobs.carrier.com careers.nationwide.com
+  careers.nike.com careers.marriott.com careers.t-mobile.com employment.ucsd.edu 
+  careers.converse.com careers.labcorp.com careers.nationwide.com
   careers.shoppersdrugmart.ca
   careers.gevernova.com careers.7-eleven.com
-  careers.shakeshack.com careers.umgc.edu
-  jobs.freseniusmedicalcare.com careers.loblaw.ca www.campingworldjobs.com careers.elevancehealth.com kiewitcareers.kiewit.com
-  careers.phillips66.com careers.gflenv.com jobs.saia.com careers.newellbrands.com jobs.mrhandyman.com
-  jobs.leehealth.org
+  careers.shakeshack.com 
+  jobs.freseniusmedicalcare.com careers.loblaw.ca www.campingworldjobs.com careers.elevancehealth.com 
+  careers.gflenv.com jobs.mrhandyman.com
   careers.americold.com careers.aptivepestcontrol.com careers.arbys.com careers.auntieannes.com careers.avalara.com careers.avantorsciences.com
   careers.baskinrobbins.com careers.bathandbodyworks.com careers.bonefishgrill.com careers.buffalowildwings.com careers.carmax.com
   careers.carrabbas.com careers.carters.com careers.carvel.com careers.cinnabon.com careers.dunkindonuts.com careers.equinix.com careers.fedex.com
