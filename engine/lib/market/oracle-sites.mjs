@@ -3,6 +3,7 @@
  * oracle-board.mjs: `server/site,site`, each server without its ending ".oraclecloud.com". Test servers are left out. The index is a public list of web addresses: no employer was asked to make it.
  */
 const LIST = `
+  ibpbjb.fa.ocs/CX_2011 bcferries-iacdzv.fa.ocs/CX_1 fa-ewnd-saasfaprod1.fa.ocs/CX_2001 ebig.fa.us2/CX
   iabqzv.fa.ocs/OPSCAREERS iaehup.fa.ocs/CX_3001 icjqjb.fa.ocs/CX_1 icmljb.fa.ocs/QXO
   airborneo-iacatj.fa.ocs/CX_1001 alleghenycollege-ibwwjb.fa.ocs/CX_1,CX_2 bankbtn-hcis-iaadnf.fa.ocs/CX_2001,CX_5001 bcps-ibohjb.fa.ocs/CX_1
   bun.fa.em2/CX_2001 cargolux-iajigs.fa.ocs/CargoluxGroundStaff,CargoluxGroundStaffItaly,CargoluxPilots,CargoluxPilotsItaly cbct.fa.em2/gallifordtrycareers

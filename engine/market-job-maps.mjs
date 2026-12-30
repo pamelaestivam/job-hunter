@@ -14,7 +14,7 @@ import { domainsOf } from './experiments/career-hosts.mjs';
 import { main as lookThrough, opt } from './experiments/career-look.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { CAREER_SITE_BOARDS } from './lib/market/career-site-hosts.mjs';
-import { jobOfPage } from './lib/market/happydance-board.mjs';
+import { jobOfApplyLink, jobOfPage } from './lib/market/happydance-board.mjs';
 import { employerOfHost } from './lib/market/open-boards.mjs';
 import { SCOUT_UA, netFetch } from './lib/net-client.mjs';
 import { checkRobots, robotsFor } from './lib/robots.mjs';
@@ -56,7 +56,7 @@ export async function jobMap(name, { fetchImpl = netFetch, timeoutMs = 20000, en
   if (/^(careers?|jobs?|karriere|recruit(ing|ment)?|apply|join|work)[.-]|\.(jobs|careers?)$|careers?\.com$/.test(name) && ![...ways.values()].some(u => u.length >= enough) && !/^(robots|HTTP (401|403|429))/.test(last ?? '')) { const b = await get(`https://${name}/jobs-sitemap.xml`, 6e6); if (b.text && sitemapKind(b.text) !== 'index') { take(b.text); tops.push('/jobs-sitemap.xml'); } }
   const best = [...ways].filter(w => w[1].length >= enough).sort((a, b) => b[1].length - a[1].length).slice(0, 2); if (!best.length) return read ? gone('nothing') : gone(last === 'robots' ? 'robots' : /^HTTP (401|403|429)/.test(last ?? '') ? 'refused' : 'no_answer', last);
   for (const [way, urls] of best) {   // "/careers/" may be 359 pages about working there: only job data on a page says that it is a job
-    const pages = []; for (const i of [Math.floor(urls.length / 2), urls.length - 1]) { const p = await get(urls[i], 2e6); const j = p.text ? jobOfPage(p.text) : null; pages.push(p.text ? (j ? { title: j.title, place: j.places[0], posted: String(j.posted ?? '').slice(0, 10) || null } : 'no job data') : p.why); }
+    const pages = []; for (const i of [Math.floor(urls.length / 2), urls.length - 1]) { const p = await get(urls[i], 2e6); const j = p.text ? jobOfPage(p.text) ?? jobOfApplyLink(p.text) : null; pages.push(p.text ? (j ? { title: j.title, place: j.places[0], posted: String(j.posted ?? '').slice(0, 10) || null } : 'no job data') : p.why); }
     if (pages.some(p => p.place)) return { state: 'listed', host: name, way, jobs: urls.length, maps: tops, parts, example: urls[Math.floor(urls.length / 2)], pages };
   }
   return gone('no_job_data');

@@ -5,21 +5,21 @@
 const unpack = o => Object.freeze(Object.entries(o).flatMap(([ats, list]) => list.trim().split(/\s+/).map(t => `${ats}:${t.replace(/%20/g, ' ')}`)));
 
 export const MORE_BOARDS = unpack({
-  jazzhr: `
+  jazzhr: `ltv richpanel commentsold locallogic socialpilot fluency thirdiron miva ajah sportsrecruitsllc raintree 
     jibjab awfcsevadg bibleproject peerspot cityofprovidence realtyonegroup affinda`,
-  personio: `
+  personio: `heinlein-support-gmbh uxcam netcetera relution utopia-gmbh eye-able trbo boerse-group avow phase6 netclusive kitchen-stories suhrkamp-verlag-ag impericon smartbroker gesellschaft-fuer-informatik world-of-sweets-gmbh myticket nine-internet-solutions-ag purelei-gmbh sportfits rohm-semiconductor bigpoint motelamiio meddv-gmbh atp-autoteile continum burnhard wildling-shoes-gmbh calmlife velia german-etrade ridersdeal 
     moebel-de signaturit amorelie adelphi-consult`,
-  teamtailor: `
+  teamtailor: `groupone teambluefinland sinchgroup tractivegmbh ratpsmartsystems planity-1651249729 stillfrontgroup arsenalfc flowplayer alfadocs viviennewestwood fictionexpress prisjakt federationfrancaisedetennis changegroupgermany itsnicethat abion-1729000762 simplybook pixmania-1669826253 caretobeauty moto paradox-interactive wildcosmetics unobravointernational groupepositive lotusuk lotususa lotustechnologyinnovativelimited lotusukmanufacturing formulae carvertical esker-esker-germany esker-esker-spain esker-esker-asia esker-esker-france esker-esker-u-s esker-esker-u-k esker-esker-benelux esker-esker-australia esker-esker-italia realitymine smartvault motelrocks-1709028154 mous-1743693443 damart parkinsonsuk madbox ecommpay sendsafely easyfairsalgeria 
     upcloud printfulinc dfdsglobal dfdsonland dfdsatsea sdworxgroup sdworxnv wowcher-1676895404 sovendus thestagemediacompany cdon-1645609319 skandia bre-1729757562 indigoresearch elexon`,
-  pinpoint: `
+  pinpoint: `bighappy hiverhq tithely lingoda harpercollins portnox bobsredmill coursedog asglegaltech prophetexchange jed 
     fifa-careers dazn jobs-aligntech hawk-eye skyshowtime skyword surrealdb adanola priorygroup butlins mintvelvet vc3 citizenm torbaycouncil pod-point womenforwomen`,
-  recruitee: `
+  recruitee: `mgid careers-analytics livesportsro centraalbureauvoordestatistiek patsnap bitfinex kfzteile24 hostaway regiozustellservicegmbh boggimilano cannondale distribusion aihr1 focushomeinteractive 
     parrot oost bsource`,
-  icims: `
+  icims: `euvcareers-emory events-statefarm earlycareers-arm experienced-arm opportunities-northwesternmutual generalconsideration-screwfix careers-aeropostale globalcareers-mayerbrown careers-brooksbrothers careers-fnf logistics-lifeway centrikid-lifeway fugecamps-lifeway careers-fr-axa worldwidecareers-bruker careers-lucky careers-nautica careers-ezeefiber careers-pepperjam careers-dunhamssports providercareers-bsahealth careers-apac-berkley careers-spain-berkley careers-canada-berkley careers-germany-berkley careers-ja-axa internsandexterns-ketteringhealth us-summerassociatecareers-lw jobs-tollbrothers allcareers-ticsolutions globalcareers-lennox careers-insightglobal directapply-origamirisk 
     workforce-usu jobs-sixflags careers-riverbed emea-apj-riverbed ehccareers-emory spontaneous-jandenul`,
-  breezy: `
+  breezy: `gallery-cdn trustarc snopes totalsecurityltd geniuslink panic fbs-financial-business-systems any-do clubrunner kenect wevideo mobymax rsvlts-llc teach-your-monster amity-solutions futureevidence review-wave hr-a-advisors 
     spectrumvoip reed-college elopage`,
-  ashby: `
+  ashby: `appfolio apollo trezor venice-ai Schema Appcues geniusai simply-wall-st square-enix-america square-enix-europe sugarai noom-inc biorender-inc quo verint workhuman coderpad liine algoriddim disco fellowproducts projectdiscovery atlasfin ston.fi photon.codes textyess point-wild livex 
     xe webfx ServiceTitan hargreaves-lansdown ria-money-transfer LogicGate rebtel patronus qonto mavria
     1five A1%20Garage%20Door%20Service Agrigistics Alterra-Labs Anomaly Anori Anthos%20Capital Applied%20Compute AstralisFoundation B%20Garage
     Blackpoint%20Cyber CMI Cint Citizen%20Health CoachHub%20Careers Community%20Phone Cred%20Platform DimRed Diode Dominion%20Dynamics Edison%20Scientific
@@ -55,7 +55,7 @@ export const MORE_BOARDS = unpack({
     the-llm-data-company threesigma threev.ai thri5 thundercompute tierzero tightrope toggl triiodide truecircle truelayer tuesday-lab tunnl twine uforce
     uncovr urban.health usebasis variance verahealth verustruct vettura virtue-AI volley-inc voltagepark.com wakefield wallstreetbets wealthbox withdefault
     within-ai within.ai wordly.ai%20careers wordware.ai worldmechanics www.qogita.com xoul yuma zerohomes`,
-  bamboohr: `
+  bamboohr: `asiera kartra meazure getqsic audience alzheimersocietyofcanada aladdinschools acton 
     dealmoon remixglobal
     350 415 autismhopepa ecrp inletcoastalresorts jusberogroupllc newsroom spekdiagnostics zoiandmindclinics`,
   gem: `
@@ -130,7 +130,7 @@ export const MORE_BOARDS = unpack({
     vista-management vizio-ai volt-hire-com voltairlabs-com vorsystems voyager vultron wantshes-com wardstone-space waterworth-net wcscompany-com
     welcome-newborn well-copy wellfound-com wintro-ai withlumena-com withpantheon-ai work-elites-l-l-c- workup-health worth-search wyllo xed-ro xyloplan-com
     ybl yc-stealth yeet yomo-xyz yondu-ai zalos-ai zensors-com zerobroker-com zerostatelabs-com zillow-group-ats zonar-systems zorrorx`,
-  greenhouse: `
+  greenhouse: `powerreviews evina shipstationglobal intelligems stocktwits thatgamecompany littlethinkingminds listrak shoppinggives learnplatform thekrazycouponlady commentsold eab smartpass nesta eslfaceitgrouplimited recastsoftware lindenlab greatminds mulberry cesium nationalwomenslawcenter flowerbx trovenutrition specialtycoffeeassociation blueprinttestprep juniorachievementusa marinsoftware active911 tailwind imanage stanley1913-brazil trint oagaviationworldwide orderprotectioncom grain consensuscloudservices xola 
     plos strato bereal creativefabrica gymshark sportygroup helloprivacy xebiaportugal
     0verwatch 103644278 113134 123 12345 1pyra 204951305985924 4psnl 5280 540 541 550 8451 abacusfinancegroup academyofartsandtechnology acme acmelock acsg
     adams-engineers addictivedesertdesigns adelphicommunications adelphigrouplimited adelphivaluesproveuk advertisementstrikeltd aegissortation
@@ -207,7 +207,7 @@ export const MORE_BOARDS = unpack({
     veterinary-surgical-centers vetpartners vetwest victaulic vipdeskconnect visiongroup-fr vitaliaseniorresidences-rockside vlivingexperience wallick-careers
     wee-care-day-school western-growers-association westhealth wilsonart windriver winplususa winterwoodinc-careers wirelessvision work-at-whereoware
     workithealth worldfirst wri zodiac`,
-  lever: `
+  lever: `Scalapay nio-usa marigrp petdesk BlueMatrix copper-company timehop 
     markforged futo-org
     1776 21 500 eu~Expana eu~aavelabs eu~abzena eu~aevi eu~amicustherapeutics eu~amo eu~asobostudio eu~blackshark eu~byborgenterprises eu~cirrus eu~coinspaid
     eu~controlai eu~coretechsecurity eu~creatio eu~csmcy eu~diabolocom eu~easol eu~efficioconsulting eu~eneba eu~engelvoelkers eu~everseen
@@ -216,7 +216,7 @@ export const MORE_BOARDS = unpack({
     eu~optotune eu~orasio eu~ovoko eu~paydock eu~peppy eu~pnlfin eu~prima eu~prosus eu~quadcode eu~quanticdream eu~quantinuum eu~qubicaamf eu~refugeerights
     eu~seb eu~second eu~sggc eu~silverfin eu~skaylink eu~sportalliance eu~stellar eu~supercharge eu~swave eu~threecolts eu~tomtom eu~tradelink eu~tsugu
     eu~tuumplatform eu~unzer eu~visionrt eu~volta-medical eu~vwgds eu~westernacher eu~wypoon eu~xentral eu~xm eu~xtb eu~yokoy`,
-  rippling: `
+  rippling: `theinformation-jobs immutable momentivesoftware uncommon-goods seti-institute smokeballcareers binarly zumper teamsideline-job-board shippo theshaderoom carnegielearning limble-solutions ndi-consultant-talent-community field-nation mersive-technologies cabothosierymills tires-easy 
     bollandbranch mei-employment
     10-west-reg 11fs-group-ltd 15-lightyears-careers 1nhealth 3rd-mil 3rd-street-youth-center-clinic 3rllc 410-medical-inc 4ag aaca aalo-atomics
     aalyria-careers aamedical aapcho aapd-jobs ab-spectrum abax-health abel-construction-jobs abh-newhampshire-careers abh-ohio-careers
@@ -432,7 +432,7 @@ export const MORE_BOARDS = unpack({
     yappygroup yaqeencareers yasa ybca yca yembo yieldstreet ymca-of-midland-texas youlify-inc young-americans-for-liberty youth-era youth-haven-inc
     zap-energy-careers zapata-quantum zededa zeo-energy-corp zivian-health-inc zo-motors-north-america-llc zrg-partners-careers
     zrg-partners-llc-talent-community zuckerman-investment-group zymeworks-careers`,
-  smartrecruiters: `
+  smartrecruiters: `FIXR 
     1839Labs 1871 315 4PsCorporation ABFE1 AI-Adam APlaceForMom1 AccessPro Accesso1 AdministrativeAssistance Al-FurqanIslamicHeritageFoundation
     AllianceTrainingTestingLLC AllyeEnergy AltAgency Amara1 AmericaChungNam AntaresTech1 Applecart ApprovalMaxLimited Asendit AstroscaleUS AudiHungariaZrt
     Auto11 AutohausSpechtGmbHCoKG AvanttLogisticsLLC AxelSpringerAcademyofJournalismTechnology AziboInc BahrainMumtalakatHoldingCompany BallardKayak
@@ -465,7 +465,7 @@ export const MORE_BOARDS = unpack({
     contractfit dayforce deluxemedia doordash drlalpathlabs egis equalpride esureGroup freeport-mcmoran glycomine greenleaftrust groupesaillant hardballgames
     iristelehealth lionbridge maehealthinc mcdonaldsaustralia moralisweb3technology nextdatum oneclick-ui onepoint paloaltonetworks paynearme photobucket
     rawabiholding remycointreau risanthealth skim soprasteria2 tatsuworks timocomgmbh1 totalqualitylogistics windriver xUnlocked yldp`,
-  workday: `
+  workday: `doubleverify|wd5|DV_Careers umd|wd115|UMCP simplisafe|wd115|careers_simplisafe postman|wd108|careers versant|wd115|careers-versantmedia luminegrp|wd3|Openwave nvidia|wd5|NVIDIAExternalCareerSite swisscom|wd103|FWVFJOBExternal rush|wd501|JoinRush extremenetworks|wd503|Extreme_Networks popmart|wd102|popmart plusgrade|wd10|Plusgrade_External_Site hklaw|wd1|Holland_Knight_Legal_External_Career_Site orangetheory|wd1|orangetheory kansashealthsystem|wd115|careers hyphensolutions|wd5|hyphen_solutions suncoastcreditunion|wd5|Suncoast_External_Careers cshl|wd12|CSHL fuze|wd1|FuzeHealthCareerSite grpr|wd116|parques_reunidos selective|wd504|Selective_Insurance_Careers 
     nike|wd1|nke2 ghc|wd1|Foreign_Policy_Careers jointcommission|wd1|JC mutualofomaha|wd108|External neat|wd501|neatcareers lewisandclark|wd5|Faculty happen|wd1|External acushnetgolf|wd12|ACU-SkilledTrades itron|wd5|Itron_Production frc|wd107|careers breakthru|wd5|BBG-Canada gksoftware|wd103|GK
     9dot|wd503|Alltech_careers 9dot|wd503|BBF_Careers 9dot|wd503|PIE-AZ_Careers 9dot|wd503|PIE-ID_Careers 9dot|wd503|RMPR_Careers aah|wd115|Scotland-External
     abcsupply|wd1|abcinteriors abinbev|wd1|BCBU abinbev|wd1|CCC abinbev|wd1|GHA abinbev|wd1|GHQ abinbev|wd1|IND abinbev|wd1|NGA abinbev|wd1|PY abinbev|wd1|SAB
