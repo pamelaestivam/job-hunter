@@ -4,6 +4,7 @@
  * an answer), one address per employer where the alias names the employer. A few Phenom sites were read by hand. No list of these existed anywhere we may read, and an employer on its own
  * address was in no address index of ours: about nine in ten were new to the lake.
  */
+import { SITE_MAP_SITES } from './site-map-sites.mjs';
 const unpack = s => Object.freeze(s.trim().split(/\s+/));
 
 export const PHENOM_HOSTS = unpack(`
@@ -661,6 +662,7 @@ export const NAMED_JOBS = Object.freeze({
   'opportunities.columbia.edu': { name: 'Columbia University', job: /^\/jobs\/([a-z0-9][a-z0-9-]{7,})\/?$/, pages: 900, pace: 5000 },
   'careers.halfordscareers.com': { name: 'Halfords', job: /^\/jobs\/([a-z0-9][a-z0-9-]{7,})\/?$/, pages: 600, pace: 5000 },
   'careers.crocs.com': { name: 'Crocs', job: /^\/(?:[a-z]{2}-[a-z]{2}\/)?jobs\/(?<title>.+)-(?<id>\d+)-jobs--[^/]*\/?$/, pages: 600 },
+  ...SITE_MAP_SITES,   // one line a site: site-map-sites.mjs
   'careers.db.com': { name: 'Deutsche Bank', employer: 'deutschebank', list: 'beesite' },
   ...Object.fromEntries(LIDL_SITES.map(h => [h, { name: 'Lidl', employer: 'lidl', list: 'schwarz' }])),
 });
@@ -676,7 +678,7 @@ export const HAPPYDANCE_HOSTS = Object.freeze([...unpack(`
   careers.hubspot.com
   careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com
   careers.gulfstream.com careers.hilti.group careers.mgmresorts.com careers.prattindustries.com careers.richemont.com careers.thrivent.com jobs.adp.com jobs.fidelity.com
-  jobs.nationalgrid.com jobs.sap.com`), ...LIDL_SITES]);
+  jobs.nationalgrid.com jobs.sap.com`), ...Object.keys(SITE_MAP_SITES), ...LIDL_SITES]);
 
 /** NAS Recruitment builds the site (2026-12-30, nas-board.mjs): host -> the employer's name as people write it (the site's list does not carry it). */
 export const NAS_SITES = Object.freeze({
@@ -909,4 +911,4 @@ export const HOMERUN_HOSTS = Object.freeze(unpack(`
 
 export const CAREER_SITE_BOARDS = Object.freeze([...PHENOM_HOSTS.map(h => `phenom:${h}`), ...SUCCESSFACTORS_HOSTS.map(h => `successfactors:${h}`), ...TEAMTAILOR_HOSTS.map(h => `teamtailor:${h}`), ...RECRUITEE_HOSTS.map(h => `recruitee:${h}`),
   ...RADANCY_HOSTS.map(h => `radancy:${h}`), ...Object.keys(ATTRAX_SITES).map(h => `attrax:${h}`), ...FINDLY_HOSTS.map(h => `findly:${h}`), ...PAGEUP_HOSTS.map(h => `pageup:${h}`), ...HAPPYDANCE_HOSTS.map(h => `happydance:${h}`), ...PARADOX_HOSTS.map(h => `paradox:${h}`), ...Object.keys(NAS_SITES).map(h => `nas:${h}`), ...Object.keys(DEJOBS_SITES).map(h => `dejobs:${h}`), ...SOFTGARDEN_HOSTS.map(h => `softgarden:${h}`), ...HOMERUN_HOSTS.map(h => `homerun:${h}`), ...Object.keys(AVATURE_SITES).map(h => `avature:${h}`),
-  ...'aninebing c2c-online clientearth everstreamanalytics hexclad ilkari infor kast kqed manutd-careers russellgroup-ac-uk strandbooks truereligion'.split(' ').map(t => `pinpoint:${t}`)]);
+  ...'aninebing c2c-online clientearth everstreamanalytics hexclad ilkari infor kast kqed manutd-careers russellgroup-ac-uk strandbooks truereligion jobs.priorygroup.com jobs.aligntech.com careers.brivo.com jobs.butlins.com careers.dazn.com careers.riverisland.com careers.mintvelvet.com careers.ritzcarltonyachtcollection.com careers.oxfordeconomics.com careers.elemis.com careers.oneocean.com jobs.fifa.com'.split(' ').map(t => `pinpoint:${t}`)]);

@@ -31,7 +31,7 @@ export { srListRows };
 /** A readable employer name from a board token ("acme-robotics" -> "Acme Robotics"; a Workday token takes the part before its first bar). It is a placeholder: a registry or corpus name always wins (merge keeps a known name). */
 export const nameFromToken = t => String(t ?? '').replace(/^eu~/, '').split('|')[0].split('~')[0].split(/[-_.]+/).filter(Boolean).map(w => (/^[a-z]/.test(w) ? w[0].toUpperCase() + w.slice(1) : w)).join(' ') || null;
 /** A system whose token is a web host takes its names from a list; every other takes them from the token. */
-const OWN_ADDRESS = new Set(['phenom', 'successfactors', 'teamtailor', 'recruitee', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'softgarden', 'homerun', 'happydance', 'nas', 'paradox', 'avature']);   // the token can be the employer's own web address
+const OWN_ADDRESS = new Set(['phenom', 'successfactors', 'teamtailor', 'recruitee', 'pinpoint', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'softgarden', 'homerun', 'happydance', 'nas', 'paradox', 'avature']);   // the token can be the employer's own web address
 const employerNameOf = (ats, token) => (ats === 'eightfold' ? eightfoldName(token) : ats === 'oracle' ? oracleFallbackName(token) : OWN_ADDRESS.has(ats) && ownAddress(token) ? nameOfHost(token) : null) ?? nameFromToken(ats === 'rippling' ? String(token).replace(/[-_](?:careers?|jobs?)(?:[-_](?:page|board|site))?(?:-\d+)?$/i, '') : token);
 const clean = v => (v == null ? null : stripEmDashes(String(v)).replace(/\s+/g, ' ').trim() || null);
 const iso = v => { if (v == null) return null; const t = typeof v === 'number' ? v : Date.parse(v); return Number.isNaN(t) ? null : new Date(t).toISOString(); };

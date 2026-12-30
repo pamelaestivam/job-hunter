@@ -1,5 +1,5 @@
 {
-  "version": "0.34.10",
+  "version": "0.34.11",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1189,7 +1189,7 @@
     {
       "path": "engine/lib/board-readers.mjs",
       "kind": "workspace",
-      "sha256": "28936c9fc8c6dd5db9495dc32813565594ff2eb136cd5dc07f6f48b2a91103f7"
+      "sha256": "6afc4035d50fda79f17885e9501ca5aa39724b94f65de17278686b163e0afed1"
     },
     {
       "path": "engine/lib/http2.mjs",
@@ -1214,7 +1214,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "713ffb927a1782fb389f625977ac53464899867511353d661cb490c75c519707"
+      "sha256": "e063d7696104bfb81b7a79f2569d0aa37e60cfd5bb04ceb0f67aee2ce3ee0372"
     },
     {
       "path": "engine/lib/market/careerplug-board.mjs",
@@ -1229,7 +1229,7 @@
     {
       "path": "engine/lib/market/eightfold-board.mjs",
       "kind": "workspace",
-      "sha256": "0914adaa47405e3061cf042a8643a0f8cbcdb4fb0dbf5e35af75662e29cc57a0"
+      "sha256": "516ae74412bc2937f9e85e4c91d155ac9322b1e0cc507e8d65c61f767f7071d8"
     },
     {
       "path": "engine/lib/market/events.mjs",
@@ -1249,12 +1249,12 @@
     {
       "path": "engine/lib/market/happydance-board.mjs",
       "kind": "workspace",
-      "sha256": "1ace6cb777867319a12a27f0f8edd2ca0745e4c0cf91e489f4abc95cb26fc5b8"
+      "sha256": "979ff60832e01468467b77cfb0cea0e6b09da7a06dff073a07098a457900bb41"
     },
     {
       "path": "engine/lib/market/harvest.mjs",
       "kind": "workspace",
-      "sha256": "1d534d08c452c376bb43275c7b782c117a02db5d993bdfa1659564548bf92209"
+      "sha256": "65063e08a0429d026c19ea5c80dcbd0c45753994b7bda26ef1dcd2f060d37748"
     },
     {
       "path": "engine/lib/market/identity.mjs",
@@ -1367,6 +1367,11 @@
       "sha256": "e72ab32921fcaa04b87564d0dd79c176a668136e1246a2823b7d87eb99ce18df"
     },
     {
+      "path": "engine/lib/market/site-map-sites.mjs",
+      "kind": "workspace",
+      "sha256": "39ff6348ea76cf9f12ce5993a2046a86f794d266f5fbe2b07174eb87e60a37ec"
+    },
+    {
       "path": "engine/lib/market/successfactors-file.mjs",
       "kind": "workspace",
       "sha256": "d17cd6cc6d8b7fde3b7fe79cc4aae4100463223d569aaa9fb3d0fcc136c45553"
@@ -1429,12 +1434,12 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "5bc107554d69a445578474c28190d1c500dbaaae2a3f8577e2aeba1103b983bc"
+      "sha256": "525ca8a173a7285edc1b3fb926b5bd447f69ec6394efd8007c4b1a7c8af4a4b8"
     },
     {
       "path": "engine/market-job-maps.mjs",
       "kind": "workspace",
-      "sha256": "6bcffca05e15b263197998e2c9388a69306c77ecb4d085d59d70b3e3367dbf07"
+      "sha256": "80d2e829287917349f66ab7516ecd44bbc85c386c4f1996a3ecf7a3af74355ca"
     },
     {
       "path": "engine/market-public.mjs",
@@ -1454,17 +1459,17 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "7b400e5f35ef2acd268770c52ceaef7c3c42776844c63ffe863125950cebae64"
+      "sha256": "78fe55ddd29bba1fdbd9b6f6d4b1b2e94c02cf0960e92ced48a765259f0e6ffb"
     },
     {
       "path": "engine/registry/extended-companies.json",
       "kind": "workspace",
-      "sha256": "db38e6a2cd5bc11e36c1a972c1e81065b8bc25a76313d6c5cec8de7ad67a87d9"
+      "sha256": "305fba78884e6e087ff7ab99cd483dc4fd99f7e7adef1256706a1249c05af10c"
     },
     {
       "path": "engine/registry/remote-companies.json",
       "kind": "workspace",
-      "sha256": "2f581459e32074e1d47c65932b4e0a64a4bb5ba7aad99f98d79812ed9284f83c"
+      "sha256": "16b60e5712c5a95fa00aac75c577359ccc9bcef41a639eb918de96fb2facf02d"
     }
   ]
 }
