@@ -1,5 +1,5 @@
 {
-  "version": "0.31.1",
+  "version": "0.31.2",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1314,7 +1314,7 @@
     {
       "path": "engine/lib/market/own-boards.mjs",
       "kind": "workspace",
-      "sha256": "71d6aa21bcf420d33739d35e65621d25049894f5fa3da6747d5f7cd9c1216ce4"
+      "sha256": "0f902c643b4f42d6361a52ea52f2933451975ac38f665c4bcce37574b7416f0e"
     },
     {
       "path": "engine/lib/market/paradox-board.mjs",
@@ -1404,7 +1404,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "a7e92a0ceeaeb567dcb3a9b3211936b575eb6b247a60962e741cc9db9f5f0915"
+      "sha256": "9da7ab2b8947c6b23337c999b94a949a24671f527affcc1f70afaac249e25e11"
     },
     {
       "path": "engine/market-public.mjs",
