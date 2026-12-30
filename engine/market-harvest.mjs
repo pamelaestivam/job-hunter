@@ -97,6 +97,7 @@ import { readOracleBoard } from './lib/market/oracle-board.mjs';
 import { filePhenomJobs, readPhenomBoard } from './lib/market/phenom-board.mjs';
 import { readSiteMapBoard, SITE_MAP_SYSTEMS } from './lib/market/site-map-boards.mjs';
 import { readHappydanceBoard } from './lib/market/happydance-board.mjs';
+import { readSymphonyBoard } from './lib/market/symphony-board.mjs';
 import { readCareerPlugBoard } from './lib/market/careerplug-board.mjs';
 import { readTaleoBoard } from './lib/market/taleo-board.mjs';
 import { readNasBoard } from './lib/market/nas-board.mjs';
@@ -108,6 +109,7 @@ import { openTextStream, readWorkableFile, workableHeldByFile, WORKABLE_FILE_BOA
 import { copiesElsewhere, numbersElsewhere, numbersOn, ownBoards } from './lib/market/own-boards.mjs';
 import { SHARED_LIST, sharedListPart } from './lib/market/shared-list.mjs';
 import { readFeed } from './lib/feed.mjs';
+import { CAREER_SITE_BOARDS } from './lib/market/career-site-hosts.mjs';
 import { FAMILY_BY_ID } from './lib/market/families.mjs';
 
 const opt = (a, n) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : null; };
@@ -123,6 +125,14 @@ const opt = (a, n) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] 
  */
 export const RECHECK_DAYS = 7;
 /**
+ * An employer's own career site (engine/lib/market/career-site-hosts.mjs) rests less than a day (2026-12-30). Each was looked at before it was listed, so a failed read is news about us or about
+ * a bad hour: Arby's (5,857 jobs) failed at 10:15 on a defect mended at 11:52 and would have waited until January 6. It costs one request to that employer's own server. An account on a
+ * vendor's shared address (acme.homerun.co) keeps the week: most of those that fail were closed.
+ */
+export const OWN_SITE_RECHECK_DAYS = 0.75;
+const OWN_SITES = new Set(CAREER_SITE_BOARDS.filter(b => /\./.test(b) && !/\.(homerun\.co|softgarden\.(io|de)|teamtailor\.com|recruitee\.com)$/.test(b)));
+const restDays = board => (OWN_SITES.has(board) ? OWN_SITE_RECHECK_DAYS : RECHECK_DAYS);
+/**
  * This many rechecks go before the next read board while any are left, so neither kind waits for the other to finish. Twenty, not three (2026-12-28): measured
  * on run 52218610341, a board not read before cost 1.2 requests (1,304 boards) and one already held 14.2 (442 boards), so at three to one four fifths of
  * the requests went to boards whose jobs the lake already held while 6,190 boards had never been read.
@@ -134,7 +144,7 @@ export function boardsToAsk(lake, ats, { now = Date.now(), attempts = ats } = {}
   const hasAttempts = lake.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_attempts'").get();
   const at = new Map(hasAttempts ? lake.prepare('SELECT board, at FROM board_attempts WHERE board LIKE ?').all(`${attempts}:%`).map(r => [r.board.slice(attempts.length + 1), r.at]) : []);
   return lake.prepare("SELECT token, postings, declared, last_read_state, last_read_at, window_reason, robots, status, rows_read FROM boards WHERE ats = ? AND status IN ('read', 'empty', 'error') ORDER BY token").all(ats)
-    .map(({ status, rows_read, ...b }) => (status === 'read' || Number(rows_read) > 0 ? b : { ...b, recheck: true })).filter(b => !b.recheck || !(now - Date.parse(at.get(b.token)) < RECHECK_DAYS * 864e5));
+    .map(({ status, rows_read, ...b }) => (status === 'read' || Number(rows_read) > 0 ? b : { ...b, recheck: true })).filter(b => !b.recheck || !(now - Date.parse(at.get(b.token)) < restDays(`${ats}:${b.token}`) * 864e5));
 }
 
 /**
@@ -739,7 +749,7 @@ export async function shard(argv, deps = {}) {
     }
     if (ats === 'successfactors' || ats === 'happydance' || ats === 'nas' || ats === 'taleo' || SITE_MAP_SYSTEMS.includes(ats)) {
       const r = ats === 'taleo' ? await readTaleoBoard(b.token, c, ft, fj, { known: taleoSections(censusLake, b.token), pause: () => sleep(BOARD_PACE_MS.taleo), late: () => now() > deadlineAt }) : ats === 'nas' ? await readNasBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `nas:${b.token}`), pause: () => sleep(BOARD_PACE_MS.nas), late: () => now() > deadlineAt }) : ats === 'happydance' ? await readHappydanceBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `happydance:${b.token}`), elsewhere: board => numbersOn(censusLake, board), pages: Math.max(50, Math.floor(budget / 3500 * 4 / Math.max(1, boards.length))),
-        pause: () => sleep(BOARD_PACE_MS.happydance), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : SITE_MAP_SYSTEMS.includes(ats) ? await readSiteMapBoard(ats, urlFor(b.token), c, ft, towns, { pause: () => sleep(BOARD_PACE_MS[ats]) }) : await readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data || !censusLake) return r;
+        pause: () => sleep(BOARD_PACE_MS.happydance), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : SITE_MAP_SYSTEMS.includes(ats) ? (ats === 'findly' ? await readSymphonyBoard(b.token, c, ft, { pause: () => sleep(2500), late: () => now() > deadlineAt }) : null) ?? await readSiteMapBoard(ats, urlFor(b.token), c, ft, towns, { pause: () => sleep(BOARD_PACE_MS[ats]) }) : await readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data || !censusLake) return r;
       const held = (ats === 'happydance' || ats === 'taleo') && censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs) : censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs, { system: ats }) : new Set();   // the first two carry the hiring system's own job number; on the others the number is the site's, so only another address of the same system can share it
       const copy = copiesElsewhere(censusLake, `${ats}:${b.token}`); const jobs = r.data.jobs.filter(j => !held.has(j.id) && !copy([j.employer_id, j.name, ...(j.also ?? [])], j.title, j.places, j.said)); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length;
       return { ...r, data: { ...r.data, jobs, declared_total: jobs.length } };
