@@ -1,5 +1,5 @@
 {
-  "version": "0.28.4",
+  "version": "0.28.5",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -69,7 +69,7 @@
     {
       "path": "engine/experiments/career-look.mjs",
       "kind": "file",
-      "sha256": "902328675169e648a60ee9524c8c72716b4f93e6709b4df53653a9d813672d13"
+      "sha256": "be59914426c8c3096d1078635d93dcc76b930b6b2865aa02fbc0f64c8eb69fde"
     },
     {
       "path": "engine/experiments/gap-probe.mjs",
@@ -624,7 +624,7 @@
     {
       "path": "engine/lib/robots.mjs",
       "kind": "file",
-      "sha256": "d326f93c50f386656f3059c48c7d305317848918ef7ffd8db42fa26a639475a6"
+      "sha256": "668225014e9374a8df40fd567ada8fdc143f027df90d26e3531bf6d2850946ae"
     },
     {
       "path": "engine/lib/routes.mjs",
@@ -1149,7 +1149,7 @@
     {
       "path": ".github/workflows/career-hosts.yml",
       "kind": "workspace",
-      "sha256": "e6928f5961fea23edcb640eff24fa407f231f4e36fee5bb7764423ecf607add4"
+      "sha256": "b700dd2da2c616f91140215db89231e8ed43b298cd3ede966344ade2a4450f0d"
     },
     {
       "path": ".github/workflows/harvest.yml",
@@ -1209,7 +1209,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "76c0ca23f6a9c127583c3d480ec92cab58222015d96609d4ee60e8d526ef1c5e"
+      "sha256": "e3034a8557f00c10c81052550eecf4368d504614b6065ddd8bb1fec5e3e9826f"
     },
     {
       "path": "engine/lib/market/crawl-boards.mjs",
@@ -1219,7 +1219,7 @@
     {
       "path": "engine/lib/market/eightfold-board.mjs",
       "kind": "workspace",
-      "sha256": "79054978c84503eddc15fa040acfeed0ccf25f54417b906e7f0bcef71760e378"
+      "sha256": "5f819096f26cfeac842d75da2da1dd32b0fb6e905affdfad8fff643f4d0d2baa"
     },
     {
       "path": "engine/lib/market/events.mjs",

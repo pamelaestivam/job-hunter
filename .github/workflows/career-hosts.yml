@@ -16,6 +16,9 @@ on:
       look_top:
         description: 'Of how many of the best-known domains to look at the front page where DNS says nothing (0 = none)'
         default: '200000'
+      look_from:
+        description: 'Run number of an earlier career-hosts run: skip DNS and look at the front pages its answers left open'
+        default: ''
 
 permissions:
   contents: write
@@ -40,6 +43,7 @@ jobs:
           node-version-file: '.nvmrc'
 
       - name: Ask public DNS
+        if: ${{ inputs.look_from == '' }}
         env:
           TOP: ${{ inputs.top }}
           QPS: ${{ inputs.qps }}
@@ -50,10 +54,21 @@ jobs:
           node engine/experiments/career-hosts.mjs --domains "$RUNNER_TEMP/top.csv" --out "career-hosts-${GITHUB_RUN_ID}.json" --top "$TOP" --qps "$QPS" --look-top "$LOOK_TOP" --budget-min 140 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the result
+        if: ${{ inputs.look_from == '' }}
         run: node engine/ci/release-file.mjs put probe-results "career-hosts-${GITHUB_RUN_ID}.json"
 
+      - name: Or take the DNS answers of an earlier run
+        if: ${{ inputs.look_from != '' }}
+        env:
+          FROM: ${{ inputs.look_from }}
+        run: |
+          if ! [[ "$FROM" =~ ^[0-9]+$ ]]; then echo "::error title=look_from::a run number is digits only"; exit 1; fi
+          node engine/ci/release-file.mjs get probe-results . "career-hosts-${FROM}.json"
+          mv "career-hosts-${FROM}.json" "career-hosts-${GITHUB_RUN_ID}.json"
+
       - name: Look at the front pages DNS says nothing about
-        run: node engine/experiments/career-look.mjs --in "career-hosts-${GITHUB_RUN_ID}.json" --out "career-look-${GITHUB_RUN_ID}.json" --budget-min 110 | tee -a "$GITHUB_STEP_SUMMARY"
+        run: node engine/experiments/career-look.mjs --in "career-hosts-${GITHUB_RUN_ID}.json" --out "career-look-${GITHUB_RUN_ID}.json" --budget-min 170 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep what was seen
+        if: ${{ always() && hashFiles('career-look-*.json') != '' }}
         run: node engine/ci/release-file.mjs put probe-results "career-look-${GITHUB_RUN_ID}.json"

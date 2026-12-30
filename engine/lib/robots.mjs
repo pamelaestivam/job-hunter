@@ -135,6 +135,7 @@ export async function robotsFor(origin, { fetchImpl = netFetch, agent = UA_TOKEN
       headers: { 'user-agent': agent, accept: 'text/plain' },
     });
     clearTimeout(timer);
+    if (!res.ok) await res.body?.cancel?.().catch(() => {});   // an answer nobody reads keeps its connection and its bytes: most hosts have no robots.txt, and a run asks many thousands
     if (res.status === 404 || res.status === 410) {
       result = { ok: true, status: res.status, parsed: { rules: [], groupMatched: 'none' }, note: 'no robots.txt, unrestricted' };
     } else if (res.status >= 500) {
