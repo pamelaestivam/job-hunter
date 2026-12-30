@@ -14,7 +14,7 @@ import { domainsOf } from './experiments/career-hosts.mjs';
 import { main as lookThrough, opt } from './experiments/career-look.mjs';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { CAREER_SITE_BOARDS } from './lib/market/career-site-hosts.mjs';
-import { jobOfApplyLink, jobOfPage } from './lib/market/happydance-board.mjs';
+import { SPEAKS_OF_JOBS, jobOfApplyLink, jobOfPage } from './lib/market/happydance-board.mjs';
 import { employerOfHost } from './lib/market/open-boards.mjs';
 import { SCOUT_UA, netFetch } from './lib/net-client.mjs';
 import { checkRobots, robotsFor } from './lib/robots.mjs';
@@ -28,7 +28,6 @@ export function jobWay(url) {
   let u; try { u = new URL(url); } catch { return null; } const p = u.pathname.split('/').filter(Boolean); const i = p.findIndex(x => JOB_WORD.test(x)); if (i < 0) return null;
   const rest = p.slice(i + 1).join('/') + u.search; return /\d{3}/.test(rest) || rest.split(/[-_/]/).filter(Boolean).length > 3 ? `/${p.slice(0, i + 1).join('/')}/` : null;
 }
-const SPEAKS_OF_JOBS = /job|career|vacan|position|opening|requisition|stelle|emploi|empleo|vaga/i;
 /** One site: { state, host, way?, jobs?, maps?, example?, pages? }. state: listed (its map names 20 job pages or more and one of two carries job data), no_job_data, nothing, robots, refused, no_answer. */
 export async function jobMap(name, { fetchImpl = netFetch, timeoutMs = 20000, enough = 20 } = {}) {
   const own = employerOfHost(name); const gone = (state, why) => ({ state, host: name, why });

@@ -21,6 +21,8 @@ import { showSlug } from './site-map-boards.mjs';
 
 /** /<...>/<word>/<number>/<title>/ ; a number has four digits or more (Pratt writes `132-25384`) and is not a year (`/events/2026/open-day/`); Hilti adds the language to it (`21056-en`). */
 const JOB = /^https?:\/\/[^/]+\/(?:([^/]+)\/)?[^/]+\/((?!(?:19|20)\d\d\/)[A-Za-z]{0,6}[-_]?\d[\d-]{2,}\d)(?:-[a-z]{2})?\/([^/]+)\/?$/;
+/** A part of a site map that speaks of jobs. The search for such maps (engine/market-job-maps.mjs) chooses its parts with the same words. */
+export const SPEAKS_OF_JOBS = /job|career|vacan|position|opening|requisition|stelle|emploi|empleo|vaga/i;
 const locs = xml => [...xml.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].map(m => decodeEntities(m[1])).filter(Boolean);
 const english = lang => (/^(en|en-us|us-en|usa|us)$/i.test(lang) ? 0 : /^(en-[a-z]{2}|[a-z]{2,4}-en)$/i.test(lang) || !lang ? 1 : 2);
 
@@ -29,9 +31,9 @@ export function jobsOfMap(urls, host = null) {
   const jobs = new Map(); const named = NAMED_JOBS[host];
   if (named) {
     for (const url of urls) {
-      let u; try { u = new URL(url); } catch { continue; } const m = u.hostname === host ? named.job.exec(u.pathname + u.search) : null; if (!m) continue; const lang = /^\/en(US)?\//.test(u.pathname) ? 0 : 1;
+      let u; try { u = new URL(url.replace(/^http:/, 'https:')); } catch { continue; } const m = u.hostname === host ? named.job.exec(u.pathname + u.search) : null; if (!m) continue; const lang = /^\/en(US)?\//.test(u.pathname) ? 0 : 1;
       const id = m.groups?.id ?? m[1], said = m.groups?.title ?? m[2] ?? id;
-      if (!jobs.has(id) || lang < jobs.get(id).lang) jobs.set(id, { id, url, ...(m.groups?.state ? { at: `${showSlug(m.groups.town)}, ${m.groups.state.toUpperCase()}` } : {}), title: named.bare ? null : showSlug(said.replace(/-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, '')), lang });
+      if (!jobs.has(id) || lang < jobs.get(id).lang) jobs.set(id, { id, url: url.replace(/^http:/, 'https:'), ...(m.groups?.state ? { at: `${showSlug(m.groups.town)}, ${m.groups.state.toUpperCase()}` } : {}), title: named.bare ? null : showSlug(said.replace(/-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, '').replace(/_/g, '-')), lang });
     }
     return jobs;
   }
@@ -85,7 +87,7 @@ export function jobOfApplyLink(html) {
  * A site whose map cannot be read whole answers with the failure and closes nothing.
  */
 export async function readHappydanceBoard(url, host, c, fetchText, { held = new Map(), pages = 100, pause = async () => {}, late = () => false, wants = () => false, day = Math.floor(Date.now() / 864e5), elsewhere = () => new Set() } = {}) {
-  const named = NAMED_JOBS[host] ?? {}; if (named.index) url = `https://${host}${named.index}`; pages = named.pages ?? pages;
+  const named = NAMED_JOBS[host] ?? {}; if (named.index) url = /^https:/.test(named.index) ? named.index : `https://${host}${named.index}`; pages = pages && (named.pages ?? pages);
   const bump = (k, n = 1) => { c[k] = (c[k] || 0) + n; }; const whole = s => /<\/(urlset|sitemapindex)>(\s|<!--[^>]*-->)*$|<urlset\b[^>]*\/>\s*$/.test(s); const bad = (t, why) => ({ status: 200, data: null, error: why, fail_evidence: { headers: {}, head: String(t).slice(0, 300) } });
   if (named.list) {   // the site's own search answers, a hundred jobs to a page
     const d = await OWN_LISTS[named.list](host, fetchText, { pause, late, count: bump }); if (d.answer) return d.answer.status === 200 ? bad(d.answer.text, 'the answer is not the list of this site') : d.answer; bump('happydance_jobs', d.jobs.length); bump('happydance_list_short', d.short);
@@ -99,14 +101,17 @@ export async function readHappydanceBoard(url, host, c, fetchText, { held = new 
   if (!whole(r.text)) return bad(r.text, 'the answer is not a whole site map');
   let urls = locs(r.text);
   if (/<sitemapindex\b/.test(r.text)) {
-    const parts = urls.filter(u => named.parts ? named.parts.test(u) : /\/[^/]+\/[^/]+\/sitemap\.xml$|\/jobs?\/sitemap\.xml$/.test(new URL(u).pathname)); if (!parts.length) return bad(r.text, 'the site map names no list of jobs'); urls = [];
+    const spoken = named.parts === 'any' ? urls.filter(u => SPEAKS_OF_JOBS.test(new URL(u).pathname + new URL(u).search)) : []; const parts = named.parts === 'any' ? (spoken.length ? spoken : urls.slice(0, 12)) : urls.filter(u => named.parts ? named.parts.test(u) : /\/[^/]+\/[^/]+\/sitemap\.xml$|\/jobs?\/sitemap\.xml$/.test(new URL(u).pathname)); if (!parts.length) return bad(r.text, 'the site map names no list of jobs'); urls = [];
     for (const u of parts) {
-      if (new URL(u).hostname !== host) continue; await pause(); const p = await fetchText(u); if (p.status !== 200 || p.robots === 'disallowed' || typeof p.text !== 'string') return p;
+      if (new URL(u).hostname !== new URL(url).hostname) continue; await pause(); const p = await fetchText(u); if (p.status !== 200 || p.robots === 'disallowed' || typeof p.text !== 'string') return p;
       if (!whole(p.text)) return bad(p.text, 'a part of the site map is not whole'); urls.push(...locs(p.text));
     }
   }
+  // Eploy builds the site and writes its own server into the map (nplweb.eploy.net): the same path on the employer's address is the page a person opens.
+  const at = u => { try { return new URL(u).hostname; } catch { return null; } }; if (named.parts === 'any' && urls.length && !urls.some(u => at(u) === host) && new Set(urls.map(at)).size === 1) urls = urls.map(u => u.replace(`://${at(u)}/`, `://${host}/`));
   const days = named.days ? new Map([...r.text.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>\s*<lastmod>(\d{4}-\d\d-\d\d)/g)].map(m => [decodeEntities(m[1]), m[2]])) : null;   // the map says the day of each job
   const found = jobsOfMap(urls, host); if (!found.size && !urls.some(u => u.includes(`://${host}/`))) return bad(r.text, 'the site map names no page of this site');
+  if (named.parts === 'any' && !found.size) return bad(r.text, 'no address in the map reads like a job of this site');   // the site changed how it writes them: not an empty list
   const employer_id = named.employer ?? employerOfHost(host); const jobs = []; let stopped = false; bump('happydance_jobs', found.size);
   // `twin`: the numbers the lake holds on the employer's other board are listed there and not here.
   if (named.twin) { const there = elsewhere(named.twin); let n = 0; for (const id of [...found.keys()]) if (there.has(id.toUpperCase())) { found.delete(id); n++; } bump('happydance_on_other_board', n); }

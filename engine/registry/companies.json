@@ -4970,7 +4970,7 @@
     },
     {
       "id": "ghr",
-      "name": "GHR Healthcare",
+      "name": "Bank of America",
       "ats": "workday",
       "host": "ghr.wd1.myworkdayjobs.com",
       "tenant": "ghr",
@@ -6139,7 +6139,7 @@
     },
     {
       "id": "vwr",
-      "name": "VWR",
+      "name": "Avantor",
       "ats": "workday",
       "host": "vwr.wd1.myworkdayjobs.com",
       "tenant": "vwr",
@@ -9446,7 +9446,7 @@
     },
     {
       "id": "unitxlabs",
-      "name": "Unitxlabs",
+      "name": "UnitX",
       "ats": "ashby",
       "sites": [
         "Milpitas, CA"
