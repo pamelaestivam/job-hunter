@@ -147,6 +147,9 @@ export function buildSharedReads({ generatedAt, perCompany = [], remoteReads = n
 }
 export const encodeSharedReads = doc => gzipSync(Buffer.from(JSON.stringify(doc)));
 
+/** The file of a later job: only its board memory (lib/address-file.mjs joinBoardMemory), in the same envelope, so the same reader opens it. */
+export const boardMemoryDoc = ({ generatedAt, boards, runId = null }) => ({ version: SHARED_READS_VERSION, generated_at: generatedAt, run_id: runId, board_memory: boards });
+
 /** The file, or null when it is missing, unreadable or another version (the later jobs then read every employer themselves, as before). */
 export function readSharedReads(path, { log = () => {} } = {}) {
   if (!path || !existsSync(path)) return null;

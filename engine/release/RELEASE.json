@@ -1,5 +1,5 @@
 {
-  "version": "0.28.0",
+  "version": "0.28.1",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -174,7 +174,7 @@
     {
       "path": "engine/lib/address-file.mjs",
       "kind": "file",
-      "sha256": "0e7976a111e173dbc68e307b4045184482ef04170eaa0b9502b31a07bdf2e473"
+      "sha256": "9a83ab592b4a70de3001774accb0f3379602e3e84b6f96dbfb17025dc0039ec1"
     },
     {
       "path": "engine/lib/avature-page.mjs",
@@ -304,7 +304,7 @@
     {
       "path": "engine/lib/shared-reads.mjs",
       "kind": "file",
-      "sha256": "4d9c5d93eef4f13c1fdfaae18a62fccf204272bac735743a6d2d607eb8131bf7"
+      "sha256": "d362671f10be9f347ccfa48385072ccd10c419a46f8471de287b37d3b22de81f"
     },
     {
       "path": "engine/lib/feed-guard.mjs",
@@ -954,7 +954,7 @@
     {
       "path": "engine/scout.mjs",
       "kind": "file",
-      "sha256": "92ea5721fefdf5aa46ccb4523e5b60f5b03edac49e00b34b9834a6a6d51ba125"
+      "sha256": "4549000fccaa307f8d1eeb54921c9effcee9d9e2c87990e7594539ee4bb60147"
     },
     {
       "path": "engine/shortlist.mjs",
@@ -1119,7 +1119,7 @@
     {
       "path": ".github/workflows/feed-region.yml",
       "kind": "workspace",
-      "sha256": "9a291794185638379845f951e236ba4b093285506fa5beffeb90cb29b76f0d24"
+      "sha256": "f421e44b34ccdc13767dce6deb600d1a1e08bdc7b9f19bf0341aaea6efba11eb"
     },
     {
       "path": ".github/workflows/verify-feed.yml",

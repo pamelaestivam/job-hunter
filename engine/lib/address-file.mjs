@@ -61,6 +61,25 @@ export function boardMemory(reads, rows = [], wanted = () => true) {
   return out;
 }
 
+/** The file a later job publishes with the jobs it read of these boards, and the folder the next run's first job finds them in. */
+export const boardMemoryFileFor = region => `board-memory-${region}.json.gz`;
+export const LATER_MEMORY_DIR = 'later-memory';
+
+/**
+ * The memory of several jobs as one: every remembered job once, as it was read last. The first job of a run used to know only what the first job of the run before had read: in feed run
+ * 52622122442 the remote job read 860 job pages of Micron and 182 of Microsoft that no later run would have known (2026-12-30), so the two were never finished.
+ * A job that has closed since does no harm here: the employer's file decides what is open.
+ */
+export function joinBoardMemory(first, ...later) {
+  const out = new Map([...first].map(([id, m]) => [id, { ...m, rows: [...m.rows] }]));
+  for (const doc of later) for (const [id, m] of Object.entries(doc?.board_memory ?? {})) {
+    const had = out.get(id); const rows = new Map((had?.rows ?? []).map(r => [String(r.ats_id), r]));
+    for (const r of m.rows ?? []) { const old = rows.get(String(r.ats_id)); if (!old || String(r.read_at ?? '') > String(old.read_at ?? '')) rows.set(String(r.ats_id), r); }
+    out.set(id, { route: had?.route ?? m.route ?? null, rows: [...rows.values()] });
+  }
+  return out;
+}
+
 /** Take the memories off the results and keep the earlier one of every employer that was not read this time. Returns the object to publish. */
 export function takeBoardMemory(results, last = new Map()) {
   const out = Object.fromEntries([...last].map(([id, m]) => [id, { route: m.route, rows: m.rows }]));

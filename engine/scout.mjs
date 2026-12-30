@@ -26,8 +26,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isEntrypoint, runAsCommand } from './lib/entrypoint.mjs';
 import { netStats, robotsGate, retryAfterSeconds } from './lib/net-client.mjs';
-import { SHARED_READS_FILE, readSharedReads, sharedReader, takeRemoteReads, takeWholeReads, remoteOnlyOrder, remoteOnlyCount, remoteRowsToRead, buildSharedReads, encodeSharedReads } from './lib/shared-reads.mjs';
-import { boardMemory, takeBoardMemory } from './lib/address-file.mjs';
+import { SHARED_READS_FILE, readSharedReads, sharedReader, takeRemoteReads, takeWholeReads, remoteOnlyOrder, remoteOnlyCount, remoteRowsToRead, buildSharedReads, boardMemoryDoc, encodeSharedReads } from './lib/shared-reads.mjs';
+import { boardMemory, boardMemoryFileFor, joinBoardMemory, LATER_MEMORY_DIR, takeBoardMemory } from './lib/address-file.mjs';
 import { listJobs, listRemoteOnly, enrichJob, applyDetail, enrichWouldFetch, feedMode, makeFetchText, WORKDAY_SHARED_HOST, setWorkdaySharedRoute, setWorkdaySharedOnly, onEightfold, readEightfoldLane } from './lib/feeds.mjs';
 import { careerSiteReader, hasCareerSite } from './lib/career-site-bodies.mjs';
 import { closeRenderer } from './lib/render-board.mjs';
@@ -2015,8 +2015,10 @@ async function main() {
   const siblingReads = readSharedReads(opt('shared-reads', ''), { log: m => console.error(m) });
   const takeShared = flag('emit-feed') && !READS_FOR_ALL
     ? sharedReader({ region: feedRegionArg, bay: siblingFeed, reads: siblingReads, isRemote: isRemoteSeat, runId: process.env.GITHUB_RUN_ID ?? null, log: m => console.error(m) }) : () => null;
-  // What earlier runs read of the boards that publish their job addresses (lib/address-file.mjs); the later jobs go on from the first one's.
-  const lastBoards = flag('emit-feed') ? boardMemory(READS_FOR_ALL ? lastReads : siblingReads, before?.eightfold ?? []) : new Map();
+  // What earlier runs read of the boards that publish their job addresses (lib/address-file.mjs); the later jobs go on from the first one's,
+  // and the first one from what all of the last run read.
+  const laterReads = flag('emit-feed') && READS_FOR_ALL ? FEED_REGIONS.map(r => readSharedReads(join(DATA_DIR, 'feed', LATER_MEMORY_DIR, boardMemoryFileFor(r)), { log: m => console.error(m) })).filter(Boolean) : [];
+  const lastBoards = flag('emit-feed') ? joinBoardMemory(boardMemory(READS_FOR_ALL ? lastReads : siblingReads, before?.eightfold ?? []), ...laterReads) : new Map();
   const fetchOpts = {
     addressFile: flag('emit-feed'), boardMemory: lastBoards,
     sharedAreas: READS_FOR_ALL,
@@ -2766,6 +2768,7 @@ async function main() {
     await mkdir(join(DATA_DIR, 'feed'), { recursive: true });
     await writeFileAtomic(join(DATA_DIR, 'feed', feedFileFor(feedRegion)), encodeFeed(doc));
     const elsewhere = elsewhereList({ doc, results }); await writeFileAtomic(join(DATA_DIR, 'feed', elsewhereFileFor(feedRegion)), encodeFeed(elsewhere));
+    if (!READS_FOR_ALL) await writeFileAtomic(join(DATA_DIR, 'feed', boardMemoryFileFor(feedRegion)), encodeSharedReads(boardMemoryDoc({ generatedAt: nowISO, boards, runId: process.env.GITHUB_RUN_ID ?? null })));
     if (READS_FOR_ALL) {
       const reads = buildSharedReads({ generatedAt: nowISO, perCompany: health.per_company, remoteReads, wholeReads, boards, producedBy: process.env.GITHUB_SHA ?? null, runId: process.env.GITHUB_RUN_ID ?? null, seen: seenForFetch });
       await writeFileAtomic(join(DATA_DIR, 'feed', SHARED_READS_FILE), encodeSharedReads(reads));
