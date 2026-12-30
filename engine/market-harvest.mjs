@@ -299,8 +299,9 @@ export const WORKDAY_REQUEST_GAP_MS = 700;
 /** Pages of ONE board in a full-scope read go to one tenant host, so they keep the politeness floor of 8 seconds between requests to one host (owners' rule;
  *  the full scope added 2026-12-21 paged at 0.7 s, up to 100 pages a board). The in-box read keeps WORKDAY_REQUEST_GAP_MS until the owners rule on it. */
 export const WORKDAY_FULL_PAGE_GAP_MS = 8000;
+const REFUSED_IN_A_ROW = 6;
 const ONE_NUMBER = new Set(['softgarden', 'homerun', 'careerplug']);   // one job number at every address of the system
-export const BOARD_PACE_MS = { workday: 400, greenhouse: 700, eightfold: 3000, lever: 1000, rippling: 1000, oracle: 1000, paylocity: 4000, personio: 12000, breezy: 2000, recruitee: 2000, teamtailor: 2000, pinpoint: 2000, jazzhr: 2000, adp: 3000, successfactors: 3000, phenom: 3000, radancy: 3000, findly: 5000, pageup: 5000, dejobs: 5000, attrax: 3000, softgarden: 2000, homerun: 2000, careerplug: 3000, taleo: 2000, happydance: 3000, paradox: 2000, avature: 3000 };   // eightfold: every tenant is one vendor's server; personio refused every runner after about 400 boards at 2000 (run 52482906307)
+export const BOARD_PACE_MS = { workday: 400, greenhouse: 700, eightfold: 3000, lever: 1000, rippling: 1000, oracle: 1000, paylocity: 4000, personio: 12000, breezy: 2000, recruitee: 2000, teamtailor: 2000, pinpoint: 2000, jazzhr: 2000, adp: 3000, successfactors: 3000, phenom: 3000, radancy: 3000, findly: 15000, pageup: 5000, dejobs: 5000, attrax: 3000, softgarden: 2000, homerun: 24000, careerplug: 3000, taleo: 2000, happydance: 3000, paradox: 2000, avature: 3000 };   // eightfold: every tenant is one vendor's server; personio refused every runner after about 400 boards at 2000 (run 52482906307)
 
 /** What an answered-but-empty board looked like, in the page's own vocabulary (instrument first): size, the page title, how many posting-shaped links it held and its first words. Three per shard, so a zero-row system names its cause on the next run. */
 export function emptySample(token, data) {
@@ -800,6 +801,8 @@ export async function shard(argv, deps = {}) {
         if (cdActive && !probe && item.again) { lose(item); continue; }   // already counted as tried
         if (cdActive && !probe) { c.skipped_for_cooldown++; (c.skipped_by_family ??= {})[fk] = (c.skipped_by_family[fk] || 0) + 1; continue; }   // a stored Retry-After still holds this cluster or host
       } else if (cooling(fk)) { c.requeue_not_asked++; c.rate_limited++; if (item.held) take(b, item.held); continue; }   // a Retry-After stored after the board was put back holds its second ask too
+      // One server behind many names (*.homerun.co) that said 429 and then only refuses is not asked again in this run: 515 Homerun boards were asked after it had begun to refuse (run 52726238926).
+      if (!paced && hostFor(b.token).closed) { if (item.retry) { c.requeue_not_asked++; c.rate_limited++; if (item.held) take(b, item.held); } else if (item.again) lose(item); else c.boards_walled++; continue; }
       if (BOARD_PACE_MS[ats] && !shared) await sleep(BOARD_PACE_MS[ats]);
       const bs = { admitted: 0, skips: [], refusedAt: null, answer: null };
       const r = await readBoard(b, bs, item.held ?? null);
@@ -812,6 +815,7 @@ export async function shard(argv, deps = {}) {
         continue;
       }
       const h = hostFor(b.token);
+      if (!paced && PER_TENANT_HOST.has(ats) && !notAsked) { h.refused_row = r.status === 429 || r.status === 403 ? (h.refused_row || 0) + 1 : 0; if (h.refused_row >= REFUSED_IN_A_ROW && (h.s429 > 0 || r.status === 429)) h.closed = `${h.refused_row} refusals in a row`; }
       if (item.retry) { if (notAsked) c.requeue_not_asked++; else c.retry_attempts++; } else if (!item.again) { c.tried++; h.requests++; if (b.recheck) c.rechecks_asked++; }
       if (!notAsked) noteAttempt.run(`${shared ? 'workday-shared' : ats}:${b.token}`, new Date().toISOString());   // every board asked is remembered, whatever came back, so boards that give nothing do not sort first forever
       // A refusal on the SmartRecruiters city route is a refusal from the careers host: it counts toward the host's stop rule like a list 429 (review

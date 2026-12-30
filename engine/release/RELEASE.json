@@ -1,5 +1,5 @@
 {
-  "version": "0.33.0",
+  "version": "0.33.1",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1194,7 +1194,7 @@
     {
       "path": "engine/lib/market/avature-board.mjs",
       "kind": "workspace",
-      "sha256": "024f2b980a5e2aebcfc8d4fabee8658dc4df411934525d858b3c6ac743125c5c"
+      "sha256": "c9ffa0d974ed24de379801e24b0ec884fc3ab06b47860b0d277dba82d8394d1c"
     },
     {
       "path": "engine/lib/market/body.mjs",
@@ -1209,7 +1209,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "fc55415545f478f43b01d83436f4217a73d1fd6cee7b5c759b137a1350dee665"
+      "sha256": "b12608eb03a17f7411ac100ab98d0256ca0ed189ed4597e1fbb97aed25739e5b"
     },
     {
       "path": "engine/lib/market/careerplug-board.mjs",
@@ -1224,7 +1224,7 @@
     {
       "path": "engine/lib/market/eightfold-board.mjs",
       "kind": "workspace",
-      "sha256": "5f819096f26cfeac842d75da2da1dd32b0fb6e905affdfad8fff643f4d0d2baa"
+      "sha256": "aa7d60fa2c1b8fd74ee76027d392202b3e2d0ad3b8653256cdb4710a576568d0"
     },
     {
       "path": "engine/lib/market/events.mjs",
@@ -1299,7 +1299,7 @@
     {
       "path": "engine/lib/market/open-boards.mjs",
       "kind": "workspace",
-      "sha256": "542b81e015029cfff775bcc0bd233995bf63564b08d6cf461522439024c7eaa0"
+      "sha256": "e914f6c1572a14b38fed23d93ec3d44f7d9c9f12911c4615d311fca66eb0cb88"
     },
     {
       "path": "engine/lib/market/oracle-board.mjs",
@@ -1319,7 +1319,7 @@
     {
       "path": "engine/lib/market/paradox-board.mjs",
       "kind": "workspace",
-      "sha256": "6608eb7042e707d05941fbb90dbcb071292c7058e0bad9b362f6cb449873b654"
+      "sha256": "b84cfecc1b1daa3fd633bc25f46835f19203d543ad66538f14faf9a2a085a5db"
     },
     {
       "path": "engine/lib/market/phenom-board.mjs",
@@ -1404,7 +1404,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "a94dddcbfde32db44df316573f8c6145d4e43b9c6291fee1aeae190bdbaec1e5"
+      "sha256": "5b49c4b4e60e20833a7c8299d78f32c071d1f102039f75ed44bd53231d4dc71b"
     },
     {
       "path": "engine/market-public.mjs",

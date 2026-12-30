@@ -109,7 +109,7 @@ const adpFlag = (j, n) => j.customFieldGroup?.indicatorFields?.find(f => f.nameC
 const adpPlace = l => { const n = l.nameCode?.shortName?.trim() ?? ''; const a = l.address ?? {}; return a.cityName ? place(a.cityName, a.countrySubdivisionLevel1?.codeValue, countryName(/,\s*([A-Z]{2})$/.exec(n)?.[1])) : n; };
 /** ADP: the first job is number 1, 20 a page, and every page states the total. A list that ends short of its total is a window, never the whole board. */
 export async function readAdpBoard(url, token, c, fetchJson, { pause = async () => {}, late = () => false } = {}) {
-  const [cid, cc] = token.split('|'); const jobs = new Map(); let total = null; let raw = 0; let internal = 0;
+  const [cid, cc] = token.split('|'); const jobs = new Map(); let total = null; let raw = 0; let internal = 0; let blank = 0;
   for (let p = 0; p < ADP_PAGES && !(p && late()); p++) {
     if (p) await pause();
     const r = await fetchJson(`${url}&$top=20&$skip=${1 + p * 20}`); const l = r.data?.jobRequisitions;
@@ -117,7 +117,7 @@ export async function readAdpBoard(url, token, c, fetchJson, { pause = async () 
     total ??= Number(r.data.meta?.totalNumber ?? 0); raw += l.length;
     for (const j of l) { if (adpFlag(j, 'InternalPostingFlag')) { internal++; continue; } const ext = j.customFieldGroup?.stringFields?.find(f => f.nameCode?.codeValue === 'ExternalJobID')?.stringValue;
       jobs.set(j.itemID, { id: j.itemID, title: j.requisitionTitle, department: null, posted: j.postDate, name: `Unnamed employer (ADP ${cid.slice(0, 8)})`, places: uniq((j.requisitionLocations ?? []).map(adpPlace)), url: `https://workforcenow.adp.com/mascsr/default/mdf/recruitment/recruitment.html?cid=${cid}&ccId=${cc}&lang=en_US&jobId=${encodeURIComponent(ext ?? j.itemID)}` }); }
-    if (raw >= total || !l.length) break;
+    if (raw >= total) break; if (!l.length) { if (!p || blank++) break; p--; }   // one empty page before the total is asked once more
   }
   if (internal) c.internal_jobs_left_out = (c.internal_jobs_left_out || 0) + internal;
   return { status: 200, data: { jobs: [...jobs.values()], declared_total: total - internal, ...(raw < total ? { partial: true } : {}) } };
