@@ -8,8 +8,8 @@
  * The map says no place. A job's own page does, in its JobPosting data (seven pages of eight) or in its head line, so a page is opened ONCE, when the job is new: `held` is what the lake already
  * knows. A job whose page this read did not get to is still in the list, with the title its address gives and no place, so the list is whole every time and closes what it must.
  *
- * Seven sites (SAP, Criteo, Equifax, National Grid, Gulfstream, Aristocrat, Evoke) gave this session their map and refused the job page. A refusal ends the pages of that site for the run and is
- * recorded (`happydance_refusals`); the list stays whole.
+ * The first public read (harvest 52658553947) got all 18 lists whole, 12,725 jobs, and at the first job page of every site a check that a person is there. A refusal ends the pages of that site for
+ * the run and is recorded (`happydance_refusals`); nothing is done to get around it. The jobs stay listed with title and address, and without a place.
  *
  * Several of these employers' Workday addresses refuse readers in robots.txt. That stays so: this reads another site, which allows it.
  */

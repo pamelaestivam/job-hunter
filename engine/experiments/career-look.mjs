@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+/**
+ * career-look.mjs: the front page of a company's own career address, read once, to see which hiring system stands behind it (2026-12-30).
+ *
+ *   node engine/experiments/career-look.mjs --in <career-hosts file> --out <file.json> [--at-once 300] [--budget-min 90]
+ *
+ * career-hosts.mjs asks DNS, and DNS is silent about an employer whose career site stands behind a delivery network: talent.lowes.com (12,891 jobs the lake lacked), careers.michaels.com and
+ * careers.marsh.com are Phenom sites and none of their aliases says so. Their front pages do, on the first line. The same page often links to the board behind it (tmobile.wd1.myworkdayjobs.com),
+ * which is an address the lake may not know.
+ *
+ * WHAT IT ASKS: robots.txt, and the front page if that allows it. Two requests for one employer, never more on a page that answers; no search, no list, no job. A redirect is followed at
+ * most four times, each new host asked for its robots.txt first, and never onto a hiring system's own server: the address alone says enough. A refusal is counted and left.
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { isEntrypoint, runAsCommand } from '../lib/entrypoint.mjs';
+import { decodeEntities } from '../lib/html.mjs';
+import { SCOUT_UA, netFetch } from '../lib/net-client.mjs';
+import { checkRobots } from '../lib/robots.mjs';
+import { workdayTokenFromUrl } from '../lib/workday-pages.mjs';
+
+/** What a page built by a hiring system carries. A page can name several (a chat box of one, the list of another): all are kept. */
+export const MARKS = Object.freeze([
+  ['phenom', /phenompeople\.com|phenomtrack/i], ['radancy', /talentbrew\.com|tbcdn\./i], ['successfactors', /rmkcdn\.successfactors|jobs2web\.com|career\d+\.successfactors/i], ['eightfold', /vscdn\.net|\.eightfold\.ai/i],
+  ['happydance', /happydance/i], ['paradox', /paradox\.ai/i], ['findly', /findly\.com|symphonytalent\.com|smashfly\.com/i], ['avature', /avature\.net/i], ['pageup', /pageuppeople\.com/i], ['jibe', /jibecdn\.com|jibeapply\.com/i],
+  ['clinch', /clinch(talent)?\.(com|works)/i], ['attrax', /attraxcdn|attrax\.(co\.uk|io)/i], ['teamtailor', /teamtailor-cdn\.com|\.teamtailor\.com/i], ['dejobs', /dejobs\.org|directemployers/i], ['ttcportals', /ttcportals\.com/i],
+  ['cornerstone', /csod\.com/i], ['taleo', /taleo\.net/i], ['dayforce', /dayforcehcm\.com/i], ['ukg', /ultipro\.com/i], ['paycom', /paycomonline\.net/i], ['brassring', /brassring\.com/i], ['workable', /workable\.com/i], ['jobvite', /jobvite\.com/i],
+]);
+const HOSTED = /(^|\.)(myworkdayjobs\.com|myworkdaysite\.com|icims\.com|greenhouse\.io|lever\.co|ashbyhq\.com|smartrecruiters\.com|bamboohr\.com|oraclecloud\.com|taleo\.net|csod\.com|ultipro\.com|dayforcehcm\.com|paycomonline\.net|paylocity\.com|adp\.com|workable\.com|breezy\.hr|recruitee\.com|teamtailor\.com|applytojob\.com|pinpointhq\.com|rippling\.com|jobvite\.com|avature\.net|brassring\.com|personio\.(de|com))$/i;
+
+/** An address on a hiring system's own server -> the board of the lake it names, or null. */
+export function boardOfLink(url) {
+  let u; try { u = new URL(url); } catch { return null; }
+  const h = u.hostname.toLowerCase(), first = u.pathname.split('/').filter(Boolean)[0]; const t = /^[A-Za-z0-9][A-Za-z0-9_.%-]{1,80}$/.test(first ?? '') ? first : null; let m;
+  if (/\.myworkdayjobs\.com$/.test(h)) { const w = workdayTokenFromUrl(url); return w ? `workday:${w}` : null; }
+  if (/^(job-)?boards(\.eu)?\.greenhouse\.io$/.test(h)) { const f = first === 'embed' ? u.searchParams.get('for') : t; return f ? `greenhouse:${h.includes('.eu.') ? 'eu~' : ''}${f}` : null; }
+  if (/^jobs(\.eu)?\.lever\.co$/.test(h)) return t ? `lever:${h.includes('.eu.') ? 'eu~' : ''}${t}` : null;
+  if (h === 'jobs.ashbyhq.com') return t ? `ashby:${t}` : null;
+  if (/^(careers|jobs)\.smartrecruiters\.com$/.test(h)) return t ? `smartrecruiters:${t}` : null;
+  if (h === 'apply.workable.com') return t && !/^(api|j)$/.test(t) ? `workable:${t}` : null;
+  if (h === 'ats.rippling.com') return t && !/^[a-z]{2}-[A-Z]{2}$/.test(t) ? `rippling:${t}` : null;
+  if (/\.oraclecloud\.com$/.test(h)) return /\/hcmUI\/|\/hcmRestApi\//.test(u.pathname) ? `oracle:${h}` : null;
+  for (const [sys, end] of [['bamboohr', 'bamboohr.com'], ['icims', 'icims.com'], ['breezy', 'breezy.hr'], ['recruitee', 'recruitee.com'], ['teamtailor', 'teamtailor.com'], ['personio', 'jobs.personio.de'], ['personio', 'jobs.personio.com'], ['pinpoint', 'pinpointhq.com'], ['jazzhr', 'applytojob.com']])
+    if ((m = new RegExp(`^([a-z0-9-]+)\\.${end.replace(/\./g, '\\.')}$`).exec(h)) && !/^(www|app|api|cdn|static|images|assets|resources|support|help|developers|media|js|c)$/.test(m[1])) return `${sys}:${m[1]}`;
+  return null;
+}
+
+/** A page -> { marks, boards }. */
+export function seenOnPage(html) {
+  const text = decodeEntities(String(html ?? '')).replace(/\\\//g, '/'); const boards = new Set();
+  for (const m of text.matchAll(/https?:\/\/[A-Za-z0-9.-]+\.(?:com|io|co|hr|de|ai|net)(?:\/[^\s"'<>\\)]*)?/g)) if (HOSTED.test(new URL(m[0]).hostname)) { const b = boardOfLink(m[0]); if (b && boards.size < 20) boards.add(b); }
+  return { marks: MARKS.filter(([, re]) => re.test(text)).map(([v]) => v), boards: [...boards] };
+}
+
+const read = async (r, max) => { if (!r.body) return r.text(); const out = []; let n = 0; for await (const x of r.body) { out.push(x); n += x.length; if (n >= max) break; } return Buffer.concat(out.map(x => Buffer.from(x))).toString('utf8'); };
+
+/** One employer: { state, host, marks?, boards? }. state: seen, nothing (a page that names no system), refused, robots, no_answer, elsewhere (it leads to a hiring system's own server). */
+export async function look(name, { fetchImpl = netFetch, timeoutMs = 12000 } = {}) {
+  let url = `https://${name}/`;
+  for (let hop = 0; hop < 5; hop++) {
+    const host = new URL(url).hostname; const there = boardOfLink(url);
+    if (HOSTED.test(host)) return { state: 'elsewhere', host, marks: [], boards: there ? [there] : [] };
+    const robots = await checkRobots(url, { fetchImpl }); if (robots.verdict === 'disallowed') return { state: 'robots', host }; if (!robots.allowed) return { state: 'no_answer', host, why: String(robots.reason).slice(0, 80) };
+    let r; try { r = await fetchImpl(url, { redirect: 'manual', signal: AbortSignal.timeout(timeoutMs), headers: { 'user-agent': SCOUT_UA, accept: 'text/html' } }); } catch (e) { return { state: 'no_answer', host, why: String(e?.cause?.code ?? e?.name ?? e).slice(0, 80) }; }
+    if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { await r.body?.cancel?.().catch(() => {}); let to; try { to = new URL(r.headers.get('location'), url); } catch { return { state: 'no_answer', host, why: 'bad redirect' }; } to.protocol = 'https:'; if (to.href === url) return { state: 'no_answer', host, why: 'redirects to itself' }; url = to.href; continue; }
+    if (r.status !== 200) { await r.body?.cancel?.().catch(() => {}); return { state: [401, 403, 429].includes(r.status) ? 'refused' : 'no_answer', host, why: `HTTP ${r.status}` }; }
+    let html; try { html = await read(r, 700000); } catch { return { state: 'no_answer', host, why: 'cut off' }; }
+    const s = seenOnPage(html); return { state: s.marks.length || s.boards.length ? 'seen' : 'nothing', host, ...s };
+  }
+  return { state: 'no_answer', host: new URL(url).hostname, why: 'too many redirects' };
+}
+
+export async function lookAll(names, { atOnce = 300, budgetMs = 90 * 60000, fetchImpl = netFetch, onEach = () => {} } = {}) {
+  const c = { names: names.length, looked: 0, not_reached: 0 }; const until = Date.now() + budgetMs; let i = 0;
+  await Promise.all(Array.from({ length: Math.min(atOnce, names.length) }, async () => { while (i < names.length) { const n = names[i++]; if (Date.now() > until) { c.not_reached++; continue; } let r; try { r = await look(n, { fetchImpl }); } catch (e) { r = { state: 'no_answer', host: n, why: String(e?.message ?? e).slice(0, 80) }; } c.looked++; c[r.state] = (c[r.state] ?? 0) + 1; onEach(n, r); } }));
+  return c;
+}
+
+const opt = (a, n, d = null) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : d; };
+export async function main(argv) {
+  const file = opt(argv, 'in'), out = opt(argv, 'out'); if (!file || !out) { console.error('usage: career-look.mjs --in <career-hosts file> --out <file.json> [--at-once n] [--budget-min n]'); return 2; }
+  const names = JSON.parse(readFileSync(file, 'utf8')).look ?? []; const sites = {}, why = {};
+  const counts = await lookAll(names, { atOnce: Number(opt(argv, 'at-once', 300)), budgetMs: Number(opt(argv, 'budget-min', 90)) * 60000, onEach: (n, r) => { if (r.marks?.length || r.boards?.length) sites[n] = { host: r.host, marks: r.marks, boards: r.boards }; else if (r.why) why[r.why] = (why[r.why] ?? 0) + 1; } });
+  const by = {}; for (const s of Object.values(sites)) for (const m of s.marks) by[m] = (by[m] ?? 0) + 1; const boards = {}; for (const b of new Set(Object.values(sites).flatMap(s => s.boards))) { const k = b.split(':')[0]; boards[k] = (boards[k] ?? 0) + 1; }
+  const top = o => Object.fromEntries(Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 40));
+  writeFileSync(out, JSON.stringify({ generated_at: new Date().toISOString(), counts, marks: top(by), boards: top(boards), why: top(why), sites })); console.log(JSON.stringify({ counts, marks: top(by), boards: top(boards), why: top(why) }, null, 1));
+  return !names.length || counts.looked ? 0 : 1;
+}
+if (isEntrypoint(import.meta.url)) runAsCommand(() => main(process.argv.slice(2)));
