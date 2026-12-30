@@ -53,12 +53,16 @@ export function storedIdFits(id, path) {
 }
 
 /** Puts the stored key (`lake_id`) on every listed Workday posting whose address the lake holds with a fitting id (`known`: path -> id, raw and decoded). */
+/** The id the lake holds for a Workday posting's address, or null. One definition: carrying a key and telling a new job from a held one must agree. */
+export function lakeIdOf(known, externalPath) {
+  const p = String(externalPath ?? '').match(/\/job\/[^/?#]+\/[^/?#]+/)?.[0]; if (!p || !known?.size) return null;
+  return known.get(p) ?? known.get(safeDecodePath(p)) ?? known.get(safeDecodePath(p).toLowerCase()) ?? null;
+}
 export function keepLakeIds(data, known, c = null) {
   if (!known?.size || !Array.isArray(data?.jobPostings)) return data;
   for (const j of data.jobPostings) {
     if (!j || j.lake_id || !j.externalPath) continue;
-    const p = String(j.externalPath).match(/\/job\/[^/?#]+\/[^/?#]+/)?.[0]; if (!p) continue;
-    const id = known.get(p) ?? known.get(safeDecodePath(p)) ?? known.get(safeDecodePath(p).toLowerCase()); if (id == null) continue;
+    const id = lakeIdOf(known, j.externalPath); if (id == null) continue;
     j.lake_id = id; if (c) c.workday_lake_id_rows = (c.workday_lake_id_rows || 0) + 1;
   }
   return data;
@@ -501,6 +505,7 @@ export function mergeParts(lakePath, partPaths, { run }) {
         const k = held ? 'held' : br.state; (counters.board_states ??= {})[k] = (counters.board_states[k] || 0) + 1;
       }
     }
+    confirmByCount(db, part, { run, counters, held: heldBoards });
     db.exec('COMMIT');
     part.close();
   }
@@ -512,6 +517,25 @@ export function mergeParts(lakePath, partPaths, { run }) {
   counters.runs_logged = 1;
   db.close();
   return counters;
+}
+
+/**
+ * A BOARD WHOSE COUNT AGREES IS CONFIRMED (2026-12-30). A Workday list is newest first and says how many jobs it has. When a read took every new job from the top, down to a page
+ * the lake already held whole, and the board then holds exactly the number the employer states, no job of it closed: each is confirmed without its pages being read again. Equal
+ * counts are not equal sets (docs/46), so this CLOSES nothing, and the shard still reads the whole board every WHOLE_DAYS. Counted here, after the rows landed, never in the shard:
+ * only the lake knows what the board holds in the end. A board with a close waiting for its second read is left alone.
+ */
+export function confirmByCount(db, part, { run, counters, held = new Set() }) {
+  if (!part.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'count_reads'").get()) return;
+  const open = db.prepare("SELECT COUNT(*) n FROM postings WHERE board = ? AND closed_at IS NULL AND partition = 'default'"); const hold = db.prepare('SELECT 1 x FROM close_holds WHERE board = ?');
+  const rows = db.prepare("UPDATE postings SET last_seen = MAX(last_seen, ?), last_listed_run = ? WHERE board = ? AND closed_at IS NULL AND partition = 'default' AND last_listed_run IS NOT ?");
+  const board = db.prepare("UPDATE boards SET last_read_state = 'complete', window_reason = NULL, rows_read = ?, last_read_run = ? WHERE board = ?");
+  for (const r of part.prepare('SELECT board, total, at FROM count_reads').all()) {
+    const n = Number(open.get(r.board).n);
+    if (!(r.total > 0) || n !== Number(r.total) || held.has(r.board) || hold.get(r.board)) { counters.count_differs_boards = (counters.count_differs_boards || 0) + 1; continue; }
+    counters.count_confirmed_rows = (counters.count_confirmed_rows || 0) + Number(rows.run(r.at, run.id, r.board, run.id).changes); board.run(n, run.id, r.board);
+    counters.count_confirmed_boards = (counters.count_confirmed_boards || 0) + 1;
+  }
 }
 
 /** Every harvested row's place back to undecided, so the next settle judges it against the box THIS repository loads. A client's own rows (no board) keep theirs. */
