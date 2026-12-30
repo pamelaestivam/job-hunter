@@ -1,0 +1,75 @@
+/**
+ * happydance-board.mjs: an employer's open jobs from its own career site, for sites built by Happydance (2026-12-30).
+ *
+ * MEASURED that day on 14 of the 46 sites the DNS question found (engine/experiments/career-hosts.mjs): robots.txt says `Allow: /` and names the site map. The map lists every job, in every
+ * language of the site (Caterpillar 807 jobs in twelve, Cognizant 1,972, Cushman & Wakefield 1,936, ADP 916, Fidelity 782, MGM Resorts 501), as `/<language>/<word for jobs>/<number>/<title>/`;
+ * some sites split it (`/sitemap.xml` names `/en/jobs/sitemap.xml` and its sisters). The site's own search ignores every parameter a plain client sends (page 2 is page 1), so it is not used.
+ *
+ * The map says no place. A job's own page does, in its JobPosting data (seven pages of eight) or in its head line, so a page is opened ONCE, when the job is new: `held` is what the lake already
+ * knows. A job whose page this read did not get to is still in the list, with the title its address gives and no place, so the list is whole every time and closes what it must.
+ *
+ * Seven sites (SAP, Criteo, Equifax, National Grid, Gulfstream, Aristocrat, Evoke) gave this session their map and refused the job page. A refusal ends the pages of that site for the run and is
+ * recorded (`happydance_refusals`); the list stays whole.
+ *
+ * Several of these employers' Workday addresses refuse readers in robots.txt. That stays so: this reads another site, which allows it.
+ */
+import { decodeEntities, htmlToText, jsonLdBlocks, parseJsonLdBody } from '../html.mjs';
+import { countryName, employerOfHost } from './open-boards.mjs';
+import { showSlug } from './site-map-boards.mjs';
+
+/** /<...>/<word>/<number>/<title>/ ; a number has four digits or more (Pratt writes `132-25384`) and is not a year (`/events/2026/open-day/`); Hilti adds the language to it (`21056-en`). */
+const JOB = /^https?:\/\/[^/]+\/(?:([^/]+)\/)?[^/]+\/((?!(?:19|20)\d\d\/)[A-Za-z]{0,6}[-_]?\d[\d-]{2,}\d)(?:-[a-z]{2})?\/([^/]+)\/?$/;
+const locs = xml => [...xml.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].map(m => decodeEntities(m[1])).filter(Boolean);
+const english = lang => (/^(en|en-us|us-en|usa|us)$/i.test(lang) ? 0 : /^(en-[a-z]{2}|[a-z]{2,4}-en)$/i.test(lang) || !lang ? 1 : 2);
+
+/** The addresses of a map -> number -> { id, url, title }, the English page of each job first. */
+export function jobsOfMap(urls, host = null) {
+  const jobs = new Map();
+  for (const url of urls) { const m = JOB.exec(url); if (!m || (host && new URL(url).hostname !== host)) continue; const lang = english(m[1] ?? ''); const had = jobs.get(m[2]); if (!had || lang < had.lang) jobs.set(m[2], { id: m[2], url, title: showSlug(m[3]), lang }); }
+  return jobs;
+}
+
+/** A job's own page -> { title, places, posted, description }, or null when it names no place. */
+export function jobOfPage(html) {
+  for (const block of jsonLdBlocks(html)) {   // the tag here is written `application/ld&#x2B;json`: the shared reader knows
+    const d = parseJsonLdBody(block); if (!d) continue; const j = [d, ...(d?.['@graph'] ?? [])].flat().find(x => x?.['@type'] === 'JobPosting'); if (!j) continue;
+    const places = [j.jobLocation ?? []].flat().map(l => { const a = l?.address ?? {}; const c = typeof a.addressCountry === 'string' ? a.addressCountry : a.addressCountry?.name; return [...new Set([a.addressLocality, a.addressRegion, /^[A-Za-z]{2}$/.test(c ?? '') ? countryName(c) : c].map(x => decodeEntities(String(x ?? '')).trim()).filter(Boolean))].join(', '); });
+    if (j.jobLocationType === 'TELECOMMUTE') places.push('Remote');
+    const out = [...new Set(places.filter(Boolean))]; if (out.length) return { title: j.title ? decodeEntities(String(j.title)).trim() : null, places: out, posted: j.datePosted ?? null, description: j.description ? htmlToText(String(j.description)) : null };
+  }
+  const li = [...html.matchAll(/<li\b[^>]*>[\s\S]*?<\/li>/g)].map(m => m[0]).find(x => /#map-marker|job-meta-location/.test(x)); if (!li) return null;
+  const place = decodeEntities(li.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').replace(/^\s*Location\s+/, '').trim().split(' / ').map(x => x.trim()).filter(Boolean).join(', ');
+  const title = /<meta property="og:title" content="([^"]*)"/.exec(html)?.[1]; return place ? { title: title ? decodeEntities(title).trim() : null, places: [place], posted: null, description: null } : null;
+}
+
+/**
+ * One site. `held`: number -> { title, places, posted } of the jobs whose page an earlier read opened. At most `pages` job pages are opened, `pause` apart, until `late()`.
+ * A site whose map cannot be read whole answers with the failure and closes nothing.
+ */
+export async function readHappydanceBoard(url, host, c, fetchText, { held = new Map(), pages = 100, pause = async () => {}, late = () => false, wants = () => false, day = Math.floor(Date.now() / 864e5) } = {}) {
+  const bump = (k, n = 1) => { c[k] = (c[k] || 0) + n; }; const whole = s => /<\/(urlset|sitemapindex)>\s*$/.test(s); const bad = (t, why) => ({ status: 200, data: null, error: why, fail_evidence: { headers: {}, head: String(t).slice(0, 300) } });
+  const r = await fetchText(url); if (r.status !== 200 || r.robots === 'disallowed' || typeof r.text !== 'string') return r;
+  if (!whole(r.text)) return bad(r.text, 'the answer is not a whole site map');
+  let urls = locs(r.text);
+  if (/<sitemapindex\b/.test(r.text)) {
+    const parts = urls.filter(u => /\/[^/]+\/[^/]+\/sitemap\.xml$|\/jobs?\/sitemap\.xml$/.test(new URL(u).pathname)); if (!parts.length) return bad(r.text, 'the site map names no list of jobs'); urls = [];
+    for (const u of parts) {
+      if (new URL(u).hostname !== host) continue; await pause(); const p = await fetchText(u); if (p.status !== 200 || p.robots === 'disallowed' || typeof p.text !== 'string') return p;
+      if (!whole(p.text)) return bad(p.text, 'a part of the site map is not whole'); urls.push(...locs(p.text));
+    }
+  }
+  const found = jobsOfMap(urls, host); if (!found.size && !urls.some(u => u.includes(`://${host}/`))) return bad(r.text, 'the site map names no page of this site');
+  const employer_id = employerOfHost(host); const jobs = []; let stopped = false; bump('happydance_jobs', found.size);
+  // Which pages: the next `pages` of the unknown ones, starting elsewhere each day, because a job the lake holds under another system stays unknown here and must not be opened first forever.
+  const unknown = [...found.keys()].filter(id => !held.has(id)); const from = unknown.length > pages ? (day * pages) % unknown.length : 0; const open = new Set([...unknown.slice(from), ...unknown.slice(0, from)].slice(0, pages));
+  for (const { lang, ...j } of found.values()) {
+    const base = { ...j, department: null, name: null, employer_id, posted: null, places: [] }; const had = held.get(j.id); if (had) { jobs.push({ ...base, ...had }); continue; }
+    if (stopped || !open.has(j.id) || late()) { bump('happydance_pages_owed'); jobs.push(base); continue; }
+    await pause(); bump('happydance_pages'); const p = await fetchText(j.url);
+    if (p.status === 404 || p.status === 410) { bump('happydance_page_gone'); continue; }   // taken down since the map was written
+    if (p.status === 429 || p.status === 403 || p.robots === 'disallowed') { stopped = true; bump('happydance_pages_refused'); (c.happydance_refusals ??= []).push({ host, status: p.status, robots: p.robots ?? null, said: String(p.refusal?.head ?? p.fail_evidence?.head ?? p.text ?? p.error ?? '').replace(/\s+/g, ' ').slice(0, 160) }); jobs.push(base); continue; }   // the list is read; the pages wait for another day
+    const got = p.status === 200 && typeof p.text === 'string' ? jobOfPage(p.text) : null; if (!got) { bump('happydance_page_unread'); jobs.push(base); continue; }
+    const { description, title, ...rest } = got; jobs.push({ ...base, ...rest, ...(title ? { title } : {}), ...(description && wants(j.id) ? { description } : {}) });
+  }
+  return { status: 200, data: { jobs, declared_total: jobs.length } };
+}
