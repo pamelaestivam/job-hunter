@@ -66,6 +66,8 @@ jobs:
             mkdir -p "${{ inputs.dir }}/feed"
             node engine/ci/release-file.mjs get feed-latest "$RUNNER_TEMP" shared-reads.json.gz --optional
             if [ -f "$RUNNER_TEMP/shared-reads.json.gz" ]; then mv "$RUNNER_TEMP/shared-reads.json.gz" "${{ inputs.dir }}/feed/previous-shared-reads.json.gz"; else echo "no earlier shared reads"; fi
+            # and what the two later jobs of the last run read of the boards that publish their job addresses (engine/lib/address-file.mjs joinBoardMemory)
+            node engine/ci/release-file.mjs get feed-latest "${{ inputs.dir }}/feed/later-memory" board-memory-extended.json.gz board-memory-remote.json.gz --optional
           else
             node engine/ci/release-file.mjs get feed-latest "$RUNNER_TEMP/sibling" postings.json.gz shared-reads.json.gz --optional
           fi
@@ -95,7 +97,7 @@ jobs:
           gh release view feed-latest >/dev/null 2>&1 || gh release create feed-latest --title "Shared postings feed" --notes "The latest shared postings feeds, one file per region. engine/lib/feed.mjs defines the format."
           FAR="${{ inputs.file }}"; FAR="elsewhere${FAR#postings}"   # the jobs outside this area, for the job-market lake
           node engine/ci/release-file.mjs put feed-latest "$D/feed/${{ inputs.file }}" "$RUNNER_TEMP/${{ inputs.state }}" "$D/feed/$FAR"
-          if [ "${{ inputs.region }}" = "bay-area" ]; then node engine/ci/release-file.mjs put feed-latest "$D/feed/shared-reads.json.gz"; fi
+          if [ "${{ inputs.region }}" = "bay-area" ]; then node engine/ci/release-file.mjs put feed-latest "$D/feed/shared-reads.json.gz"; else node engine/ci/release-file.mjs put feed-latest "$D/feed/board-memory-${{ inputs.region }}.json.gz"; fi
           echo "${{ inputs.region }} feed size: $(stat -c %s "$D/feed/${{ inputs.file }}") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
           node -e 'const h=require(process.argv[1]+"/health.json");console.log(JSON.stringify({feed:h.feed,shared_reads:h.shared_reads??null}))' "$PWD/$D" | tee -a "$GITHUB_STEP_SUMMARY"
           # What the run could NOT finish, so a gap is a number and not a silence: employers skipped by the run budget, postings
