@@ -32,7 +32,7 @@ export { srListRows };
 export const nameFromToken = t => String(t ?? '').replace(/^eu~/, '').split('|')[0].split('~')[0].split(/[-_.]+/).filter(Boolean).map(w => (/^[a-z]/.test(w) ? w[0].toUpperCase() + w.slice(1) : w)).join(' ') || null;
 /** A system whose token is a web host takes its names from a list; every other takes them from the token. */
 const OWN_ADDRESS = new Set(['phenom', 'successfactors', 'teamtailor', 'recruitee', 'pinpoint', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'softgarden', 'homerun', 'happydance', 'nas', 'paradox', 'avature']);   // the token can be the employer's own web address
-const employerNameOf = (ats, token) => (ats === 'eightfold' ? eightfoldName(token) : ats === 'oracle' ? oracleFallbackName(token) : OWN_ADDRESS.has(ats) && ownAddress(token) ? nameOfHost(token) : null) ?? nameFromToken(ats === 'rippling' ? String(token).replace(/[-_](?:careers?|jobs?)(?:[-_](?:page|board|site))?(?:-\d+)?$/i, '') : token);
+export const employerNameOf = (ats, token) => (ats === 'eightfold' ? eightfoldName(token) : ats === 'oracle' ? oracleFallbackName(token) : OWN_ADDRESS.has(ats) && ownAddress(token) ? nameOfHost(token) : null) ?? nameFromToken(ats === 'rippling' ? String(token).replace(/[-_](?:careers?|jobs?)(?:[-_](?:page|board|site))?(?:-\d+)?$/i, '') : token);
 const clean = v => (v == null ? null : stripEmDashes(String(v)).replace(/\s+/g, ' ').trim() || null);
 const iso = v => { if (v == null) return null; const t = typeof v === 'number' ? v : Date.parse(v); return Number.isNaN(t) ? null : new Date(t).toISOString(); };
 
@@ -71,7 +71,7 @@ function safeDecodePath(p) { try { return decodeURIComponent(p); } catch { retur
 
 export const ROW_PARSERS = {
   greenhouse: data => (data && Array.isArray(data.jobs) ? data.jobs.map(j => ({ id: j.id, title: j.title, department: (j.departments ?? [])[0]?.name ?? null,
-    location_raw: [...new Set([j.location?.name, ...(j.offices ?? []).map(o => o.name)].filter(Boolean))].join(' | '), url: j.absolute_url, posted_at: iso(j.first_published ?? j.updated_at), description: j.content ? htmlToText(decodeEntities(String(j.content))) : null })) : null),
+    employer_name: j.company_name || null, location_raw: [...new Set([j.location?.name, ...(j.offices ?? []).map(o => o.name)].filter(Boolean))].join(' | '), url: j.absolute_url, posted_at: iso(j.first_published ?? j.updated_at), description: j.content ? htmlToText(decodeEntities(String(j.content))) : null })) : null),
   lever: data => (Array.isArray(data) ? data.map(j => ({ id: j.id, title: j.text, department: j.categories?.department ?? j.categories?.team ?? null,
     location_raw: [...new Set([j.categories?.location, ...(j.categories?.allLocations ?? []), j.workplaceType].filter(Boolean))].join(' | '), url: j.hostedUrl ?? j.applyUrl, posted_at: iso(j.createdAt),
     description: [j.descriptionPlain, ...(j.lists ?? []).map(l => `${l.text ?? ''}\n${htmlToText(String(l.content ?? ''))}`), j.additionalPlain].filter(Boolean).join('\n\n') || null })) : null),

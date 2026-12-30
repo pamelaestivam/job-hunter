@@ -12,11 +12,13 @@
  *   node engine/market-public.mjs sample-run --sample <sample.json> --out <results.json>  fetch each sampled posting's own page, one request per host per 8 s
  */
 import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { openLake } from './lib/market/schema.mjs';
 import { ingestBoardSweep } from './lib/market/ingest.mjs';
-import { settleLocations } from './lib/market/harvest.mjs';
+import { employerNameOf, nameFromToken, settleLocations } from './lib/market/harvest.mjs';
+import { nameCodedBoards } from './lib/market/employer-names.mjs';
 import { seedEightfoldBoards } from './lib/market/eightfold-board.mjs';
-import { nameRegisteredBoards, retryBoards, seedKnownBoards } from './lib/market/known-boards.mjs';
+import { knownBoards, nameRegisteredBoards, retryBoards, seedKnownBoards } from './lib/market/known-boards.mjs';
 import { drawSample, runSampleFile } from './lib/market/false-open.mjs';
 import { loadCoreRegistry, loadEveryRegisteredCompany } from './lib/registry.mjs';
 import { writeJsonAtomicSync } from './lib/atomic-write.mjs';
@@ -42,6 +44,12 @@ export function ready(lakePath, sweepPath, { companies = [] } = {}) {
   return out;
 }
 
+/** The employer's own name where only its board's code stands (lib/market/employer-names.mjs), for the boards the registry does not name. */
+export function nameCodes(db, companies = [], curated = readJsonFileSync(fileURLToPath(new URL('./registry/universe-names.json', import.meta.url)), { names: {} }).names) {
+  const split = b => [b.slice(0, b.indexOf(':')), b.slice(b.indexOf(':') + 1)]; const registered = new Set([...knownBoards(companies, [])].filter(([, who]) => who?.name).map(([b]) => b.toLowerCase()));
+  return nameCodedBoards(db, { curated, registered, placeholder: b => { const [ats, token] = split(b); return [employerNameOf(ats, token), nameFromToken(token)]; } });
+}
+
 export function nameFamilies(lakePath) {
   const db = openLake(lakePath, { create: false });
   try { return classifyFamilies(db, { profile: JSON.parse(readFileSync(profilePath(), 'utf8')), bodyOf }); } finally { db.close(); }
@@ -57,8 +65,8 @@ export async function main(argv = process.argv.slice(2)) {
   if (!existsSync(lake)) { console.error(`no lake at ${lake}`); return 2; }
   if (argv[0] === 'ready') { console.log(JSON.stringify(ready(lake, opt(argv, 'sweep') ?? dataPath('universe', 'board-sweep.json'), { companies: await loadEveryRegisteredCompany() }))); return 0; }
   if (argv[0] === 'families') {
-    const companies = await loadEveryRegisteredCompany(); const w = openLake(lake, { create: false }); let named; try { named = nameRegisteredBoards(w, companies); } finally { w.close(); }
-    console.log(JSON.stringify({ ...nameFamilies(lake), named })); return 0;
+    const companies = await loadEveryRegisteredCompany(); const w = openLake(lake, { create: false }); let named, coded; try { named = nameRegisteredBoards(w, companies); coded = nameCodes(w, companies); } finally { w.close(); }
+    console.log(JSON.stringify({ ...nameFamilies(lake), named, coded })); return 0;
   }
   const db = openForCheck(lake);
   try {
