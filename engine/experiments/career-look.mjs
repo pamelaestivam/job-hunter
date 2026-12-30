@@ -23,7 +23,7 @@ import { workdayTokenFromUrl } from '../lib/workday-pages.mjs';
 /** What a page built by a hiring system carries. A page can name several (a chat box of one, the list of another): all are kept. */
 export const MARKS = Object.freeze([
   ['phenom', /phenompeople\.com|phenomtrack/i], ['radancy', /talentbrew\.com|tbcdn\./i], ['successfactors', /rmkcdn\.successfactors|jobs2web\.com|career\d+\.successfactors/i], ['eightfold', /vscdn\.net|\.eightfold\.ai/i],
-  ['happydance', /happydance/i], ['paradox', /paradox\.ai/i], ['findly', /findly\.com|symphonytalent\.com|smashfly\.com/i], ['avature', /avature\.net/i], ['pageup', /pageuppeople\.com/i], ['softgarden', /softgarden\.(io|de)/i], ['homerun', /homerun\.co/i], ['dejobs', /jobsyn\.org|directemployers\.org|dejobs\.org/i], ['jibe', /jibecdn\.com|jibeapply\.com/i],
+  ['nas', /activatecdn\.(azureedge|blob)/], ['happydance', /happydance/i], ['paradox', /paradox\.ai/i], ['findly', /findly\.com|symphonytalent\.com|smashfly\.com/i], ['avature', /avature\.net/i], ['pageup', /pageuppeople\.com/i], ['softgarden', /softgarden\.(io|de)/i], ['homerun', /homerun\.co/i], ['dejobs', /jobsyn\.org|directemployers\.org|dejobs\.org/i], ['jibe', /jibecdn\.com|jibeapply\.com/i],
   ['clinch', /clinch(talent)?\.(com|works)/i], ['attrax', /attraxcdn|attrax\.(co\.uk|io)/i], ['teamtailor', /teamtailor-cdn\.com|\.teamtailor\.com/i], ['dejobs', /dejobs\.org|directemployers/i], ['ttcportals', /ttcportals\.com/i],
   ['cornerstone', /csod\.com/i], ['taleo', /taleo\.net/i], ['dayforce', /dayforcehcm\.com/i], ['ukg', /ultipro\.com/i], ['paycom', /paycomonline\.net/i], ['brassring', /brassring\.com/i], ['workable', /workable\.com/i], ['jobvite', /jobvite\.com/i],
 ]);

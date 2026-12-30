@@ -7,6 +7,7 @@
 const unpack = s => Object.freeze(s.trim().split(/\s+/));
 
 export const PHENOM_HOSTS = unpack(`
+  careers.abb careers.cai.io
   www.yelp.careers www.careers.philips.com careers.nhl.com careers.toyota.com careers.honeywell.com careers.airasia.com careers.aircanada.com
   careers.hellofresh.com careers.hugoboss.com colescareers.com.au jobs.bmo.com careers.rtx.com www.airarabiagroupcareers.com careers.manulife.com
   jobs.kuehne-nagel.com www.careers.signify.com careers.justeattakeaway.com careers.umms.org careers.uth.tmc.edu careers.bakerhughes.com
@@ -72,6 +73,7 @@ export const PHENOM_HOSTS = unpack(`
   jobs.vistra.com jobs.vwr.com jobs.wkkellogg.com join.capgemini.com join.disneycareers.com karriere.dhl.de recruiting.mdlz.com www.jobs.abbott`);
 
 export const SUCCESSFACTORS_HOSTS = unpack(`
+  jobdetails.nestle.com
   careers.ovhcloud.com careers.ryanair.com jobs.aa.com jobs.hopkinsmedicine.org jobs.tfl.gov.uk jobs.fu-berlin.de jobs.kaufland.de career.1and1.org
   careers.illinois.gov careers.lidl.com illinois.jobs2web.com jobs.lidl.de careers.ioh.co.id jobs.uoguelph.ca careers.uoguelph.ca emplois.lidl.fr
   career.kotsovolos.gr karriere-muenchen.jobs.hr.cloud.sap jobs.iadb.org jobs.boehringer-ingelheim.com jobsearch.createyourowncareer.com careers.bhp.com
@@ -605,22 +607,30 @@ export const PAGEUP_HOSTS = unpack(`
 /** Happydance builds the site and another system holds the jobs. Of its 46 employers these are the ones whose jobs the lake did not have, or whose own system refuses readers (2026-12-30);
  *  the others (Box, Uber, Gartner, Regeneron, BAYADA and so on) are read whole from their own system. */
 export const HAPPYDANCE_HOSTS = unpack(`
+  careers.dana-farber.org
   careers.hubspot.com
   careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com
   careers.gulfstream.com careers.hilti.group careers.mgmresorts.com careers.prattindustries.com careers.richemont.com careers.thrivent.com jobs.adp.com jobs.fidelity.com
   jobs.nationalgrid.com jobs.sap.com`);
 
+/** NAS Recruitment builds the site (2026-12-30, nas-board.mjs): host -> the employer's name as people write it (the site's list does not carry it). */
+export const NAS_SITES = Object.freeze({
+  'jobs.olivegarden.com': 'Olive Garden', 'jobs.longhornsteakhouse.com': 'LongHorn Steakhouse', 'careers.cheddars.com': "Cheddar's Scratch Kitchen", 'careers.yardhouse.com': 'Yard House', 'careers.thecapitalgrille.com': 'The Capital Grille',
+  'jobs.unitedrentals.com': 'United Rentals', 'huntington-careers.com': 'Huntington', 'jobs.bahamabreeze.com': 'Bahama Breeze', 'careers.eddiev.com': "Eddie V's Prime Seafood", 'careers.ruthschris.com': "Ruth's Chris Steak House", 'careers.chuys.com': "Chuy's", 'careers.seasons52.com': 'Seasons 52',
+});
+
 /** Paradox builds the site (2026-12-30): 118 in public DNS, 103 with jobs. Left out are second addresses of a listed site (jobs.loves.com, jobs.supercuts.com inside careers.regiscorp.com and so on) and
- *  Compass Group, whose 14,559 jobs the lake reads from SAP SuccessFactors. */
+ *  Compass Group, whose 14,559 jobs the lake reads from SAP SuccessFactors. Twenty-nine more only wear its chat window and have no list of its making (BHP, McKesson, Olive Garden, Dana-Farber and so on;
+ *  run 52741249481): they are read through the system that does make their list. */
 export const PARADOX_HOSTS = unpack(`
-  careers.nike.com careers.marriott.com careers.t-mobile.com employment.ucsd.edu www.gapinc.com careers.rituals.com careers.bms.com huntington-careers.com
-  careers.lablue.com jobs.chipotle.com careers.converse.com careers.labcorp.com careers.mskcc.org jobs.carrier.com careers.bjs.com careers.nationwide.com
-  careers.mckesson.com careers.shoppersdrugmart.ca careers.dollargeneral.com careers.bhp.com jobs.papajohns.com nl.jobs.jumbo.com jobs.johnsoncontrols.com
-  jobs.unitedrentals.com jobs.olivegarden.com careers.greatwolf.com www.greatwolf.com careers.owenscorning.com careers.gevernova.com careers.7-eleven.com
-  careers.lennar.com careers.shakeshack.com www.hitachienergy.com careers.dana-farber.org careers.umgc.edu careers.octave.com careers.rochesterregional.org
-  jobs.freseniusmedicalcare.com careers.loblaw.ca jobs.vailresortscareers.com www.campingworldjobs.com careers.elevancehealth.com kiewitcareers.kiewit.com
-  careers.phillips66.com gfs.com careers.gflenv.com jobs.saia.com penske.jobs careers.newellbrands.com jobs.mrhandyman.com jobs.sportclips.com
-  jobs.leehealth.org careers.skipton.co.uk careers.seasons52.com www.nestlejobs.com
+  careers.nike.com careers.marriott.com careers.t-mobile.com employment.ucsd.edu www.gapinc.com careers.bms.com
+  careers.converse.com careers.labcorp.com jobs.carrier.com careers.nationwide.com
+  careers.shoppersdrugmart.ca
+  careers.gevernova.com careers.7-eleven.com
+  careers.shakeshack.com careers.umgc.edu
+  jobs.freseniusmedicalcare.com careers.loblaw.ca www.campingworldjobs.com careers.elevancehealth.com kiewitcareers.kiewit.com
+  careers.phillips66.com careers.gflenv.com jobs.saia.com careers.newellbrands.com jobs.mrhandyman.com
+  jobs.leehealth.org
   careers.americold.com careers.aptivepestcontrol.com careers.arbys.com careers.auntieannes.com careers.avalara.com careers.avantorsciences.com
   careers.baskinrobbins.com careers.bathandbodyworks.com careers.bonefishgrill.com careers.buffalowildwings.com careers.carmax.com
   careers.carrabbas.com careers.carters.com careers.carvel.com careers.cinnabon.com careers.dunkindonuts.com careers.equinix.com careers.fedex.com
@@ -635,7 +645,8 @@ export const PARADOX_HOSTS = unpack(`
   jobs.harrishealth.org jobs.junk-king.com jobs.mollymaid.com jobs.monarchblackhawk.com jobs.montagehealth.org jobs.mosquitojoe.com
   jobs.mrappliance.com jobs.mrrooter.com jobs.onvidahealth.org jobs.osceolaschools.net jobs.playatgila.com jobs.rainbowrestores.com
   jobs.raisingcanes.com jobs.realpropertymgt.com jobs.rentprogress.com jobs.srpcompanies.com jobs.tmcaz.com jobs.valleychildrens.org jobs.vioc.com
-  jobs.wesdschools.org jobs.wgu.edu jobs.worldhotels.com jobs.xcelenergy.com`);
+  jobs.wesdschools.org jobs.wgu.edu jobs.worldhotels.com jobs.xcelenergy.com
+`);
 
 /** Avature builds the site (2026-12-30): host/section that lists the jobs. 89 in public DNS; the others answer with a check for a person (IBM, CBRE, Jacobs), draw their jobs by script (UCSF, Slalom, Gensler),
  *  list none, are a second address of one here, or belong to an employer the lake reads elsewhere (Rohde & Schwarz, Virgin Media O2). */
@@ -654,6 +665,7 @@ export const AVATURE_SITES = Object.freeze(Object.fromEntries(unpack(`
 // "Name|other name": what the lake calls the same employer on its own hiring system, so that a job held there is not written twice.
 /** Career sites on Attrax and the names the lake holds the employer under, the one shown first (site-map-boards.mjs). Found by their own front pages, run 52718455607. */
 export const ATTRAX_SITES = Object.freeze({
+  'careers.medivet.co.uk': 'Medivet',
   'careers.harvard.edu': 'Harvard University|Harvard',
   'careers.accor.com': 'Accor|AccorHotel|AccorCorpo', 'jobs.experian.com': 'Experian',
   'career.renesas.com': 'Renesas Electronics|Renesas Electronics America|renesaselectronics', 'careers.abbvie.com': 'AbbVie',
@@ -828,5 +840,5 @@ export const HOMERUN_HOSTS = Object.freeze(unpack(`
   youngmavericks yourdomain yourmajestyco`).map(x => (x.includes('.') ? x : `${x}.homerun.co`)));
 
 export const CAREER_SITE_BOARDS = Object.freeze([...PHENOM_HOSTS.map(h => `phenom:${h}`), ...SUCCESSFACTORS_HOSTS.map(h => `successfactors:${h}`), ...TEAMTAILOR_HOSTS.map(h => `teamtailor:${h}`), ...RECRUITEE_HOSTS.map(h => `recruitee:${h}`),
-  ...RADANCY_HOSTS.map(h => `radancy:${h}`), ...Object.keys(ATTRAX_SITES).map(h => `attrax:${h}`), ...FINDLY_HOSTS.map(h => `findly:${h}`), ...PAGEUP_HOSTS.map(h => `pageup:${h}`), ...HAPPYDANCE_HOSTS.map(h => `happydance:${h}`), ...PARADOX_HOSTS.map(h => `paradox:${h}`), ...Object.keys(DEJOBS_SITES).map(h => `dejobs:${h}`), ...SOFTGARDEN_HOSTS.map(h => `softgarden:${h}`), ...HOMERUN_HOSTS.map(h => `homerun:${h}`), ...Object.keys(AVATURE_SITES).map(h => `avature:${h}`),
+  ...RADANCY_HOSTS.map(h => `radancy:${h}`), ...Object.keys(ATTRAX_SITES).map(h => `attrax:${h}`), ...FINDLY_HOSTS.map(h => `findly:${h}`), ...PAGEUP_HOSTS.map(h => `pageup:${h}`), ...HAPPYDANCE_HOSTS.map(h => `happydance:${h}`), ...PARADOX_HOSTS.map(h => `paradox:${h}`), ...Object.keys(NAS_SITES).map(h => `nas:${h}`), ...Object.keys(DEJOBS_SITES).map(h => `dejobs:${h}`), ...SOFTGARDEN_HOSTS.map(h => `softgarden:${h}`), ...HOMERUN_HOSTS.map(h => `homerun:${h}`), ...Object.keys(AVATURE_SITES).map(h => `avature:${h}`),
   ...'aninebing c2c-online clientearth everstreamanalytics hexclad ilkari infor kast kqed manutd-careers russellgroup-ac-uk strandbooks truereligion'.split(' ').map(t => `pinpoint:${t}`)]);

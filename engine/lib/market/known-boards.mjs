@@ -66,6 +66,9 @@ export function seedKnownBoards(db, companies, more = [WORKABLE_FILE_BOARD, ...M
     c.listed++; if (have.has(b.toLowerCase())) { c.held++; continue; }
     const at = b.indexOf(':'); put.run(b, b.slice(0, at), b.slice(at + 1)); have.add(b.toLowerCase()); c.added++; if (who) c.added_registered++;
   }
+  // An address taken off the Paradox list, which only that list names: not asked again when it was never read and holds nothing (29 of them, 2026-12-30).
+  const listed = new Set(more.map(b => b.toLowerCase())); const off = db.prepare("UPDATE boards SET status = 'not_found' WHERE board = ?");
+  if (more.some(b => b.startsWith('paradox:'))) for (const { board } of db.prepare("SELECT board FROM boards b WHERE ats = 'paradox' AND status = 'error' AND last_read_at IS NULL AND NOT EXISTS (SELECT 1 FROM postings p WHERE p.board = b.board)").all()) if (!listed.has(board.toLowerCase())) { off.run(board); c.off_list = (c.off_list ?? 0) + 1; }
   db.exec('COMMIT'); return c;
 }
 

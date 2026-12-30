@@ -92,7 +92,7 @@ const rowPlaces = l => { const m = UNNAMED.exec(String(l).trim()); return m ? Nu
  * a job out and is before all of them. The last four know a copy by the hiring system's own number, whatever the employer is called; the others only by its name, so they stand first.
  * A reader that starts to leave jobs out has to be added here: a test compares this list with the harvest.
  */
-export const GIVES_WAY = Object.freeze(['successfactors', 'pageup', 'eightfold', 'phenom', 'findly', 'radancy', 'dejobs', 'attrax', 'avature', 'paradox', 'happydance', 'taleo']);
+export const GIVES_WAY = Object.freeze(['successfactors', 'pageup', 'eightfold', 'phenom', 'findly', 'radancy', 'dejobs', 'attrax', 'avature', 'paradox', 'happydance', 'nas', 'taleo']);
 const rank = board => GIVES_WAY.indexOf(String(board).split(':')[0]);
 /** Does `mine` leave a job to `other`? Never both ways, and never in a circle: it is one line of boards. */
 export function givesWayTo(mine, other) { const a = rank(mine), b = rank(other); return a !== b ? b < a : b < 0 ? mine !== other : other < mine; }

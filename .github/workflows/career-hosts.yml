@@ -1,14 +1,15 @@
 name: career-hosts
 
 # Which hiring system stands behind a company's own career address (jobs.<company>, careers.<company>): first asked of public DNS resolvers, then,
-# where DNS says nothing, seen on the front page of that address (robots.txt and one page for each employer, no list and no job). The names come from the public list of the million best-known domains (tranco-list.eu). It says nothing about any person
+# where DNS says nothing, seen on the front page of that address (robots.txt and one page for each employer, no list and no job). The names come from the public list of the million best-known domains (tranco-list.eu) and from
+# the official list of web endings (iana.org), because some companies own one (careers.abb). It says nothing about any person
 # or search. The results are the release files career-hosts-<run id>.json and career-look-<run id>.json; a person or a session starts it, about once a quarter.
 
 on:
   workflow_dispatch:
     inputs:
       top:
-        description: 'How many of the best-known domains to ask about'
+        description: 'How many of the best-known domains to ask about (0 = only the web endings companies own, a few minutes)'
         default: '1000000'
       qps:
         description: 'Questions a second, spread over five public resolvers'
@@ -51,7 +52,8 @@ jobs:
         run: |
           curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/top.zip" https://tranco-list.eu/top-1m.csv.zip
           unzip -p "$RUNNER_TEMP/top.zip" > "$RUNNER_TEMP/top.csv"
-          node engine/experiments/career-hosts.mjs --domains "$RUNNER_TEMP/top.csv" --out "career-hosts-${GITHUB_RUN_ID}.json" --top "$TOP" --qps "$QPS" --look-top "$LOOK_TOP" --budget-min 140 | tee -a "$GITHUB_STEP_SUMMARY"
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/endings.txt" https://data.iana.org/TLD/tlds-alpha-by-domain.txt
+          node engine/experiments/career-hosts.mjs --domains "$RUNNER_TEMP/top.csv" --endings "$RUNNER_TEMP/endings.txt" --out "career-hosts-${GITHUB_RUN_ID}.json" --top "$TOP" --qps "$QPS" --look-top "$LOOK_TOP" --budget-min 140 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the result
         if: ${{ inputs.look_from == '' }}
