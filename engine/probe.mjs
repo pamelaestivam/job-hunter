@@ -32,7 +32,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkRobots } from './lib/robots.mjs';
-import { netFetch, SCOUT_UA, withoutIdentity } from './lib/net-client.mjs';
+import { netFetch, SCOUT_UA, withBody, withoutIdentity } from './lib/net-client.mjs';
 import { resolveRoot, resolvePath, template, templateBody, normalisePostedAt, normaliseLocations, cookieHeaderFrom, extractTokenFromHtml, tokenFromHeaders, enrichViaDescriptor, isPresent , deadCareersPage, sendsTerm } from './lib/httpjson.mjs';
 import {
   extractApiCandidates, extractScriptSources, extractEmbeddedState, extractJsonLdJobs,
@@ -103,7 +103,7 @@ async function raw(url, { method = 'GET', body, headers = {}, http2 = false } = 
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     clearTimeout(timer);
-    const text = await res.text();
+    const text = await withBody(ctl, () => res.text());
     let data = null;
     try { data = JSON.parse(text); } catch { /* not JSON, that is itself the finding */ }
     return {

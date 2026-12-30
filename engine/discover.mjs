@@ -20,7 +20,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import { checkRobots } from './lib/robots.mjs';
-import { netFetch, SCOUT_UA } from './lib/net-client.mjs';
+import { netFetch, SCOUT_UA, withBody } from './lib/net-client.mjs';
 import { dataPath } from './lib/store.mjs';
 import { deadCareersPage } from './lib/httpjson.mjs';
 import { isRecognisedPlace } from './lib/geo.mjs';
@@ -50,7 +50,7 @@ export async function probe(url, { method = 'GET', body } = {}) {
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     clearTimeout(timer);
-    const text = await res.text();
+    const text = await withBody(ctl, () => res.text());
     return { status: res.status, ok: res.ok, text, url: res.url };
   } catch (e) {
     return { status: 0, ok: false, error: e.message, text: '' };
