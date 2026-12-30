@@ -643,6 +643,9 @@ export const NAMED_JOBS = Object.freeze({
   'jobs.migros.ch': { name: 'Migros', index: '/de/jobs-sitemap.xml', job: /^\/(?:de\/)?unsere-unternehmen\/job\/[^/]+\/(?<title>[^/]+)\/(?<id>[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/, pages: 600 },
   // Wendy's restaurants and their owners (16,963 jobs, the number its own search says; its Workday board holds 1,846 of other places). The map says the day of each job, the oldest of 2018, and the page the place.
   'wendys-careers.com': { name: "Wendy's", index: '/wp-content/themes/wendys/site-map.php', job: /^\/job-search\/posting\/(?<title>[^/]+)\/(?<id>\d+)\/?$/, days: true, pages: 1200 },
+  // Aramark (5,645): robots.txt names a map that is not there; the list is beside it, the way Appcast builds its sites (Pizza Hut and Encompass Health too). It asks for ten seconds between two requests.
+  'careers.aramark.com': { name: 'Aramark', index: '/jobs-sitemap.xml', job: /^\/job\/(?<title>[^/]+)\/(?<town>[^/]+)-(?<state>[a-z]{2})\/(?<id>\d+)\/?$/, pages: 300, pace: 10000 },
+  'careers.tencent.com': { name: 'Tencent', employer: 'tencent', list: 'tencent' },
   'careers.db.com': { name: 'Deutsche Bank', employer: 'deutschebank', list: 'beesite' },
   ...Object.fromEntries(LIDL_SITES.map(h => [h, { name: 'Lidl', employer: 'lidl', list: 'schwarz' }])),
 });
@@ -652,7 +655,7 @@ export const NAMED_JOBS = Object.freeze({
  *  the others (Box, Uber, Gartner, Regeneron, BAYADA and so on) are read whole from their own system. */
 export const HAPPYDANCE_HOSTS = Object.freeze([...unpack(`
   uvmhealthcareers.org careers.cloud.com careers.situsamc.com jobs.mercedes-benz.com www.accenture.com www.gapinc.com jobs.leehealth.org jobs.sportclips.com jobs.hopkinsmedicine.org careers.cleanharbors.com careers.encompasshealth.com careers.travelandleisureco.com jobs.pizzahut.com careers.christushealth.org careers.societegenerale.com
-  www.werkenbijabnamro.nl jobs.migros.ch wendys-careers.com careers.db.com
+  www.werkenbijabnamro.nl jobs.migros.ch wendys-careers.com careers.db.com careers.aramark.com careers.tencent.com
   careers.dana-farber.org
   careers.hubspot.com
   careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com

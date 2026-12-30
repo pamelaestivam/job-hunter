@@ -1,5 +1,5 @@
 {
-  "version": "0.34.7",
+  "version": "0.34.8",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1209,7 +1209,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "301f6fe962f57f8190e6bb8e0d2a60317584b91cbcd7b63f4c3de0d219cdf288"
+      "sha256": "7bce710b381767638079a014739651800c8c75f87eb4f21d161ea390d13a71a7"
     },
     {
       "path": "engine/lib/market/careerplug-board.mjs",
@@ -1244,7 +1244,7 @@
     {
       "path": "engine/lib/market/happydance-board.mjs",
       "kind": "workspace",
-      "sha256": "8f968f82026be4394aa34586f320c2251d8157c10896007c4a0fcb5e70477341"
+      "sha256": "1399d3c2e4aa8df8e0141626494f4abceb62c1ef6d3838fb0bacea5b04057ac8"
     },
     {
       "path": "engine/lib/market/harvest.mjs",
@@ -1279,7 +1279,7 @@
     {
       "path": "engine/lib/market/known-employers.mjs",
       "kind": "workspace",
-      "sha256": "1066b98eac4cfd29d8253f96f4532af2a59e9d61746a4e4fa79d67f5fbbdf230"
+      "sha256": "f0d1eec4412d0b515141e8f5d728517cda0d6a08f373c670fe3004f37c789d94"
     },
     {
       "path": "engine/lib/market/lake-path.mjs",
@@ -1349,7 +1349,7 @@
     {
       "path": "engine/lib/market/schwarz-board.mjs",
       "kind": "workspace",
-      "sha256": "2580e3456192bb64f907e8ebccc54c31a4b6d80199153eb2b1318edba3f5b8f9"
+      "sha256": "887ca0792af3f15f37f5de2a9a56de71f2deb88731b005d2e606dd7ab2720110"
     },
     {
       "path": "engine/lib/market/shared-list.mjs",
@@ -1429,7 +1429,7 @@
     {
       "path": "engine/market-job-maps.mjs",
       "kind": "workspace",
-      "sha256": "27c85b22fbf51c7fe4df5add577f0ccbc24238b6b36d15b60facac6bec290c57"
+      "sha256": "6d86f837483c7ecfb626c8a81ab7a3c8ed1d88f1fd7af78d0fddea5de9ae7f76"
     },
     {
       "path": "engine/market-public.mjs",
