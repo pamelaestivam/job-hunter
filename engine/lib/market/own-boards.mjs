@@ -60,13 +60,15 @@ export function ownBoards(lake, knownFor) {
 
 const name = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[.,]/g, '').replace(/\b(inc|incorporated|llc|ltd|limited|corp|corporation|company|co|plc|gmbh|ag|se|nv|bv|group|holdings?)\b/g, '').replace(/[^\p{L}\p{N}]/gu, '');
 
+/** München, Muenchen and Munchen are one word: an address writes ü as ue, and both sides are folded the same way. */
+const plainVowels = s => s.replace(/ß/g, 'ss').replace(/æ/g, 'ae').replace(/([aou])e/g, '$1');
 /** Letters and digits only, "&" as "and": a title taken from an address has lost its punctuation. */
-const loose = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/&/g, 'and').replace(/[^\p{L}\p{N}]/gu, '');
+const loose = s => plainVowels(String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/&/g, 'and').replace(/[^\p{L}\p{N}]/gu, ''));
 const TWO_NAMES = { bangalore: 'bengaluru', warszawa: 'warsaw', gurgaon: 'gurugram', munchen: 'munich', praha: 'prague', wien: 'vienna', koln: 'cologne', roma: 'rome', milano: 'milan', lisboa: 'lisbon', bucuresti: 'bucharest', newyorkcity: 'newyork', nyc: 'newyork' };
 const GENERIC = new Set(['north', 'south', 'west', 'east', 'saint', 'santa', 'heights', 'beach', 'springs', 'grove', 'valley', 'river', 'falls', 'county', 'municipality', 'center', 'centre', 'mount', 'point', 'island', 'upper', 'lower', 'great', 'grand', 'green', 'villa', 'puerto', 'united', 'states', 'remote', 'region', 'district', 'metro', 'campus', 'office']);
-const townWords = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}]+/u).filter(w => w.length > 4 && !GENERIC.has(w)).map(w => TWO_NAMES[w] ?? w);
+const townWords = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}]+/u).filter(w => w.length > 4 && !GENERIC.has(w)).map(w => plainVowels(TWO_NAMES[plainVowels(w)] ?? w));
 /** Is a stored place the town of this one? "PA Bethel Park 5335 Enterprise Blvd" is Bethel Park; Bangalore is Bengaluru. */
-const sameTown = (town, stored) => { const t = name(town); if (t.length > 2 && name(stored).includes(TWO_NAMES[t] ?? t)) return true; if (t.length > 2 && name(stored).includes(t)) return true; const have = new Set(townWords(stored)); return townWords(town).some(w => have.has(w)); };
+const sameTown = (town, stored) => { const t = plainVowels(name(town)), at = plainVowels(name(stored)); if (t.length > 2 && (at.includes(plainVowels(TWO_NAMES[t] ?? t)) || at.includes(t))) return true; const have = new Set(townWords(stored)); return townWords(town).some(w => have.has(w)); };
 
 const REMOTE = /\bremote\b/gi;
 /**
@@ -90,7 +92,7 @@ const rowPlaces = l => { const m = UNNAMED.exec(String(l).trim()); return m ? Nu
  * a job out and is before all of them. The last four know a copy by the hiring system's own number, whatever the employer is called; the others only by its name, so they stand first.
  * A reader that starts to leave jobs out has to be added here: a test compares this list with the harvest.
  */
-export const GIVES_WAY = Object.freeze(['successfactors', 'pageup', 'eightfold', 'phenom', 'findly', 'radancy', 'dejobs', 'avature', 'paradox', 'happydance', 'taleo']);
+export const GIVES_WAY = Object.freeze(['successfactors', 'pageup', 'eightfold', 'phenom', 'findly', 'radancy', 'dejobs', 'attrax', 'avature', 'paradox', 'happydance', 'taleo']);
 const rank = board => GIVES_WAY.indexOf(String(board).split(':')[0]);
 /** Does `mine` leave a job to `other`? Never both ways, and never in a circle: it is one line of boards. */
 export function givesWayTo(mine, other) { const a = rank(mine), b = rank(other); return a !== b ? b < a : b < 0 ? mine !== other : other < mine; }
@@ -114,12 +116,13 @@ function indexOf(lake) {
  */
 export function copiesElsewhere(lake, except, { since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10) } = {}) {   // a row nobody confirmed for a month hides nothing
   const x = indexOf(lake); const used = new Map();
-  return (names, title, places) => {
+  return (names, title, places, said = null) => {   // said: the place exactly as the address writes it, hotel or street first ("fairmont-makati-makati-city-philippines"): the stored town only has to be in it
+    const whole = said ? plainVowels(name(said)) : null; const inSaid = l => whole && String(l).split(' | ').some(p => { const t = plainVowels(name(p.split(',')[0])); return t.length > 3 && whole.includes(t); });
     const t = loose(title); if (!t) return false; const long = String(title).trim().split(/\s+/).length > 2; const seen = new Set();
     for (const k of new Set(names.map(name))) for (const b of [...(x.exact.get(k) ?? []), ...(long ? x.starts.get(k) ?? [] : [])]) {
       if (b === except || seen.has(b) || !givesWayTo(except, b)) continue; seen.add(b); const list = x.of(b, since).get(t); if (!list) continue;
       // A row stands for as many copies as it has places: "Austin | Dallas" for two, and "3 Locations", which names none of them, for three.
-      const gone = used.get(list) ?? new Map(); const left = n => rowPlaces(list[n]) - (gone.get(n) ?? 0); let i = list.findIndex((l, n) => left(n) > 0 && places.some(p => samePlace(p, l)));
+      const gone = used.get(list) ?? new Map(); const left = n => rowPlaces(list[n]) - (gone.get(n) ?? 0); let i = list.findIndex((l, n) => left(n) > 0 && (places.some(p => samePlace(p, l)) || inSaid(l)));
       if (i < 0 && places.length) i = list.findIndex((l, n) => UNNAMED.test(l) && left(n) > 0); if (i >= 0) { gone.set(i, (gone.get(i) ?? 0) + 1); used.set(list, gone); return true; }
     }
     return false;

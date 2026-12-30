@@ -652,6 +652,20 @@ export const AVATURE_SITES = Object.freeze(Object.fromEntries(unpack(`
 
 /** DirectEmployers sites that are the employer's own (its `.jobs` name, its own domain, or where its own career address leads), found 2026-12-30 by one address in public DNS and in the public address index. Left out: employers read on their own hiring system already, states' job portals, and the vendor's copies of other employers. */
 // "Name|other name": what the lake calls the same employer on its own hiring system, so that a job held there is not written twice.
+/** Career sites on Attrax and the names the lake holds the employer under, the one shown first (site-map-boards.mjs). Found by their own front pages, run 52718455607. */
+export const ATTRAX_SITES = Object.freeze({
+  'careers.harvard.edu': 'Harvard University|Harvard',
+  'careers.accor.com': 'Accor|AccorHotel|AccorCorpo', 'jobs.experian.com': 'Experian',
+  'career.renesas.com': 'Renesas Electronics|Renesas Electronics America|renesaselectronics', 'careers.abbvie.com': 'AbbVie',
+  'careers.westernsydney.edu.au': 'Western Sydney University', 'careers.colliers.com': 'Colliers|Colliers1|ColliersInternationalEMEA',
+  'careers.tieto.com': 'Tieto|Tietoevry', 'karriere.metro.de': 'METRO|Metromakro', 'careers.metro.it': 'METRO Italia|Metromakro',
+  'careers.edfenergy.com': 'EDF Energy|EDF', 'careers.deliveryhero.com': 'Delivery Hero', 'careers.vattenfall.com': 'Vattenfall',
+  'careers.airnewzealand.co.nz': 'Air New Zealand', 'careers.henryford.com': 'Henry Ford Health', 'careers.brightspeed.com': 'Brightspeed',
+  'jobs.cliffordchance.com': 'Clifford Chance', 'jobs.greeneking.co.uk': 'Greene King', 'careers.westgateresorts.com': 'Westgate Resorts',
+  'careers.legalandgeneral.com': 'Legal & General|L&G', 'careers.williamsf1.com': 'Williams Racing|Williams', 'careers.soprasteria.com': 'Sopra Steria|SopraSteria1',
+  'careers.wabtec.com': 'Wabtec', 'careers.foodpanda.com': 'foodpanda|Delivery Hero', 'careers.achieve.com': 'Achieve', 'career.mynrma.com.au': 'NRMA',
+  'careers.rexel.com': 'Rexel|Rexel1', 'jobs.egis-group.com': 'Egis|EgisGroup', 'careers.rentokil-initial.com': 'Rentokil Initial|RentokilInitial1',
+});
 export const DEJOBS_SITES = Object.freeze({ 'jobs.enterprise.com': 'Enterprise Mobility|Enterprise', 'careers.waystar.com': 'Waystar', 'aecom.jobs': 'AECOM|Aecom2', 'pearson.jobs': 'Pearson', 'burnsmcd.jobs': 'Burns & McDonnell', 'kimley-horn.dejobs.org': 'Kimley-Horn', 'careers.24hourfitness.com': '24 Hour Fitness', 'grifols.jobs': 'Grifols', 'cuny.jobs': 'City University of New York', 'coloradospringsutilities.jobs': 'Colorado Springs Utilities', 'frontdoor.jobs': 'Frontdoor', 'hawaiipacifichealth.jobs': "Hawai'i Pacific Health", 'honeybaked.jobs': 'HoneyBaked Ham', 'sandia.jobs': 'Sandia National Laboratories', 'mdandersoncareers.jobs': 'MD Anderson Cancer Center', 'perduecareers.jobs': 'Perdue Farms', 'transdevna.jobs': 'Transdev North America', 'upscareers.jobs': 'UPS', 'usp.jobs': 'USP', 'zurichna.jobs': 'Zurich North America', 'texashealth.jobs': 'Texas Health Resources', 'heart.jobs': 'American Heart Association', 'dciinc.jobs': 'Dialysis Clinic, Inc.', 'lawsonproducts.jobs': 'Lawson Products', 'www.caci.jobs': 'CACI', 'teradata.dejobs.org': 'Teradata', 'parhealth.dejobs.org': 'Par Health',
   'ur.jobs': 'United Rentals', 'whitecap.jobs': 'White Cap', 'sanfordcareers.com': 'Sanford Health|Sanford', 'burlingtonstores.jobs': 'Burlington', 'genesishcc.dejobs.org': 'Genesis HealthCare', 'dowjones.jobs': 'Dow Jones', 'jobs.sci-corp.com': 'Service Corporation International',
   'careers.brown-forman.com': 'Brown-Forman', 'tiaa.jobs': 'TIAA', 'graybar.jobs': 'Graybar', 'valmont.jobs': 'Valmont', 'covenanthealth.jobs': 'Covenant Health Texas|Providence', 'sagehospitality.jobs': 'Sage Hospitality|Careers Sagehospitality',
@@ -814,5 +828,5 @@ export const HOMERUN_HOSTS = Object.freeze(unpack(`
   youngmavericks yourdomain yourmajestyco`).map(x => (x.includes('.') ? x : `${x}.homerun.co`)));
 
 export const CAREER_SITE_BOARDS = Object.freeze([...PHENOM_HOSTS.map(h => `phenom:${h}`), ...SUCCESSFACTORS_HOSTS.map(h => `successfactors:${h}`), ...TEAMTAILOR_HOSTS.map(h => `teamtailor:${h}`), ...RECRUITEE_HOSTS.map(h => `recruitee:${h}`),
-  ...RADANCY_HOSTS.map(h => `radancy:${h}`), ...FINDLY_HOSTS.map(h => `findly:${h}`), ...PAGEUP_HOSTS.map(h => `pageup:${h}`), ...HAPPYDANCE_HOSTS.map(h => `happydance:${h}`), ...PARADOX_HOSTS.map(h => `paradox:${h}`), ...Object.keys(DEJOBS_SITES).map(h => `dejobs:${h}`), ...SOFTGARDEN_HOSTS.map(h => `softgarden:${h}`), ...HOMERUN_HOSTS.map(h => `homerun:${h}`), ...Object.keys(AVATURE_SITES).map(h => `avature:${h}`),
+  ...RADANCY_HOSTS.map(h => `radancy:${h}`), ...Object.keys(ATTRAX_SITES).map(h => `attrax:${h}`), ...FINDLY_HOSTS.map(h => `findly:${h}`), ...PAGEUP_HOSTS.map(h => `pageup:${h}`), ...HAPPYDANCE_HOSTS.map(h => `happydance:${h}`), ...PARADOX_HOSTS.map(h => `paradox:${h}`), ...Object.keys(DEJOBS_SITES).map(h => `dejobs:${h}`), ...SOFTGARDEN_HOSTS.map(h => `softgarden:${h}`), ...HOMERUN_HOSTS.map(h => `homerun:${h}`), ...Object.keys(AVATURE_SITES).map(h => `avature:${h}`),
   ...'aninebing c2c-online clientearth everstreamanalytics hexclad ilkari infor kast kqed manutd-careers russellgroup-ac-uk strandbooks truereligion'.split(' ').map(t => `pinpoint:${t}`)]);
