@@ -70,9 +70,9 @@ const sameTown = (town, stored) => { const t = name(town); if (t.length > 2 && n
 
 const INDEX = new WeakMap();   // one scan of the lake for a whole run: a scan per board took hours over 1,500 employers (found before the first run, 2026-12-29)
 function indexOf(lake) {
-  let x = INDEX.get(lake); if (x) return x; x = { exact: new Map(), starts: new Map(), rows: new Map() }; INDEX.set(lake, x); const put = (m, k, b) => { if (k.length > 2) m.has(k) ? m.get(k).add(b) : m.set(k, new Set([b])); };
+  let x = INDEX.get(lake); if (x) return x; x = { exact: new Map(), starts: new Map(), rows: new Map() }; INDEX.set(lake, x); const put = (m, k, b, short = 2) => { if (k.length > short) m.has(k) ? m.get(k).add(b) : m.set(k, new Set([b])); };
   for (const r of lake.prepare("SELECT DISTINCT board, employer_name FROM postings WHERE closed_at IS NULL AND board IS NOT NULL AND board NOT LIKE 'sharedlist:%'").iterate()) {
-    const w = /^workday:([^|~]+)/.exec(r.board)?.[1]; put(x.exact, name(r.employer_name), r.board); if (w) put(x.exact, name(w), r.board);
+    const w = /^workday:([^|~]+)/.exec(r.board)?.[1]; put(x.exact, name(r.employer_name), r.board, 1); if (w) put(x.exact, name(w), r.board);
     const words = String(r.employer_name ?? '').split(/\s+/).filter(Boolean); for (let i = 1; i < words.length; i++) { const k = name(words.slice(0, i).join(' ')); if (k.length > 4) put(x.starts, k, r.board); }
   }
   const q = lake.prepare('SELECT title t, location_raw l FROM postings WHERE board = ? AND closed_at IS NULL AND last_seen >= ?');

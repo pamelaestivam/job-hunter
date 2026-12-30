@@ -7,6 +7,7 @@
 import { gatedFetchJson, gatedFetchText } from './net-client.mjs';
 import { isRecognisedPlace } from './geo.mjs';
 import { decodeEntities } from './html.mjs';
+import { AVATURE_SITES } from './market/career-site-hosts.mjs';
 import { listUrlOf as ripplingListUrl } from './rippling-feed.mjs';
 
 /** Names of the Bay Area as a location facet writes them. */
@@ -48,6 +49,7 @@ export const BOARD_URL = {
   adp: t => { const [cid, cc] = String(t).split('|'); return `https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=${encodeURIComponent(cid)}&ccId=${encodeURIComponent(cc ?? '')}&lang=en_US&locale=en_US`; },
   phenom: host => `https://${host}/widgets`,   // what the employer's own career site asks for its list; the token is the host (lib/market/phenom-board.mjs)
   radancy: host => `https://${host}/sitemap.xml`, findly: host => `https://${host}/jobsitemap`, pageup: host => `https://${host}/sitemap.xml`, happydance: host => `https://${host}/sitemap.xml`,   // the employer's own site map; the token is the host (lib/market/site-map-boards.mjs)
+  paradox: host => `https://${host}/jobs`, avature: host => `https://${host}/${AVATURE_SITES[host] ?? 'careers'}/SearchJobs/`,   // the employer's own list of jobs, drawn on its server (lib/market/paradox-board.mjs, avature-board.mjs)
   successfactors: host => `https://${host}/sitemal.xml`,   // the employer's own file of every open job; the token is the host (lib/market/successfactors-file.mjs)
   workablefile: () => 'https://www.workable.com/boards/workable.xml',   // every open job on Workable in one published file (lib/market/workable-file.mjs)
   eightfold: host => `https://${host}/careers/sitemap.xml`,   // every open job in one file; the token is the host (lib/market/eightfold-board.mjs)
@@ -65,7 +67,7 @@ export const jobviteEmbedUrl = slug => `https://jobs.jobvite.com/${encodeURIComp
 /** How many list pages of an iCIMS portal one screen reads. A bigger portal is a SAMPLE and its entry says so. */
 export const ICIMS_MAX_PAGES = 6;
 /** Systems whose every board is its own host, and so has its own robots.txt. */
-export const PER_TENANT_HOST = new Set(['workday', 'bamboohr', 'icims', 'eightfold', 'oracle', 'personio', 'breezy', 'recruitee', 'teamtailor', 'pinpoint', 'jazzhr', 'successfactors', 'phenom', 'radancy', 'findly', 'pageup', 'happydance']);
+export const PER_TENANT_HOST = new Set(['workday', 'bamboohr', 'icims', 'eightfold', 'oracle', 'personio', 'breezy', 'recruitee', 'teamtailor', 'pinpoint', 'jazzhr', 'successfactors', 'phenom', 'radancy', 'findly', 'pageup', 'happydance', 'paradox', 'avature']);
 export const icimsPageUrl = (t, page) => `https://${t}.icims.com/jobs/search?ss=1&in_iframe=1&pr=${page}`;
 
 export const strip = h => decodeEntities(String(h ?? '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ')).replace(/[ \t]+/g, ' ');

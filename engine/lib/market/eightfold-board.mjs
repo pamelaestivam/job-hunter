@@ -32,11 +32,15 @@ export const EIGHTFOLD_BOARDS = Object.freeze({
   'careers.frontier.com': 'Frontier Communications', 'careers.elcompanies.com': 'The Estee Lauder Companies', 'jobs.dolby.com': 'Dolby', 'jobs.whirlpool.com': 'Whirlpool', 'careers.insight.com': 'Insight Enterprises', 'careers.lumen.com': 'Lumen',
   'jobs.kraftheinz.com': 'Kraft Heinz', 'jobs.cerner.com': 'Cerner', 'careers.kering.com': 'Kering', 'jobs.ccep.com': 'Coca-Cola Europacific Partners', 'careers.atb.com': 'ATB Financial', 'careers.appliedmaterials.com': 'Applied Materials',
   'careers.neom.com': 'NEOM', 'jobs.circana.com': 'Circana', 'careers.oxxo.com': 'OXXO', 'jobs.worley.com': 'Worley', 'careers.premierhealth.com': 'Premier Health', 'careers.fluor.com': 'Fluor', 'jobs.faurecia.com': 'Forvia', 'careers.dpr.com': 'DPR Construction',
+  'citi.eightfold.ai': 'Citi', 'hp.eightfold.ai': 'HP', 'costar.eightfold.ai': 'CoStar', 'aarp.eightfold.ai': 'AARP',
   'jobs.softtek.com': 'Softtek', 'careers.stradaglobal.com': 'Strada', 'careers.bimbobakeriesusa.com': 'Bimbo Bakeries USA', 'jobs.uniqagroup.com': 'UNIQA', 'jobs.cbts.com': 'CBTS',
 });
-/** Tenants not read, because the database already holds the employer's jobs under another system: a second copy could not be joined to the first (an address carries no requisition number). */
+/**
+ * Tenants not read, because the database already holds the employer's jobs under another system. Compare the COUNTS before adding one here: Citi, HP and CoStar stood in this list while their Workday
+ * boards gave 218, 79 and 125 jobs and their own sites listed 2,677, 1,286 and 425 (2026-12-30). A job held on both is written once (own-boards.mjs copiesElsewhere: employer, title, town).
+ */
 export const EIGHTFOLD_HELD_ELSEWHERE = Object.freeze({
-  workday: ['albemarle', 'amgen', 'astrazeneca', 'capitalone', 'chevron', 'citi', 'costar', 'desjardins', 'hp', 'medtronic', 'micron', 'modernatx', 'mtb', 'ngc', 'ptc', 'trimble', 'zebra'],
+  workday: ['albemarle', 'amgen', 'astrazeneca', 'capitalone', 'chevron', 'desjardins', 'medtronic', 'micron', 'modernatx', 'mtb', 'ngc', 'ptc', 'trimble', 'zebra'],
   greenhouse: ['box', 'hasbro'], icims: ['libertymutual'], jobvite: ['nutanix'], smartrecruiters: ['etihad'],
 });
 /** Tenants that answered 404 or no address file on the first read (harvest run 52460274329, 2026-12-29): the employer left Eightfold (Bayer and NetApp are on Workday). The lake keeps them as unread boards. */
@@ -72,6 +76,11 @@ const BESIDE = new Set(['remote', 'virtual', 'multiple locations', 'multi locati
 /** Names of real towns that are far more often the last word of a job title. */
 const TITLE_WORDS = new Set(['lead', 'center', 'centre', 'capital', 'enterprise', 'enterprises', 'commerce', 'media', 'security', 'mobile', 'price', 'industry', 'energy', 'engineer', 'manager', 'analyst', 'intern', 'corporate', 'field', 'global', 'commercial', 'banks', 'support', 'home', 'factory', 'control', 'art', 'data', 'growth', 'design', 'college', 'university']);
 
+/** Is this short text a place, by the names given: "Atlanta, Georgia, United States", "Zürich", "Spain"; not "Deloitte US" and not a department. */
+export function isPlaceName(text, towns) {
+  const p = String(text ?? '').split(',').map(words).filter(Boolean); const known = x => x.length > 2 && (REGION(x) || BESIDE.has(x) || towns.has(x));
+  return p.length > 0 && p.length < 5 && (known(p.at(-1)) || (p.length > 1 && (known(p[0]) || REGION(p.at(-1)))));
+}
 /** 'plano texas' is a town and its state in one breath, not a town. */
 const endsInState = x => { const w = x.split(' '); return w.length > 1 && [1, 2].some(k => k < w.length && w.slice(-k).join(' ').length > 2 && STATE.has(w.slice(-k).join(' '))); };
 
