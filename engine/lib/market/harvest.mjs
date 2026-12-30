@@ -158,7 +158,7 @@ ROW_PARSERS.oracle = (data, { token } = {}) => (data && Array.isArray(data.jobs)
 ROW_PARSERS.workablefile = data => (data && Array.isArray(data.jobs) ? data.jobs.map(j => ({ id: j.id, title: j.title, department: j.department, location_raw: j.places.join(' | ') || null, url: j.url, posted_at: iso(j.date), description: j.description ?? null, employer_name: j.company, employer_id: employerSlug(j.company) })) : null);
 
 /** Paylocity, Personio, Breezy, Recruitee, Teamtailor, Pinpoint, JazzHR and ADP: the whole board is public (lib/market/open-boards.mjs). */
-for (const ats of [...OPEN_BOARD_SYSTEMS, 'adp', 'successfactors', 'radancy', 'findly', 'pageup', 'dejobs', 'happydance', 'taleo']) ROW_PARSERS[ats] = openBoardRows(ats, iso);
+for (const ats of [...OPEN_BOARD_SYSTEMS, 'adp', 'successfactors', 'radancy', 'findly', 'pageup', 'dejobs', 'happydance', 'taleo', 'careerplug']) ROW_PARSERS[ats] = openBoardRows(ats, iso);
 
 /** Phenom: the rows left after the jobs behind a system the lake reads went under that system's board (lib/market/phenom-board.mjs filePhenomJobs). */
 ROW_PARSERS.phenom = data => (Array.isArray(data?.shared_rows) ? data.shared_rows : null); ROW_PARSERS.paradox = ROW_PARSERS.phenom; ROW_PARSERS.avature = ROW_PARSERS.phenom;
@@ -313,7 +313,7 @@ export const CLOSE_EVENTS_WHY_SQL = `INSERT INTO events (key, at, run, kind, rea
  *  of SmartRecruiters, iCIMS and Jobvite turn an interstitial into an empty list). Only these may close a board on an empty read. */
 /** Share of a list's ids that may carry two addresses before the list counts as collapsed (see harvestBoard). */
 export const COLLAPSE_SHARE = 0.05;
-export const EMPTY_CLOSE_SYSTEMS = Object.freeze(['greenhouse', 'lever', 'ashby', 'gem', 'bamboohr', 'rippling', 'oracle', 'paylocity', 'personio', 'breezy', 'recruitee', 'teamtailor', 'pinpoint', 'jazzhr', 'adp', 'successfactors', 'sharedlist', 'phenom', 'radancy', 'findly', 'pageup', 'dejobs', 'softgarden', 'homerun', 'happydance', 'paradox', 'avature', 'taleo']);   // oracle: an unknown site also answers empty, so its reader says empty only from the server's own list of sites
+export const EMPTY_CLOSE_SYSTEMS = Object.freeze(['greenhouse', 'lever', 'ashby', 'gem', 'bamboohr', 'rippling', 'oracle', 'paylocity', 'personio', 'breezy', 'recruitee', 'teamtailor', 'pinpoint', 'jazzhr', 'adp', 'successfactors', 'sharedlist', 'phenom', 'radancy', 'findly', 'pageup', 'dejobs', 'softgarden', 'homerun', 'happydance', 'paradox', 'avature', 'taleo', 'careerplug']);   // oracle: an unknown site also answers empty, so its reader says empty only from the server's own list of sites
 export const BOARD_GONE_STATUS = Object.freeze({ greenhouse: [404, 410], lever: [404, 410], ashby: [404, 410], gem: [404, 410] });
 /** Record a "no such board" answer in the part (counted by the shard; the merge decides). Returns whether it was recorded. */
 export function recordBoardGone(part, { ats, token, status, run }) {
