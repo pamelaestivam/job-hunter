@@ -7413,6 +7413,17 @@
       "confidence": "unverified"
     },
     {
+      "id": "sanjosestateuniversity",
+      "name": "San José State University",
+      "ats": "pageup",
+      "sites": [
+        "San Jose, CA"
+      ],
+      "token": "873~sj~en-us",
+      "careers_url": "https://jobs.sjsu.edu/en-us/listing/",
+      "confidence": "unverified"
+    },
+    {
       "id": "vta",
       "name": "Santa Clara Valley Transportation Authority",
       "ats": "neogov",

@@ -4,6 +4,7 @@
  * Moved out of board-sweep.mjs, discover.mjs and board-universe.mjs on 2026-12-25 (which re-export every name, so their callers did not
  * change), because the market harvest runs from the public runner repository and needs these and none of the rest of those three files.
  */
+import { listUrlOf as pageUpList } from './pageup-feed.mjs';
 import { gatedFetchJson, gatedFetchText } from './net-client.mjs';
 import { isRecognisedPlace } from './geo.mjs';
 import { decodeEntities } from './html.mjs';
@@ -50,7 +51,7 @@ export const BOARD_URL = {
   jazzhr: t => `https://${t}.applytojob.com/apply`,
   adp: t => { const [cid, cc] = String(t).split('|'); return `https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=${encodeURIComponent(cid)}&ccId=${encodeURIComponent(cc ?? '')}&lang=en_US&locale=en_US`; },
   phenom: host => `https://${host}/widgets`,   // what the employer's own career site asks for its list; the token is the host (lib/market/phenom-board.mjs)
-  radancy: host => `https://${host}/sitemap.xml`, dejobs: host => `https://${host}/sitemaps/jobs_1.xml`, findly: host => `https://${host}/jobsitemap`, pageup: host => `https://${host}/sitemap.xml`, attrax: host => `https://${host}/sitemap.xml`, happydance: host => `https://${host}/sitemap.xml`,   // the employer's own site map; the token is the host (lib/market/site-map-boards.mjs)
+  radancy: host => `https://${host}/sitemap.xml`, dejobs: host => `https://${host}/sitemaps/jobs_1.xml`, findly: host => `https://${host}/jobsitemap`, pageup: host => (/^\d+~/.test(host) ? pageUpList(host) : `https://${host}/sitemap.xml`), attrax: host => `https://${host}/sitemap.xml`, happydance: host => `https://${host}/sitemap.xml`,   // the employer's own site map; the token is the host (lib/market/site-map-boards.mjs)
   careerplug: t => `https://${t}.careerplug.com/jobs`,   // lib/market/careerplug-board.mjs
   taleo: t => `https://${t}.taleo.net/careersection/`,   // one employer, all its career sections (lib/market/taleo-board.mjs)
   nas: host => `https://${host}/search/searchresultslist`,   // what the site itself asks for its list of jobs (lib/market/nas-board.mjs)

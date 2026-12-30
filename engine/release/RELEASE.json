@@ -1,5 +1,5 @@
 {
-  "version": "0.34.15",
+  "version": "0.34.16",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -324,7 +324,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "52f238e1b423966e845781e3528f206219ccfffdc0aac44aaeec9075de504a15"
+      "sha256": "475a4178b36f5523159dccb3641406a48cf2cf31e0fca55f79f3cdf66aa54b40"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -340,6 +340,11 @@
       "path": "engine/lib/neogov-feed.mjs",
       "kind": "file",
       "sha256": "50f2830b8310855154f4ea79af297f1734191ad4dc254ef402b26e075d17aeb9"
+    },
+    {
+      "path": "engine/lib/pageup-feed.mjs",
+      "kind": "file",
+      "sha256": "34f8b5402b404b28c0bee353bcf99cf016d12caf23f02fa7019941cedbf7d715"
     },
     {
       "path": "engine/lib/rippling-feed.mjs",
@@ -479,7 +484,7 @@
     {
       "path": "engine/lib/loaders.mjs",
       "kind": "file",
-      "sha256": "82cc73d9162b2401a0a2e04a17052f9e91f1591647106f71c4972c1a1880aef2"
+      "sha256": "f761d7aa028007117d3836bf3f95bdc768dfc6a5e289b4a1c22f4079f8f32245"
     },
     {
       "path": "engine/lib/microdata.mjs",
@@ -1189,7 +1194,7 @@
     {
       "path": "engine/lib/board-readers.mjs",
       "kind": "workspace",
-      "sha256": "6afc4035d50fda79f17885e9501ca5aa39724b94f65de17278686b163e0afed1"
+      "sha256": "e6fbffcb4e91f679198cf0eafa476d58de29dede0b96e59d15d77018f9138ec3"
     },
     {
       "path": "engine/lib/http2.mjs",
@@ -1214,7 +1219,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "e063d7696104bfb81b7a79f2569d0aa37e60cfd5bb04ceb0f67aee2ce3ee0372"
+      "sha256": "62af7e6d610c6a9370e3ddca8f908f91aa96f67d0eaa1ad2f754729ba5ec5384"
     },
     {
       "path": "engine/lib/market/careerplug-board.mjs",
@@ -1342,6 +1347,11 @@
       "sha256": "bf1e86e8ca5b609b395e40d4aa08b929b780aed99d46a350291ffd18db3c3fbd"
     },
     {
+      "path": "engine/lib/market/pageup-board.mjs",
+      "kind": "workspace",
+      "sha256": "657763c93255bcef173f659713fd07478eb34c407efa0e7d6172a0ef5f7e3273"
+    },
+    {
       "path": "engine/lib/market/paradox-board.mjs",
       "kind": "workspace",
       "sha256": "b84cfecc1b1daa3fd633bc25f46835f19203d543ad66538f14faf9a2a085a5db"
@@ -1444,7 +1454,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "b78b8c2b949fad82d0f33a562d1d1749ea0df6075ecc64f3cf283db055453669"
+      "sha256": "16cc2b69aaa0c7eb105e12719759935475b7846d28e6f9cadd3ebad2fc765f70"
     },
     {
       "path": "engine/market-job-maps.mjs",
@@ -1469,7 +1479,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "388e294514f9cd8d04b542ae129d4c83e1df05899af08d5adea2373f6615a7fb"
+      "sha256": "c543ad6c5c9e8cf152b38c2b6bd99e9ddeebdee260b88811625c2722b2958a9c"
     },
     {
       "path": "engine/registry/extended-companies.json",
