@@ -4,15 +4,26 @@
  * Two kinds of board. `873~cw~en-us` is a customer's site on the vendor's host: 165 customers named by the public URL index of Common Crawl (six crawls of 2026), one request each. `jobs.shu.edu` is an employer's own
  * host: its site map first (site-map-boards.mjs), and where the map is empty its list, in the old layout (one request) or the new one (`/jobs/search?page=N`, 30 to a page, the site map's own addresses).
  *
- * All customers stand on one host, so one bot check ends the reading of all of them for the run (`pageup_refused`).
+ * All customers stand on one host, so one bot check ends the reading of all of them for the run (`pageup_refused`). MEASURED on the first public run (52853351079, 2026-12-30): four runners with four
+ * readers each were refused after 10 to 22 requests. The host is therefore asked by one runner, once every PAGEUP_SHARED_GAP_MS; a customer whose turn did not come is not counted as tried, so it is first in
+ * line the next day, and all of them are read about every second day.
  */
 import { decodeEntities } from '../html.mjs';
 import { isBotCheck, listUrlOf, PAGE, rowsOfPageUp } from '../pageup-feed.mjs';
 import { employerOfHost, employerSlug } from './open-boards.mjs';
 import { parsePageUpMap } from './site-map-boards.mjs';
 
+export const PAGEUP_SHARED_GAP_MS = 70000;
+export const onVendorHost = token => /^\d+~/.test(token);
+/** Employers with their own address first: the customers of the slow shared host take a day's whole time, and would leave the others unasked. */
+export const vendorHostLast = boards => [...boards.filter(b => !onVendorHost(b.token)), ...boards.filter(b => onVendorHost(b.token))];
+/** Turns on the vendor's host: each waits its gap after the one before it, whoever asks. False when the time is up or the host has refused: the board was not asked. */
+export function vendorTurns(c, { now, sleep, deadlineAt }) {
+  let next = -Infinity; return async () => { const at = Math.max(now(), next); if (c.pageup_refused || at > deadlineAt) return false; next = at + PAGEUP_SHARED_GAP_MS; await sleep(Math.max(0, at - now())); return !c.pageup_refused; };
+}
+
 /** Names no page title says well. A customer not named here is called what its list's title says. */
-const NAMES = { '470~pa': 'Just Group', '470~prs': 'Just Group', '470~smiggle': 'Smiggle (Just Group)', '532~caw': 'SA Health', '726~cw': 'University of Oregon', '759~cw': 'Tasmanian Government', '777~cw': 'Rollins College', '822~amherst': 'University of Massachusetts Amherst', '822~lowell': 'University of Massachusetts Lowell',
+const NAMES = { '470~pa': 'Just Group', '470~prs': 'Just Group', '470~smiggle': 'Smiggle (Just Group)', '532~caw': 'SA Health', '726~cw': 'University of Oregon', '759~cw': 'Tasmanian Government', '218~cw': 'PageUp test site (not an employer)', '1045~cw': 'State of Arizona', '1049~cw': 'Louisiana Community and Technical College System', '1054~cw': 'Stanford University', '1072~in': 'Whiddon', '1125~cw': 'Commonwealth of Virginia', '434~caw': 'CPB Contractors', '777~cw': 'Rollins College', '822~amherst': 'University of Massachusetts Amherst', '822~lowell': 'University of Massachusetts Lowell',
   '822~cw': 'University of Massachusetts', '858~cw': 'University of Delaware', '858~studentjobs': 'University of Delaware', '968~cw': 'Virginia Tech', 
   '1047~cw': 'Middle Tennessee State University', '1053~cw': 'Indiana Wesleyan University', '438~caw': 'Myer' };
 
@@ -45,7 +56,7 @@ const jobRow = (x, name, places) => ({ id: x.id, title: x.title, department: x.d
 
 /** One board. `towns` is only for the addresses of the new layout. A list that says "More Jobs" to the end is a window and closes nothing. */
 export async function readPageUpBoard(token, c, fetchText, towns, { pause = async () => {}, late = () => false, mapUrl = null } = {}) {
-  const bump = (k, n = 1) => { c[k] = (c[k] || 0) + n; }; const shared = /^\d+~/.test(token);
+  const bump = (k, n = 1) => { c[k] = (c[k] || 0) + n; }; const shared = onVendorHost(token);
   const refused = r => { bump('pageup_bot_checks'); if (shared) c.pageup_refused = 1; return { ...r, data: null, error: 'a bot check, which nothing here answers' }; };
   if (shared && c.pageup_refused) return { status: 202, data: null, error: 'the host refused earlier in this run' };
   if (!shared) {
@@ -56,7 +67,7 @@ export async function readPageUpBoard(token, c, fetchText, towns, { pause = asyn
   }
   const jobs = new Map(); let name = null, whole = false, last = null;
   for (let page = 1; page <= 20; page++) {
-    if (page > 1) { if (late()) break; await pause(); }
+    if (page > 1 && (late() || await pause() === false)) break;
     const url = listUrlOf(token, page); const r = last = await fetchText(url); if (isBotCheck(r)) { if (jobs.size) { refused(r); break; } return refused(r); } if (r.status !== 200 || r.robots === 'disallowed' || typeof r.text !== 'string') { if (page === 1) return r; break; }
     if (page === 1 && !shared && !/class="job-link"/.test(r.text)) return readNewLayout(token, r.text, bump, fetchText, towns, { pause, late, refused });
     const got = rowsOfPageUp(r.text, url); if (!got) break; name ??= shared ? NAMES[token.split('~').slice(0, 2).join('~')] ?? nameOfTitle(r.text) ?? `Unnamed employer (PageUp ${token.split('~')[0]})` : null;

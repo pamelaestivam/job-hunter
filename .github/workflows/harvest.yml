@@ -55,6 +55,10 @@ on:
         description: 'A short proof: two boards per shard'
         type: boolean
         default: false
+      merge_run:
+        description: 'Read nothing: merge the kept parts of this earlier run, whose merge failed (its number, as in the address of its page). A board read again since keeps the newer read'
+        default: ''
+        required: false
 
   # feed.yml calls this as its LAST job with workday_surface 'shared': the boards whose own address refuses, read on Workday's shared address
   # (engine/lib/market/workday-shared.mjs). That address takes one request per 8 seconds and server and only when no other read uses it (owners,
@@ -66,6 +70,7 @@ on:
       max_minutes: { type: string, default: '40' }
       workday_surface: { type: string, default: 'auto' }
       workday_scope: { type: string, default: 'full' }
+      merge_run: { type: string, default: '' }
 
 permissions:
   contents: write
@@ -123,12 +128,18 @@ jobs:
           SHARDS: ${{ inputs.shards }}
           OBSERVE: ${{ inputs.observe_only }}
           EVENT: ${{ github.event_name }}
+          MERGE_RUN: ${{ inputs.merge_run }}
         run: |
           # Scheduled even days: every system but Workday (a dispatch that names systems is never overridden; a test holds the list complete).
           if [ -z "$SYSTEMS" ] && [ "$EVENT" = "schedule" ] && [ $((10#$(date -u +%j) % 2)) -eq 0 ]; then SYSTEMS="adp,ashby,attrax,avature,bamboohr,breezy,careerplug,dejobs,eightfold,findly,gem,greenhouse,happydance,homerun,icims,jazzhr,jobvite,lever,nas,oracle,pageup,paradox,paylocity,personio,pinpoint,radancy,recruitee,rippling,phenom,smartrecruiters,softgarden,successfactors,taleo,teamtailor,workable,workablefile"; echo "even day: every system but Workday"; fi
           node engine/market-public.mjs ready --lake .market/lake.sqlite
           node engine/market-harvest.mjs check --lake .market/lake.sqlite
           node engine/market-public.mjs check --lake .market/lake.sqlite
+          if [ -n "$MERGE_RUN" ]; then
+            # The parts of an earlier run are merged onto the newest lake; no shard reads. They are kept until a merge has taken them.
+            case "$MERGE_RUN" in *[!0-9]*) echo "::error title=Not a run number::merge_run takes digits only"; exit 1;; esac
+            gzip -c .market/lake.sqlite > "lake-${GITHUB_RUN_ID}.sqlite.gz"; node engine/ci/release-file.mjs put market-lake "lake-${GITHUB_RUN_ID}.sqlite.gz"; exit 0
+          fi
           set -- --lake .market/lake.sqlite --shards "${SHARDS:-4}"
           if [ -n "$SYSTEMS" ]; then set -- "$@" --systems "$SYSTEMS"; fi
           if [ "$OBSERVE" = "true" ]; then set -- --lake .market/lake.sqlite --shards 1 --systems "${SYSTEMS:-greenhouse}"; fi
@@ -141,6 +152,7 @@ jobs:
 
   shard:
     needs: prepare
+    if: ${{ !inputs.merge_run }}
     runs-on: ubuntu-latest
     # the shard stops itself at max_minutes; a run asked for more than the usual 40 (at most 320) gets the longer limit. Oracle's usual is 75 (one board of 91,000 jobs)
     timeout-minutes: ${{ inputs.max_minutes > 40 && 355 || 130 }}
@@ -167,7 +179,7 @@ jobs:
           BODIES: ${{ inputs.bodies }}
         run: |
           mkdir -p .market parts data/universe
-          MAXMIN="${MAXMIN:-40}"; if { [ "$ATS" = "oracle" ] || [ "$ATS" = "paradox" ] || [ "$ATS" = "nas" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=75; fi; if [ "$ATS" = "happydance" ] && [ "$MAXMIN" -eq 40 ]; then MAXMIN=110; fi; if [ "$MAXMIN" -gt 320 ]; then echo "asked for $MAXMIN minutes; 320 is the most that leaves time to save what was read"; MAXMIN=320; fi
+          MAXMIN="${MAXMIN:-40}"; if { [ "$ATS" = "oracle" ] || [ "$ATS" = "paradox" ] || [ "$ATS" = "nas" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=75; fi; if { [ "$ATS" = "happydance" ] || [ "$ATS" = "pageup" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=110; fi; if [ "$MAXMIN" -gt 320 ]; then echo "asked for $MAXMIN minutes; 320 is the most that leaves time to save what was read"; MAXMIN=320; fi
           node engine/ci/release-file.mjs get market-lake .market "lake-${GITHUB_RUN_ID}.sqlite.gz"
           gunzip -c ".market/lake-${GITHUB_RUN_ID}.sqlite.gz" > .market/lake.sqlite
           gunzip -c data/market-boards.json.gz > data/universe/board-sweep.json
@@ -186,6 +198,9 @@ jobs:
     if: ${{ always() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    env:
+      PARTS_RUN: ${{ inputs.merge_run || github.run_id }}   # whose parts are merged, and the run their rows name
+      LATE: ${{ inputs.merge_run && '--late' || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -201,9 +216,9 @@ jobs:
           node engine/ci/release-file.mjs get market-lake .market "lake-${GITHUB_RUN_ID}.sqlite.gz"
           gunzip -c ".market/lake-${GITHUB_RUN_ID}.sqlite.gz" > .market/lake.sqlite
           rm -f ".market/lake-${GITHUB_RUN_ID}.sqlite.gz"
-          # not there = every shard failed; a part that is there and cannot be brought ends the job (start it again: the parts are kept)
-          node engine/ci/release-file.mjs get market-lake parts "part-${GITHUB_RUN_ID}-*.sqlite.gz" --optional
-          node engine/ci/release-file.mjs get market-lake "$RUNNER_TEMP/ctr" "counters-${GITHUB_RUN_ID}-*.json" --optional
+          # not there = every shard failed; a part that is there and cannot be brought ends the job. The parts are kept: "re-run failed jobs", or, when the code had to change, a new run with merge_run
+          node engine/ci/release-file.mjs get market-lake parts "part-${PARTS_RUN}-*.sqlite.gz" --optional
+          node engine/ci/release-file.mjs get market-lake "$RUNNER_TEMP/ctr" "counters-${PARTS_RUN}-*.json" --optional
           for f in parts/*.sqlite.gz; do if [ -e "$f" ]; then gunzip -f "$f"; fi; done
           for f in "$RUNNER_TEMP"/ctr/counters-*.json; do if [ -e "$f" ]; then mv "$f" "${f%.json}.counters.json"; fi; done
           lap downloaded
@@ -211,11 +226,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/feed"
           LIST="parts/shared-list.sqlite"
           if node engine/ci/release-file.mjs get feed-latest "$RUNNER_TEMP/feed" 'postings*.json.gz' 'elsewhere*.json.gz' --optional \
-            && node engine/market-harvest.mjs shared-list --lake .market/lake.sqlite --dir "$RUNNER_TEMP/feed" --part "$LIST" --run "h-${GITHUB_RUN_ID}"; then mv "$LIST.counters.json" "$RUNNER_TEMP/ctr/"; else echo "::warning title=The shared list was not taken in::the employers only it can read keep the jobs they had"; rm -f "$LIST"*; fi
+            && node engine/market-harvest.mjs shared-list --lake .market/lake.sqlite --dir "$RUNNER_TEMP/feed" --part "$LIST" --run "h-${PARTS_RUN}"; then mv "$LIST.counters.json" "$RUNNER_TEMP/ctr/"; else echo "::warning title=The shared list was not taken in::the employers only it can read keep the jobs they had"; rm -f "$LIST"*; fi
           lap shared-list
           parts=$(ls parts/shared-list.sqlite parts/part-*.sqlite 2>/dev/null | paste -sd, - || true)
           if [ -n "$parts" ]; then
-            node engine/market-harvest.mjs merge --lake .market/lake.sqlite --parts "$parts" --run "h-${GITHUB_RUN_ID}" | tee "$RUNNER_TEMP/merge.json"
+            node engine/market-harvest.mjs merge --lake .market/lake.sqlite --parts "$parts" --run "h-${PARTS_RUN}" $LATE | tee "$RUNNER_TEMP/merge.json"
           else
             echo '{}' > "$RUNNER_TEMP/merge.json"
           fi
@@ -250,8 +265,8 @@ jobs:
           if [ -f .market/market-integrity.json ]; then cp .market/market-integrity.json data/market/integrity.json; fi
           for f in false-open-sample.json false-open-results.json; do if [ -f ".market/$f" ]; then cp ".market/$f" "data/market/$f"; fi; done
           rc=0
-          node engine/market-harvest.mjs counters --dir "$RUNNER_TEMP/ctr" --merge "$RUNNER_TEMP/merge.json" --settle "$RUNNER_TEMP/settle.json" --planned "$PLANNED" --run "h-${GITHUB_RUN_ID}" || rc=$?
-          node engine/lake-integrity.mjs --lake .market/lake.sqlite --label "harvest ${GITHUB_RUN_ID}" --write || echo "::warning title=Lake integrity report failed::the harvest result stands; read the log"
+          node engine/market-harvest.mjs counters --dir "$RUNNER_TEMP/ctr" --merge "$RUNNER_TEMP/merge.json" --settle "$RUNNER_TEMP/settle.json" --planned "$PLANNED" --run "h-${PARTS_RUN}" || rc=$?
+          node engine/lake-integrity.mjs --lake .market/lake.sqlite --label "harvest ${PARTS_RUN}" --write || echo "::warning title=Lake integrity report failed::the harvest result stands; read the log"
           cp data/market/health.json market-health.json
           node engine/ci/release-file.mjs put market-lake market-health.json
           if [ -f data/market/integrity.md ]; then

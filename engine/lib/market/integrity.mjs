@@ -18,6 +18,7 @@ import { projectionGaps } from './events.mjs';
 import { knownEmployers } from './known-employers.mjs';
 import { trailingId, candidateJoins } from './identity.mjs';
 import { wilson, Z_TWO_SIDED_95 } from '../wilson.mjs';
+import { repeatedOnly } from './table-walk.mjs';
 
 export const INTEGRITY_SCHEMA = 1;
 
@@ -333,9 +334,10 @@ export function declaredVsRead(db, sweepResults, { top = 15 } = {}) {
  */
 export function identity(db, { routeChanged = {}, downstream = {} } = {}) {
   const groups = new Map();
-  for (const r of db.prepare("SELECT key, title_norm, source FROM postings WHERE closed_at IS NULL AND partition = 'default'").iterate()) {
-    const id = trailingId(r.key); if (id.length < 5) continue;
-    const g = `${id.toLowerCase()}|${r.title_norm ?? ''}`; const a = groups.get(g); if (a) a.push(r.source); else groups.set(g, [r.source]);
+  const walk = function* () { for (const r of db.prepare("SELECT key, title_norm, source FROM postings WHERE closed_at IS NULL AND partition = 'default'").iterate()) { const id = trailingId(r.key); if (id.length >= 5) yield [`${id.toLowerCase()}|${r.title_norm ?? ''}`, r]; } };
+  const shared = repeatedOnly((function* () { for (const [g] of walk()) yield g; })());
+  for (const [g, r] of walk()) {
+    if (!shared.has(g)) continue; const a = groups.get(g); if (a) a.push(r.source); else groups.set(g, [r.source]);
   }
   let dupGroups = 0; let dupExtra = 0; const pairs = {};
   for (const srcs of groups.values()) if (srcs.length > 1) { dupGroups++; dupExtra += srcs.length - 1; const p = [...new Set(srcs)].sort().join('+'); pairs[p] = (pairs[p] ?? 0) + srcs.length - 1; }
@@ -399,11 +401,16 @@ export function knownUnknowns(db, sweepResults, nowISO) {
   };
 }
 
-/** Index of lake keys for matching an outside reference: exact key, then (employer prefix, trailing id), then a normalised url. */
-export function keyIndex(db) {
+/**
+ * Index of lake keys for matching an outside reference: exact key, then (employer prefix, trailing id), then a normalised url. `refs` names the references that will be looked up, and only the
+ * rows one of them could match are kept: an index of all 4.3 million rows took 3 GB (2026-12-30).
+ */
+export function keyIndex(db, refs = null) {
+  const want = refs && { keys: new Set(refs.map(r => r.key).filter(Boolean)), ids: new Set(refs.map(refId).filter(Boolean)), urls: new Set(refs.filter(r => r.url).map(r => normUrl(r.url))) };
   const keys = new Set(); const byEmpId = new Map(); const byUrl = new Map(); const byId = new Map();
   for (const r of db.prepare('SELECT key, employer_id, url, first_seen, closed_at FROM postings').iterate()) {
-    keys.add(r.key); const id = trailingId(r.key).toLowerCase();
+    const id = trailingId(r.key).toLowerCase(); if (want && !want.ids.has(id) && !want.keys.has(r.key) && !(r.url && want.urls.has(normUrl(r.url)))) continue;
+    keys.add(r.key);
     const emp = String(r.key).includes(':') ? String(r.key).split(':')[0] : null;
     const rec = { key: r.key, first_seen: r.first_seen, open: r.closed_at == null };
     if (r.employer_id) byEmpId.set(`${r.employer_id}|${id}`, rec);
@@ -413,11 +420,12 @@ export function keyIndex(db) {
   }
   return { keys, byEmpId, byUrl, byId };
 }
+const refId = ref => String(ref.id ?? (ref.key ? trailingId(ref.key) : '')).toLowerCase();
 export const normUrl = u => String(u).toLowerCase().replace(/^https?:\/\//, '').replace(/[?#].*$/, '').replace(/\/(application|apply)\/?$/, '').replace(/\/+$/, '');
 
 /** Match one outside reference ({key, company_id, id, url}) against the lake. */
 export function matchRef(idx, ref) {
-  const id = String(ref.id ?? (ref.key ? trailingId(ref.key) : '')).toLowerCase();
+  const id = refId(ref);
   if (ref.key && idx.keys.has(ref.key)) return { how: 'key', key: ref.key };
   const e = ref.company_id && id ? idx.byEmpId.get(`${ref.company_id}|${id}`) : null; if (e) return { how: 'employer_id', key: e.key };
   const u = ref.url ? idx.byUrl.get(normUrl(ref.url)) : null; if (u) return { how: 'url', key: u.key };
@@ -432,7 +440,7 @@ export function matchRef(idx, ref) {
  * (an `ats_posted_at` first_seen is the employer's date, not ours, so it does not count as observed earlier).
  */
 export function recall(db, { inbox = [], pipeline = [], seen = {}, lakeStart = null } = {}) {
-  const idx = keyIndex(db);
+  const idx = keyIndex(db, [...inbox, ...pipeline]);
   const run = refs => {
     const out = { n: refs.length, in_lake: 0, in_seen: 0, seen_by_us_before: 0, after_lake_start: 0, after_lake_start_in_lake: 0, misses: [] };
     for (const r of refs) {

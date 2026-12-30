@@ -26,6 +26,7 @@ import { foldPlaces } from '../rippling-feed.mjs';
 import { oracleFallbackName, oracleJobUrl } from './oracle-board.mjs';
 import { employerSlug, foldWorkableRows } from './workable-file.mjs';
 import { nameOfHost, openBoardRows, OPEN_BOARD_SYSTEMS } from './open-boards.mjs';
+import { rowsInPages } from './table-walk.mjs';
 export { srListRows };
 
 /** A readable employer name from a board token ("acme-robotics" -> "Acme Robotics"; a Workday token takes the part before its first bar). It is a placeholder: a registry or corpus name always wins (merge keeps a known name). */
@@ -353,8 +354,9 @@ export async function backfillRuns(db, lookup, { workflow = 'harvest' } = {}) {
  * Merge shard parts into the lake (plan D17: shards write parts, ONE job writes the lake). A posting already in the lake keeps its first_seen and its
  * family and facets; a posting the part lists is stamped last_seen and last_listed_run; a posting of a board the part RE-READ that the part no longer lists
  * is closed (closed_at set), never deleted. Returns counters.
+ * `late`: the parts are of an earlier run whose merge failed (2026-12-30: out of memory after four hours of reading). A board that another run has read since is left as that newer read left it.
  */
-export function mergeParts(lakePath, partPaths, { run }) {
+export function mergeParts(lakePath, partPaths, { run, late = false }) {
   const db = openLake(lakePath);
   const counters = { parts: partPaths.length, inserted: 0, updated: 0, closed: 0, boards_reread: 0 };
   // The run is logged BEFORE any row is stamped with its id, so a part that throws halfway leaves rows whose run still resolves (second review).
@@ -378,10 +380,12 @@ export function mergeParts(lakePath, partPaths, { run }) {
   for (const pp of partPaths) {
     const part = openLake(pp, { create: false, readonly: true });
     const partialSet = new Set(part.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'partial_boards'").all().length ? part.prepare('SELECT board FROM partial_boards').all().map(r => r.board) : []);
-    const boards = part.prepare('SELECT DISTINCT board FROM postings').all().map(r => r.board);
+    const hasReads = late && part.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_reads'").get(); const readSince = db.prepare('SELECT 1 x FROM boards WHERE board = ? AND last_read_at > ? AND last_read_run IS NOT ?');
+    const passed = new Set(hasReads ? part.prepare('SELECT board, at FROM board_reads').all().filter(r => readSince.get(r.board, r.at, run.id)).map(r => r.board) : []); if (late) counters.boards_read_since = (counters.boards_read_since || 0) + passed.size;
+    const boards = part.prepare('SELECT DISTINCT board FROM postings').all().map(r => r.board).filter(b => !passed.has(b));
     counters.partial_boards = (counters.partial_boards || 0) + partialSet.size;
     counters.boards_reread += boards.length;
-    const rows = part.prepare('SELECT * FROM postings').all();
+    const rows = part.prepare('SELECT * FROM postings').iterate();   // read once, below, from a file nothing writes to
     if (part.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_attempts'").get()) {
       db.exec('CREATE TABLE IF NOT EXISTS board_attempts (board TEXT PRIMARY KEY, at TEXT)');
       const ins = db.prepare('INSERT OR REPLACE INTO board_attempts (board, at) VALUES (?, ?)'); db.exec('BEGIN'); for (const a of part.prepare('SELECT board, at FROM board_attempts').all()) ins.run(a.board, a.at); db.exec('COMMIT');
@@ -414,6 +418,7 @@ export function mergeParts(lakePath, partPaths, { run }) {
       posted_at, posted_precision, first_seen, last_seen, last_listed_run, closed_at, family, family_conf, body_sha, source, record_fp, parser_version) VALUES (@key, 'default', @board, @employer_id, @employer_name, @title, @title_norm, @department,
       @location_raw, @location_class, @box, @city, @url, @apply_url, @posted_at, @posted_precision, @first_seen, @last_seen, @last_listed_run, NULL, @family, @family_conf, @body_sha, @source, @record_fp, @parser_version)`);
     for (const r of rows) {
+      if (passed.has(r.board)) { counters.rows_read_since = (counters.rows_read_since || 0) + 1; continue; }
       const old = get.get(r.key);
       if (old?.partition === 'extended') { counters.skipped_extended = (counters.skipped_extended || 0) + 1; continue; } // a key held in the isolated extended partition never moves
       const keep = ['key', 'board', 'employer_id', 'employer_name', 'title', 'title_norm', 'department', 'location_raw', 'url', 'apply_url', 'posted_at', 'posted_precision', 'last_seen', 'last_listed_run', 'source', 'body_sha', 'record_fp', 'parser_version'];
@@ -469,6 +474,7 @@ export function mergeParts(lakePath, partPaths, { run }) {
       const listed = new Set(boards);
       const holdKey = (kind, b) => `${kind}|${b}`;   // empty and gone holds live beside the share hold under their own key: a hold confirms only its own kind
       for (const br of part.prepare('SELECT board, state FROM board_reads').all()) {
+        if (passed.has(br.board)) continue;
         if (!['complete_empty', 'gone'].includes(br.state) || listed.has(br.board) || partialSet.has(br.board)) { holdDel.run(holdKey('empty', br.board)); holdDel.run(holdKey('gone', br.board)); continue; }   // any read that listed rows, a window, or an unparsed list ends an empty or gone hold
         const like = `${br.board.replace(/[%_\\]/g, m => '\\' + m)}:%`;
         const kind = br.state === 'gone' ? 'gone' : 'empty'; const other = kind === 'gone' ? 'empty' : 'gone'; holdDel.run(holdKey(other, br.board));
@@ -490,16 +496,17 @@ export function mergeParts(lakePath, partPaths, { run }) {
       // a board read in this part with no stored payload (too big, error) must not keep an older index row that points at older bytes
       if (part.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_reads'").get()) {
         const delRi = db.prepare('DELETE FROM raw_index WHERE board = ?'); const have = new Set(part.prepare('SELECT board FROM raw_payloads').all().map(r => r.board));
-        for (const x of part.prepare('SELECT board FROM board_reads').all()) if (!have.has(x.board)) { if (Number(delRi.run(x.board).changes)) counters.raw_index_dropped = (counters.raw_index_dropped || 0) + 1; }
+        for (const x of part.prepare('SELECT board FROM board_reads').all()) if (!have.has(x.board) && !passed.has(x.board)) { if (Number(delRi.run(x.board).changes)) counters.raw_index_dropped = (counters.raw_index_dropped || 0) + 1; }
       }
       const ri = db.prepare('INSERT OR REPLACE INTO raw_index (board, sha, bytes, parser_version, run, at, holder) VALUES (?, ?, ?, ?, ?, ?, ?)');
-      for (const x of part.prepare('SELECT board, sha, bytes, parser_version, run, at FROM raw_payloads').all()) { ri.run(x.board, x.sha, x.bytes, x.parser_version, x.run, x.at, holder); counters.raw_indexed = (counters.raw_indexed || 0) + 1; counters.raw_bytes = (counters.raw_bytes || 0) + Number(x.bytes ?? 0); }
+      for (const x of part.prepare('SELECT board, sha, bytes, parser_version, run, at FROM raw_payloads').all()) { if (passed.has(x.board)) continue; ri.run(x.board, x.sha, x.bytes, x.parser_version, x.run, x.at, holder); counters.raw_indexed = (counters.raw_indexed || 0) + 1; counters.raw_bytes = (counters.raw_bytes || 0) + Number(x.bytes ?? 0); }
     }
     // How each board's read ended, copied onto the board, with the counts that explain a window; a board whose close was held says held (provenance, lake integrity round 2).
     if (part.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_reads'").get()) {
       const addB = db.prepare("INSERT OR IGNORE INTO boards (board, ats, token, status) VALUES (?, ?, ?, 'read')");
       const setB = db.prepare("UPDATE boards SET last_read_state = ?, declared = ?, scoped_declared = ?, rows_read = ?, window_reason = ?, fingerprint = ?, last_read_at = CASE WHEN last_read_at IS NULL OR ? > last_read_at THEN ? ELSE last_read_at END, last_read_run = CASE WHEN ? = 'sitemap_window' AND EXISTS (SELECT 1 FROM close_holds h WHERE h.board = boards.board) THEN last_read_run ELSE ? END, status = CASE WHEN ? > 0 THEN 'read' ELSE status END WHERE board = ?");   // a site list closes nothing, so it neither confirms nor breaks a close that waits for its second agreeing read (review 2026-12-27)
       for (const br of part.prepare('SELECT * FROM board_reads').all()) {
+        if (passed.has(br.board)) continue;
         const i = br.board.indexOf(':'); if (br.state !== 'gone') counters.boards_state_added = (counters.boards_state_added || 0) + Number(addB.run(br.board, br.board.slice(0, i), br.board.slice(i + 1)).changes);   // a board that answered "no such board" is never added as read
         const held = heldBoards.has(br.board);
         setB.run(held ? 'held' : br.state, br.declared, br.scoped_declared, br.rows_read, held ? 'close_held_for_second_read' : br.window_reason, br.fingerprint, br.at, br.at, br.window_reason ?? '', br.run, br.rows_read ?? 0, br.board);   // a read that landed rows ends a stale not_found or empty status; an older harvest time never overwrites a newer sweep time
@@ -507,7 +514,7 @@ export function mergeParts(lakePath, partPaths, { run }) {
         const k = held ? 'held' : br.state; (counters.board_states ??= {})[k] = (counters.board_states[k] || 0) + 1;
       }
     }
-    confirmByCount(db, part, { run, counters, held: heldBoards });
+    confirmByCount(db, part, { run, counters, held: new Set([...heldBoards, ...passed]) });
     db.exec('COMMIT');
     part.close();
   }
@@ -556,7 +563,6 @@ export function blankPlaces(db) {
 export function settleLocations(lakePath, { marks = true, rejudge = false } = {}) {
   const db = openLake(lakePath);
   const c = { ...(rejudge ? { places_blanked: blankPlaces(db) } : {}), examined: 0, normal: 0, remote: 0, out: 0, still_unclear: 0 };
-  const rows = db.prepare("SELECT key, location_raw FROM postings WHERE partition = 'default' AND box = 'unclear' AND location_class IN ('unclassified', 'ambiguous', 'remote_country_unstated')").all();
   const upd = db.prepare('UPDATE postings SET box = ?, location_class = ?, city = ? WHERE key = ?');
   const mark = db.prepare("INSERT OR REPLACE INTO facets (key, facet, value, confidence, evidence, extractor) VALUES (?, 'settled_by', 'list_text', 1, ?, 'harvest-settle-v1')");
   // One judgement per distinct text: the verdict reads nothing but the text, and a million postings share far fewer places (2026-12-25: a whole lake took over ten minutes).
@@ -574,7 +580,7 @@ export function settleLocations(lakePath, { marks = true, rejudge = false } = {}
     v = { box, cls, city: g.matched?.[0] ?? null }; judged.set(text, v); return v;
   };
   db.exec('BEGIN');
-  for (const r of rows) {
+  for (const r of rowsInPages(db, 'key, location_raw', "partition = 'default' AND box = 'unclear' AND location_class IN ('unclassified', 'ambiguous', 'remote_country_unstated')")) {
     c.examined++;
     const { box, cls, city } = judge(r.location_raw ?? '');
     upd.run(box, cls, city, r.key); if (marks) mark.run(r.key, r.location_raw ?? '');

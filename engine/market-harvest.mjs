@@ -96,7 +96,7 @@ import { eightfoldName, placeNames, readEightfoldBoard } from './lib/market/eigh
 import { readOracleBoard } from './lib/market/oracle-board.mjs';
 import { filePhenomJobs, readPhenomBoard } from './lib/market/phenom-board.mjs';
 import { readSiteMapBoard, SITE_MAP_SYSTEMS } from './lib/market/site-map-boards.mjs';
-import { readPageUpBoard } from './lib/market/pageup-board.mjs';
+import { onVendorHost, readPageUpBoard, vendorHostLast, vendorTurns } from './lib/market/pageup-board.mjs';
 import { readHappydanceBoard } from './lib/market/happydance-board.mjs';
 import { readSymphonyBoard } from './lib/market/symphony-board.mjs';
 import { readCareerPlugBoard } from './lib/market/careerplug-board.mjs';
@@ -644,6 +644,7 @@ export async function shard(argv, deps = {}) {
   if (ats === 'oracle') boards = biggestOracleFirst(lake, boards); if (ats === 'avature') boards = smallestFirst(lake, ats, boards);
   boards = boards.filter((b, i) => i % sn === si);
   if (ats !== 'workday') boards = interleaveRechecks(boards);   // after the slicing: before it, one slice of four would get every read board
+  if (ats === 'pageup') boards = vendorHostLast(boards);
   if (limit) boards = boards.slice(0, limit);
   // Stored cooldowns by family key (a legacy `<ats>:address` key from before WP2 is ignored: it named no cluster and would stop all of them).
   const cooldowns = new Map();
@@ -728,6 +729,7 @@ export async function shard(argv, deps = {}) {
     c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length; return { ...r, data: { ...r.data, jobs, declared_total: jobs.length } };
   };
   const urlFor = t => (ats === 'greenhouse' && wantKeys ? `${BOARD_URL.greenhouse(t)}?content=true` : BOARD_URL[ats](t));
+  const pageUpTurn = vendorTurns(c, { now, sleep, deadlineAt });   // all PageUp customers stand on one host
   const srEndRule = { seen: 0, off: false };   // one per shard: what one board teaches about the site's page size holds for the next
   const srCityBudget = Math.max(SR_CITY_MAX_PAGES, Math.floor(budget / SR_CITY_GAP_MS / 2));   // one board may take half of the shard's requests, never less than before
   const sharedPageLimit = Math.floor(budget / WORKDAY_FULL_PAGE_GAP_MS * 0.4);   // one employer may take this share of a server's requests before the others had their turn
@@ -767,7 +769,7 @@ export async function shard(argv, deps = {}) {
     }
     if (ats === 'successfactors' || ats === 'happydance' || ats === 'nas' || ats === 'taleo' || SITE_MAP_SYSTEMS.includes(ats)) {
       const r = ats === 'taleo' ? await readTaleoBoard(b.token, c, ft, fj, { known: taleoSections(censusLake, b.token), pause: () => sleep(BOARD_PACE_MS.taleo), late: () => now() > deadlineAt }) : ats === 'nas' ? await readNasBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `nas:${b.token}`), pause: () => sleep(BOARD_PACE_MS.nas), late: () => now() > deadlineAt }) : ats === 'happydance' ? await readHappydanceBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `happydance:${b.token}`), elsewhere: board => numbersOn(censusLake, board), pages: Math.max(50, Math.floor(budget / 3500 * LANES.happydance / Math.max(1, boards.length))),
-        pause: () => sleep(NAMED_JOBS[b.token]?.pace ?? BOARD_PACE_MS.happydance), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : SITE_MAP_SYSTEMS.includes(ats) ? (ats === 'findly' ? await readSymphonyBoard(b.token, c, ft, { pause: () => sleep(2500), late: () => now() > deadlineAt }) : ats === 'pageup' ? await readPageUpBoard(b.token, c, ft, towns, { mapUrl: urlFor(b.token), pause: () => sleep(BOARD_PACE_MS.pageup), late: () => now() > deadlineAt }) : null) ?? await readSiteMapBoard(ats, urlFor(b.token), c, ft, towns, { pause: () => sleep(BOARD_PACE_MS[ats]) }) : await readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data || !censusLake) return r;
+        pause: () => sleep(NAMED_JOBS[b.token]?.pace ?? BOARD_PACE_MS.happydance), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : SITE_MAP_SYSTEMS.includes(ats) ? (ats === 'findly' ? await readSymphonyBoard(b.token, c, ft, { pause: () => sleep(2500), late: () => now() > deadlineAt }) : ats === 'pageup' ? await readPageUpBoard(b.token, c, ft, towns, { mapUrl: urlFor(b.token), pause: () => (onVendorHost(b.token) ? pageUpTurn() : sleep(BOARD_PACE_MS.pageup)), late: () => now() > deadlineAt }) : null) ?? await readSiteMapBoard(ats, urlFor(b.token), c, ft, towns, { pause: () => sleep(BOARD_PACE_MS[ats]) }) : await readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data || !censusLake) return r;
       const held = (ats === 'happydance' || ats === 'taleo') && censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs) : censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs, { system: ats }) : new Set();   // the first two carry the hiring system's own job number; on the others the number is the site's, so only another address of the same system can share it
       const copy = copiesElsewhere(censusLake, `${ats}:${b.token}`); const jobs = r.data.jobs.filter(j => !held.has(j.id) && !copy([j.employer_id, j.name, ...(j.also ?? [])], j.title, j.places, j.said)); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length;
       return { ...r, data: { ...r.data, jobs, declared_total: jobs.length } };
@@ -836,6 +838,7 @@ export async function shard(argv, deps = {}) {
       } else if (cooling(fk)) { c.requeue_not_asked++; c.rate_limited++; if (item.held) take(b, item.held); continue; }   // a Retry-After stored after the board was put back holds its second ask too
       // One server behind many names (*.homerun.co) that said 429 and then only refuses is not asked again in this run: 515 Homerun boards were asked after it had begun to refuse (run 52726238926).
       if (!paced && hostFor(b.token).closed) { if (item.retry) { c.requeue_not_asked++; c.rate_limited++; if (item.held) take(b, item.held); } else if (item.again) lose(item); else c.boards_walled++; continue; }
+      if (ats === 'pageup' && onVendorHost(b.token) && !await pageUpTurn()) { c.not_reached++; c.pageup_next_run = (c.pageup_next_run || 0) + 1; continue; }   // not tried: first in line next time
       if (BOARD_PACE_MS[ats] && !shared) await sleep(BOARD_PACE_MS[ats]);
       const bs = { admitted: 0, skips: [], refusedAt: null, answer: null };
       const r = await readBoard(b, bs, item.held ?? null);
@@ -979,7 +982,7 @@ export function plan(argv) {
     if (!ROW_PARSERS[ats] || !BOARD_URL[ats]) { skipped.push({ ats, why: 'no row parser' }); continue; }
     const n = boardsToAsk(lake, ats).length;
     if (!n) { skipped.push({ ats, why: 'no boards read' }); continue; }
-    const shards = shardsOf(spec, ats);
+    const shards = ats === 'pageup' ? 1 : shardsOf(spec, ats);   // most of its boards stand on one host, which refused four runners at once (run 52853351079)
     // Workday throttles by address, not by tenant host, so concurrency adds up across shards: at most 3 shards however many are asked for (run 44517331193: 24 shards were stopped within minutes); each shard paces one lane per cluster (lib/politeness.mjs).
     const k = Math.min(ats === 'workday' ? Math.min(shards, 3) : shards, Math.ceil(n / 25));
     for (let i = 0; i < k; i++) include.push({ ats, slice: `${i}/${k}`, name: `${ats}-${i}` });
@@ -1046,7 +1049,7 @@ export function counters(argv) {
   }
   // Counters on both sides: what the shards wrote equals what the merge took in, and every planned shard reported (red team 2026-11-19).
   const planned = opt(argv, 'planned') ? Number(opt(argv, 'planned')) : null;
-  const mergeIn = merge && merge.inserted != null ? (merge.inserted || 0) + (merge.updated || 0) + (merge.skipped_extended || 0) : null;
+  const mergeIn = merge && merge.inserted != null ? (merge.inserted || 0) + (merge.updated || 0) + (merge.skipped_extended || 0) + (merge.rows_read_since || 0) : null;
   h.harvest.consistency = { planned_shards: planned, reported_shards: shardsC.filter(notAsked).length, shards_ok: planned == null || planned === shardsC.filter(notAsked).length,
     shard_rows_written: h.harvest.rows_written, merge_rows_in: mergeIn, rows_ok: mergeIn == null || mergeIn === h.harvest.rows_written,
     // every planned board is accounted for: asked (once, however often it was asked again), skipped for a cooling cluster, not asked because its tenant was walled,
@@ -1106,13 +1109,13 @@ export function check(argv) {
 export function pruneAssets(assets, { keep = 2, run, keepRawRuns = 3, holders = null }) {
   const merged = assets.filter(a => /^lake-merged-/.test(a.name)).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
   const dead = new Set(merged.slice(keep).map(a => a.id));
-  // Part files hold the raw payloads (round 5): the newest `keepRawRuns` runs' parts stay so a row can be rebuilt from its bytes; older parts go.
+  // Part files hold the raw payloads (round 5): the newest `keepRawRuns` runs' parts stay so a row can be rebuilt from its bytes; older parts go. Their counters stay with them: a merge that failed can be done again from both (harvest.yml merge_run).
   const partRuns = [...new Map(assets.filter(a => /^part-/.test(a.name)).sort((x, y) => String(y.created_at).localeCompare(String(x.created_at))).map(a => [a.name.split('-')[1], 1])).keys()];
   const keptRuns = new Set(partRuns.slice(0, keepRawRuns));
   // A part the lake's raw_index still names as the holder of a board's last payload is kept until a newer read replaces it (docs/46 5.7: the last good payload of
   // every board stays; before 2026-12-22 a board not re-read within three runs lost its bytes and its index row pointed at a deleted asset).
   const held = holders ? new Set(holders) : new Set();
-  for (const a of assets) if (!/^lake-merged-/.test(a.name) && /^(incoming--)?(lake|part|counters)-/.test(a.name) && !a.name.includes(`-${run}`) && !(/^part-/.test(a.name) && (keptRuns.has(a.name.split('-')[1]) || held.has(a.name)))) dead.add(a.id);
+  for (const a of assets) if (!/^lake-merged-/.test(a.name) && /^(incoming--)?(lake|part|counters)-/.test(a.name) && !a.name.includes(`-${run}`) && !(/^(part|counters)-/.test(a.name) && (keptRuns.has(a.name.split('-')[1]) || held.has(a.name)))) dead.add(a.id);
   return assets.filter(a => dead.has(a.id) && !a.name.includes(`-${run}`)).map(a => ({ id: a.id, name: a.name }));
 }
 
@@ -1144,7 +1147,7 @@ export async function main(argv = process.argv.slice(2)) {
   if (argv[0] === 'bodies-status') return bodiesStatus(argv);
   if (argv[0] === 'merge') {
     const run = { id: opt(argv, 'run') ?? `m-${Date.now()}`, at: new Date().toISOString() };
-    const c = mergeParts(opt(argv, 'lake') ?? DEFAULT_LAKE, opt(argv, 'parts').split(','), { run });
+    const c = mergeParts(opt(argv, 'lake') ?? DEFAULT_LAKE, opt(argv, 'parts').split(','), { run, late: argv.includes('--late') });
     console.log(JSON.stringify({ run: run.id, ...c })); return 0;
   }
   console.error('usage: market-harvest.mjs shard --ats .. --slice i/n --part <file> | merge --lake <file> --parts a,b'); return 2;
