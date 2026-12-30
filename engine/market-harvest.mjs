@@ -317,6 +317,10 @@ export function biggestOracleFirst(lake, boards) {
   const size = new Map(lake.prepare("SELECT board, COUNT(*) n FROM postings WHERE board LIKE 'oracle:%' AND closed_at IS NULL GROUP BY board HAVING n > 9000").all().map(x => [x.board, Number(x.n)]));
   const n = b => size.get(`oracle:${b.token}`) ?? 0; return [...boards].sort((a, b) => n(b) - n(a));
 }
+/** One guard before every site of a system refuses an address that asked much: the sites never read come first and the largest last, so that a refusal costs the end of one list and not thirteen employers (Avature, 2026-12-30). */
+export function smallestFirst(lake, ats, boards) {
+  const n = new Map(lake.prepare('SELECT board, COUNT(*) n FROM postings WHERE board LIKE ? AND closed_at IS NULL GROUP BY board').all(`${ats}:%`).map(x => [x.board, Number(x.n)])); return [...boards].sort((a, b) => (n.get(`${ats}:${a.token}`) ?? 0) - (n.get(`${ats}:${b.token}`) ?? 0));
+}
 /** A pause before each board, per hiring system, per worker. Measured 2026-12-18 (runs 50237830777 and 50264836868): with no pause four workers asked boards-api.greenhouse.io for 505 boards in 16 seconds (about 30 a second), got a 429 with no Retry-After and the host halted after the second one, in 8 of 8 and 2 of 2 slices. Greenhouse is paced here so the same board list is read at a few boards a second; Workday keeps its own. */
 /** The gap between two Workday requests of one worker. Experiment 2026-12-18, run 50358928541: 8 s gap against 0.7 to 1.1 s gave 59 refusals against 54, so the refusals are not a function of request rate or hour; they are a Cloudflare challenge on whole clusters (docs/117 tracker G4). Back to the original gap. */
 export const WORKDAY_REQUEST_GAP_MS = 700;
@@ -632,7 +636,7 @@ export async function shard(argv, deps = {}) {
     boards = boards.map(b => ({ ...b, short: now() - Date.parse(shortAt.get(b.token) ?? '') < SHORT_LIST_DAYS * 864e5, whole_at: wholeAt.get(b.token) ?? (b.last_read_state === 'complete' ? b.last_read_at : null) ?? '' }));   // a board stored as complete was read to its end then
   } else if (sweep) { boards = orderWorkdayBoards(boards, sweep, triedAt, onlyBoard ? 'all' : (opt(argv, 'pass') ?? 'all'), surface === 'census' ? 'full' : 'box'); /* a named board is read whatever the pass says */ } else boards = boards.sort((a, b) => triedAt(a.token).localeCompare(triedAt(b.token)) || (a.token < b.token ? -1 : 1));
   if (wantBoards) boards = boards.sort((a, b) => (wantBoards.get(`${ats}:${b.token}`) || 0) - (wantBoards.get(`${ats}:${a.token}`) || 0) || (a.token < b.token ? -1 : 1));
-  if (ats === 'oracle') boards = biggestOracleFirst(lake, boards);
+  if (ats === 'oracle') boards = biggestOracleFirst(lake, boards); if (ats === 'avature') boards = smallestFirst(lake, ats, boards);
   boards = boards.filter((b, i) => i % sn === si);
   if (ats !== 'workday') boards = interleaveRechecks(boards);   // after the slicing: before it, one slice of four would get every read board
   if (limit) boards = boards.slice(0, limit);
@@ -753,7 +757,7 @@ export async function shard(argv, deps = {}) {
     }
     if (ats === 'paradox' || ats === 'avature') {   // the employer's own site, filed the same way: under the board behind it, or under the site
       const own = (phenomBoards ??= ownBoards(censusLake, knownFor)); const o = { pause: () => sleep(BOARD_PACE_MS[ats]), late: () => now() > deadlineAt };
-      const r = ats === 'paradox' ? await readParadoxBoard(urlFor(b.token), b.token, c, ft, { ...o, held: placedJobs(censusLake, `paradox:${b.token}`), behind: u => Boolean(own.at(u)) }) : await readAvatureBoard(urlFor(b.token), b.token, c, ft, { ...o, towns, held: placedJobs(censusLake, `avature:${b.token}`), pages: Math.max(100, Math.floor(budget / 3500 * 4 / Math.max(1, boards.length))) });
+      const r = ats === 'paradox' ? await readParadoxBoard(urlFor(b.token), b.token, c, ft, { ...o, held: placedJobs(censusLake, `paradox:${b.token}`), behind: u => Boolean(own.at(u)) }) : await readAvatureBoard(urlFor(b.token), b.token, c, ft, { ...o, towns, held: placedJobs(censusLake, `avature:${b.token}`), pages: 100 });
       if (!r.data) return r; const was = c.rows_written; const data = filePhenomJobs(censusLake, part, r.data, { host: b.token, run, c, knownFor, own, ats }); return { ...r, data: { ...data, filed: c.rows_written - was } };
     }
     if (ats === 'successfactors' || ats === 'happydance' || ats === 'nas' || ats === 'taleo' || SITE_MAP_SYSTEMS.includes(ats)) {

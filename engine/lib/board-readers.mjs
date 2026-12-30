@@ -54,7 +54,7 @@ export const BOARD_URL = {
   careerplug: t => `https://${t}.careerplug.com/jobs`,   // lib/market/careerplug-board.mjs
   taleo: t => `https://${t}.taleo.net/careersection/`,   // one employer, all its career sections (lib/market/taleo-board.mjs)
   nas: host => `https://${host}/search/searchresultslist`,   // what the site itself asks for its list of jobs (lib/market/nas-board.mjs)
-  paradox: host => `https://${host}/jobs`, avature: host => `https://${host}/${AVATURE_SITES[host] ?? 'careers'}/SearchJobs/`,   // the employer's own list of jobs, drawn on its server (lib/market/paradox-board.mjs, avature-board.mjs)
+  paradox: host => `https://${host}/jobs`, avature: host => `https://${host}/${AVATURE_SITES[host] ?? 'careers'}/`.replace(/(?<!JobOpenings)\/$/, '/SearchJobs/'),   // the employer's own list of jobs, drawn on its server (lib/market/paradox-board.mjs, avature-board.mjs)
   successfactors: host => `https://${host}/sitemal.xml`,   // the employer's own file of every open job; the token is the host (lib/market/successfactors-file.mjs)
   workablefile: () => 'https://www.workable.com/boards/workable.xml',   // every open job on Workable in one published file (lib/market/workable-file.mjs)
   eightfold: host => `https://${host}/careers/sitemap.xml`,   // every open job in one file; the token is the host (lib/market/eightfold-board.mjs)

@@ -31,7 +31,7 @@ export function jobsOfMap(urls, host = null) {
     for (const url of urls) {
       let u; try { u = new URL(url); } catch { continue; } const m = u.hostname === host ? named.job.exec(u.pathname + u.search) : null; if (!m) continue; const lang = /^\/en(US)?\//.test(u.pathname) ? 0 : 1;
       const id = m.groups?.id ?? m[1], said = m.groups?.title ?? m[2] ?? id;
-      if (!jobs.has(id) || lang < jobs.get(id).lang) jobs.set(id, { id, url, title: named.bare ? null : showSlug(said.replace(/-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, '')), lang });
+      if (!jobs.has(id) || lang < jobs.get(id).lang) jobs.set(id, { id, url, ...(m.groups?.state ? { at: `${showSlug(m.groups.town)}, ${m.groups.state.toUpperCase()}` } : {}), title: named.bare ? null : showSlug(said.replace(/-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, '')), lang });
     }
     return jobs;
   }
@@ -102,8 +102,8 @@ export async function readHappydanceBoard(url, host, c, fetchText, { held = new 
   const unknown = [...found.keys()].filter(id => !held.has(id)); const lead = named.first ? unknown.filter(id => named.first.test(found.get(id).url)) : []; const rest = lead.length ? unknown.filter(id => !named.first.test(found.get(id).url)) : unknown;
   const leads = new Set(lead); const from = unknown.length > pages && rest.length ? (day * pages) % rest.length : 0; const open = new Set([...lead, ...rest.slice(from), ...rest.slice(0, from)].slice(0, pages));
   const inOrder = named.first ? [...lead, ...found.keys()].filter((id, i) => i < lead.length || !leads.has(id)).map(id => found.get(id)) : found.values();
-  for (const { lang, ...j } of inOrder) {
-    const base = { ...j, department: null, name: named.name ?? null, employer_id, posted: null, places: [] }; const had = held.get(j.id); if (had) { jobs.push({ ...base, ...had }); continue; }
+  for (const { lang, at, ...j } of inOrder) {
+    const base = { ...j, department: null, name: named.name ?? null, employer_id, posted: null, places: at ? [at] : [] }; const had = held.get(j.id); if (had) { jobs.push({ ...base, ...had }); continue; }
     if (stopped || !open.has(j.id) || late()) { bump('happydance_pages_owed'); jobs.push(base); continue; }
     await pause(); bump('happydance_pages'); const p = await fetchText(j.url);
     if (p.status === 404 || p.status === 410) { bump('happydance_page_gone'); continue; }   // taken down since the map was written

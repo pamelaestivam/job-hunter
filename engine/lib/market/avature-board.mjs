@@ -39,7 +39,7 @@ const dateOfRow = row => posted(inside(row, 'posted') ?? [...row.matchAll(/<(spa
 export function listOfPage(html, host, towns = new Set()) {
   const s = String(html ?? ''); const jobs = new Map(); const links = [...s.matchAll(LINK)].map(m => ({ at: m.index, href: decodeEntities(m[1]), title: plain(m[2]) }));
   for (const [i, l] of links.entries()) {
-    let u; try { u = new URL(l.href, `https://${host}/`); } catch { continue; } if (u.hostname !== host || !l.title) continue;
+    let u; try { u = new URL(l.href, `https://${host}/`); } catch { continue; } if (!(u.hostname === host || u.hostname.endsWith('.avature.net')) || !l.title) continue;   // Radiology Partners' own address links to radpartners.avature.net
     const id = u.searchParams.get('jobId') ?? u.searchParams.get('folderId') ?? u.searchParams.get('pipelineId') ?? /\/(\d+)\/?$/.exec(u.pathname)?.[1]; if (!id || !/^\d+$/.test(id) || jobs.has(id)) continue;
     const next = links.slice(i + 1).find(x => x.title && !x.href.includes(id))?.at ?? s.length; const end = s.indexOf('</article>', l.at); const row = s.slice(l.at, Math.min(next, end < 0 ? s.length : end));
     const place = placeOfRow(row, towns); jobs.set(id, { id, title: l.title, url: `${u.origin}${u.pathname}${u.searchParams.get('jobId') ? `?jobId=${id}` : ''}`, posted: dateOfRow(row), places: place ? [place] : [] });
@@ -55,25 +55,29 @@ export function placeOfPage(html) {
   return [f.get('city'), f.get('state') ?? f.get('state/province') ?? f.get('province'), f.get('country')].filter(Boolean).join(', ') || null;
 }
 
+/**
+ * Avature's shared guard says 406 "We could not process your request" when one address has asked too much. Run 52726238926 did not know the word: it went on for 92 requests after the first one,
+ * and the last 13 sites of the part (Lenovo, Siemens, TQL, EA) got nothing else. It is a refusal, and it is handed on as one.
+ */
+const refused = r => [202, 403, 406, 429].includes(r.status);
 /** One site: { jobs, declared_total, partial? }. `held`: id -> { places } of the rows the lake has with a place; a job without one has its own page opened, `pages` of them a read. */
 export async function readAvatureBoard(url, host, c, fetchText, { towns = new Set(), held = new Map(), pages = 100, pause = async () => {}, late = () => false } = {}) {
   const bump = (k, n = 1) => { c[k] = (c[k] || 0) + n; }; const ok = r => r.status === 200 && r.robots !== 'disallowed' && typeof r.text === 'string';
-  const first = await fetchText(url); if (!ok(first)) return first; const a = listOfPage(first.text, host, towns);
+  const first = await fetchText(url); if (first.status === 406) { bump('avature_refused'); return { ...first, status: 429, data: null }; } if (!ok(first)) return first; const a = listOfPage(first.text, host, towns);
   if (!a.jobs.length && a.total !== 0) return { status: 200, data: null, error: 'the page lists no job and does not say that there is none' };   // Healthfirst lists its talent pools on another host: that is not an empty board
-  const found = new Map(a.jobs.map(j => [j.id, j])); let whole = a.total !== null ? found.size >= a.total : !a.more && a.jobs.length < a.size; let idle = 0;
+  const found = new Map(a.jobs.map(j => [j.id, j])); let whole = a.total !== null ? found.size >= a.total : !a.more && a.jobs.length < a.size; let idle = 0, left = pages;
   for (let at = a.jobs.length; at && !whole;) {
     if (late()) { bump('avature_cut'); break; }
-    await pause(); bump('avature_pages'); const r = await fetchText(`${url}?${a.word}RecordsPerPage=${a.size || a.jobs.length}&${a.word}Offset=${at}`); if (!ok(r)) { bump('avature_page_failed'); break; }
+    await pause(); bump('avature_pages'); const r = await fetchText(`${url}?${a.word}RecordsPerPage=${a.size || a.jobs.length}&${a.word}Offset=${at}`); if (!ok(r)) { bump('avature_page_failed'); if (refused(r)) { left = 0; bump('avature_refused'); } break; }
     const p = listOfPage(r.text, host, towns); const before = found.size; for (const j of p.jobs) if (!found.has(j.id)) found.set(j.id, j);
     if (found.size === before) { if (++idle > 1) { whole = a.total === null || found.size >= a.total; break; } } else idle = 0;   // the end answers an empty page, or its last page again; one empty page is asked a second time before it is believed (paradox-board.mjs)
     at += p.jobs.length; if (a.total !== null && found.size >= a.total) whole = true;
   }
   if (!whole && a.total !== null) bump('avature_short', Math.max(0, a.total - found.size));
-  let left = pages;
   for (const j of found.values()) {
     if (j.places.length) continue; if (held.get(j.id)?.places?.length) { j.places = held.get(j.id).places; continue; }
     if (left <= 0 || late()) { bump('avature_pages_owed'); continue; } left--; await pause(); bump('avature_job_pages'); const r = await fetchText(j.url);
-    if (r.status === 429 || r.status === 403 || r.status === 202) { left = 0; bump('avature_refused'); continue; } const at = ok(r) ? placeOfPage(r.text) : null; if (at) j.places = [at]; else bump('avature_page_no_place');
+    if (refused(r)) { left = 0; bump('avature_refused'); continue; } const at = ok(r) ? placeOfPage(r.text) : null; if (at) j.places = [at]; else bump('avature_page_no_place');
   }
   return { status: 200, data: { host, jobs: [...found.values()].map(j => ({ number: j.id, seq: j.id, row_id: j.id, title: j.title, page: j.url, url: null, department: null, posted: j.posted, places: j.places })), declared_total: a.total ?? found.size, ...(whole ? {} : { partial: true }) } };
 }

@@ -20,6 +20,9 @@ on:
       maps_top:
         description: 'Of how many of the best-known domains to ask the site map whether it lists job pages (0 = none); the word listed asks the sites on our own lists'
         default: '100000'
+      homes_top:
+        description: 'Of how many of the best-known domains to open the home page and follow its Careers link (0 = none)'
+        default: '0'
       look:
         description: 'Whether to look at the front pages (false = only the site maps)'
         type: choice
@@ -33,7 +36,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: career-hosts-${{ inputs.look }}   # a search of the site maps alone may run beside the long one
+  group: career-hosts-${{ inputs.look }}-${{ inputs.homes_top != '0' && 'homes' || 'maps' }}   # a search of the site maps or of the home pages alone may run beside the long one
 
 defaults:
   run:
@@ -114,3 +117,29 @@ jobs:
       - name: Keep what was found
         if: ${{ always() && hashFiles('career-maps-*.json') != '' }}
         run: node engine/ci/release-file.mjs put probe-results "career-maps-${GITHUB_RUN_ID}.json"
+
+  # An employer whose career address no list names still says it on its own home page: Lockheed Martin (6,408 open jobs, none held, 2026-12-30). Three pages for each, robots.txt before each host.
+  homes:
+    if: ${{ inputs.homes_top != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 270
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Open the home pages and follow their Careers links
+        env:
+          TOP: ${{ inputs.homes_top }}
+        run: |
+          if ! [[ "$TOP" =~ ^[0-9]+$ ]]; then echo "::error title=homes_top::a number"; exit 1; fi
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/top.zip" https://tranco-list.eu/top-1m.csv.zip
+          unzip -p "$RUNNER_TEMP/top.zip" > "$RUNNER_TEMP/top.csv"
+          node engine/experiments/career-look.mjs --homes "$RUNNER_TEMP/top.csv" --top "$TOP" --out "career-homes-${GITHUB_RUN_ID}.json" --at-once 200 --budget-min 240 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep what was found
+        if: ${{ always() && hashFiles('career-homes-*.json') != '' }}
+        run: node engine/ci/release-file.mjs put probe-results "career-homes-${GITHUB_RUN_ID}.json"

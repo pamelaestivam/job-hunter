@@ -7,6 +7,7 @@
 const unpack = s => Object.freeze(s.trim().split(/\s+/));
 
 export const PHENOM_HOSTS = unpack(`
+  join.pmicareers.com
   www.kcecareers.com www.rgarecareers.com workwithus.circlek.com career.electroluxgroup.com hdsupply.jobs careers.evercommerce.com www.spinmastercareers.com careers.phenom.com
   careers.abb careers.cai.io
   www.yelp.careers www.careers.philips.com careers.nhl.com careers.toyota.com careers.honeywell.com careers.airasia.com careers.aircanada.com
@@ -74,6 +75,7 @@ export const PHENOM_HOSTS = unpack(`
   jobs.vistra.com jobs.vwr.com jobs.wkkellogg.com join.capgemini.com join.disneycareers.com karriere.dhl.de recruiting.mdlz.com www.jobs.abbott`);
 
 export const SUCCESSFACTORS_HOSTS = unpack(`
+  up.jobs www.tractorsupply.careers www.jaguarlandrovercareers.com
   jobdetails.nestle.com
   careers.ovhcloud.com careers.ryanair.com jobs.aa.com jobs.tfl.gov.uk jobs.fu-berlin.de jobs.kaufland.de career.1and1.org
   careers.illinois.gov illinois.jobs2web.com careers.ioh.co.id jobs.uoguelph.ca careers.uoguelph.ca 
@@ -568,7 +570,7 @@ export const RADANCY_HOSTS = unpack(`
   jobs.radancy.com jobs.raymondjames.com jobs.rchsd.org jobs.revvity.com jobs.rexhealth.com jobs.sanofi.com jobs.santanderbank.com jobs.schwabjobs.com
   jobs.scjohnson.com jobs.sixflags.com jobs.spectrum.com jobs.stemcell.cn jobs.stemcell.com jobs.stjosephshealth.org jobs.takeda.com jobs.thefreshmarket.com
   jobs.thetorocompany.com jobs.uiowa.edu jobs.uncmedicalcenter.org jobs.unifirst.com jobs.veolia.com jobs.vinci.com jobs.walgreens.com jobs.wegmans.com
-  jobs.westcoastuniversity.edu karriere.adeccogroup.com karriere.dell.com karriere.galeria.de karriere.greystar.com www.kaiserpermanentejobs.org`);
+  jobs.westcoastuniversity.edu karriere.adeccogroup.com karriere.dell.com karriere.galeria.de karriere.greystar.com www.kaiserpermanentejobs.org www.commonspirit.careers`);
 
 export const FINDLY_HOSTS = unpack(`
   careers.westernunion.com jobs.adventhealth.com jobs.criver.com 
@@ -630,8 +632,14 @@ export const NAMED_JOBS = Object.freeze({
   // Johns Hopkins Medicine: 1,121 jobs, the address says title, department, state, town and hospital in one line, so the page is asked.
   'jobs.hopkinsmedicine.org': { name: 'Johns Hopkins Medicine', job: /^\/job\/(\d+)\/([^/]+)\/?$/, bare: true, pages: 1200 },
   'careers.cleanharbors.com': { name: 'Clean Harbors', job: /^\/job\/[0-9a-f]{24}\/(?<title>[^/]+)\/.*\/(?<id>\d+)\/?$/, pages: 1200 },   // the first part is the department; 49 of them hold 1,072 jobs
-  'careers.encompasshealth.com': { name: 'Encompass Health', parts: /\/jobs-sitemap\.xml$/, job: /^\/job\/(?<title>[^/]+)\/[^/]+\/(?<id>\d+)\/?$/, pages: 600, pace: 10000 },   // 2,317 jobs; robots.txt asks for ten seconds between two requests
+  'careers.encompasshealth.com': { name: 'Encompass Health', parts: /\/jobs-sitemap\.xml$/, job: /^\/job\/(?<title>[^/]+)\/(?<town>[^/]+)-(?<state>[a-z]{2})\/(?<id>\d+)\/?$/, pages: 600, pace: 10000 },   // 2,317 jobs; robots.txt asks for ten seconds between two requests
   'careers.travelandleisureco.com': { name: 'Travel + Leisure', job: /^\/jobs\/([a-z0-9][a-z0-9-]{7,})\/?$/, bare: true, pages: 900, pace: 5000 },   // the address runs title, resort and town together
+  // 2026-12-30: 173 of the 483 best-known employers looked up by name had fewer than 60 jobs in the lake; these are the ones whose own site has a map of its jobs.
+  'jobs.pizzahut.com': { name: 'Pizza Hut', index: '/sitemap_index.xml', parts: /\/jobs-sitemap\.xml$/, job: /^\/job\/(?<title>[^/]+)\/(?<town>[^/]+)-(?<state>[a-z]{2})\/(?<id>[A-Za-z0-9-]*\d[A-Za-z0-9-]*)\/?$/, pages: 300, pace: 10000 },   // 20,599
+  'careers.christushealth.org': { name: 'CHRISTUS Health', index: '/files/sitemap/sitemap.xml', job: /^\/(?:[a-z-]+\/)?opportunity\/(?<title>.+)-(?<id>\d+)\/?$/, pages: 1200 },
+  'careers.societegenerale.com': { name: 'Societe Generale', index: '/sitemap.xml', job: /^\/(?:en\/job-offers|offres-d-emploi)\/(?<title>.+)-(?<id>[0-9][0-9A-Z]*)-(?:en|fr)\/?$/, pages: 900 },
+  'www.werkenbijabnamro.nl': { name: 'ABN AMRO', index: '/sitemap.xml', parts: /\/sitemap\.vacancy\.xml$/, job: /^\/(?:en\/)?vaca(?:ture|ncy)\/(?<id>\d+)\/(?<title>[^/]+)\/?$/, pages: 300 },
+  'jobs.migros.ch': { name: 'Migros', index: '/de/jobs-sitemap.xml', job: /^\/(?:de\/)?unsere-unternehmen\/job\/[^/]+\/(?<title>[^/]+)\/(?<id>[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/, pages: 600 },
   ...Object.fromEntries(LIDL_SITES.map(h => [h, { name: 'Lidl', employer: 'lidl', list: 'schwarz' }])),
 });
 
@@ -639,7 +647,8 @@ export const NAMED_JOBS = Object.freeze({
  *  Happydance builds the site and another system holds the jobs. Of its 46 employers these are the ones whose jobs the lake did not have, or whose own system refuses readers (2026-12-30);
  *  the others (Box, Uber, Gartner, Regeneron, BAYADA and so on) are read whole from their own system. */
 export const HAPPYDANCE_HOSTS = Object.freeze([...unpack(`
-  uvmhealthcareers.org careers.cloud.com careers.situsamc.com jobs.mercedes-benz.com www.accenture.com www.gapinc.com jobs.leehealth.org jobs.sportclips.com jobs.hopkinsmedicine.org careers.cleanharbors.com careers.encompasshealth.com careers.travelandleisureco.com
+  uvmhealthcareers.org careers.cloud.com careers.situsamc.com jobs.mercedes-benz.com www.accenture.com www.gapinc.com jobs.leehealth.org jobs.sportclips.com jobs.hopkinsmedicine.org careers.cleanharbors.com careers.encompasshealth.com careers.travelandleisureco.com jobs.pizzahut.com careers.christushealth.org careers.societegenerale.com
+  www.werkenbijabnamro.nl jobs.migros.ch
   careers.dana-farber.org
   careers.hubspot.com
   careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com
@@ -649,7 +658,7 @@ export const HAPPYDANCE_HOSTS = Object.freeze([...unpack(`
 /** NAS Recruitment builds the site (2026-12-30, nas-board.mjs): host -> the employer's name as people write it (the site's list does not carry it). */
 export const NAS_SITES = Object.freeze({
   'jobs.olivegarden.com': 'Olive Garden', 'jobs.longhornsteakhouse.com': 'LongHorn Steakhouse', 'careers.cheddars.com': "Cheddar's Scratch Kitchen", 'careers.yardhouse.com': 'Yard House', 'careers.thecapitalgrille.com': 'The Capital Grille',
-  'lanl.jobs': 'Los Alamos National Laboratory', 'careers.oatey.com': 'Oatey', 'jobs.unitedrentals.com': 'United Rentals', 'huntington-careers.com': 'Huntington', 'jobs.bahamabreeze.com': 'Bahama Breeze', 'careers.eddiev.com': "Eddie V's Prime Seafood", 'careers.ruthschris.com': "Ruth's Chris Steak House", 'careers.chuys.com': "Chuy's", 'careers.seasons52.com': 'Seasons 52',
+  'jobs.rossstores.com': 'Ross Stores', 'lanl.jobs': 'Los Alamos National Laboratory', 'careers.oatey.com': 'Oatey', 'jobs.unitedrentals.com': 'United Rentals', 'huntington-careers.com': 'Huntington', 'jobs.bahamabreeze.com': 'Bahama Breeze', 'careers.eddiev.com': "Eddie V's Prime Seafood", 'careers.ruthschris.com': "Ruth's Chris Steak House", 'careers.chuys.com': "Chuy's", 'careers.seasons52.com': 'Seasons 52',
 });
 
 /** Paradox builds the site (2026-12-30): 118 in public DNS, 103 with jobs. Left out are second addresses of a listed site (jobs.loves.com, jobs.supercuts.com inside careers.regiscorp.com and so on) and
@@ -690,8 +699,9 @@ export const AVATURE_SITES = Object.freeze(Object.fromEntries(unpack(`
   careers.tql.com/TQLexternalcareers careers.unicredit.eu/jobsuche careers.unifiservice.com/careers careers.unops.org/careersmarketplace
   jobs.bmc.com/Careers jobs.boreaconstruction.com/BoreaJobs jobs.colorado.edu/jobs jobs.deutschebahngroup.careers/globaljobs jobs.ea.com/careers
   jobs.ermcaviation.com/ermccareers jobs.frequentis.com/careers jobs.helixops.ai/Careers jobs.justice.gov.uk/careers jobs.laitram.com/JobsLaitram
-  jobs.lenovo.com/careers jobs.maximarkt.at/MaximarktCareers jobs.monadelphous.com.au/careers jobs.orano.group/jobs jobs.payback.group/careers
-  jobs.pomerleau.ca/Jobs jobs.siemens.com/externaljobs jobs.totalenergies.com/careers ukcareers.unifiservice.com/ukcareersmarketplace`).map(x => x.split('/'))));
+  jobs.enel.com/careers/JobOpenings jobs.lenovo.com/careers jobs.maximarkt.at/MaximarktCareers jobs.monadelphous.com.au/careers jobs.orano.group/jobs jobs.payback.group/careers
+  jobs.pomerleau.ca/Jobs jobs.siemens.com/externaljobs jobs.totalenergies.com/careers recruitment.macquarie.com/careers
+  ukcareers.unifiservice.com/ukcareersmarketplace www.metlifecareers.com/ml`).map(x => [x.slice(0, x.indexOf('/')), x.slice(x.indexOf('/') + 1)])));
 
 /** DirectEmployers sites that are the employer's own (its `.jobs` name, its own domain, or where its own career address leads), found 2026-12-30 by one address in public DNS and in the public address index. Left out: employers read on their own hiring system already, states' job portals, and the vendor's copies of other employers. */
 // "Name|other name": what the lake calls the same employer on its own hiring system, so that a job held there is not written twice.
