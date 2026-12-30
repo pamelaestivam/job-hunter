@@ -109,6 +109,9 @@ function printReport(r) {
   L.push(`  held but unconfirmed (no read inside ${r.freshness.valid_hours} h): ${n(k.held_unconfirmed_boards)} boards, ${n(k.held_unconfirmed_rows)} rows ${JSON.stringify(Object.fromEntries(Object.entries(k.held_unconfirmed).map(([a, v]) => [a, v.rows])))}`);
   const rc = r.recall; const one = (lab, x) => `  ${lab}: n ${x.n}; in lake ${x.in_lake} (${x.lake_recall.p} %, 95% ${x.lake_recall.lower} to ${x.lake_recall.upper}); in our stored lists ${x.in_seen} (${x.stored_recall.p} %); seen by us before the hand-off ${x.seen_by_us_before}; handed after the lake began ${x.after_lake_start} (in lake ${x.after_lake_start_in_lake})`;
   L.push('', `9 RECALL (${rc.measured_against})`, one('handed links (closest to independent)', rc.inbox), one('applications (not independent)', rc.pipeline), `  ${rc.caveat}`);
+  const ke = r.known_employers; if (ke) { L.push('', `10 THE EMPLOYERS EVERYBODY KNOWS (names written down without looking at the lake): ${ke.held} of ${ke.names} held; not looked at ${ke.unexplained.length} (must be 0)`);
+    for (const st of ['waiting', 'owed', 'closed']) { const xs = ke.explained.filter(x => x.state === st); if (xs.length) L.push(`  ${st} ${xs.length}: ${xs.map(x => x.name).join(', ')}`); }
+    for (const x of ke.unexplained) L.push(`  NOT LOOKED AT ${x.name}: ${x.jobs} open jobs ${x.boards.join('; ')}`); }
   L.push('', `CHECKS ${JSON.stringify(r.checks)}`);
   return L.join('\n');
 }

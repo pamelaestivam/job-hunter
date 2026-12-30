@@ -1,5 +1,5 @@
 {
-  "version": "0.34.6",
+  "version": "0.34.7",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -379,7 +379,7 @@
     {
       "path": "engine/lib/html.mjs",
       "kind": "file",
-      "sha256": "d9b5c6343dd0ada8fc7656b516268090f6af6e89ea742b154e2b80ba35078d0d"
+      "sha256": "4164a54f48e167fd7e7d945afad7e30d5cc215c2b2ad060adb024fdb9f032c15"
     },
     {
       "path": "engine/lib/httpjson.mjs",
@@ -1174,7 +1174,7 @@
     {
       "path": "engine/lake-integrity.mjs",
       "kind": "workspace",
-      "sha256": "595dd05fe0292344ead8b5e0d1bdaed08d4266d79d9ea2c920cfc02925123faa"
+      "sha256": "8c46cf31b67aa702563254dcc6b532b53197a492dad65fcb86e1eece3bfbaed9"
     },
     {
       "path": "engine/lib/ats-platforms.mjs",
@@ -1209,7 +1209,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "7ddd69b5680c097d2cea4b9c3da58b236841442c2607907415908c4145e8cd21"
+      "sha256": "301f6fe962f57f8190e6bb8e0d2a60317584b91cbcd7b63f4c3de0d219cdf288"
     },
     {
       "path": "engine/lib/market/careerplug-board.mjs",
@@ -1244,7 +1244,7 @@
     {
       "path": "engine/lib/market/happydance-board.mjs",
       "kind": "workspace",
-      "sha256": "c4853b9909783949ee4b8339543066b0ee18d5b1a54f6048c0bda3bf13d98129"
+      "sha256": "8f968f82026be4394aa34586f320c2251d8157c10896007c4a0fcb5e70477341"
     },
     {
       "path": "engine/lib/market/harvest.mjs",
@@ -1264,17 +1264,22 @@
     {
       "path": "engine/lib/market/integrity-page.mjs",
       "kind": "workspace",
-      "sha256": "5b03825f1959bcaad6c78a9ec3fd6892d285b4ba8bf01a510bbfec3709d5aed2"
+      "sha256": "f83a6eb2c1881752af33174c22c0ca4be64abab73b0d1255d4f2a758fc5daa0a"
     },
     {
       "path": "engine/lib/market/integrity.mjs",
       "kind": "workspace",
-      "sha256": "c10da5aeee28fa90a4f2c00e0414b82306c9877b480411e74a52242b4bb1121e"
+      "sha256": "781f37d2249503c6982dc698296ef14db856c23bb129f847be29b9e1352a303d"
     },
     {
       "path": "engine/lib/market/known-boards.mjs",
       "kind": "workspace",
       "sha256": "7542af237263c3d827ff93f7863ab6305656b2b33d9eba1c20620f87ef9bc712"
+    },
+    {
+      "path": "engine/lib/market/known-employers.mjs",
+      "kind": "workspace",
+      "sha256": "1066b98eac4cfd29d8253f96f4532af2a59e9d61746a4e4fa79d67f5fbbdf230"
     },
     {
       "path": "engine/lib/market/lake-path.mjs",
@@ -1344,7 +1349,7 @@
     {
       "path": "engine/lib/market/schwarz-board.mjs",
       "kind": "workspace",
-      "sha256": "87115a23f0a553e161c90e4eaebe43af7eae0f6dcc5771ece3f7b3ccbf1097c1"
+      "sha256": "2580e3456192bb64f907e8ebccc54c31a4b6d80199153eb2b1318edba3f5b8f9"
     },
     {
       "path": "engine/lib/market/shared-list.mjs",

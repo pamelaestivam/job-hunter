@@ -145,6 +145,8 @@ export function parseJsonLdBody(body) {
   // Raw control characters inside a string (iCIMS writes the description's line breaks into the JSON literally,
   // measured on careers-sri.icims.com 2026-10-25: a valid-looking JobPosting block that no parser accepts). Between
   // tokens they are whitespace and inside a string a space is a faithful stand-in, so they are replaced, last.
+  // First with the text as written: Wendy's writes line breaks AND `&quot;` inside one string (2026-12-30), and decoding first ends the string at that quote.
+  try { return JSON.parse(text.replace(/[\u0000-\u001f]+/g, ' ')); } catch { /* fall through */ }
   try { return JSON.parse(decodeEntities(text).replace(/[\u0000-\u001f]+/g, ' ')); } catch { return null; }
 }
 

@@ -15,6 +15,7 @@ import { EMPTY_CLOSE_SYSTEMS } from './harvest.mjs';
 import { summarize } from './false-open.mjs';
 import { MAX_AGE_HOURS } from '../liveness.mjs';
 import { projectionGaps } from './events.mjs';
+import { knownEmployers } from './known-employers.mjs';
 import { trailingId, candidateJoins } from './identity.mjs';
 import { wilson, Z_TWO_SIDED_95 } from '../wilson.mjs';
 
@@ -497,6 +498,7 @@ export function buildIntegrityReport(db, inputs, { nowISO, previous = null } = {
     cadence: cadence(db),
     known_unknowns: knownUnknowns(db, inputs.sweep, nowISO),
     recall: recall(db, { inbox: inputs.inbox, pipeline: inputs.pipeline, seen: inputs.seen, lakeStart }),
+    known_employers: knownEmployers(db),
   };
   // Counter agreement between sections built by DIFFERENT queries (the first two checks were true by construction; second review 2026-12-20).
   // A disagreement is a bug in this report, never a result.
