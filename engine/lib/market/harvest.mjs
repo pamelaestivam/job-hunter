@@ -146,6 +146,8 @@ ROW_PARSERS.smartrecruiters = (data, { token } = {}) => {
       }
     }
   }
+  // Rows the lake already holds in a city whose count and newest jobs have not changed (srSameCities): confirmed as they are stored, so they carry the census mark that never overwrites a row.
+  if (data.held_rows?.length) { const listed = new Set(rows.map(r => r.id)); for (const r of data.held_rows) if (!listed.has(r.id)) { listed.add(r.id); rows.push({ id: r.id, title: r.title, department: null, location_raw: r.location_raw, url: r.url, posted_at: null, employment: null, census: true }); } }
   return rows;
 };
 

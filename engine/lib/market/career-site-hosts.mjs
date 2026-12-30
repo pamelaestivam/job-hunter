@@ -568,7 +568,7 @@ export const RADANCY_HOSTS = unpack(`
   jobs.radancy.com jobs.raymondjames.com jobs.rchsd.org jobs.revvity.com jobs.rexhealth.com jobs.sanofi.com jobs.santanderbank.com jobs.schwabjobs.com
   jobs.scjohnson.com jobs.sixflags.com jobs.spectrum.com jobs.stemcell.cn jobs.stemcell.com jobs.stjosephshealth.org jobs.takeda.com jobs.thefreshmarket.com
   jobs.thetorocompany.com jobs.uiowa.edu jobs.uncmedicalcenter.org jobs.unifirst.com jobs.veolia.com jobs.vinci.com jobs.walgreens.com jobs.wegmans.com
-  jobs.westcoastuniversity.edu karriere.adeccogroup.com karriere.dell.com karriere.galeria.de karriere.greystar.com`);
+  jobs.westcoastuniversity.edu karriere.adeccogroup.com karriere.dell.com karriere.galeria.de karriere.greystar.com www.kaiserpermanentejobs.org`);
 
 export const FINDLY_HOSTS = unpack(`
   careers.westernunion.com jobs.adventhealth.com jobs.criver.com 
@@ -630,6 +630,8 @@ export const NAMED_JOBS = Object.freeze({
   // Johns Hopkins Medicine: 1,121 jobs, the address says title, department, state, town and hospital in one line, so the page is asked.
   'jobs.hopkinsmedicine.org': { name: 'Johns Hopkins Medicine', job: /^\/job\/(\d+)\/([^/]+)\/?$/, bare: true, pages: 1200 },
   'careers.cleanharbors.com': { name: 'Clean Harbors', job: /^\/job\/[0-9a-f]{24}\/(?<title>[^/]+)\/.*\/(?<id>\d+)\/?$/, pages: 1200 },   // the first part is the department; 49 of them hold 1,072 jobs
+  'careers.encompasshealth.com': { name: 'Encompass Health', parts: /\/jobs-sitemap\.xml$/, job: /^\/job\/(?<title>[^/]+)\/[^/]+\/(?<id>\d+)\/?$/, pages: 600, pace: 10000 },   // 2,317 jobs; robots.txt asks for ten seconds between two requests
+  'careers.travelandleisureco.com': { name: 'Travel + Leisure', job: /^\/jobs\/([a-z0-9][a-z0-9-]{7,})\/?$/, bare: true, pages: 900, pace: 5000 },   // the address runs title, resort and town together
   ...Object.fromEntries(LIDL_SITES.map(h => [h, { name: 'Lidl', employer: 'lidl', list: 'schwarz' }])),
 });
 
@@ -637,7 +639,7 @@ export const NAMED_JOBS = Object.freeze({
  *  Happydance builds the site and another system holds the jobs. Of its 46 employers these are the ones whose jobs the lake did not have, or whose own system refuses readers (2026-12-30);
  *  the others (Box, Uber, Gartner, Regeneron, BAYADA and so on) are read whole from their own system. */
 export const HAPPYDANCE_HOSTS = Object.freeze([...unpack(`
-  uvmhealthcareers.org careers.cloud.com careers.situsamc.com jobs.mercedes-benz.com www.accenture.com www.gapinc.com jobs.leehealth.org jobs.sportclips.com jobs.hopkinsmedicine.org careers.cleanharbors.com
+  uvmhealthcareers.org careers.cloud.com careers.situsamc.com jobs.mercedes-benz.com www.accenture.com www.gapinc.com jobs.leehealth.org jobs.sportclips.com jobs.hopkinsmedicine.org careers.cleanharbors.com careers.encompasshealth.com careers.travelandleisureco.com
   careers.dana-farber.org
   careers.hubspot.com
   careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com
@@ -647,7 +649,7 @@ export const HAPPYDANCE_HOSTS = Object.freeze([...unpack(`
 /** NAS Recruitment builds the site (2026-12-30, nas-board.mjs): host -> the employer's name as people write it (the site's list does not carry it). */
 export const NAS_SITES = Object.freeze({
   'jobs.olivegarden.com': 'Olive Garden', 'jobs.longhornsteakhouse.com': 'LongHorn Steakhouse', 'careers.cheddars.com': "Cheddar's Scratch Kitchen", 'careers.yardhouse.com': 'Yard House', 'careers.thecapitalgrille.com': 'The Capital Grille',
-  'jobs.unitedrentals.com': 'United Rentals', 'huntington-careers.com': 'Huntington', 'jobs.bahamabreeze.com': 'Bahama Breeze', 'careers.eddiev.com': "Eddie V's Prime Seafood", 'careers.ruthschris.com': "Ruth's Chris Steak House", 'careers.chuys.com': "Chuy's", 'careers.seasons52.com': 'Seasons 52',
+  'lanl.jobs': 'Los Alamos National Laboratory', 'careers.oatey.com': 'Oatey', 'jobs.unitedrentals.com': 'United Rentals', 'huntington-careers.com': 'Huntington', 'jobs.bahamabreeze.com': 'Bahama Breeze', 'careers.eddiev.com': "Eddie V's Prime Seafood", 'careers.ruthschris.com': "Ruth's Chris Steak House", 'careers.chuys.com': "Chuy's", 'careers.seasons52.com': 'Seasons 52',
 });
 
 /** Paradox builds the site (2026-12-30): 118 in public DNS, 103 with jobs. Left out are second addresses of a listed site (jobs.loves.com, jobs.supercuts.com inside careers.regiscorp.com and so on) and

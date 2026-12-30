@@ -515,6 +515,26 @@ export function cityStartPage({ qty, held = 0, budget, now = Date.now() }) {
   if (pages - next > budget / 2) return next;   // near the end the count alone would ask the same tail for ever and never fill a hole further up
   return 1 + (Math.floor(now / 864e5) % Math.ceil(pages / budget)) * budget;
 }
+/**
+ * A CITY WITH THE SAME COUNT IS NOT PAGED AGAIN (2026-12-30). A pass over the 10,433 employers cost about 22,000 list pages and 19,000 city pages at one per 8 seconds, 92 hours, so a job was
+ * confirmed every four days. A city's list is newest first (Turner & Townsend, Eurofins, Securitas, City of New York, checked that day) and the list page shows its nine newest jobs and its
+ * total. When the lake holds exactly that total in that city and all of the nine, no job was added, and with no job added an equal count means none closed: the held rows stand for the
+ * city's pages. Every city is still paged to its end once in SR_REAL_ROUNDS rounds of two days, in case an employer's list is in another order.
+ */
+export const SR_REAL_ROUNDS = 7;
+export const srRealTurn = (token, heading, now) => { let h = 0; for (const ch of `${token}|${heading}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % SR_REAL_ROUNDS === Math.floor(now / 1728e5) % SR_REAL_ROUNDS; };
+/** -> { rest: the cities still to page, rows: the held rows of the others }. `held`: heading -> Map(id -> { title, url }). `owner` says which city a job was listed under. */
+export function srSameCities({ token, cities, held, owner, now = Date.now(), c = {} }) {
+  const rest = [], rows = [];
+  for (const city of cities) {
+    const heading = decodeEntities(city.heading ?? '').trim(); const have = held?.get(heading);
+    if (!have || have.size !== city.qty || !city.ids.size || ![...city.ids].every(id => have.has(id)) || [...have.keys()].some(id => owner.has(id) && owner.get(id) !== city.key)) { rest.push(city); continue; }
+    if (srRealTurn(token, heading, now)) { c.sr_cities_real_turn = (c.sr_cities_real_turn || 0) + 1; rest.push(city); continue; }
+    c.sr_cities_same = (c.sr_cities_same || 0) + 1; for (const [id, j] of have) { owner.set(id, city.key); if (!city.ids.has(id)) rows.push({ id, title: j.title, url: j.url, location_raw: heading }); }
+  }
+  if (rows.length) c.sr_rows_same = (c.sr_rows_same || 0) + rows.length;
+  return { rest, rows };
+}
 export async function readSrCityPages({ token, cities, owner, fetchText, pause, c, maxPages = SR_CITY_MAX_PAGES, deadlineAt = null, now = () => Date.now(), gapMs = 0, heldIn = null }) {
   const out = []; let budget = maxPages; let boardStop = null; let completed = 0; let stillShort = 0; let refusedHere = 0;
   const viaRoute = new Map();   // city key -> { added, completed }: rows a city took through the route in this call

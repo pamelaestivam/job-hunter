@@ -20,7 +20,7 @@ import { dataPath } from './lib/store.mjs';
 import { integrityCheck } from './lib/market/schema.mjs';
 import { openLake } from './lib/market/schema.mjs';
 import { harvestBoard, rebuildPart, mergeParts, settleLocations, recordBoardGone, ROW_PARSERS, storedIdFits, keepLakeIds } from './lib/market/harvest.mjs';
-import { splitGroups, rowsIn, readSrCityPages, hostFloor, SR_CITY_GAP_MS, SR_CITY_MAX_PAGES, SR_CITY_PAGE_ROWS } from './lib/sr-careersite.mjs';
+import { splitGroups, rowsIn, readSrCityPages, srSameCities, hostFloor, SR_CITY_GAP_MS, SR_CITY_MAX_PAGES, SR_CITY_PAGE_ROWS } from './lib/sr-careersite.mjs';
 import { readWorkdaySitemapBoard, workdayPathKey } from './lib/market/workday-sitemap.mjs';
 import { LIST_CEILING, SHARED_WHOLE_SHARE, SHORT_LIST_DAYS, WHOLE_DAYS, keptSays, orderSharedBoards, readWorkdaySharedBoard, secondHalfGap, sharedLane } from './lib/market/workday-shared.mjs';
 import { safeDecode } from './lib/workday-pages.mjs';
@@ -109,7 +109,7 @@ import { openTextStream, readWorkableFile, workableHeldByFile, WORKABLE_FILE_BOA
 import { copiesElsewhere, numbersElsewhere, numbersOn, ownBoards } from './lib/market/own-boards.mjs';
 import { SHARED_LIST, sharedListPart } from './lib/market/shared-list.mjs';
 import { readFeed } from './lib/feed.mjs';
-import { CAREER_SITE_BOARDS } from './lib/market/career-site-hosts.mjs';
+import { CAREER_SITE_BOARDS, NAMED_JOBS } from './lib/market/career-site-hosts.mjs';
 import { FAMILY_BY_ID } from './lib/market/families.mjs';
 
 const opt = (a, n) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : null; };
@@ -190,7 +190,14 @@ export const SR_LAST_PAGE_CITIES = 4;
 export const SR_END_CHECK_EVERY = 20;
 /** Groups pages one board may take in a harvest (six cities a page); a board that needs more, or that the shard's deadline cuts, stays a window. */
 export const SR_HARVEST_GROUP_PAGES = 200;
-export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchText, pause = () => LIVE_DEPS.pause(), { cityPause = pause, deadlineAt = null, now = () => Date.now(), cityGapMs = 0, endRule = null, maxGroupPages = SR_MAX_PAGES, cityPages: cityBudget, heldIn = null } = {}) {   // the shard passes the city route its 8 s floor and its deadline
+/** The open jobs the lake holds on one SmartRecruiters board, by city as the site writes it: city -> Map(id -> { title, url }). */
+export function srHeldJobs(lake, token) {
+  const out = new Map(); if (!lake) return out;
+  for (const r of lake.prepare("SELECT key, title, url, location_raw l FROM postings WHERE board = ? AND closed_at IS NULL AND partition = 'default' AND location_raw IS NOT NULL").all(`smartrecruiters:${token}`)) { if (!out.has(r.l)) out.set(r.l, new Map()); out.get(r.l).set(r.key.slice(r.key.lastIndexOf(':') + 1), { title: r.title, url: r.url }); }
+  return out;
+}
+
+export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchText, pause = () => LIVE_DEPS.pause(), { cityPause = pause, deadlineAt = null, now = () => Date.now(), cityGapMs = 0, endRule = null, maxGroupPages = SR_MAX_PAGES, cityPages: cityBudget, heldIn = null, heldJobs = null } = {}) {   // the shard passes the city route its 8 s floor and its deadline
   const pages = []; let partial = false; let ended = false; let declared = 0; let declaredKnown = true; let outsideGroups = false; let groupsFailed = false; let repeated = false;
   const emptyEnd = r => r.status === 200 && r.robots !== 'disallowed' && r.text === '';
   const owner = new Map(); const shortCities = []; let cityN = 0;
@@ -240,12 +247,14 @@ export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchTe
   if (!pages.length) return { status: 200, data: { pages: [] } };
   if (repeated) { partial = true; c.sr_groups_page_repeated = (c.sr_groups_page_repeated || 0) + 1; }
   // the rest of each short city, from the site's own "more" route; a board whose groups list failed or was refused asks nothing more, and every short city is still counted
+  const same = heldJobs && shortCities.length && !groupsFailed && !repeated ? srSameCities({ token, cities: shortCities, held: heldJobs(), owner, now: now(), c }) : null;
+  if (same) shortCities.splice(0, shortCities.length, ...same.rest);   // their held rows stand for their pages
   let stillShort = shortCities.length; let cityPages = []; let cityRefused = 0;
   if (shortCities.length) {
     if (groupsFailed) { c.sr_cities_short = (c.sr_cities_short || 0) + shortCities.length; c.sr_cities_still_short = (c.sr_cities_still_short || 0) + shortCities.length; const why = (c.sr_city_short_reasons ??= {}); why.groups_failed = (why.groups_failed || 0) + shortCities.length; }
     else { const got = await readSrCityPages({ token, cities: shortCities, owner, fetchText, pause: cityPause, c, deadlineAt, now, gapMs: cityGapMs, heldIn, ...(cityBudget ? { maxPages: cityBudget } : {}) }); stillShort = got.still_short; cityPages = got.pages; cityRefused = got.refused ?? 0; }
   }
-  const data = { pages, ...(cityPages.length ? { city_pages: cityPages } : {}) };
+  const data = { pages, ...(cityPages.length ? { city_pages: cityPages } : {}), ...(same?.rows.length ? { held_rows: same.rows } : {}) };
   const rowsRead = (ROW_PARSERS.smartrecruiters(data, { token }) ?? []).length;
   if (!partial && !(ended && declaredKnown && !stillShort && !outsideGroups)) {
     partial = true;
@@ -645,7 +654,7 @@ export async function shard(argv, deps = {}) {
   // The census looks up, per board just before its read, the keys the lake already holds open there (read-only handle, closed when the shard ends), so a
   // posting keeps its key and no whole-lake map is held in memory: path '/job/{place}/{tail}' of the stored url -> the id after the board prefix.
   // Every Workday read (not only the census) keeps the stored key of a posting at the same address (2026-12-23 review: the CXS list re-keyed 'JR - 118').
-  const censusLake = ['workday', 'phenom', 'paradox', 'avature', 'eightfold', 'successfactors', 'happydance', 'nas', 'taleo', ...SITE_MAP_SYSTEMS].includes(ats) && existsSync(lakePath) ? openLake(lakePath, { create: false, readonly: true }) : null;
+  const censusLake = ['workday', 'smartrecruiters', 'phenom', 'paradox', 'avature', 'eightfold', 'successfactors', 'happydance', 'nas', 'taleo', ...SITE_MAP_SYSTEMS].includes(ats) && existsSync(lakePath) ? openLake(lakePath, { create: false, readonly: true }) : null;
   const knownCounted = new Set(); let phenomBoards = null;
   const knownFor = token => (censusLake ? censusKnown(censusLake, `workday:${token}`) : { known: new Map(), open: 0, paths: 0, badge: 0 });
   const part = openLake(partPath);
@@ -749,14 +758,14 @@ export async function shard(argv, deps = {}) {
     }
     if (ats === 'successfactors' || ats === 'happydance' || ats === 'nas' || ats === 'taleo' || SITE_MAP_SYSTEMS.includes(ats)) {
       const r = ats === 'taleo' ? await readTaleoBoard(b.token, c, ft, fj, { known: taleoSections(censusLake, b.token), pause: () => sleep(BOARD_PACE_MS.taleo), late: () => now() > deadlineAt }) : ats === 'nas' ? await readNasBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `nas:${b.token}`), pause: () => sleep(BOARD_PACE_MS.nas), late: () => now() > deadlineAt }) : ats === 'happydance' ? await readHappydanceBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `happydance:${b.token}`), elsewhere: board => numbersOn(censusLake, board), pages: Math.max(50, Math.floor(budget / 3500 * 4 / Math.max(1, boards.length))),
-        pause: () => sleep(BOARD_PACE_MS.happydance), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : SITE_MAP_SYSTEMS.includes(ats) ? (ats === 'findly' ? await readSymphonyBoard(b.token, c, ft, { pause: () => sleep(2500), late: () => now() > deadlineAt }) : null) ?? await readSiteMapBoard(ats, urlFor(b.token), c, ft, towns, { pause: () => sleep(BOARD_PACE_MS[ats]) }) : await readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data || !censusLake) return r;
+        pause: () => sleep(NAMED_JOBS[b.token]?.pace ?? BOARD_PACE_MS.happydance), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : SITE_MAP_SYSTEMS.includes(ats) ? (ats === 'findly' ? await readSymphonyBoard(b.token, c, ft, { pause: () => sleep(2500), late: () => now() > deadlineAt }) : null) ?? await readSiteMapBoard(ats, urlFor(b.token), c, ft, towns, { pause: () => sleep(BOARD_PACE_MS[ats]) }) : await readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data || !censusLake) return r;
       const held = (ats === 'happydance' || ats === 'taleo') && censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs) : censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs, { system: ats }) : new Set();   // the first two carry the hiring system's own job number; on the others the number is the site's, so only another address of the same system can share it
       const copy = copiesElsewhere(censusLake, `${ats}:${b.token}`); const jobs = r.data.jobs.filter(j => !held.has(j.id) && !copy([j.employer_id, j.name, ...(j.also ?? [])], j.title, j.places, j.said)); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length;
       return { ...r, data: { ...r.data, jobs, declared_total: jobs.length } };
     }
     if (ONE_NUMBER.has(ats)) { const r = ats === 'careerplug' ? await readCareerPlugBoard(urlFor(b.token), b.token, c, ft, { pause: () => sleep(BOARD_PACE_MS.careerplug), late: () => now() > deadlineAt }) : await readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data) return r;
       const jobs = unclaimed(claims, b.token, r.data.jobs); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length; return { ...r, data: { ...r.data, jobs, declared_total: jobs.length } }; }
-    return OPEN_BOARD_SYSTEMS.includes(ats) ? readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : ats === 'adp' ? readAdpBoard(urlFor(b.token), b.token, c, fj, { pause: () => sleep(BOARD_PACE_MS.adp), late: () => now() > deadlineAt }) : ats === 'workablefile' ? readWorkableFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${WORKABLE_FILE_BOARD}:${id}`)) }) : ats === 'oracle' ? readOracleBoard(b.token, c, fj, { deadlineAt, now, pause: () => sleep(BOARD_PACE_MS.oracle) }) : ats === 'eightfold' ? withoutCopies(b.token, await readEightfoldBoard(urlFor(b.token), c, ft, towns)) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null }) : ats === 'workable' ? withoutFileJobs(await readWorkableBoard(b.token, c, fj)) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
+    return OPEN_BOARD_SYSTEMS.includes(ats) ? readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : ats === 'adp' ? readAdpBoard(urlFor(b.token), b.token, c, fj, { pause: () => sleep(BOARD_PACE_MS.adp), late: () => now() > deadlineAt }) : ats === 'workablefile' ? readWorkableFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${WORKABLE_FILE_BOARD}:${id}`)) }) : ats === 'oracle' ? readOracleBoard(b.token, c, fj, { deadlineAt, now, pause: () => sleep(BOARD_PACE_MS.oracle) }) : ats === 'eightfold' ? withoutCopies(b.token, await readEightfoldBoard(urlFor(b.token), c, ft, towns)) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, heldJobs: () => srHeldJobs(censusLake, b.token), maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null }) : ats === 'workable' ? withoutFileJobs(await readWorkableBoard(b.token, c, fj)) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
       : fj(urlFor(b.token));
   };
   // A board answered 429 goes to the END of its queue ONCE, so it is asked again after its lane has cooled; not when the server asked for longer than the run

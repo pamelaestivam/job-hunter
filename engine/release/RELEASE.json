@@ -1,5 +1,5 @@
 {
-  "version": "0.34.4",
+  "version": "0.34.5",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -674,7 +674,7 @@
     {
       "path": "engine/lib/sr-careersite.mjs",
       "kind": "file",
-      "sha256": "619bcecdda0f77391e4954096a513c0b7971017a3609708441b708e3b7fb3ebe"
+      "sha256": "8ba28b22a10389643bcef2fb7e16572e282afc8c93383f57a1ee73148022e2ce"
     },
     {
       "path": "engine/lib/stage.mjs",
@@ -1209,7 +1209,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "11072d847fe0e8a2b468961895bcef23dfc1bbdd8044fa5ded2506c8e2e22fbc"
+      "sha256": "8ba9e4b6fd10fe79acc6b5c10bf3d44026915e897c3ae9920e566b606c29ae0c"
     },
     {
       "path": "engine/lib/market/careerplug-board.mjs",
@@ -1249,7 +1249,7 @@
     {
       "path": "engine/lib/market/harvest.mjs",
       "kind": "workspace",
-      "sha256": "cb4af741b75f6c87863f0a20d9dd31d60b2ca33351170e3e2b0f19b890bcc257"
+      "sha256": "1d534d08c452c376bb43275c7b782c117a02db5d993bdfa1659564548bf92209"
     },
     {
       "path": "engine/lib/market/identity.mjs",
@@ -1419,7 +1419,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "fa35a01375353f0f8a1b78ea84dcc42e8cec8255add8fe7a6d3e4d338966bf46"
+      "sha256": "ab81c991166f246f01bf2b8c15de8ad5b0a980fb1131df8bb56787b409fe6dfd"
     },
     {
       "path": "engine/market-job-maps.mjs",
