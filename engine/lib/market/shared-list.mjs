@@ -25,8 +25,8 @@ import { keepOwnState, ownBoards } from './own-boards.mjs';
 export const SHARED_LIST = 'sharedlist';
 /** Systems where the feed's own job number is the lake's (measured 2026-12-29); srcareersite is SmartRecruiters' second address. */
 export const OWN_BOARD = Object.freeze(['greenhouse', 'lever', 'ashby', 'bamboohr', 'gem', 'rippling', 'srcareersite', 'workday']);
-/** The published file of every Workable job holds these under its own key. */
-const COVERED = new Set(['workable']);
+/** One list of the whole hiring system holds these under its own key: Workable's file, and governmentjobs.com (lib/market/schwarz-board.mjs). */
+const COVERED = new Set(['workable', 'neogov']);
 const FULL = e => e.state === 'full' || e.known_whole === true;
 const flat = s => String(s ?? '').replace(/\([^)]*\)/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const place = l => [...new Set((Array.isArray(l) ? l : [l]).filter(x => typeof x === 'string' && x.trim()))].join(' | ') || null;

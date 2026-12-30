@@ -1,5 +1,5 @@
 {
-  "version": "0.34.9",
+  "version": "0.34.10",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -324,7 +324,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "d848637c8bdef23d0c4cbcfb23b5615c8cee20a462a30e7825a232d1cfe33a0f"
+      "sha256": "52f238e1b423966e845781e3528f206219ccfffdc0aac44aaeec9075de504a15"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -335,6 +335,11 @@
       "path": "engine/lib/gem-feed.mjs",
       "kind": "file",
       "sha256": "7d9f6e9cca19d136cfeb64810161dfb2d214e0faafe7b8f48668bf925984ba32"
+    },
+    {
+      "path": "engine/lib/neogov-feed.mjs",
+      "kind": "file",
+      "sha256": "50f2830b8310855154f4ea79af297f1734191ad4dc254ef402b26e075d17aeb9"
     },
     {
       "path": "engine/lib/rippling-feed.mjs",
@@ -469,12 +474,12 @@
     {
       "path": "engine/lib/liveness.mjs",
       "kind": "file",
-      "sha256": "a26522ef69ad10e76049e08b8380ec18f1a3744ecc95092b06bfa9b5f5ffc775"
+      "sha256": "bbdf3060333a031c84e689cb15513177980cdfb2d463cd78086e2c34c47afb43"
     },
     {
       "path": "engine/lib/loaders.mjs",
       "kind": "file",
-      "sha256": "6728207d794e475e1e28c7c377779dfeb186e162b7643bf19e57caeb1fab2c7c"
+      "sha256": "82cc73d9162b2401a0a2e04a17052f9e91f1591647106f71c4972c1a1880aef2"
     },
     {
       "path": "engine/lib/microdata.mjs",
@@ -484,7 +489,7 @@
     {
       "path": "engine/lib/net-client.mjs",
       "kind": "file",
-      "sha256": "e39e7b69b4fcb83287b28ebab7db67239a35b1f57aa36121ac49658f0cbd7e82"
+      "sha256": "d58f7d6359f26abc26744a30a8d0c664235fc8b9303eca40c2aebba7018844c2"
     },
     {
       "path": "engine/lib/shared-guard.mjs",
@@ -1154,7 +1159,7 @@
     {
       "path": ".github/workflows/harvest.yml",
       "kind": "workspace",
-      "sha256": "9e8c3101008fe992b3d4ec9b1f39b9b5e5e04e8ddb3151ca05f5ccd593fc1384"
+      "sha256": "f6064290ae955fce71e1506cd174851653e0c7731eb8632b2d1c4d9eaf44f911"
     },
     {
       "path": ".github/workflows/verify-market.yml",
@@ -1209,7 +1214,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "fd654a244637b331e7abfd3c910c3e9cf18b35e582b759218f3a721e7e31bd08"
+      "sha256": "713ffb927a1782fb389f625977ac53464899867511353d661cb490c75c519707"
     },
     {
       "path": "engine/lib/market/careerplug-board.mjs",
@@ -1219,7 +1224,7 @@
     {
       "path": "engine/lib/market/crawl-boards.mjs",
       "kind": "workspace",
-      "sha256": "e128fae0cd7a8859dbd4b59074d0a78a54c1a5399fd9528757027ce82ba6068b"
+      "sha256": "a8690aa92fe5e099f3266c2080e42434b6675b4869c0dcf04421a755e28cf229"
     },
     {
       "path": "engine/lib/market/eightfold-board.mjs",
@@ -1244,7 +1249,7 @@
     {
       "path": "engine/lib/market/happydance-board.mjs",
       "kind": "workspace",
-      "sha256": "5d91f49a5a912d10b3afde37cb9faaa3744e74de0ec228761753f14acd98fbf0"
+      "sha256": "1ace6cb777867319a12a27f0f8edd2ca0745e4c0cf91e489f4abc95cb26fc5b8"
     },
     {
       "path": "engine/lib/market/harvest.mjs",
@@ -1349,12 +1354,12 @@
     {
       "path": "engine/lib/market/schwarz-board.mjs",
       "kind": "workspace",
-      "sha256": "887ca0792af3f15f37f5de2a9a56de71f2deb88731b005d2e606dd7ab2720110"
+      "sha256": "1a1e639d1ff5abe84182dbd6e3ac1b4106ddbb515a3d8043bc6ef59c76301222"
     },
     {
       "path": "engine/lib/market/shared-list.mjs",
       "kind": "workspace",
-      "sha256": "e705bb2ed6198951847d7a55189dee622b6692423099f608801b88e7344e7026"
+      "sha256": "092632a9be793a3420f785f245bebdecb64288c5747760719d874bafe1f46fcf"
     },
     {
       "path": "engine/lib/market/site-map-boards.mjs",
@@ -1449,7 +1454,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "b3545ddeacd76d77c589e8efd258553cba5892edf6e137108983699672effe17"
+      "sha256": "7b400e5f35ef2acd268770c52ceaef7c3c42776844c63ffe863125950cebae64"
     },
     {
       "path": "engine/registry/extended-companies.json",

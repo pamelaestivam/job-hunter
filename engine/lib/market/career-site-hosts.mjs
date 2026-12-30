@@ -647,6 +647,7 @@ export const NAMED_JOBS = Object.freeze({
   'wendys-careers.com': { name: "Wendy's", index: '/wp-content/themes/wendys/site-map.php', job: /^\/job-search\/posting\/(?<title>[^/]+)\/(?<id>\d+)\/?$/, days: true, pages: 1200 },
   // Aramark (5,645): robots.txt names a map that is not there; the list is beside it, the way Appcast builds its sites (Pizza Hut and Encompass Health too). It asks for ten seconds between two requests.
   'careers.aramark.com': { name: 'Aramark', index: '/jobs-sitemap.xml', job: /^\/job\/(?<title>[^/]+)\/(?<town>[^/]+)-(?<state>[a-z]{2})\/(?<id>\d+)\/?$/, pages: 300, pace: 10000 },
+  'www.governmentjobs.com': { list: 'neogov', pace: 700 },   // the public employers of the United States that hire through NEOGOV, each under its own name
   'careers.tencent.com': { name: 'Tencent', employer: 'tencent', list: 'tencent' },
   // 2026-12-30: their Workday boards ask not to be read (305 boards do); these sites are their own, allow it and list every job. On the first three the page's "apply" says the place.
   'careers.cygnetgroup.com': { name: 'Cygnet', parts: /\/job_listing-sitemap\d*\.xml$/, index: '/sitemap_index.xml', job: /^\/job\/(?<id>(?<title>[a-z0-9][a-z0-9-]{3,}))\/?$/, pages: 300 },
@@ -670,7 +671,7 @@ export const NAMED_JOBS = Object.freeze({
 export const HAPPYDANCE_HOSTS = Object.freeze([...unpack(`
   uvmhealthcareers.org careers.cloud.com careers.situsamc.com jobs.mercedes-benz.com www.accenture.com www.gapinc.com jobs.leehealth.org jobs.sportclips.com jobs.hopkinsmedicine.org careers.cleanharbors.com careers.encompasshealth.com careers.travelandleisureco.com jobs.pizzahut.com careers.christushealth.org careers.societegenerale.com
   www.werkenbijabnamro.nl jobs.migros.ch wendys-careers.com careers.db.com careers.aramark.com careers.tencent.com
-  careers.cygnetgroup.com www.fugro.com www.home.sandvik jobs.kenvue.com careers.insmed.com jobs.ucf.edu jobs.wisc.edu careers.halfordscareers.com careers.crocs.com opportunities.columbia.edu
+  careers.cygnetgroup.com www.fugro.com www.home.sandvik jobs.kenvue.com careers.insmed.com jobs.ucf.edu jobs.wisc.edu careers.halfordscareers.com careers.crocs.com opportunities.columbia.edu www.governmentjobs.com
   careers.dana-farber.org
   careers.hubspot.com
   careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com

@@ -1418,25 +1418,27 @@
     {
       "id": "cityofsanjose",
       "name": "City of San José",
-      "ats": "manual_search",
+      "ats": "neogov",
       "sites": [
         "San Jose, CA"
       ],
+      "token": "sanjoseca",
       "careers_url": "https://www.governmentjobs.com/careers/sanjoseca",
       "search_template": "https://www.governmentjobs.com/careers/sanjoseca?keywords={q}",
-      "terminal": "closed_by_employer"
+      "confidence": "unverified"
     },
     {
       "id": "countysantaclara",
       "name": "County of Santa Clara",
-      "ats": "manual_search",
+      "ats": "neogov",
       "sites": [
         "San Jose, CA",
         "Santa Clara, CA"
       ],
-      "careers_url": "https://www.governmentjobs.com/careers/santaclaracounty",
-      "search_template": "https://www.governmentjobs.com/careers/santaclaracounty?keywords={q}",
-      "terminal": "closed_by_employer"
+      "token": "santaclara",
+      "careers_url": "https://www.governmentjobs.com/careers/santaclara",
+      "search_template": "https://www.governmentjobs.com/careers/santaclara?keywords={q}",
+      "confidence": "unverified"
     },
     {
       "id": "snorkelai",
@@ -7202,57 +7204,62 @@
     {
       "id": "cityofsantaclara",
       "name": "City of Santa Clara",
-      "ats": "manual_search",
+      "ats": "neogov",
       "sites": [
         "Santa Clara, CA"
       ],
-      "careers_url": "https://www.governmentjobs.com/careers/santaclaraca",
-      "search_template": "https://www.governmentjobs.com/careers/santaclaraca?keywords={q}",
-      "terminal": "closed_by_employer"
+      "token": "cityofsantaclaraca",
+      "careers_url": "https://www.governmentjobs.com/careers/cityofsantaclaraca",
+      "search_template": "https://www.governmentjobs.com/careers/cityofsantaclaraca?keywords={q}",
+      "confidence": "unverified"
     },
     {
       "id": "cityofsunnyvale",
       "name": "City of Sunnyvale",
-      "ats": "manual_search",
+      "ats": "neogov",
       "sites": [
         "Sunnyvale, CA"
       ],
+      "token": "sunnyvale",
       "careers_url": "https://www.governmentjobs.com/careers/sunnyvale",
       "search_template": "https://www.governmentjobs.com/careers/sunnyvale?keywords={q}",
-      "terminal": "closed_by_employer"
+      "confidence": "unverified"
     },
     {
       "id": "cityofmountainview",
       "name": "City of Mountain View",
-      "ats": "manual_search",
+      "ats": "neogov",
       "sites": [
         "Mountain View, CA"
       ],
+      "token": "mountainview",
       "careers_url": "https://www.governmentjobs.com/careers/mountainview",
       "search_template": "https://www.governmentjobs.com/careers/mountainview?keywords={q}",
-      "terminal": "closed_by_employer"
+      "confidence": "unverified"
     },
     {
       "id": "cityofpaloalto",
       "name": "City of Palo Alto",
-      "ats": "manual_search",
+      "ats": "neogov",
       "sites": [
         "Palo Alto, CA"
       ],
-      "careers_url": "https://www.governmentjobs.com/careers/cityofpaloalto",
-      "search_template": "https://www.governmentjobs.com/careers/cityofpaloalto?keywords={q}",
-      "terminal": "closed_by_employer"
+      "token": "paloaltoca",
+      "careers_url": "https://www.governmentjobs.com/careers/paloaltoca",
+      "search_template": "https://www.governmentjobs.com/careers/paloaltoca?keywords={q}",
+      "confidence": "unverified"
     },
     {
       "id": "cityoffremont",
       "name": "City of Fremont",
-      "ats": "manual_search",
+      "ats": "neogov",
       "sites": [
         "Fremont, CA"
       ],
-      "careers_url": "https://www.governmentjobs.com/careers/fremont",
-      "search_template": "https://www.governmentjobs.com/careers/fremont?keywords={q}",
-      "terminal": "closed_by_employer"
+      "token": "fremontca",
+      "careers_url": "https://www.governmentjobs.com/careers/fremontca",
+      "search_template": "https://www.governmentjobs.com/careers/fremontca?keywords={q}",
+      "confidence": "unverified"
     },
     {
       "id": "c3ai",
@@ -7408,24 +7415,26 @@
     {
       "id": "vta",
       "name": "Santa Clara Valley Transportation Authority",
-      "ats": "manual_search",
+      "ats": "neogov",
       "sites": [
         "San Jose, CA"
       ],
+      "token": "vtasantaclara",
       "careers_url": "https://www.governmentjobs.com/careers/vtasantaclara",
       "search_template": "https://www.governmentjobs.com/careers/vtasantaclara?keywords={q}",
-      "terminal": "closed_by_employer"
+      "confidence": "unverified"
     },
     {
       "id": "valleywater",
       "name": "Valley Water",
-      "ats": "manual_search",
+      "ats": "neogov",
       "sites": [
         "San Jose, CA"
       ],
+      "token": "scvwd",
       "careers_url": "https://www.governmentjobs.com/careers/scvwd",
       "search_template": "https://www.governmentjobs.com/careers/scvwd?keywords={q}",
-      "terminal": "closed_by_employer"
+      "confidence": "unverified"
     },
     {
       "id": "sanmina",
