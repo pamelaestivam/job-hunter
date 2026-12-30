@@ -53,6 +53,7 @@ export const BOARD_URL = {
   radancy: host => `https://${host}/sitemap.xml`, dejobs: host => `https://${host}/sitemaps/jobs_1.xml`, findly: host => `https://${host}/jobsitemap`, pageup: host => `https://${host}/sitemap.xml`, attrax: host => `https://${host}/sitemap.xml`, happydance: host => `https://${host}/sitemap.xml`,   // the employer's own site map; the token is the host (lib/market/site-map-boards.mjs)
   careerplug: t => `https://${t}.careerplug.com/jobs`,   // lib/market/careerplug-board.mjs
   taleo: t => `https://${t}.taleo.net/careersection/`,   // one employer, all its career sections (lib/market/taleo-board.mjs)
+  nas: host => `https://${host}/search/searchresultslist`,   // what the site itself asks for its list of jobs (lib/market/nas-board.mjs)
   paradox: host => `https://${host}/jobs`, avature: host => `https://${host}/${AVATURE_SITES[host] ?? 'careers'}/SearchJobs/`,   // the employer's own list of jobs, drawn on its server (lib/market/paradox-board.mjs, avature-board.mjs)
   successfactors: host => `https://${host}/sitemal.xml`,   // the employer's own file of every open job; the token is the host (lib/market/successfactors-file.mjs)
   workablefile: () => 'https://www.workable.com/boards/workable.xml',   // every open job on Workable in one published file (lib/market/workable-file.mjs)
@@ -71,7 +72,7 @@ export const jobviteEmbedUrl = slug => `https://jobs.jobvite.com/${encodeURIComp
 /** How many list pages of an iCIMS portal one screen reads. A bigger portal is a SAMPLE and its entry says so. */
 export const ICIMS_MAX_PAGES = 6;
 /** Systems whose every board is its own host, and so has its own robots.txt. */
-export const PER_TENANT_HOST = new Set(['workday', 'bamboohr', 'icims', 'eightfold', 'oracle', 'personio', 'breezy', 'recruitee', 'teamtailor', 'pinpoint', 'jazzhr', 'successfactors', 'phenom', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'softgarden', 'homerun', 'happydance', 'paradox', 'avature', 'careerplug', 'taleo']);
+export const PER_TENANT_HOST = new Set(['workday', 'bamboohr', 'icims', 'eightfold', 'oracle', 'personio', 'breezy', 'recruitee', 'teamtailor', 'pinpoint', 'jazzhr', 'successfactors', 'phenom', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'softgarden', 'homerun', 'happydance', 'nas', 'paradox', 'avature', 'careerplug', 'taleo']);
 export const icimsPageUrl = (t, page) => `https://${t}.icims.com/jobs/search?ss=1&in_iframe=1&pr=${page}`;
 
 export const strip = h => decodeEntities(String(h ?? '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ')).replace(/[ \t]+/g, ' ');

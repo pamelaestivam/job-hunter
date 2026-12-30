@@ -2,7 +2,7 @@
 /**
  * career-hosts.mjs: which hiring system stands behind a company's own career address, asked of public DNS only (no employer is contacted).
  *
- *   node engine/experiments/career-hosts.mjs --domains <file, one "rank,domain" or "domain" per line> --out <file.json> [--top 1000000] [--qps 1000] [--budget-min 100]
+ *   node engine/experiments/career-hosts.mjs --domains <file, one "rank,domain" or "domain" per line> --out <file.json> [--endings <the official list of web endings>] [--top 1000000] [--qps 1000] [--budget-min 100]
  *
  * SuccessFactors, Phenom, Avature and others put every employer on the employer's OWN domain, so no list of their customers exists to read and an address
  * index sorted by host cannot find them. DNS can: jobs.netapp.com is an alias of netappinc.jobs2web.com (SuccessFactors), careers.cisco.com of
@@ -26,7 +26,7 @@ export const VENDORS = Object.freeze([
   ['taleo', /(^|\.)taleo\.net$/], ['icims', /(^|\.)(icims\.(com|eu)|jibeapply\.com|jibecdn\.com)$/], ['radancy', /(^|\.)(radancy\.(com|net|eu)|tmp(worldwide)?\.com|talentbrew\.com|runmytests\.com|findly\.com)$/],
   ['eightfold', /(^|\.)eightfold(-eu)?\.ai$/], ['oracle', /(^|\.)oraclecloud\.com$/], ['workday', /(^|\.)(myworkdayjobs|myworkdaysite|workday)\.com$/], ['smartrecruiters', /(^|\.)(smartrecruiters\.com|attrax\.co\.uk|attraxcdn\.com)$/],
   ['teamtailor', /(^|\.)teamtailor(-cdn)?\.com$/], ['recruitee', /(^|\.)recruitee\.com$/], ['personio', /(^|\.)personio\.(de|com)$/], ['pinpoint', /(^|\.)pinpointhq\.com$/], ['workable', /(^|\.)workable\.com$/], ['jobvite', /(^|\.)jobvite\.com$/],
-  ['paradox', /(^|\.)paradox\.ai$/], ['happydance', /(^|\.)happydance\.(website|love)$/], ['cornerstone', /(^|\.)(csod\.com|cornerstoneondemand\.com)$/], ['homerun', /(^|\.)homerun\.(co|hr)$/], ['zoho', /(^|\.)zoho(recruit)?\.(com|eu|in)$/],
+  ['nas', /^nascareers-[a-z0-9]+\.[a-z0-9]+\.azurefd\.net$/], ['paradox', /(^|\.)paradox\.ai$/], ['happydance', /(^|\.)happydance\.(website|love)$/], ['cornerstone', /(^|\.)(csod\.com|cornerstoneondemand\.com)$/], ['homerun', /(^|\.)homerun\.(co|hr)$/], ['zoho', /(^|\.)zoho(recruit)?\.(com|eu|in)$/],
   ['jobylon', /(^|\.)jobylon\.com$/], ['varbi', /(^|\.)varbi\.com$/], ['ttcportals', /(^|\.)ttcportals\.com$/], ['clinch', /(^|\.)clinch(talent)?\.(com|works)$/], ['symphonytalent', /(^|\.)(symphonytalent\.com|smashfly\.com|hodesiq\.com|hodes\.com)$/],
   ['bullhorn', /(^|\.)(bullhornstaffing|bullhorn)\.com$/], ['greenhouse', /(^|\.)greenhouse\.io$/], ['lever', /(^|\.)lever\.co$/], ['ashby', /(^|\.)ashbyhq\.com$/], ['bamboohr', /(^|\.)bamboohr\.com$/], ['jazzhr', /(^|\.)(applytojob|jazz)\.(com|co)$/],
   ['dejobs', /(^|\.)(dejobs\.org|jobs\.net|directemployers\.org)$/], ['careerarc', /(^|\.)careerarc\.com$/], ['talentlyft', /(^|\.)talentlyft\.com$/], ['softgarden', /(^|\.)softgarden\.(io|de)$/], ['rexx', /(^|\.)rexx-(systems|recruitment)\.com$/], ['umantis', /(^|\.)umantis\.com$/],
@@ -67,10 +67,13 @@ export function answer(buf) {
 }
 
 /** The names to ask, best-known domains first. */
-export function* namesOf(domains, { moreTop = MORE_TOP } = {}) {
+export function* namesOf(domains, { moreTop = MORE_TOP, endings = [] } = {}) {
+  for (const e of endings) for (const p of [...PREFIXES, ...MORE_PREFIXES]) yield `${p}.${e}`;   // careers.abb: 2,013 jobs at an address no list of domains holds (2026-12-30)
   for (const l of new Set(domains.map(d => d.split('.')[0]))) yield `${l}.jobs`;   // burnsmcd.jobs: the ending employers hold their own job sites under
   for (let i = 0; i < domains.length; i++) for (const p of i < moreTop ? [...PREFIXES, ...MORE_PREFIXES] : PREFIXES) yield `${p}.${domains[i]}`;
 }
+/** The web endings a company can own (.abb, .bosch): the official list without the two-letter countries and the coded ones. An ending nobody uses for jobs just gives no answer. */
+export const endingsOf = text => text.split('\n').map(l => l.trim().toLowerCase()).filter(l => /^[a-z]{3,}$/.test(l));
 export const domainsOf = (text, top = Infinity) => {
   const out = []; for (const line of text.split('\n')) { if (out.length >= top) break; const d = line.trim().split(',').pop().toLowerCase(); if (/^[a-z0-9][a-z0-9.-]*\.[a-z][a-z0-9-]+$/.test(d)) out.push(d); }
   return out;
@@ -110,9 +113,9 @@ export async function askAll(names, { qps, budgetMs, onAnswer, servers = RESOLVE
 const opt = (a, n, d = null) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : d; };
 export async function main(argv) {
   const file = opt(argv, 'domains'), out = opt(argv, 'out'); if (!file || !out) { console.error('usage: career-hosts.mjs --domains <file> --out <file.json> [--top n] [--qps n] [--budget-min n]'); return 2; }
-  const domains = domainsOf(readFileSync(file, 'utf8'), Number(opt(argv, 'top', 1000000)));
+  const domains = domainsOf(readFileSync(file, 'utf8'), Number(opt(argv, 'top', 1000000))); const endings = opt(argv, 'endings') ? endingsOf(readFileSync(opt(argv, 'endings'), 'utf8')) : [];
   const hosts = {}, plain = []; const addressesOf = {};
-  const counts = await askAll(namesOf(domains), { qps: Number(opt(argv, 'qps', 1000)), budgetMs: Number(opt(argv, 'budget-min', 100)) * 60000, onAnswer: (name, a) => {
+  const counts = await askAll(namesOf(domains, { endings }), { qps: Number(opt(argv, 'qps', 1000)), budgetMs: Number(opt(argv, 'budget-min', 100)) * 60000, onAnswer: (name, a) => {
     if (!a.addresses.length && !a.names.length) return;
     const v = vendorOf(a.names);
     if (v) { (hosts[v] ??= {})[name] = a.names.slice(0, 2).join(' '); (addressesOf[v] ??= new Set()); for (const x of a.addresses) addressesOf[v].add(x); }
@@ -124,11 +127,11 @@ export async function main(argv) {
   const tally = Object.fromEntries(Object.entries(hosts).map(([k, v]) => [k, Object.keys(v).length]).sort((x, y) => y[1] - x[1]));
   // The addresses whose front page is worth one look (career-look.mjs): the larger domains whose alias says nothing. An address or an alias that very many names share is a parked name.
   const share = new Map(); for (const [, ip, alias] of plain) for (const k of [ip, alias]) if (k) share.set(k, (share.get(k) ?? 0) + 1);
-  const larger = new Set(domains.slice(0, Number(opt(argv, 'look-top', 200000)))); const look = plain.filter(([n, ip, alias]) => larger.has(n.slice(n.indexOf('.') + 1)) && share.get(ip) <= 200 && (!alias || share.get(alias) <= 200)).map(x => x[0]);
+  const larger = new Set([...domains.slice(0, Number(opt(argv, 'look-top', 200000))), ...endings]); const look = plain.filter(([n, ip, alias]) => larger.has(n.slice(n.indexOf('.') + 1)) && share.get(ip) <= 200 && (!alias || share.get(alias) <= 200)).map(x => x[0]);
   // Aliases of systems nobody named yet: what to look at next.
   const other = {}; for (const [, , alias] of plain) if (alias) { const e = alias.split('.').slice(-2).join('.'); other[e] = (other[e] ?? 0) + 1; }
-  writeFileSync(out, JSON.stringify({ generated_at: new Date().toISOString(), domains: domains.length, counts, by_address: by, tally, other_aliases: Object.entries(other).sort((a, b) => b[1] - a[1]).slice(0, 300), hosts, look }, null, 0));
-  console.log(JSON.stringify({ domains: domains.length, counts, by_address: by, tally, look: look.length, other: Object.entries(other).sort((a, b) => b[1] - a[1]).slice(0, 60) }, null, 1));
+  writeFileSync(out, JSON.stringify({ generated_at: new Date().toISOString(), domains: domains.length, endings: endings.length, counts, by_address: by, tally, other_aliases: Object.entries(other).sort((a, b) => b[1] - a[1]).slice(0, 300), hosts, look }, null, 0));
+  console.log(JSON.stringify({ domains: domains.length, endings: endings.length, counts, by_address: by, tally, look: look.length, other: Object.entries(other).sort((a, b) => b[1] - a[1]).slice(0, 60) }, null, 1));
   return counts.asked ? 0 : 1;
 }
 if (isEntrypoint(import.meta.url)) runAsCommand(() => main(process.argv.slice(2)));

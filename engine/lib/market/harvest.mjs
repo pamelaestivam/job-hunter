@@ -31,7 +31,7 @@ export { srListRows };
 /** A readable employer name from a board token ("acme-robotics" -> "Acme Robotics"; a Workday token takes the part before its first bar). It is a placeholder: a registry or corpus name always wins (merge keeps a known name). */
 export const nameFromToken = t => String(t ?? '').replace(/^eu~/, '').split('|')[0].split('~')[0].split(/[-_.]+/).filter(Boolean).map(w => (/^[a-z]/.test(w) ? w[0].toUpperCase() + w.slice(1) : w)).join(' ') || null;
 /** A system whose token is a web host takes its names from a list; every other takes them from the token. */
-const OWN_ADDRESS = new Set(['phenom', 'successfactors', 'teamtailor', 'recruitee', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'softgarden', 'homerun', 'happydance', 'paradox', 'avature']);   // the token can be the employer's own web address
+const OWN_ADDRESS = new Set(['phenom', 'successfactors', 'teamtailor', 'recruitee', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'softgarden', 'homerun', 'happydance', 'nas', 'paradox', 'avature']);   // the token can be the employer's own web address
 const employerNameOf = (ats, token) => (ats === 'eightfold' ? eightfoldName(token) : ats === 'oracle' ? oracleFallbackName(token) : OWN_ADDRESS.has(ats) && ownAddress(token) ? nameOfHost(token) : null) ?? nameFromToken(ats === 'rippling' ? String(token).replace(/[-_](?:careers?|jobs?)(?:[-_](?:page|board|site))?(?:-\d+)?$/i, '') : token);
 const clean = v => (v == null ? null : stripEmDashes(String(v)).replace(/\s+/g, ' ').trim() || null);
 const iso = v => { if (v == null) return null; const t = typeof v === 'number' ? v : Date.parse(v); return Number.isNaN(t) ? null : new Date(t).toISOString(); };
@@ -162,7 +162,7 @@ ROW_PARSERS.oracle = (data, { token } = {}) => (data && Array.isArray(data.jobs)
 ROW_PARSERS.workablefile = data => (data && Array.isArray(data.jobs) ? data.jobs.map(j => ({ id: j.id, title: j.title, department: j.department, location_raw: j.places.join(' | ') || null, url: j.url, posted_at: iso(j.date), description: j.description ?? null, employer_name: j.company, employer_id: employerSlug(j.company) })) : null);
 
 /** Paylocity, Personio, Breezy, Recruitee, Teamtailor, Pinpoint, JazzHR and ADP: the whole board is public (lib/market/open-boards.mjs). */
-for (const ats of [...OPEN_BOARD_SYSTEMS, 'adp', 'successfactors', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'happydance', 'taleo', 'careerplug']) ROW_PARSERS[ats] = openBoardRows(ats, iso);
+for (const ats of [...OPEN_BOARD_SYSTEMS, 'adp', 'successfactors', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'happydance', 'nas', 'taleo', 'careerplug']) ROW_PARSERS[ats] = openBoardRows(ats, iso);
 
 /** Phenom: the rows left after the jobs behind a system the lake reads went under that system's board (lib/market/phenom-board.mjs filePhenomJobs). */
 ROW_PARSERS.phenom = data => (Array.isArray(data?.shared_rows) ? data.shared_rows : null); ROW_PARSERS.paradox = ROW_PARSERS.phenom; ROW_PARSERS.avature = ROW_PARSERS.phenom;
@@ -317,7 +317,7 @@ export const CLOSE_EVENTS_WHY_SQL = `INSERT INTO events (key, at, run, kind, rea
  *  of SmartRecruiters, iCIMS and Jobvite turn an interstitial into an empty list). Only these may close a board on an empty read. */
 /** Share of a list's ids that may carry two addresses before the list counts as collapsed (see harvestBoard). */
 export const COLLAPSE_SHARE = 0.05;
-export const EMPTY_CLOSE_SYSTEMS = Object.freeze(['greenhouse', 'lever', 'ashby', 'gem', 'bamboohr', 'rippling', 'oracle', 'paylocity', 'personio', 'breezy', 'recruitee', 'teamtailor', 'pinpoint', 'jazzhr', 'adp', 'successfactors', 'sharedlist', 'phenom', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'softgarden', 'homerun', 'happydance', 'paradox', 'avature', 'taleo', 'careerplug']);   // oracle: an unknown site also answers empty, so its reader says empty only from the server's own list of sites
+export const EMPTY_CLOSE_SYSTEMS = Object.freeze(['greenhouse', 'lever', 'ashby', 'gem', 'bamboohr', 'rippling', 'oracle', 'paylocity', 'personio', 'breezy', 'recruitee', 'teamtailor', 'pinpoint', 'jazzhr', 'adp', 'successfactors', 'sharedlist', 'phenom', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'softgarden', 'homerun', 'happydance', 'nas', 'paradox', 'avature', 'taleo', 'careerplug']);   // oracle: an unknown site also answers empty, so its reader says empty only from the server's own list of sites
 export const BOARD_GONE_STATUS = Object.freeze({ greenhouse: [404, 410], lever: [404, 410], ashby: [404, 410], gem: [404, 410] });
 /** Record a "no such board" answer in the part (counted by the shard; the merge decides). Returns whether it was recorded. */
 export function recordBoardGone(part, { ats, token, status, run }) {
