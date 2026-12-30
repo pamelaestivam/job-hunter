@@ -28,7 +28,7 @@ export const EIGHTFOLD_BOARDS = Object.freeze({
   'symetra.eightfold.ai': 'Symetra', 'trinet.eightfold.ai': 'TriNet', 'ukg.eightfold.ai': 'UKG', 'vale.eightfold.ai': 'Vale', 'vialto.eightfold.ai': 'Vialto Partners',
   'vodafone.eightfold.ai': 'Vodafone',
   // named by public DNS behind the employer's own address (career-hosts run 52537532640, 2026-12-29), each held by no other board of the lake with a job in it
-  'jobs.autodesk.com': 'Autodesk', 'careers.mayoclinic.org': 'Mayo Clinic', 'join.sephora.com': 'Sephora', 'jobs.bms.com': 'Bristol Myers Squibb', 'jobs.juniper.net': 'Juniper Networks', 'careers.newyorklife.com': 'New York Life',
+  'lockheedmartin.eightfold.ai': 'Lockheed Martin', 'portal.careers.hsbc.com': 'HSBC', 'jobs.autodesk.com': 'Autodesk', 'careers.mayoclinic.org': 'Mayo Clinic', 'join.sephora.com': 'Sephora', 'jobs.bms.com': 'Bristol Myers Squibb', 'jobs.juniper.net': 'Juniper Networks', 'careers.newyorklife.com': 'New York Life',
   'careers.frontier.com': 'Frontier Communications', 'careers.elcompanies.com': 'The Estee Lauder Companies', 'jobs.dolby.com': 'Dolby', 'jobs.whirlpool.com': 'Whirlpool', 'careers.insight.com': 'Insight Enterprises', 'careers.lumen.com': 'Lumen',
   'jobs.kraftheinz.com': 'Kraft Heinz', 'jobs.cerner.com': 'Cerner', 'careers.kering.com': 'Kering', 'jobs.ccep.com': 'Coca-Cola Europacific Partners', 'careers.atb.com': 'ATB Financial', 'careers.appliedmaterials.com': 'Applied Materials',
   'careers.neom.com': 'NEOM', 'jobs.circana.com': 'Circana', 'careers.oxxo.com': 'OXXO', 'jobs.worley.com': 'Worley', 'careers.premierhealth.com': 'Premier Health', 'careers.fluor.com': 'Fluor', 'jobs.faurecia.com': 'Forvia', 'careers.dpr.com': 'DPR Construction',
