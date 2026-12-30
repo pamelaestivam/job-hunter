@@ -13,8 +13,9 @@ import { countryName, employerSlug } from './open-boards.mjs';
 import { TALEO_NAMES, TALEO_SITES } from './taleo-sites.mjs';
 
 export const TALEO_PAGES = 1000;
-/** The total also counts a few jobs the page does not show (46 of 47, 90 of 92). A list this near to its total, with every page answered, is whole; New South Wales shows 5 of 99, and that is a window. */
-export const TALEO_SHOWN = 0.9;
+/** The total also counts jobs the page does not show: 46 of 47, 86 of 109 (Textron), 186 of 231 (Zions). WALKED page by page 2026-12-30, 11 lists of 4 employers: every page answered and no job came twice, so what is
+ * shown is the list. New South Wales shows 5 of 99; so little is a window. */
+export const TALEO_SHOWN = 0.5;
 /** Some lists name no place, and their place filter does. More towns than this are not asked one by one. */
 export const TALEO_TOWNS = 150;
 const words = s => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -62,7 +63,7 @@ export function taleoJob(q, token, section) {
 }
 
 /** One employer, every section -> { jobs, declared_total, partial? }. */
-export async function readTaleoBoard(token, c, fetchText, fetchJson, { sections = (TALEO_SITES[token] ?? '').split(' ').filter(Boolean), pause = async () => {}, late = () => false } = {}) {
+export async function readTaleoBoard(token, c, fetchText, fetchJson, { sections = (TALEO_SITES[token] ?? '').split(' ').filter(Boolean), pause = async () => {}, late = () => false, known = new Set() } = {}) {
   const bump = (k, n = 1) => { if (n) c[k] = (c[k] || 0) + n; }; const jobs = new Map(); let read = 0, unread = 0, failed = null;
   for (const [i, s] of sections.entries()) {
     if (i) { if (late()) { unread++; continue; } await pause(); }
@@ -73,18 +74,20 @@ export async function readTaleoBoard(token, c, fetchText, fetchJson, { sections 
     if (!portal) {
       if (/^just a moment/i.test(title)) { unread++; failed = { status: 200, data: null, error: 'the site first checks that a person is there' }; bump('taleo_person_checks'); break; }
       if (/unavailable|not available/i.test(title) || (r.final_url && new URL(r.final_url).hostname !== `${token}.taleo.net`)) { bump('taleo_sections_closed'); continue; }
-      unread++; failed = { status: 200, data: null, error: 'a career page without its portal number' }; bump('taleo_older_pages'); continue;
+      // A page the lake never had a job from takes nothing from the sections that are read. Counted as unread, one such page made an employer a window for good, and no job it closed was ever closed here.
+      if (known.has(s)) unread++; failed = { status: 200, data: null, error: 'a career page without its portal number' }; bump('taleo_older_pages'); continue;
     }
     // One list, by page: { total, rows, whole, towns } or the answer that stopped it. A page past the end repeats the last one, so the total says how many pages there are.
     const list = async place => {
-      let total = null, pages = 1, answered = 0, towns = []; const rows = new Map();
-      for (let p = 1; p <= Math.min(pages, TALEO_PAGES) && !(p > 1 && late()); p++) {
-        await pause(); const a = await fetchJson(`https://${token}.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=${portal}`, ask(p, place)); const l = a.data?.requisitionList; const n = Number(a.data?.pagingData?.totalCount ?? NaN);
-        if (a.status !== 200 || !Array.isArray(l) || !Number.isFinite(n)) { if (total === null) return a.status === 200 ? { status: 200, data: null, error: 'the answer is not the list of jobs' } : a; break; }
+      let total = null, pages = 1, towns = []; const rows = new Map(), size = new Map(); let again = false;
+      const turns = function* () { for (let p = 1; p <= Math.min(pages, TALEO_PAGES); p++) yield p; again = true; const last = Math.max(0, ...[...size].filter(x => x[1]).map(x => x[0])); for (let p = 2; p <= pages; p++) if (!size.has(p) || (!size.get(p) && p < last)) yield p; };
+      let bad = 0; for (const p of turns()) {   // a page that failed, or came empty between full ones, is asked once more at the end; three failures in a row or a refusal end the list
+        if ((p > 1 && late()) || bad === 3) break; await pause(); const a = await fetchJson(`https://${token}.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=${portal}`, ask(p, place)); const l = a.data?.requisitionList; const n = Number(a.data?.pagingData?.totalCount ?? NaN);
+        if (a.status !== 200 || !Array.isArray(l) || !Number.isFinite(n)) { if (total === null) return a.status === 200 ? { status: 200, data: null, error: 'the answer is not the list of jobs' } : a; bad = a.status === 403 || a.status === 429 ? 3 : bad + 1; bump('taleo_page_failed'); continue; }
         if (total === null) { total = n; pages = Math.ceil(n / (Number(a.data.pagingData.pageSize) || 25)); towns = (a.data.facetResults ?? []).find(f => f.id === 'LOCATION')?.facetValueResults ?? []; }
-        answered++; for (const q of l) { const x = taleoJob(q, token, s); if (x) rows.set(x.id, x); else bump('taleo_unread_jobs'); }
+        bad = 0; if (again && l.length) bump('taleo_page_again'); size.set(p, l.length); for (const q of l) { const x = taleoJob(q, token, s); if (x) rows.set(x.id, x); else bump('taleo_unread_jobs'); }
       }
-      return { total, rows, towns, whole: answered >= pages && rows.size >= total * TALEO_SHOWN };
+      return { total, rows, towns, whole: size.size >= pages && rows.size >= total * TALEO_SHOWN };
     };
     const g = await list(null); if (!g.rows) { failed = g; unread++; bump('taleo_sections_unread'); continue; }
     read++; bump('taleo_sections_read'); bump('taleo_counted_not_shown', Math.max(0, g.total - g.rows.size)); if (!g.whole) { unread++; bump('taleo_sections_cut'); }

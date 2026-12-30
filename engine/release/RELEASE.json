@@ -1,5 +1,5 @@
 {
-  "version": "0.33.1",
+  "version": "0.33.2",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1224,7 +1224,7 @@
     {
       "path": "engine/lib/market/eightfold-board.mjs",
       "kind": "workspace",
-      "sha256": "aa7d60fa2c1b8fd74ee76027d392202b3e2d0ad3b8653256cdb4710a576568d0"
+      "sha256": "9cabfc492f29a7b8b4ac7a416e0bdbd2dacc5b78f228a11d8c44f689b4d3e425"
     },
     {
       "path": "engine/lib/market/events.mjs",
@@ -1359,7 +1359,7 @@
     {
       "path": "engine/lib/market/taleo-board.mjs",
       "kind": "workspace",
-      "sha256": "27f6690212783003a00bad2c0c89d4555215d8107846673c360919ebc5f7c3d1"
+      "sha256": "9f47d6bfa6dddacc8bb3043036512924b8be7a5bb0c900c1902dd4f7deb1daa7"
     },
     {
       "path": "engine/lib/market/taleo-sites.mjs",
@@ -1404,7 +1404,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "5b49c4b4e60e20833a7c8299d78f32c071d1f102039f75ed44bd53231d4dc71b"
+      "sha256": "057186208cd9f84e1f361e956a3c4c6c336becb0495d0eb2666fc62712fbb526"
     },
     {
       "path": "engine/market-public.mjs",
