@@ -1,5 +1,5 @@
 {
-  "version": "0.33.2",
+  "version": "0.33.3",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1404,7 +1404,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "057186208cd9f84e1f361e956a3c4c6c336becb0495d0eb2666fc62712fbb526"
+      "sha256": "f2bfd910e7f6898b66f6433c581f37ab8b133ab12136c67a268729f3d432f5de"
     },
     {
       "path": "engine/market-public.mjs",
