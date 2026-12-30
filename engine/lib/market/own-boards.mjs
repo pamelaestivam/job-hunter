@@ -68,6 +68,17 @@ const townWords = s => String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, '').
 /** Is a stored place the town of this one? "PA Bethel Park 5335 Enterprise Blvd" is Bethel Park; Bangalore is Bengaluru. */
 const sameTown = (town, stored) => { const t = name(town); if (t.length > 2 && name(stored).includes(TWO_NAMES[t] ?? t)) return true; if (t.length > 2 && name(stored).includes(t)) return true; const have = new Set(townWords(stored)); return townWords(town).some(w => have.has(w)); };
 
+const REMOTE = /\bremote\b/gi;
+/**
+ * Is this place the stored one? "Remote, Germany" on one site is plain "Germany" on another (Pearson, 2026-12-30): the country has to be the whole of a stored place, so a seat in one
+ * German town is not it, and "Remote, India" is not it either: "remote" is no town, and compared as one it hid a job of another country. A row that says only "Remote" names no country and is it.
+ */
+function samePlace(place, stored) {
+  const [where, ...rest] = String(place).split(','); if (!/^\s*remote\s*$/i.test(where) || !rest.length) return sameTown(where, stored);
+  const land = name(rest.at(-1)); const parts = String(stored).split(' | ').map(s => name(s.replace(REMOTE, ''))); return parts.some(p => p && p === land) || (parts.length === 1 && !parts[0] && REMOTE_ONLY.test(stored));
+}
+const REMOTE_ONLY = /\bremote\b/i;
+
 /** Workday's "3 Locations", Taleo's "Multiple Locations": the row does not say which. */
 const UNNAMED = /^(\d+|multiple) locations?$/i;
 const rowPlaces = l => { const m = UNNAMED.exec(String(l).trim()); return m ? Number(m[1]) || 50 : String(l).split(' | ').length; };
@@ -96,7 +107,7 @@ export function copiesElsewhere(lake, except, { since = new Date(Date.now() - 30
     for (const k of new Set(names.map(name))) for (const b of [...(x.exact.get(k) ?? []), ...(long ? x.starts.get(k) ?? [] : [])]) {
       if (b === except || seen.has(b)) continue; seen.add(b); const list = x.of(b, since).get(t); if (!list) continue;
       // A row stands for as many copies as it has places: "Austin | Dallas" for two, and "3 Locations", which names none of them, for three.
-      const gone = used.get(list) ?? new Map(); const left = n => rowPlaces(list[n]) - (gone.get(n) ?? 0); let i = list.findIndex((l, n) => left(n) > 0 && places.some(p => sameTown(p.split(',')[0], l)));
+      const gone = used.get(list) ?? new Map(); const left = n => rowPlaces(list[n]) - (gone.get(n) ?? 0); let i = list.findIndex((l, n) => left(n) > 0 && places.some(p => samePlace(p, l)));
       if (i < 0 && places.length) i = list.findIndex((l, n) => UNNAMED.test(l) && left(n) > 0); if (i >= 0) { gone.set(i, (gone.get(i) ?? 0) + 1); used.set(list, gone); return true; }
     }
     return false;
