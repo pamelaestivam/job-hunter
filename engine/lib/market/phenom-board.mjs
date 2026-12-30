@@ -61,7 +61,9 @@ export async function readPhenomBoard(url, host, c, fetchJson, { pause = async (
  * Every job is written, returned or dropped by a named reason (c.phenom_dropped).
  */
 export function filePhenomJobs(lake, part, data, { host, run, knownFor, c, own = ownBoards(lake, knownFor) }) {
-  const d = (c.phenom_dropped ??= { on_another_board_of_the_employer: 0, closed_by_its_own_board: 0, no_job_number: 0, same_number_twice: 0, held_under_another_name: 0 });
+  const d = (c.phenom_dropped ??= { on_another_board_of_the_employer: 0, closed_by_its_own_board: 0, no_job_number: 0, same_number_twice: 0, held_under_another_name: 0, listed_by_another_site: 0 });
+  // Two career sites of one employer list the same job (US and Canada, a brand and its parent): the part holds it once, so it is written and counted once.
+  const inPart = part.prepare('SELECT 1 x FROM postings WHERE key = ?');
   const get = lake.prepare('SELECT title, department, location_raw, url, posted_at, closed_at FROM postings WHERE key = ?');
   let copy = null; const rows = [], filed = new Map(), ids = new Set(); const recent = Date.parse(run.at) - FRESH_CLOSE_DAYS * 864e5;
   const iso = s => { const t = Date.parse(s ?? ''); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
@@ -74,6 +76,7 @@ export function filePhenomJobs(lake, part, data, { host, run, knownFor, c, own =
     }
     const board = at.board; const id = at.id ?? own.workdayId(board, { ...j, url: at.url }); if (!id) { d.no_job_number++; continue; }
     const key = `${board}:${id}`; if (ids.has(key)) { d.same_number_twice++; continue; } ids.add(key);
+    if (inPart.get(key)) { d.listed_by_another_site = (d.listed_by_another_site || 0) + 1; continue; }
     const old = get.get(key);
     if (old?.closed_at && Date.parse(old.closed_at) > recent) { d.closed_by_its_own_board++; continue; }
     if (!old && own.onSibling(board, id, j.title)) { d.on_another_board_of_the_employer++; continue; }

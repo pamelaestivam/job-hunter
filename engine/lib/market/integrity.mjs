@@ -173,9 +173,9 @@ export function freshness(db, nowISO, liveness = null) {
     if (now - t > validMs) { v.past_valid_until++; past++; }
   }
   for (const v of Object.values(by)) { const a = v._ages.sort((x, y) => x - y); v.median_age_days = a.length ? Math.round(a[a.length >> 1] * 10) / 10 : null; delete v._ages; v.past_pct = pct(v.past_valid_until, v.open); }
-  // re-read but not closed: per board, its newest listing run; open rows whose own run is older
+  // re-read but not closed: per board, its own latest read (another list of the employer that adds or confirms a few jobs is no read of the board); without one, its newest listing
   const reread = db.prepare(`SELECT substr(p.board, 1, instr(p.board, ':') - 1) ats, COUNT(*) n FROM postings p
-    JOIN (SELECT board, MAX(last_seen) mx FROM postings WHERE board IS NOT NULL GROUP BY board) b ON b.board = p.board
+    JOIN (SELECT m.board, COALESCE(o.last_read_at, m.mx) mx FROM (SELECT board, MAX(last_seen) mx FROM postings WHERE board IS NOT NULL GROUP BY board) m LEFT JOIN boards o ON o.board = m.board) b ON b.board = p.board
     WHERE p.closed_at IS NULL AND julianday(p.last_seen) < julianday(b.mx) - 1 GROUP BY 1`).all();
   const rereadBy = Object.fromEntries(reread.map(r => [r.ats, r.n]));
   const lakeChecks = db.prepare('SELECT COUNT(*) c FROM liveness').get().c;
@@ -195,6 +195,8 @@ export function freshness(db, nowISO, liveness = null) {
  *   confirmed_corpus_listed     a corpus row (no board) whose last LISTING run (corpus:<file>:<generated_at>) is within the valid window; a carried
  *                               or held row keeps the previous run's marker in last_seen and is not counted as listed
  *                               (a held board's rows that its own read listed inside the window count as confirmed_listed_window)
+ *   confirmed_listed_since      listed within the valid window by another list of the same employer (its career site, the shared list) AFTER its board's
+ *                               own latest read; the board keeps its own read state (2026-12-29: 24,320 such rows were called unexplained)
  *   confirmed_page_live         the employer's own page answered live within the valid window (data/liveness.json)
  *   unconfirmed_held_for_second_read  its board's last read did not list it (empty, gone, or a close above the hold-back share) and the close
  *                               waits for a second agreeing read (a board state of held, or a close hold recorded for the board)
@@ -210,7 +212,7 @@ export function freshness(db, nowISO, liveness = null) {
  *                               last_listed_run is not the board's last_read_run) with no hold recorded, yet the row is open
  * "explained" is every class but the last two; "confirmed" is the first four. `adds_up` compares the classes with an independent COUNT(*).
  */
-const CLEAR_CONFIRMED = ['confirmed_listed_complete', 'confirmed_listed_window', 'confirmed_corpus_listed', 'confirmed_page_live'];
+const CLEAR_CONFIRMED = ['confirmed_listed_complete', 'confirmed_listed_window', 'confirmed_listed_since', 'confirmed_corpus_listed', 'confirmed_page_live'];
 const corpusRunAt = run => { const m = /^corpus:[^:]+:(.+)$/.exec(String(run ?? '')); return m ? Date.parse(m[1]) : NaN; };
 const CLEAR_NOT_EXPLAINED = ['contradicted_page_gone', 'unexplained'];
 export function clearLedger(db, nowISO, liveness = null) {
@@ -232,6 +234,8 @@ export function clearLedger(db, nowISO, liveness = null) {
     const listedByLatest = r.last_read_run && r.last_listed_run ? r.last_listed_run === r.last_read_run : (Number.isFinite(seen) && Number.isFinite(readAt) && seen >= readAt);
     if (c && (c.state === 'gone' || c.state === 'closed') && Number.isFinite(cAt) && (!Number.isFinite(seen) || cAt > seen)) k = 'contradicted_page_gone';
     else if (r.board == null) { const at = corpusRunAt(r.last_listed_run); k = Number.isFinite(at) && at >= cut ? 'confirmed_corpus_listed' : (c?.state === 'live' && cAt >= cut) ? 'confirmed_page_live' : 'unconfirmed_corpus_carried'; }
+    // Seen by another list later than the board's own latest read: newer evidence than that read, whatever the read left out.
+    else if (fresh && Number.isFinite(readAt) && seen > readAt && r.last_listed_run && r.last_read_run && !listedByLatest) k = 'confirmed_listed_since';
     // a held read is not trusted for what it LEFT OUT (it would have closed too many), but a row it listed inside the window was seen: a window row (re-review 2026-12-23)
     else if (r.st === 'held') k = fresh && listedByLatest ? 'confirmed_listed_window' : 'unconfirmed_held_for_second_read';
     else if (COMPLETE.has(r.st) && !listedByLatest) k = (c?.state === 'live' && cAt >= cut) ? 'confirmed_page_live' : holds.has(r.board) ? 'unconfirmed_held_for_second_read' : r.st === 'complete_empty' ? (EMPTY_CLOSE_SYSTEMS.includes(String(r.board).slice(0, String(r.board).indexOf(':'))) ? 'unconfirmed_empty_awaiting_second_read' : 'unconfirmed_empty_not_evidence') : 'unexplained';

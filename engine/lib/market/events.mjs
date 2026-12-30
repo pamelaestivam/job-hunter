@@ -67,7 +67,7 @@ function voidClosuresIn(db, list, { at = new Date().toISOString(), run = null } 
     const marks = voidedRuns.map(() => '?').join(', ');
     const cand = db.prepare(`SELECT p.key, p.board, b.last_read_run r FROM postings p JOIN boards b ON b.board = p.board
       WHERE p.closed_at IS NULL AND p.partition = 'default' AND b.last_read_state = 'complete' AND b.last_read_run IS NOT NULL AND b.last_read_run NOT IN (${marks})
-        AND (p.last_listed_run IS NULL OR p.last_listed_run <> b.last_read_run)
+        AND (p.last_listed_run IS NULL OR p.last_listed_run <> b.last_read_run) AND NOT COALESCE(p.last_seen > b.last_read_at, 0)
         AND EXISTS (SELECT 1 FROM events e WHERE e.id = (SELECT e2.id FROM events e2 WHERE e2.key = p.key AND e2.kind IN ('first_seen','closed','reopened') ORDER BY e2.id DESC LIMIT 1)
           AND e.reason = 'closure_voided' AND e.run = b.last_read_run)`).all(...voidedRuns);
     // only a row reopened by the SAME write that applied the read which left it out (the repair ran after the reads): a write now repairs first, so the
