@@ -1,5 +1,5 @@
 {
-  "version": "0.31.0",
+  "version": "0.31.1",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1209,7 +1209,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "dc359b87779f80c5febaf5d2d64b837f5ae38767ee20fabc9f8891f486e4e527"
+      "sha256": "03153fffc6984331fc0ade0a3271f768ad5daea18d903e5aa12152991803417c"
     },
     {
       "path": "engine/lib/market/careerplug-board.mjs",
@@ -1314,7 +1314,7 @@
     {
       "path": "engine/lib/market/own-boards.mjs",
       "kind": "workspace",
-      "sha256": "2749154b7c404c51fcfa4a42df4fd04f6ab1fc6c5cb87b46b7348af9ed9b1d13"
+      "sha256": "71d6aa21bcf420d33739d35e65621d25049894f5fa3da6747d5f7cd9c1216ce4"
     },
     {
       "path": "engine/lib/market/paradox-board.mjs",
