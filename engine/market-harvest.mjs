@@ -279,6 +279,11 @@ export const JOBVITE_UNKNOWN_HANDLE = /<title[^>]*>\s*Job Seeker FAQs and Suppor
  */
 export const ICIMS_HARVEST_PAGES = 30;
 
+/** Oracle's few boards past 10,000 jobs take most of a shard's time (Dollar General about 35 minutes), so they start first, not when their turn comes (2026-12-30: begun late, half read). */
+export function biggestOracleFirst(lake, boards) {
+  const size = new Map(lake.prepare("SELECT board, COUNT(*) n FROM postings WHERE board LIKE 'oracle:%' AND closed_at IS NULL GROUP BY board HAVING n > 9000").all().map(x => [x.board, Number(x.n)]));
+  const n = b => size.get(`oracle:${b.token}`) ?? 0; return [...boards].sort((a, b) => n(b) - n(a));
+}
 /** A pause before each board, per hiring system, per worker. Measured 2026-12-18 (runs 50237830777 and 50264836868): with no pause four workers asked boards-api.greenhouse.io for 505 boards in 16 seconds (about 30 a second), got a 429 with no Retry-After and the host halted after the second one, in 8 of 8 and 2 of 2 slices. Greenhouse is paced here so the same board list is read at a few boards a second; Workday keeps its own. */
 /** The gap between two Workday requests of one worker. Experiment 2026-12-18, run 50358928541: 8 s gap against 0.7 to 1.1 s gave 59 refusals against 54, so the refusals are not a function of request rate or hour; they are a Cloudflare challenge on whole clusters (docs/117 tracker G4). Back to the original gap. */
 export const WORKDAY_REQUEST_GAP_MS = 700;
@@ -588,6 +593,7 @@ export async function shard(argv, deps = {}) {
     boards = orderSharedBoards(boards, { sizeOf: t => Number(sweep.get(t)?.postings) || 0, openOf: t => openBy.get(t) ?? 0, triedAt: t => String(at.get(t) ?? ''), now: now(), maxPages: Math.floor(budget / WORKDAY_FULL_PAGE_GAP_MS * 0.8) });
   } else if (sweep) { boards = orderWorkdayBoards(boards, sweep, triedAt, onlyBoard ? 'all' : (opt(argv, 'pass') ?? 'all'), surface === 'census' ? 'full' : 'box'); /* a named board is read whatever the pass says */ } else boards = boards.sort((a, b) => triedAt(a.token).localeCompare(triedAt(b.token)) || (a.token < b.token ? -1 : 1));
   if (wantBoards) boards = boards.sort((a, b) => (wantBoards.get(`${ats}:${b.token}`) || 0) - (wantBoards.get(`${ats}:${a.token}`) || 0) || (a.token < b.token ? -1 : 1));
+  if (ats === 'oracle') boards = biggestOracleFirst(lake, boards);
   boards = boards.filter((b, i) => i % sn === si);
   if (ats !== 'workday') boards = interleaveRechecks(boards);   // after the slicing: before it, one slice of four would get every read board
   if (limit) boards = boards.slice(0, limit);
