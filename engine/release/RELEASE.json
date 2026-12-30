@@ -1,5 +1,5 @@
 {
-  "version": "0.27.2",
+  "version": "0.27.3",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1214,7 +1214,7 @@
     {
       "path": "engine/lib/market/events.mjs",
       "kind": "workspace",
-      "sha256": "75acb1e6fdf5b0311fc2c5cd8bb06d0b553f9ca63b5a4a4bb5b30d728260a92d"
+      "sha256": "ed4b3275f532ec8069689d207e43b7d649d8a5014ca760a56d3127916be59eb7"
     },
     {
       "path": "engine/lib/market/false-open.mjs",
@@ -1249,7 +1249,7 @@
     {
       "path": "engine/lib/market/integrity.mjs",
       "kind": "workspace",
-      "sha256": "1bf62d2d95da315699a38cb98e64e9d2a3cad9e194d2f1647c59c64ee5be1a7c"
+      "sha256": "4e483bfcee46c99098fe54cd3ba6d7e4bde57fefc8e2315e9e0c2251eff028e9"
     },
     {
       "path": "engine/lib/market/known-boards.mjs",
@@ -1284,7 +1284,7 @@
     {
       "path": "engine/lib/market/oracle-board.mjs",
       "kind": "workspace",
-      "sha256": "15e7de6be04b6a40e7d46ef51ded0db567ea3af9b78c3e3edf742cbe08d0f1b6"
+      "sha256": "d3ce2d5eeb7f668abf4fe08aa3f417d5bd7a18b184b73e3a6d3cf4007ee4a3a0"
     },
     {
       "path": "engine/lib/market/oracle-sites.mjs",
@@ -1299,7 +1299,7 @@
     {
       "path": "engine/lib/market/phenom-board.mjs",
       "kind": "workspace",
-      "sha256": "08de31c67459278c14079d0f92d399af381cfa85b7fa5f70ac6806c51ff245fd"
+      "sha256": "94a6affedd00de69cbc4f238c49087dc4500a326f00d13a3f484a259d73577a1"
     },
     {
       "path": "engine/lib/market/public-lake.mjs",
@@ -1314,7 +1314,7 @@
     {
       "path": "engine/lib/market/shared-list.mjs",
       "kind": "workspace",
-      "sha256": "77c0243a102174ff198e3c8981d3fdb217d345f5e908830e5255c069e5f5b91d"
+      "sha256": "e705bb2ed6198951847d7a55189dee622b6692423099f608801b88e7344e7026"
     },
     {
       "path": "engine/lib/market/site-map-boards.mjs",

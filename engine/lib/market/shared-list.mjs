@@ -91,7 +91,7 @@ export function sharedListPart(lake, part, { docs, elsewhere = [], runId, knownF
     }
     let some = false;
     for (const [board, jobs] of groups) {
-      const mine = board !== `${SHARED_LIST}:${id}`; const rows = [];
+      const mine = board !== `${SHARED_LIST}:${id}`; const rows = []; const st = mine ? boards.state.get(board) : null; const ownWord = st?.last_read_state === 'complete' ? st.last_read_at : null;
       if (!mine) {
         const held = Math.max(heldBy.get(`id:${id}`) ?? 0, heldBy.get(`name:${flat(e.row.name)}`) ?? 0);
         const site = boardsOfRow(e.row).some(b => b.startsWith('phenom:') && boards.state.get(boards.spell(b))?.last_read_state);   // its career site is read by the lake itself
@@ -108,6 +108,7 @@ export function sharedListPart(lake, part, { docs, elsewhere = [], runId, knownF
         const old = get.get(`${board}:${key}`);
         if (old && !job.seen) { c.dropped.not_seen_again++; continue; }
         if (mine && old && ((old.last_seen ?? '') >= job.at || (old.closed_at ?? '') >= job.at)) { c.dropped.held_newer++; continue; }
+        if (ownWord && ownWord >= job.at && (!old || old.closed_at)) { c.dropped.held_newer++; continue; }   // the board's own whole list, read later, does not have it
         if (!job.title && !old) { c.dropped.only_a_number++; continue; }
         if (!old && boards.onSibling(board, key, job.title)) { c.dropped.on_another_board_of_the_employer++; continue; }
         old ? c.confirmed++ : c.new_jobs++;
