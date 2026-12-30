@@ -21,6 +21,7 @@ import { BOARDS_TO_RETRY, MORE_BOARDS } from './more-boards.mjs';
 import { CRAWL_BOARDS } from './crawl-boards.mjs';
 import { ORACLE_SITES } from './oracle-sites.mjs';
 import { CAREER_SITE_BOARDS } from './career-site-hosts.mjs';
+import { CAREERPLUG_BOARDS } from './careerplug-board.mjs';
 import { TALEO_BOARDS } from './taleo-sites.mjs';
 import { employerSlug, WORKABLE_FILE_BOARD } from './workable-file.mjs';
 
@@ -56,7 +57,7 @@ export function knownBoards(companies = [], more = MORE_BOARDS) {
 }
 
 /** Adds the known boards the lake does not list, whatever the letter case it holds them in. Returns counts on both sides: listed = held + added. */
-export function seedKnownBoards(db, companies, more = [WORKABLE_FILE_BOARD, ...MORE_BOARDS, ...CRAWL_BOARDS, ...Object.keys(ORACLE_SITES).map(h => `oracle:${h}`), ...CAREER_SITE_BOARDS, ...TALEO_BOARDS]) {
+export function seedKnownBoards(db, companies, more = [WORKABLE_FILE_BOARD, ...MORE_BOARDS, ...CRAWL_BOARDS, ...Object.keys(ORACLE_SITES).map(h => `oracle:${h}`), ...CAREER_SITE_BOARDS, ...TALEO_BOARDS, ...CAREERPLUG_BOARDS]) {
   const have = new Set(db.prepare('SELECT board FROM boards').all().map(r => r.board.toLowerCase()));
   const put = db.prepare("INSERT OR IGNORE INTO boards (board, ats, token, status, postings) VALUES (?, ?, ?, 'error', 0)");
   const c = { listed: 0, held: 0, added: 0, added_registered: 0 };
