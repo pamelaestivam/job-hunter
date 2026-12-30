@@ -16,7 +16,7 @@
 import { decodeEntities, htmlToText, jsonLdBlocks, parseJsonLdBody } from '../html.mjs';
 import { NAMED_JOBS } from './career-site-hosts.mjs';
 import { countryName, employerOfHost } from './open-boards.mjs';
-import { readSchwarzList } from './schwarz-board.mjs';
+import { readBeesiteList, readSchwarzList } from './schwarz-board.mjs';
 import { showSlug } from './site-map-boards.mjs';
 
 /** /<...>/<word>/<number>/<title>/ ; a number has four digits or more (Pratt writes `132-25384`) and is not a year (`/events/2026/open-day/`); Hilti adds the language to it (`21056-en`). */
@@ -50,13 +50,16 @@ export function jobsOfFeed(xml, host) {
   return [...jobs.values()];
 }
 
+/** "Jan 29, 2024" (Wendy's) -> 2024-01-29; a day already written the common way stays as it is. */
+const dayOf = x => { const t = String(x ?? '').trim(); if (!t || /^\d{4}-\d\d-\d\d/.test(t)) return t || null; const at = Date.parse(`${t} UTC`); return Number.isFinite(at) ? new Date(at).toISOString().slice(0, 10) : null; };
+
 /** A job's own page -> { title, places, posted, description }, or null when it names no place. */
 export function jobOfPage(html) {
   for (const block of jsonLdBlocks(html)) {   // the tag here is written `application/ld&#x2B;json`: the shared reader knows
     const d = parseJsonLdBody(block); if (!d) continue; const j = [d, ...(d?.['@graph'] ?? [])].flat().find(x => x?.['@type'] === 'JobPosting'); if (!j) continue;
     const places = [j.jobLocation ?? []].flat().map(l => { const a = l?.address ?? {}; const c = typeof a.addressCountry === 'string' ? a.addressCountry : a.addressCountry?.name; return [...new Set([a.addressLocality, a.addressRegion, /^[A-Za-z]{2}$/.test(c ?? '') ? countryName(c) : c].map(x => decodeEntities(String(x ?? '')).trim()).filter(x => x && x !== 'unavailable'))].join(', '); });
     if (j.jobLocationType === 'TELECOMMUTE') places.push('Remote');
-    const out = [...new Set(places.filter(Boolean))]; if (out.length) return { title: j.title ? decodeEntities(String(j.title)).trim() : null, places: out, posted: j.datePosted ?? null, description: j.description ? htmlToText(String(j.description)) : null };
+    const out = [...new Set(places.filter(Boolean))]; if (out.length) return { title: j.title ? decodeEntities(String(j.title)).trim() : null, places: out, posted: dayOf(j.datePosted), description: j.description ? htmlToText(String(j.description)) : null };
   }
   const li = [...html.matchAll(/<li\b[^>]*>[\s\S]*?<\/li>/g)].map(m => m[0]).find(x => /#map-marker|job-meta-location/.test(x)); if (!li) return null;
   const place = decodeEntities(li.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').replace(/^\s*Location\s+/, '').trim().split(' / ').map(x => x.trim()).filter(Boolean).join(', ');
@@ -77,7 +80,7 @@ export async function readHappydanceBoard(url, host, c, fetchText, { held = new 
   const named = NAMED_JOBS[host] ?? {}; if (named.index) url = `https://${host}${named.index}`; pages = named.pages ?? pages;
   const bump = (k, n = 1) => { c[k] = (c[k] || 0) + n; }; const whole = s => /<\/(urlset|sitemapindex)>(\s|<!--[^>]*-->)*$|<urlset\b[^>]*\/>\s*$/.test(s); const bad = (t, why) => ({ status: 200, data: null, error: why, fail_evidence: { headers: {}, head: String(t).slice(0, 300) } });
   if (named.list) {   // the site's own search answers, a hundred jobs to a page
-    const d = await readSchwarzList(host, fetchText, { pause, late }); if (d.answer) return d.answer.status === 200 ? bad(d.answer.text, 'the answer is not the list of this site') : d.answer; bump('happydance_jobs', d.jobs.length); bump('happydance_list_short', d.short);
+    const d = await (named.list === 'beesite' ? readBeesiteList : readSchwarzList)(host, fetchText, { pause, late, count: bump }); if (d.answer) return d.answer.status === 200 ? bad(d.answer.text, 'the answer is not the list of this site') : d.answer; bump('happydance_jobs', d.jobs.length); bump('happydance_list_short', d.short);
     return { status: 200, data: { jobs: d.jobs.map(j => ({ ...j, name: named.name ?? null, employer_id: named.employer ?? employerOfHost(host) })), declared_total: d.total, ...(d.short > Math.max(2, d.total * 0.002) ? { partial: true } : {}) } };
   }
   if (named.feed) {   // the employer's own feed of open jobs, everything in one answer
@@ -94,6 +97,7 @@ export async function readHappydanceBoard(url, host, c, fetchText, { held = new 
       if (!whole(p.text)) return bad(p.text, 'a part of the site map is not whole'); urls.push(...locs(p.text));
     }
   }
+  const days = named.days ? new Map([...r.text.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>\s*<lastmod>(\d{4}-\d\d-\d\d)/g)].map(m => [decodeEntities(m[1]), m[2]])) : null;   // the map says the day of each job
   const found = jobsOfMap(urls, host); if (!found.size && !urls.some(u => u.includes(`://${host}/`))) return bad(r.text, 'the site map names no page of this site');
   const employer_id = employerOfHost(host); const jobs = []; let stopped = false; bump('happydance_jobs', found.size);
   // `twin`: the numbers the lake holds on the employer's other board are listed there and not here.
@@ -103,7 +107,7 @@ export async function readHappydanceBoard(url, host, c, fetchText, { held = new 
   const leads = new Set(lead); const from = unknown.length > pages && rest.length ? (day * pages) % rest.length : 0; const open = new Set([...lead, ...rest.slice(from), ...rest.slice(0, from)].slice(0, pages));
   const inOrder = named.first ? [...lead, ...found.keys()].filter((id, i) => i < lead.length || !leads.has(id)).map(id => found.get(id)) : found.values();
   for (const { lang, at, ...j } of inOrder) {
-    const base = { ...j, department: null, name: named.name ?? null, employer_id, posted: null, places: at ? [at] : [] }; const had = held.get(j.id); if (had) { jobs.push({ ...base, ...had }); continue; }
+    const base = { ...j, department: null, name: named.name ?? null, employer_id, posted: days?.get(j.url) ?? null, places: at ? [at] : [] }; const had = held.get(j.id); if (had) { jobs.push({ ...base, ...had }); continue; }
     if (stopped || !open.has(j.id) || late()) { bump('happydance_pages_owed'); jobs.push(base); continue; }
     await pause(); bump('happydance_pages'); const p = await fetchText(j.url);
     if (p.status === 404 || p.status === 410) { bump('happydance_page_gone'); continue; }   // taken down since the map was written

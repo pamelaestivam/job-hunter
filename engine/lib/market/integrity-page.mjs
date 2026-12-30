@@ -31,6 +31,8 @@ export function renderIntegrityPage(r) {
   L.push(`- ${n(i.duplicate_extra_rows)} open rows are a second copy of a requisition already held under another key; ${n(i.orphan_rows)} open rows are left on an old route after a route change.`);
   L.push(`- Known unknowns: ${n(k.held_unconfirmed_boards)} boards (${n(k.held_unconfirmed_rows)} rows) are held without a read inside the bar; ${Object.entries(k.not_readable).map(([s, v]) => `${n(v.boards)} ${s.replace(/_/g, ' ')}`).join(', ')}; ${n(k.unverified_addresses)} addresses never answered as a board; ${n(k.empty_not_asked_again?.boards)} boards that were once empty or failed have not been asked again for two weeks, so jobs they posted since are missing.`);
   L.push(`- Recall on links a person handed us: the lake holds ${r.recall.inbox.in_lake} of ${r.recall.inbox.n}; our stored lists hold ${r.recall.inbox.in_seen}. ${r.recall.caveat}.`);
+  const ke = r.known_employers; const at = st => ke.explained.filter(x => x.state === st).map(x => x.name);
+  if (ke) L.push(`- ${n(ke.held)} of ${n(ke.names)} of the best-known employers, written down by name without looking at the lake, are held. ${at('waiting').length} wait for a hiring vendor that is offline (${at('waiting').join(', ')}), ${at('owed').length} have a site nothing here reads yet (${at('owed').join(', ')}), ${at('closed').length} do not let a reader in, and ${n(ke.unexplained.length)} nobody has looked at${ke.unexplained.length ? ` (${ke.unexplained.map(x => x.name).join(', ')})` : ''}.`);
   const fo = r.false_open_sample;
   if (fo) {
     const all = fo.headline_stratified?.all; const raw = fo.sample_rate_not_population;

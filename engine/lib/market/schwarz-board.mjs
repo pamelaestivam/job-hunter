@@ -24,3 +24,19 @@ export async function readSchwarzList(host, fetchText, { pause = async () => {},
   }
   return { jobs: [...jobs.values()], total, short: Math.max(0, total - jobs.size) };
 }
+
+/**
+ * Deutsche Bank (2026-12-30): its career site draws its jobs from a service of its own (BeeSite), which hands over the whole list in one answer: 1,754 jobs in 35 countries, 1.1 MB. The words are English
+ * only when the language is written "EN"; "en" is answered in German. A job whose application goes to the bank's Workday board is held there already (1,310 of them) and is left out here.
+ */
+export const beesiteUrl = () => `https://api-deutschebank.beesite.de/search/?data=${encodeURIComponent(JSON.stringify({ LanguageCode: 'EN', SearchParameters: { FirstItem: 1, CountItem: 9999, MatchedObjectDescriptor: ['PositionID', 'PositionTitle', 'PositionLocation.CountryName', 'PositionLocation.CityName', 'PublicationStartDate', 'JobCategory.Name', 'ApplyURI'] }, SearchCriteria: [] }))}`;
+export async function readBeesiteList(host, fetchText, { count = () => {} } = {}) {
+  const r = await fetchText(beesiteUrl()); let d = null; try { d = JSON.parse(r.text).SearchResult; } catch { /* below */ } if (r.status !== 200 || !Array.isArray(d?.SearchResultItems) || !Number.isInteger(d.SearchResultCountAll)) return { answer: r };
+  const jobs = new Map(); let there = 0; const said = x => String(x ?? '').replace(/\s+/g, ' ').trim();
+  for (const { MatchedObjectDescriptor: j = {} } of d.SearchResultItems) {
+    const id = said(j.PositionID), title = said(j.PositionTitle); if (!/^\d+$/.test(id) || !title) continue; if ([j.ApplyURI ?? []].flat().some(u => /\.myworkdayjobs\.com\//.test(u))) { there++; continue; }
+    jobs.set(id, { id, title, url: `https://${host}/professionals/search-roles/#/professional/job/${id}`, department: [j.JobCategory ?? []].flat()[0]?.Name || null, posted: /^\d{4}-\d\d-\d\d/.exec(j.PublicationStartDate ?? '')?.[0] ?? null,
+      places: [...new Set([j.PositionLocation ?? []].flat().map(p => [p.CityName, p.CountryName].map(said).filter(Boolean).join(', ')).filter(Boolean))] });
+  }
+  count('happydance_on_other_board', there); const total = d.SearchResultCountAll - there; return { jobs: [...jobs.values()], total, short: Math.max(0, total - jobs.size) };
+}
