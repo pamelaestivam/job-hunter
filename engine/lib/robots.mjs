@@ -147,7 +147,7 @@ export async function robotsFor(origin, { fetchImpl = netFetch, agent = UA_TOKEN
       result = { ok: true, status: res.status, parsed: parseRobots(await res.text(), agent) };
     }
   } catch (e) {
-    result = { ok: false, status: 0, error: networkErrorText(e) || 'robots.txt fetch failed' };
+    result = { ok: false, status: 0, error: networkErrorText(e, timeoutMs) || 'robots.txt fetch failed' };
   }
   CACHE.set(origin, result);
   return result;

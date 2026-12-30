@@ -71,6 +71,14 @@ export async function look(name, { fetchImpl = netFetch, timeoutMs = 12000 } = {
   return { state: 'no_answer', host: new URL(url).hostname, why: 'too many redirects' };
 }
 
+/**
+ * Host lookups at once. Node runs four, and one whose request gave up stays in line: run 52694946691 had 300 names asking every 10 seconds, the line only grew, 252,993 of 253,484 addresses were
+ * written down as silent, and the run ended as a success with three sites seen. Set in the process that reads a part, before its first lookup.
+ */
+export const LOOKUPS_AT_ONCE = 256;
+/** More than four in five silent (every one of these names has an address): that is our side and not the web's, so the run stops and fails instead of handing over an empty result as a finding. */
+export const choked = ({ looked = 0, no_answer = 0 }) => looked >= 500 && no_answer > 0.8 * looked;
+
 /** Every name once. The robots.txt answers are dropped every `saveEvery` names: each host is asked once, so none is needed again. */
 export async function lookAll(names, { atOnce = 300, budgetMs = 90 * 60000, fetchImpl = netFetch, onEach = () => {}, saveEvery = 5000 } = {}) {
   const c = { names: names.length, looked: 0, not_reached: 0 }; const until = Date.now() + budgetMs; let i = 0;
@@ -103,9 +111,10 @@ export async function main(argv) {
   save();
   for (let at = 0; at < names.length; at += size) {
     const n = Math.min(size, names.length - at); const left = (until - Date.now()) / 60000; if (left <= 0) { all.counts.names += n; all.counts.not_reached += n; continue; }
-    const file2 = `${out}.part`; rmSync(file2, { force: true }); const p = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--in', file, '--out', file2, '--from', String(at), '--to', String(at + n), '--at-once', String(atOnce), '--budget-min', String(left)], { stdio: ['ignore', 'ignore', 'inherit'] });
+    const file2 = `${out}.part`; rmSync(file2, { force: true }); const p = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--in', file, '--out', file2, '--from', String(at), '--to', String(at + n), '--at-once', String(atOnce), '--budget-min', String(left)], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, UV_THREADPOOL_SIZE: String(LOOKUPS_AT_ONCE) } });
     if (p.status === 0 && existsSync(file2)) addPart(all, JSON.parse(readFileSync(file2, 'utf8'))); else { all.counts.names += n; all.counts.parts_failed++; }
-    rmSync(file2, { force: true }); save(); console.error(`${at + n} of ${names.length}: ${Object.keys(all.sites).length} sites name their system`);
+    rmSync(file2, { force: true }); save(); console.error(`${at + n} of ${names.length}: ${Object.keys(all.sites).length} sites name their system, ${JSON.stringify(all.counts)}`);
+    if (choked(all.counts)) { console.error(`stopped: ${all.counts.no_answer} of ${all.counts.looked} addresses did not answer, which is this program and not the web`); console.log(JSON.stringify(sum, null, 1)); return 1; }
   }
   save(); console.log(JSON.stringify(sum, null, 1)); return !names.length || all.counts.looked ? 0 : 1;
 }
