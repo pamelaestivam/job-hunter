@@ -16,12 +16,12 @@ import { isEntrypoint, runAsCommand } from '../lib/entrypoint.mjs';
 export const RESOLVERS = Object.freeze(['8.8.8.8', '8.8.4.4', '1.1.1.1', '1.0.0.1', '9.9.9.9']);
 /** The first names are asked of every domain, the rest only of the larger ones. */
 export const PREFIXES = Object.freeze(['jobs', 'careers']);
-export const MORE_PREFIXES = Object.freeze(['career', 'job', 'karriere', 'recruiting', 'emplois', 'work', 'join']);
+export const MORE_PREFIXES = Object.freeze(['career', 'job', 'karriere', 'recruiting', 'emplois', 'work', 'join', 'talent', 'hiring', 'apply']);
 export const MORE_TOP = 150000;
 
 /** alias ending -> hiring system. */
 export const VENDORS = Object.freeze([
-  ['successfactors', /(^|\.)(jobs2web\.com|successfactors\.(com|eu)|sapsf\.(com|eu|cn))$/], ['phenom', /(^|\.)(phenompeople\.(com|net)|phenompro\.com)$/], ['avature', /(^|\.)avature\.net$/],
+  ['successfactors', /(^|\.)(jobs2web\.com|successfactors\.(com|eu)|sapsf\.(com|eu|cn))$/], ['phenom', /(^|\.)(phenompeople\.(com|net)|phenompro\.com|hubsite-[a-z0-9-]+\.[a-z0-9-]+\.elb\.amazonaws\.com)$/], ['avature', /(^|\.)avature\.net$/],
   ['taleo', /(^|\.)taleo\.net$/], ['icims', /(^|\.)(icims\.(com|eu)|jibeapply\.com|jibecdn\.com)$/], ['radancy', /(^|\.)(radancy\.(com|net|eu)|tmp(worldwide)?\.com|talentbrew\.com|runmytests\.com|findly\.com)$/],
   ['eightfold', /(^|\.)eightfold(-eu)?\.ai$/], ['oracle', /(^|\.)oraclecloud\.com$/], ['workday', /(^|\.)(myworkdayjobs|myworkdaysite|workday)\.com$/], ['smartrecruiters', /(^|\.)(smartrecruiters\.com|attrax\.co\.uk|attraxcdn\.com)$/],
   ['teamtailor', /(^|\.)teamtailor(-cdn)?\.com$/], ['recruitee', /(^|\.)recruitee\.com$/], ['personio', /(^|\.)personio\.(de|com)$/], ['pinpoint', /(^|\.)pinpointhq\.com$/], ['workable', /(^|\.)workable\.com$/], ['jobvite', /(^|\.)jobvite\.com$/],
@@ -119,10 +119,13 @@ export async function main(argv) {
   // SuccessFactors gives its sites a few addresses of their own, so a name that points at one without an alias is one too (its reader then finds the job file, or does not).
   const own = addressesOf.successfactors ?? new Set(); let by = 0; for (const [n, ip] of plain) if (own.has(ip)) { hosts.successfactors[n] = `address ${ip}`; by++; }
   const tally = Object.fromEntries(Object.entries(hosts).map(([k, v]) => [k, Object.keys(v).length]).sort((x, y) => y[1] - x[1]));
+  // The addresses whose front page is worth one look (career-look.mjs): the larger domains whose alias says nothing. An address or an alias that very many names share is a parked name.
+  const share = new Map(); for (const [, ip, alias] of plain) for (const k of [ip, alias]) if (k) share.set(k, (share.get(k) ?? 0) + 1);
+  const larger = new Set(domains.slice(0, Number(opt(argv, 'look-top', 200000)))); const look = plain.filter(([n, ip, alias]) => larger.has(n.slice(n.indexOf('.') + 1)) && share.get(ip) <= 200 && (!alias || share.get(alias) <= 200)).map(x => x[0]);
   // Aliases of systems nobody named yet: what to look at next.
   const other = {}; for (const [, , alias] of plain) if (alias) { const e = alias.split('.').slice(-2).join('.'); other[e] = (other[e] ?? 0) + 1; }
-  writeFileSync(out, JSON.stringify({ generated_at: new Date().toISOString(), domains: domains.length, counts, by_address: by, tally, other_aliases: Object.entries(other).sort((a, b) => b[1] - a[1]).slice(0, 300), hosts }, null, 0));
-  console.log(JSON.stringify({ domains: domains.length, counts, by_address: by, tally, other: Object.entries(other).sort((a, b) => b[1] - a[1]).slice(0, 60) }, null, 1));
+  writeFileSync(out, JSON.stringify({ generated_at: new Date().toISOString(), domains: domains.length, counts, by_address: by, tally, other_aliases: Object.entries(other).sort((a, b) => b[1] - a[1]).slice(0, 300), hosts, look }, null, 0));
+  console.log(JSON.stringify({ domains: domains.length, counts, by_address: by, tally, look: look.length, other: Object.entries(other).sort((a, b) => b[1] - a[1]).slice(0, 60) }, null, 1));
   return counts.asked ? 0 : 1;
 }
 if (isEntrypoint(import.meta.url)) runAsCommand(() => main(process.argv.slice(2)));

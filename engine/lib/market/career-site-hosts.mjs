@@ -7,6 +7,7 @@
 const unpack = s => Object.freeze(s.trim().split(/\s+/));
 
 export const PHENOM_HOSTS = unpack(`
+  careers.marsh.com careers.michaels.com talent.lowes.com
   career.lanxess.com career.lpl.com careers.academy.com careers.actalentservices.com careers.activision.com careers.activisionblizzard.com careers.adobe.com
   careers.aflglobal.com careers.ageas.co.uk careers.akzonobel.com careers.alight.com careers.allianz.com careers.almo.com careers.amerch.com
   careers.amneal.com careers.angelbroking.com careers.antechdiagnostics.com careers.arrow.com careers.aspendental.com careers.associaonline.com

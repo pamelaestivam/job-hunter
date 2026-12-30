@@ -1,8 +1,8 @@
 name: career-hosts
 
-# Which hiring system stands behind a company's own career address (jobs.<company>, careers.<company>), asked of public DNS resolvers only: no
-# employer is contacted. The names come from the public list of the million best-known domains (tranco-list.eu). It says nothing about any person
-# or search. The result is the release file career-hosts-<run id>.json; a person or a session starts it, about once a quarter.
+# Which hiring system stands behind a company's own career address (jobs.<company>, careers.<company>): first asked of public DNS resolvers, then,
+# where DNS says nothing, seen on the front page of that address (robots.txt and one page for each employer, no list and no job). The names come from the public list of the million best-known domains (tranco-list.eu). It says nothing about any person
+# or search. The results are the release files career-hosts-<run id>.json and career-look-<run id>.json; a person or a session starts it, about once a quarter.
 
 on:
   workflow_dispatch:
@@ -13,6 +13,9 @@ on:
       qps:
         description: 'Questions a second, spread over five public resolvers'
         default: '1000'
+      look_top:
+        description: 'Of how many of the best-known domains to look at the front page where DNS says nothing (0 = none)'
+        default: '200000'
 
 permissions:
   contents: write
@@ -27,7 +30,7 @@ defaults:
 jobs:
   ask:
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 300
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -40,10 +43,17 @@ jobs:
         env:
           TOP: ${{ inputs.top }}
           QPS: ${{ inputs.qps }}
+          LOOK_TOP: ${{ inputs.look_top }}
         run: |
           curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/top.zip" https://tranco-list.eu/top-1m.csv.zip
           unzip -p "$RUNNER_TEMP/top.zip" > "$RUNNER_TEMP/top.csv"
-          node engine/experiments/career-hosts.mjs --domains "$RUNNER_TEMP/top.csv" --out "career-hosts-${GITHUB_RUN_ID}.json" --top "$TOP" --qps "$QPS" --budget-min 140 | tee -a "$GITHUB_STEP_SUMMARY"
+          node engine/experiments/career-hosts.mjs --domains "$RUNNER_TEMP/top.csv" --out "career-hosts-${GITHUB_RUN_ID}.json" --top "$TOP" --qps "$QPS" --look-top "$LOOK_TOP" --budget-min 140 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the result
         run: node engine/ci/release-file.mjs put probe-results "career-hosts-${GITHUB_RUN_ID}.json"
+
+      - name: Look at the front pages DNS says nothing about
+        run: node engine/experiments/career-look.mjs --in "career-hosts-${GITHUB_RUN_ID}.json" --out "career-look-${GITHUB_RUN_ID}.json" --budget-min 110 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep what was seen
+        run: node engine/ci/release-file.mjs put probe-results "career-look-${GITHUB_RUN_ID}.json"
