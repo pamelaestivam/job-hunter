@@ -3,6 +3,7 @@
 // job_id at the primary's. Rules: a join happens ONLY inside one employer, on the same requisition and the same normalised title, between different keys; it is written as a
 // `joined` event with its evidence; it never deletes, renames or rewrites a key; `undoJoins` puts job_id back to the key. One definition of the trailing id for the whole lake.
 import { eventWriter } from './events.mjs';
+import { repeatedOnly, rowsInPages } from './table-walk.mjs';
 
 export const trailingId = key => {
   const k = String(key); const first = k.indexOf(':'); const rest = first >= 0 ? k.slice(first + 1) : k;
@@ -29,18 +30,18 @@ export function requisitionOf(key, url = null) {
  * job_id; the `joins` table gets it back ONLY if the row still has the requisition and title it was joined on (a reused key with a new seat is not carried over).
  */
 export function fillIdentity(db, { transaction = true } = {}) {
-  const rows = db.prepare('SELECT key, url, requisition, title_norm FROM postings WHERE requisition IS NULL OR job_id IS NULL').all();
+  let filled = 0;
   const getJ = db.prepare('SELECT job_id, requisition, title_norm FROM joins WHERE key = ?');
   const set = db.prepare('UPDATE postings SET requisition = ?, job_id = COALESCE(job_id, ?) WHERE key = ?');
   if (transaction) db.exec('BEGIN');
-  for (const r of rows) {
-    const req = r.requisition ?? requisitionOf(r.key, r.url) ?? '';
+  for (const r of rowsInPages(db, 'key, url, requisition, title_norm', 'requisition IS NULL OR job_id IS NULL')) {
+    filled++; const req = r.requisition ?? requisitionOf(r.key, r.url) ?? '';
     const j = getJ.get(r.key);
     const back = j && j.requisition === req && j.title_norm === r.title_norm ? j.job_id : r.key;
     set.run(req, back, r.key);
   }
   if (transaction) db.exec('COMMIT');
-  return { filled: rows.length };
+  return { filled };
 }
 
 const MIN_ID = 5;
@@ -76,13 +77,16 @@ function employerOf(db) {
 export function candidateJoins(db) {
   const employer = employerOf(db);
   const c = { examined: 0, no_employer: 0, short_id: 0, no_title: 0, same_route: 0, groups: 0, candidates: 0, already_joined: 0 };
-  const by = new Map();
-  for (const r of db.prepare("SELECT key, board, employer_id, requisition, title_norm, source, job_id, last_seen FROM postings WHERE closed_at IS NULL AND partition = 'default'").iterate()) {
+  const by = new Map(); const groupOf = r => `${employer(r)}\u0000${r.requisition}\u0000${r.title_norm}`; const whole = r => r.employer_id && r.requisition && r.requisition.length >= MIN_ID && r.title_norm;
+  // First which groups hold two rows or more, then only their rows: one object for every open row was more than a runner holds (3.8 million rows, 2026-12-30).
+  const OPEN = "closed_at IS NULL AND partition = 'default'"; const names = function* () { for (const r of db.prepare(`SELECT board, employer_id, requisition, title_norm FROM postings WHERE ${OPEN}`).iterate()) if (whole(r)) yield groupOf(r); };
+  const shared = repeatedOnly(names());
+  for (const r of db.prepare(`SELECT key, board, employer_id, requisition, title_norm, source, job_id, last_seen FROM postings WHERE ${OPEN}`).iterate()) {
     c.examined++;
     if (!r.employer_id) { c.no_employer++; continue; }
     if (!r.requisition || r.requisition.length < MIN_ID) { c.short_id++; continue; }
     if (!r.title_norm) { c.no_title++; continue; }
-    const g = `${employer(r)}\u0000${r.requisition}\u0000${r.title_norm}`; const a = by.get(g); if (a) a.push(r); else by.set(g, [r]);
+    const g = groupOf(r); if (!shared.has(g)) continue; const a = by.get(g); if (a) a.push(r); else by.set(g, [r]);
   }
   const groups = [];
   for (const [g, rows] of by) {

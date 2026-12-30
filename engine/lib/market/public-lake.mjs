@@ -19,6 +19,7 @@ import { openLake, integrityCheck } from './schema.mjs';
 import { classifyFamily } from './families.mjs';
 import { sweepByLakeBoard } from './sweep-keys.mjs';
 import { scanForLeaks } from '../leak-scan.mjs';
+import { rowsInPages } from './table-walk.mjs';
 
 /** Tables and columns that may leave, and nothing else. `requisition` is the employer's own number for the seat. */
 export const PUBLIC_COLUMNS = Object.freeze({
@@ -171,11 +172,10 @@ export const openForCheck = path => new DatabaseSync(path, { readOnly: true });
 /** The function family of every posting, by the loaded profile's words (families.mjs, the one definition), written only where it changed. The public harvest needs it to choose which postings get a description. */
 export function classifyFamilies(db, { profile, bodyOf = () => '' } = {}) {
   const c = { rows: 0, changed: 0 };
-  const rows = db.prepare('SELECT key, title, department, body_sha, family, family_conf FROM postings_default').all();
   const up = db.prepare('UPDATE postings SET family = ?, family_conf = ? WHERE key = ?');
   db.exec('BEGIN');
   try {
-    for (const r of rows) {
+    for (const r of rowsInPages(db, 'key, title, department, body_sha, family, family_conf', "partition = 'default'")) {
       c.rows++;
       const f = classifyFamily({ title: r.title, department: r.department, description: r.body_sha ? bodyOf(db, r.body_sha) : '' }, { profile });
       if (f.family !== r.family || f.conf !== r.family_conf) { up.run(f.family, f.conf, r.key); c.changed++; }

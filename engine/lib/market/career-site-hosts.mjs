@@ -588,42 +588,42 @@ export const FINDLY_HOSTS = unpack(`
 
 /**
  * PageUp customers on the vendor's own host, `customer~site~language`, from the public URL index of Common Crawl (six crawls of 2026, 2026-12-30). One request reads one (lib/market/pageup-board.mjs).
- * California State University (873) is read as one list: it holds every job of its 23 campuses, whose own hosts are therefore not in PAGEUP_HOSTS.
+ * Customer 218 is the vendor's own test site ("SuperHero 2026") and is not on this list; it was read once, so its rows stay, named as what they are. California State University (873) is read as one list: it holds every job of its 23 campuses, whose own hosts are therefore not in PAGEUP_HOSTS.
  */
 export const PAGEUP_CUSTOMERS = Object.freeze(`
-  218~cw~en 375~cw~en 391~cw~en 399~caw~en 434~caw~en 434~nel~en 438~caw~en 449~caw~en 454~caw~en 454~cnzw~en 470~pa~en 470~prs~en 470~smiggle~en 474~caw~en 493~new~en
+  375~cw~en 391~cw~en 399~caw~en 434~caw~en 434~nel~en 438~caw~en 449~caw~en 454~caw~en 454~cnzw~en 470~pa~en 470~prs~en 470~smiggle~en 474~caw~en 493~new~en
   497~macq~en 497~vantage~en 507~caw~en 511~cw~en 513~cw~en 513~ind~en 527~caw~en 529~caw~en 530~caw~en 532~caw~en 533~caw~en 535~sus~en 541~cw~en 547~cw~en 547~eon~en
   593~cw~en 595~cw~en 612~cw~en 619~cau~en 621~cw~en 649~cw~en 659~cw~en 669~cw~en-us 671~cw~en-us 674~cw~en-us 676~cw~en 680~cwtetratech~en 683~costa~en 688~cwlive~en
   695~cw~en-us 709~cw~en 720~cw~en 726~cw~en-us 737~cw~en 739~domayne~en 739~hiw~en 739~hn~en 742~cw~en-us 743~cw~en-us 744~cw~en 744~cwnz~en 756~cw~en-us 759~cw~en
   760~cw~en 768~cw~en 773~cw~en-us 774~cw~en 782~cw~en-us 784~cw~en 788~cw~en-us 789~cw~en-us 790~cw~en-us 792~cw~en-us 795~cw~en 798~cg~en 798~cw~en 800~cw~en 806~cw~en
   819~cw~en-us 820~cw~en-us 821~cw~en-us 822~amherst~en-us 822~cw~en-us 822~lowell~en-us 823~cw~en-us 841~cw~en 851~cw~en-us 856~cw~en-us 858~cw~en-us
   858~studentjobs~en-us 859~cw~en-us 860~cw~en-us 864~cw~en-us 865~cw~en-us 867~cw~en-us 871~cw~en-us 873~cw~en-us 875~cw~en-us 876~cw~en-us 878~cw~en-us 883~cw~en-us
-  885~cw~en-us 887~cw~en 889~cw~en 889~usw~en 892~caw~en 895~cw~en 901~ht~en 903~cw~en 908~cw~en 915~cw~en 920~cw~en 923~cw~en 938~cw~en 941~cw~en 949~cw~en 953~cw~en
+  885~cw~en-us 887~cw~en 889~cw~en 889~usw~en 892~caw~en 895~cw~en 901~ht~en 903~cw~en 908~cw~en 915~cw~en 920~cw~en 923~cw~en 938~cw~en 941~cw~en 949~cw~en 953~cw~en 
   957~cw~en 962~cw~en-us 965~cw~en 967~cw~en-us 968~cw~en-us 969~cw~en-us 973~cw~en 977~cw~en-us 978~cw~en-us 979~cw~en-us 980~cw~en-us 988~cw~en 996~cw~en-us 997~cw~en-us
-  1000~cw~en 1001~cw~en 1007~cw~en-us 1009~cw~en-us 1010~cw~en-us 1019~cw~en-us 1020~cw~en-us 1024~cw~en-us 1027~cw~en 1028~cw~en-us 1040~cw~en 1041~cw~en 1045~cw~en-us
-  1047~cw~en-us 1049~cw~en-us 1053~cw~en 1054~cw~en-us 1058~cw~en 1065~cw~en 1066~cw~en 1071~cw~en 1071~idncw~en 1072~in~en 1079~cw~en 1080~cw~en 1086~cw~en-us
+  1000~cw~en 1001~cw~en 1007~cw~en-us 1009~cw~en-us 1010~cw~en-us 1020~cw~en-us 1027~cw~en 1028~cw~en-us 1040~cw~en 1041~cw~en 1045~cw~en-us
+  1047~cw~en-us 1049~cw~en-us 1053~cw~en 1054~cw~en-us 1058~cw~en 1065~cw~en 1066~cw~en 1071~cw~en 1071~idncw~en 1072~in~en 1080~cw~en 1086~cw~en-us
   1087~cw~en-us 1090~cw~en-us 1094~cw~en-us 1095~cw~en-us 1106~cw~en 1111~cw~en 1112~ehq~en 1121~cw~en 1125~cw~en-us 1126~cw~en-us 1128~cw~en-us 1131~cw~en-us
-  1133~cw~en-us 1146~cw~en 1151~cw~en-us 1152~cw~en-us 1167~cw~en 1174~cw~en-us 1188~cw~en 1199~cw~en 1202~cw~en 1216~cw~en-us 1219~cw~en-us 1220~cw~en 1232~cw~en-us
+  1133~cw~en-us 1146~cw~en 1151~cw~en-us 1152~cw~en-us 1167~cw~en 1174~cw~en-us 1188~cw~en 1202~cw~en 1216~cw~en-us 1219~cw~en-us 1220~cw~en 1232~cw~en-us
 `.trim().split(/\s+/));
 
 export const PAGEUP_HOSTS = unpack(`
   jobs.illinoisstate.edu careers.jcu.edu.au www.utoledo.edu careers.tafensw.edu.au careers.lsuhsc.edu careers.usc.edu.au www.jwu.edu jobs.jwu.edu
   careers.untsystem.edu careers.rldatix.com careers.lctcs.edu jobs.wichita.edu
   careers.adairs.com.au
-  career.mannings.com.hk career.qu.edu careers.abc.net.au careers.acu.edu.au careers.adelaide.edu.au careers.ahpra.gov.au careers.airservicesaustralia.com
+  career.qu.edu careers.abc.net.au careers.adelaide.edu.au careers.ahpra.gov.au careers.airservicesaustralia.com
   careers.alaska.edu careers.alintaenergy.com.au careers.amsa.gov.au careers.aremedia.com.au careers.artscentremelbourne.com.au careers.astonmartin.com
-  careers.bedbathntable.com.au careers.boral.com.au careers.bsl.org.au careers.calor.co.uk careers.carleton.edu
-  careers.catholic.tas.edu.au careers.citybeach.com.au careers.compass-group.com.au careers.csr.com.au 
+  careers.bedbathntable.com.au careers.boral.com.au careers.bsl.org.au careers.calor.co.uk 
+  careers.catholic.tas.edu.au careers.compass-group.com.au 
   careers.cwi.edu careers.davidjones.com.au
-  careers.deakin.edu.au careers.designsingapore.org careers.dha.gov.au careers.dmu.edu careers.drexel.edu careers.edb.gov.sg careers.evernew.ca
-  careers.forevernew.com.au careers.frasersproperty.com.au careers.hacc.edu careers.hcf.com.au careers.hkhs.com careers.hoyts.co.nz
-  careers.hoyts.com.au careers.indwes.edu careers.jccc.edu careers.jsu.edu careers.k-state.edu careers.lindt.com.au careers.linfox.com
-  careers.marinabaysands.com careers.marist.edu careers.massachusetts.edu careers.mater.org.au careers.mineralresources.com.au careers.missionaustralia.com.au
+  careers.deakin.edu.au careers.designsingapore.org careers.dha.gov.au careers.dmu.edu careers.drexel.edu careers.evernew.ca
+  careers.forevernew.com.au careers.frasersproperty.com.au careers.hacc.edu careers.hcf.com.au careers.hkhs.com 
+  careers.indwes.edu careers.jccc.edu careers.jsu.edu careers.k-state.edu careers.lindt.com.au careers.linfox.com
+  careers.marist.edu careers.massachusetts.edu careers.mater.org.au careers.mineralresources.com.au 
   careers.mmg.com careers.moretonbay.qld.gov.au careers.msu.edu careers.mtsu.edu careers.myer.com.au careers.naa.gov.au careers.norc.org
-  careers.officeworks.com.au careers.oxy.edu careers.peteralexander.com.au careers.pfdfoods.com.au careers.pikespeak.edu careers.qube.com.au
-  careers.rac.com.au careers.redcross.org.au careers.rejectshop.com.au careers.rmu.edu careers.rpi.edu careers.sahealth.sa.gov.au
+  careers.officeworks.com.au careers.oxy.edu careers.peteralexander.com.au careers.pfdfoods.com.au careers.qube.com.au
+  careers.rac.com.au careers.rejectshop.com.au careers.rmu.edu careers.rpi.edu careers.sahealth.sa.gov.au
   careers.sapowernetworks.com.au careers.sawater.com.au careers.scsu.edu careers.seqwater.com.au careers.sony.com.sg
-  careers.sportsgirl.com.au careers.star.com.au careers.stlcc.edu careers.sussan.com.au careers.suzannegrae.com.au careers.thegoodguys.com.au
+  careers.sportsgirl.com.au careers.star.com.au careers.stlcc.edu careers.sussan.com.au careers.suzannegrae.com.au 
   careers.topgolf.com.au careers.uah.edu careers.umassd.edu careers.umassp.edu careers.upstate.edu careers.utas.edu.au
   careers.utoledo.edu careers.virginaustralia.com careers.visy.com careers.widener.edu careers.wintv.com.au careers.youi.com.au jobs.anu.edu.au
   jobs.boisestate.edu jobs.calvarycare.org.au jobs.citadel.edu jobs.du.edu jobs.ferris.edu
