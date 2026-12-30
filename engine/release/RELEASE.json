@@ -1,5 +1,5 @@
 {
-  "version": "0.34.14",
+  "version": "0.34.15",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1379,7 +1379,7 @@
     {
       "path": "engine/lib/market/site-map-sites.mjs",
       "kind": "workspace",
-      "sha256": "4353d84c4674b67647ed30d79fd5341e6c11f67a466d55d2089ca5be76d3223f"
+      "sha256": "82f2f44812a0eb59aa54203d47c5e437f73f46a8bfbde7cfc3527267d22d609a"
     },
     {
       "path": "engine/lib/market/successfactors-file.mjs",
@@ -1484,7 +1484,7 @@
     {
       "path": "engine/registry/universe-names.json",
       "kind": "workspace",
-      "sha256": "947d86fe71483b181c9a30b8e21095f008ffb65facbe90e63f646d59acb5bd3b"
+      "sha256": "51d1edb5bae186f5f3f800ac1d15e11d0a2b9a22f4f025cd8c04f089fd9c657c"
     }
   ]
 }
