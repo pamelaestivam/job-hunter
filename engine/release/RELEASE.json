@@ -1,5 +1,5 @@
 {
-  "version": "0.27.3",
+  "version": "0.27.4",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1149,7 +1149,7 @@
     {
       "path": ".github/workflows/harvest.yml",
       "kind": "workspace",
-      "sha256": "cd8f8a64a0d66cc46da8e6c93d88ff6e9e25ecb73987deb98da107c8c3b5b4b8"
+      "sha256": "f9ae88240b33658ee78738ff74010cf0290bc426dab04be1ab2408251563794a"
     },
     {
       "path": ".github/workflows/verify-market.yml",
@@ -1284,7 +1284,7 @@
     {
       "path": "engine/lib/market/oracle-board.mjs",
       "kind": "workspace",
-      "sha256": "d3ce2d5eeb7f668abf4fe08aa3f417d5bd7a18b184b73e3a6d3cf4007ee4a3a0"
+      "sha256": "27bbf64345e680878170785472729a3ff789d982ebf9266e9767b636bdd9d15d"
     },
     {
       "path": "engine/lib/market/oracle-sites.mjs",
@@ -1369,7 +1369,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "64431f23adcae1eb1396d01242c4c320cd2a77c53b27808a0cf04728523f50c7"
+      "sha256": "d5e10b508b3dafbf928101893190b5b82c4153520d50fe14f946bb35f6a5177a"
     },
     {
       "path": "engine/market-public.mjs",
