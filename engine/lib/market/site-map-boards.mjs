@@ -106,10 +106,10 @@ export function placeOfDeJob(slug) {
   const end = STATES[code] ? [STATES[code], 'United States'] : PROVINCES[code] ? [PROVINCES[code], 'Canada'] : THREE[code] ? [countryName(THREE[code])] : null; return end && [...town, ...end].filter((x, i, l) => l.indexOf(x) === i);
 }
 export function parseDeJobsMap(xml, host, towns, c = {}) {
-  const urls = list(xml); if (!urls) return null; const jobs = new Map(), titles = new Map(); const name = DEJOBS_SITES[host] ?? null, employer_id = name ? employerSlug(name) : employerOfHost(host); let unplaced = 0;
+  const urls = list(xml); if (!urls) return null; const jobs = new Map(), titles = new Map(); const [name = null, ...also] = DEJOBS_SITES[host]?.split('|') ?? [], employer_id = name ? employerSlug(name) : employerOfHost(host); let unplaced = 0;
   for (const url of urls) {
     const m = DE_JOB.exec(url); if (!m) continue; const place = placeOfDeJob(m[1]), id = m[3].toUpperCase(); if (jobs.has(id)) continue; if (!place) unplaced++; const title = showSlug(m[2]); if (!title) continue;
-    jobs.set(id, { id, title, department: null, posted: null, name, employer_id, url, places: [place ? place.join(', ') : showSlug(m[1])] }); titles.set(title, (titles.get(title) ?? new Set()).add(m[1]));
+    jobs.set(id, { id, title, department: null, posted: null, name, employer_id, url, ...(also.length ? { also } : {}), places: [place ? place.join(', ') : showSlug(m[1])] }); titles.set(title, (titles.get(title) ?? new Set()).add(m[1]));
   }
   if (!jobs.size && urls.length) return null; let copies = 0; for (const s of titles.values()) copies += s.size - 1; c.site_map_town_copies = (c.site_map_town_copies || 0) + copies;
   return { jobs: [...jobs.values()], unplaced, declared_total: jobs.size, ...(urls.length >= FULL_MAP ? { partial: true } : {}) };
