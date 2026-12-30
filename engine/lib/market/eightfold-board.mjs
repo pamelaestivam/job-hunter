@@ -34,6 +34,7 @@ export const EIGHTFOLD_BOARDS = Object.freeze({
   'careers.neom.com': 'NEOM', 'jobs.circana.com': 'Circana', 'careers.oxxo.com': 'OXXO', 'jobs.worley.com': 'Worley', 'careers.premierhealth.com': 'Premier Health', 'careers.fluor.com': 'Fluor', 'jobs.faurecia.com': 'Forvia', 'careers.dpr.com': 'DPR Construction',
   'citi.eightfold.ai': 'Citi', 'hp.eightfold.ai': 'HP', 'costar.eightfold.ai': 'CoStar', 'dexcom.eightfold.ai': 'Dexcom', 'globalfoundries.eightfold.ai': 'GlobalFoundries', 'on.eightfold.ai': 'On', 'curriculumassociates.eightfold.ai': 'Curriculum Associates', 'aarp.eightfold.ai': 'AARP',
   'jobs.softtek.com': 'Softtek', 'careers.stradaglobal.com': 'Strada', 'careers.bimbobakeriesusa.com': 'Bimbo Bakeries USA', 'jobs.uniqagroup.com': 'UNIQA', 'jobs.cbts.com': 'CBTS', 'careers.vizientinc.com': 'Vizient',
+  'libertymutual.eightfold.ai': 'Liberty Mutual Insurance',   // stood below as "held on iCIMS"; iCIMS is offline and the lake had none of its 212 jobs (2026-12-30)
 });
 /**
  * Tenants not read, because the database already holds the employer's jobs under another system. Compare the COUNTS before adding one here: Citi, HP and CoStar stood in this list while their Workday
@@ -41,7 +42,7 @@ export const EIGHTFOLD_BOARDS = Object.freeze({
  */
 export const EIGHTFOLD_HELD_ELSEWHERE = Object.freeze({
   workday: ['albemarle', 'amgen', 'astrazeneca', 'capitalone', 'chevron', 'desjardins', 'medtronic', 'micron', 'modernatx', 'mtb', 'ngc', 'ptc', 'trimble', 'zebra'],
-  greenhouse: ['box', 'hasbro'], icims: ['libertymutual'], jobvite: ['nutanix'], smartrecruiters: ['etihad'],
+  greenhouse: ['box', 'hasbro'], jobvite: ['nutanix'], smartrecruiters: ['etihad'],
 });
 /** Tenants that answered 404 or no address file on the first read (harvest run 52460274329, 2026-12-29): the employer left Eightfold (Bayer and NetApp are on Workday). The lake keeps them as unread boards. */
 export const EIGHTFOLD_GONE = Object.freeze({

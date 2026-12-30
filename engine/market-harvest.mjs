@@ -288,6 +288,10 @@ export const ICIMS_HARVEST_PAGES = 30;
 export function placedJobs(lake, board) {
   return new Map(lake ? lake.prepare('SELECT key, title, location_raw l, posted_at p FROM postings WHERE board = ? AND location_raw IS NOT NULL').all(board).map(r => [r.key.slice(board.length + 1), { title: r.title, places: r.l.split(' | '), posted: r.p }]) : []);
 }
+/** The career sections of a Taleo employer that open jobs of the lake came from. */
+export function taleoSections(lake, token) {
+  return new Set(lake ? lake.prepare("SELECT DISTINCT url FROM postings WHERE board = ? AND closed_at IS NULL AND url LIKE '%/careersection/%'").all(`taleo:${token}`).map(r => /\/careersection\/([^/]+)\/jobdetail/.exec(r.url)?.[1]).filter(Boolean) : []);
+}
 /** Oracle's few boards past 10,000 jobs take most of a shard's time (Dollar General about 35 minutes), so they start first, not when their turn comes (2026-12-30: begun late, half read). */
 export function biggestOracleFirst(lake, boards) {
   const size = new Map(lake.prepare("SELECT board, COUNT(*) n FROM postings WHERE board LIKE 'oracle:%' AND closed_at IS NULL GROUP BY board HAVING n > 9000").all().map(x => [x.board, Number(x.n)]));
@@ -733,7 +737,7 @@ export async function shard(argv, deps = {}) {
       if (!r.data) return r; const was = c.rows_written; const data = filePhenomJobs(censusLake, part, r.data, { host: b.token, run, c, knownFor, own, ats }); return { ...r, data: { ...data, filed: c.rows_written - was } };
     }
     if (ats === 'successfactors' || ats === 'happydance' || ats === 'taleo' || SITE_MAP_SYSTEMS.includes(ats)) {
-      const r = ats === 'taleo' ? await readTaleoBoard(b.token, c, ft, fj, { pause: () => sleep(BOARD_PACE_MS.taleo), late: () => now() > deadlineAt }) : ats === 'happydance' ? await readHappydanceBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `happydance:${b.token}`), pages: Math.max(50, Math.floor(budget / 3500 * 4 / Math.max(1, boards.length))),
+      const r = ats === 'taleo' ? await readTaleoBoard(b.token, c, ft, fj, { known: taleoSections(censusLake, b.token), pause: () => sleep(BOARD_PACE_MS.taleo), late: () => now() > deadlineAt }) : ats === 'happydance' ? await readHappydanceBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `happydance:${b.token}`), pages: Math.max(50, Math.floor(budget / 3500 * 4 / Math.max(1, boards.length))),
         pause: () => sleep(BOARD_PACE_MS.happydance), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : SITE_MAP_SYSTEMS.includes(ats) ? await readSiteMapBoard(ats, urlFor(b.token), c, ft, towns, { pause: () => sleep(BOARD_PACE_MS[ats]) }) : await readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data || !censusLake) return r;
       const held = (ats === 'happydance' || ats === 'taleo') && censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs) : censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs, { system: ats }) : new Set();   // the first two carry the hiring system's own job number; on the others the number is the site's, so only another address of the same system can share it
       const copy = copiesElsewhere(censusLake, `${ats}:${b.token}`); const jobs = r.data.jobs.filter(j => !held.has(j.id) && !copy([j.employer_id, j.name, ...(j.also ?? [])], j.title, j.places, j.said)); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length;
