@@ -150,6 +150,11 @@ export function numbersElsewhere(lake, except, jobs, { since = new Date(Date.now
   return new Set([...boards.values()].filter(b => b.agree >= 5 && b.agree * 2 >= b.ids.size).flatMap(b => [...b.ids]));
 }
 
+/** The job numbers, in capitals, of the open rows on the boards whose name starts with `board`, seen in the last 30 days (a row nobody confirmed for a month hides nothing). */
+export function numbersOn(lake, board, { since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10) } = {}) {
+  return new Set(!lake ? [] : lake.prepare('SELECT key, board FROM postings WHERE closed_at IS NULL AND board >= ? AND board < ? AND last_seen >= ?').all(board, `${board}\uffff`, since).flatMap(r => { const n = r.key.slice(r.board.length + 1).toUpperCase(); return [n, n.replace(/-\d$/, '')]; }));   // Workday writes a second posting of one job as R00338693-1
+}
+
 /** A look at part of a board says nothing about how its own reader left it: only a board nobody has read yet takes this read as its state. */
 export function keepOwnState(part, state, boards) {
   if (!part.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_reads'").get()) return;

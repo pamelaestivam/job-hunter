@@ -151,6 +151,8 @@ export async function readEightfoldBoard(url, c, fetchText, towns) {
   if (r.status !== 200 || r.robots === 'disallowed') return r;
   const file = parseAddressFile(r.text);
   if (!file) { c.eightfold_not_a_file = (c.eightfold_not_a_file || 0) + 1; return { ...r, data: null, error: 'the answer is not a file of job addresses' }; }
+  // A tenant without jobs of its own answers with Eightfold's own 32 jobs (13 of 117 names asked 2026-12-30: Walmart, Target, Lilly, Humana): not this employer's list.
+  if (file.size && !url.startsWith('https://app.eightfold.ai/') && [...file.values()].every(e => e.loc.startsWith('https://app.eightfold.ai/'))) { c.eightfold_not_its_own = (c.eightfold_not_its_own || 0) + 1; return { ...r, data: null, error: "the file lists Eightfold's own jobs, not this employer's" }; }
   const jobs = []; let unsplit = 0; const slugOf = e => /\/job\/\d+-([^?#]*)/.exec(e.loc)?.[1] ?? '';
   // an employer that writes a country on fewer than half of its addresses writes the town alone on the rest
   let countries = 0; for (const e of file.values()) if (splitAddressWords(slugOf(e), towns).place) countries++;
