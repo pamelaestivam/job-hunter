@@ -1,5 +1,5 @@
 {
-  "version": "0.34.13",
+  "version": "0.34.14",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1234,7 +1234,7 @@
     {
       "path": "engine/lib/market/employer-names.mjs",
       "kind": "workspace",
-      "sha256": "c366e8cdfa4a8a2b8b5d27322a26e5cec41d488b9b5ebd9e47d8fbc2bf1acd2c"
+      "sha256": "fa12e85035a8b19074bd7c8160f3b1c0d4287036639f1cf31a93bc30bcd4f470"
     },
     {
       "path": "engine/lib/market/events.mjs",
@@ -1302,6 +1302,11 @@
       "sha256": "ae62d44b9be62a7dfe4550a6276be64f302060865914e773a63409daa254166d"
     },
     {
+      "path": "engine/lib/market/name-in-text.mjs",
+      "kind": "workspace",
+      "sha256": "5c70294a6247594af696bae54b342ceddef0f86ed9deb7b25efeea588d1e9d7c"
+    },
+    {
       "path": "engine/lib/market/nas-board.mjs",
       "kind": "workspace",
       "sha256": "c3b7e9d0851680c5b3437b964f0008eb1ba98706d8e3232a2a26f986147ce7d2"
@@ -1319,12 +1324,12 @@
     {
       "path": "engine/lib/market/open-boards.mjs",
       "kind": "workspace",
-      "sha256": "e914f6c1572a14b38fed23d93ec3d44f7d9c9f12911c4615d311fca66eb0cb88"
+      "sha256": "5451b16a368e511987df17b2e5e6c55efbb3a6399cdcb60d22e3e377d1adc945"
     },
     {
       "path": "engine/lib/market/oracle-board.mjs",
       "kind": "workspace",
-      "sha256": "27bbf64345e680878170785472729a3ff789d982ebf9266e9767b636bdd9d15d"
+      "sha256": "74465514a40250ed77dabb508a75a1626ad2807567873da81c88c05a23bb776b"
     },
     {
       "path": "engine/lib/market/oracle-sites.mjs",
@@ -1374,7 +1379,7 @@
     {
       "path": "engine/lib/market/site-map-sites.mjs",
       "kind": "workspace",
-      "sha256": "39ff6348ea76cf9f12ce5993a2046a86f794d266f5fbe2b07174eb87e60a37ec"
+      "sha256": "4353d84c4674b67647ed30d79fd5341e6c11f67a466d55d2089ca5be76d3223f"
     },
     {
       "path": "engine/lib/market/successfactors-file.mjs",
@@ -1439,7 +1444,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "525ca8a173a7285edc1b3fb926b5bd447f69ec6394efd8007c4b1a7c8af4a4b8"
+      "sha256": "b78b8c2b949fad82d0f33a562d1d1749ea0df6075ecc64f3cf283db055453669"
     },
     {
       "path": "engine/market-job-maps.mjs",
@@ -1464,22 +1469,22 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "78fe55ddd29bba1fdbd9b6f6d4b1b2e94c02cf0960e92ced48a765259f0e6ffb"
+      "sha256": "388e294514f9cd8d04b542ae129d4c83e1df05899af08d5adea2373f6615a7fb"
     },
     {
       "path": "engine/registry/extended-companies.json",
       "kind": "workspace",
-      "sha256": "305fba78884e6e087ff7ab99cd483dc4fd99f7e7adef1256706a1249c05af10c"
+      "sha256": "c1f3fc1eb6982f04129020d6b3b6ba71857dd57e33929afb6133d85c16c003e2"
     },
     {
       "path": "engine/registry/remote-companies.json",
       "kind": "workspace",
-      "sha256": "16b60e5712c5a95fa00aac75c577359ccc9bcef41a639eb918de96fb2facf02d"
+      "sha256": "cbb4a869bd4a0ab12c14db140f65f2cc6c3809bbabef4065ba851d3adbce9398"
     },
     {
       "path": "engine/registry/universe-names.json",
       "kind": "workspace",
-      "sha256": "c7798aae0ba0dc4bb7ed24cf200ea8569568cf411ad9403ddbbe495648dd4cd6"
+      "sha256": "947d86fe71483b181c9a30b8e21095f008ffb65facbe90e63f646d59acb5bd3b"
     }
   ]
 }

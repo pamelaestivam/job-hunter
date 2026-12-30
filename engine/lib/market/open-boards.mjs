@@ -14,6 +14,7 @@
  *
  * One reader for all: an answer that is not the system's own list is an error, never an empty board; an empty list is empty. Jobs marked internal are left out and counted.
  */
+import { nameOfBoard } from './name-in-text.mjs';
 import { decodeEntities, htmlToText } from '../html.mjs';
 import { ownAddress } from '../board-readers.mjs';
 
@@ -108,7 +109,7 @@ const ADP_PAGES = 100;
 const adpFlag = (j, n) => j.customFieldGroup?.indicatorFields?.find(f => f.nameCode?.codeValue === n)?.indicatorValue === true;
 const adpPlace = l => { const n = l.nameCode?.shortName?.trim() ?? ''; const a = l.address ?? {}; return a.cityName ? place(a.cityName, a.countrySubdivisionLevel1?.codeValue, countryName(/,\s*([A-Z]{2})$/.exec(n)?.[1])) : n; };
 /** ADP: the first job is number 1, 20 a page, and every page states the total. A list that ends short of its total is a window, never the whole board. */
-export async function readAdpBoard(url, token, c, fetchJson, { pause = async () => {}, late = () => false } = {}) {
+export async function readAdpBoard(url, token, c, fetchJson, { pause = async () => {}, late = () => false, named = null, day } = {}) {   // named: what the lake already calls this employer
   const [cid, cc] = token.split('|'); const jobs = new Map(); let total = null; let raw = 0; let internal = 0; let blank = 0;
   for (let p = 0; p < ADP_PAGES && !(p && late()); p++) {
     if (p) await pause();
@@ -120,7 +121,10 @@ export async function readAdpBoard(url, token, c, fetchJson, { pause = async () 
     if (raw >= total) break; if (!l.length) { if (!p || blank++) break; p--; }   // one empty page before the total is asked once more
   }
   if (internal) c.internal_jobs_left_out = (c.internal_jobs_left_out || 0) + internal;
-  return { status: 200, data: { jobs: [...jobs.values()], declared_total: total - internal, ...(raw < total ? { partial: true } : {}) } };
+  const list = [...jobs.values()]; const count = k => { c[k] = (c[k] || 0) + 1; };
+  const says = named ?? await nameOfBoard(list, async j => { if (late()) return false; await pause(); const r = await fetchJson(url.replace('/job-requisitions?', `/job-requisitions/${encodeURIComponent(j.id)}?`)); return r.status === 429 || r.status === 403 || r.robots === 'disallowed' ? false : r.data?.requisitionDescription ?? null; }, { day, count });
+  if (says) for (const j of list) j.name = says;
+  return { status: 200, data: { jobs: list, declared_total: total - internal, ...(raw < total ? { partial: true } : {}) } };
 }
 
 /** Rows for the lake. A Paylocity address names no employer, so there the employer's id is its name. */

@@ -5,6 +5,9 @@
  * job pages of each. These are the ones the database held nowhere, or held fewer jobs of than the site lists; read by happydance-board.mjs like the other entries of NAMED_JOBS.
  * A job another board of the employer holds is left to that board (own-boards.mjs: by number, and by employer, title and town), so a line here never makes a second copy of a job with a known place.
  *
+ * The last 30 came from the search of the 100,000 best-known names (run 52818266022, 2026-12-30). www.randstad.com stays out: its map names 97,409 pages and the older ones carry no job any more, so an
+ * address there proves nothing; Randstad France is read only from the job data on each page.
+ *
  * NOT here, on purpose: job boards and newspapers (clearancejobs, hh.ru, jobtarget, internshala and 150 more), investors' lists of other companies' jobs, and sites the database reads whole elsewhere
  * (REWE, Penny and toom under REWE Group; WTW on Oracle; Sutherland on SmartRecruiters; Kong on Ashby).
  *
@@ -164,4 +167,33 @@ export const SITE_MAP_SITES = Object.freeze(Object.fromEntries(`
   careers.eleks.com | ELEKS | /vacancies/{s} | /cpt_vacancies-sitemap.xml
   jobs.ethias.be | Ethias | /fr/jobs/internal/{u} | /fr/sitemaps-1-sitemap.xml
   webkul.com | Webkul | /jobs/{s} | /job_postings-sitemap.xml
+  www.hitachienergy.com | Hitachi Energy | /careers/open-jobs/details/{k}
+  gd.com | General Dynamics | /careers/{t}-(?<id>(?:rq)?(?:\\d{4}-)?\\d{3,})(?:-[a-z-]+)?-opportunity
+  www.rheinmetall.com | Rheinmetall | /(?:de|en)/job/{t}/{n}
+  www.assaabloy.com | ASSA ABLOY | /career/en/open-positions/job\\.{n}
+  www.croix-rouge.fr | Croix-Rouge française | /jobs/{n}-{t} | /sitemap_index.xml
+  www.bkw.com | BKW | /(?:de|en|fr|it)/jobs/{t}-{n}
+  www.3ds.com | Dassault Systèmes | /careers/jobs/{t}-{n} | /sitemap/sitemap.xml
+  www.skidata.com | SKIDATA | /jobs/career/{t}-{n}-[a-z]{2}_[a-z]{2}
+  www.softbank.jp | SoftBank | /recruit/career/positions/detail/{n} | /-/media/sb/sjp/SitemapXML/sitemapindex.xml
+  www.cam.ac.uk | University of Cambridge | /jobs/{t}-(?<id>[a-z]{2}\\d{4,})
+  www.aok.de | AOK | /karriere/stellenangebote/{t}-(?<id>aok[a-z]*\\d+) | /karriere/sitemap.xml
+  polisen.se | Polisen (Swedish Police Authority) | /jobb-och-utbildning/lediga-jobb/(?:\\d{4}/[^/]+|visma)/{s}
+  talent.stjude.org | St. Jude Children's Research Hospital | /careers/JobDetail/{t}-(?<id>JR\\d+)/\\d+ | /careers/sitemap_index.xml
+  www.aegon.com | Aegon | /careers/vacancies/{x}/(?<town>[^/]+)/{x}/{s}
+  www.uwv.nl | UWV | /nl/werken-bij/vacatures/{x}/(?<town>[^/]+)/{x}/{t}/(?<id>a1W[0-9A-Za-z]+) | /nl/sitemap.xml
+  www.uniklinik-freiburg.de | Universitätsklinikum Freiburg | /karriere/stellenangebote/ausschreibungen/detailansicht/job/{n}\\.html
+  coralogix.com | Coralogix | /careers/co/[^/]+/(?<id>[0-9A-F]{2}\\.[0-9A-F]{3})/{t}/all | /careers/sitemap.xml
+  www.spitzke.com | SPITZKE | /karriere/jobs/{s} | /sitemap_index.xml
+  www.bergfreunde.de | Bergfreunde | /jobs/{s} | /jobs/sitemap.xml
+  www.jobs.gla.ac.uk | University of Glasgow | /job/{t}-{n}
+  jobs.miracosta.edu | MiraCosta College | /jobs/{s}
+  jobs.le.ac.uk | University of Leicester | /vacancies/{n}/{t}\\.html
+  jobs.bmstores.co.uk | B&M | /vacancies/{n}/{t}\\.html
+  careers.nyra.com | New York Racing Association | /jobs/{s}
+  careers.yamaha-motor.com | Yamaha Motor USA | /search/jobdetails/{t}/{u}
+  www.randstad.fr | Randstad France | /emploi/(?<title>[^_/]+)_(?<town>[^_/]+)_(?<id>[^/]+) | /sitemaps/sitemap.xml
+  www.asml.com | ASML | /en/careers/find-your-job/{t}-(?<id>j\\d{6,}) | /en/job_posting-sitemap.xml
+  www.sparkasse.de | Sparkasse | /jobboerse/jobangebot/{t}-{n}\\.html
+  jobs.nationalguard.com | Army National Guard | /job/{n}/{t}
 `.trim().split('\n').map(siteOfLine)));

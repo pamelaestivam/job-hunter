@@ -45,8 +45,9 @@ export function nameCodedBoards(db, { curated = {}, registered = new Set(), plac
   const texts = db.prepare('SELECT title a, department b, location_raw c FROM postings WHERE board = ? ORDER BY closed_at IS NOT NULL, key LIMIT ?'); const set = db.prepare('UPDATE postings SET employer_name = ? WHERE board = ? AND employer_name = ?');
   db.exec('BEGIN');
   for (const [b, l] of held) {
-    const code = codeOf(b); if (!code || registered.has(b.toLowerCase())) continue; c.boards++; const ats = b.slice(0, b.indexOf(':')); const site = b.split('|')[2]; const low = `${ats}:${b.slice(b.indexOf(':') + 1).split('|')[0].split('~')[0]}`.toLowerCase();
-    const known = curated[`${low}|${site ?? ''}`.toLowerCase()] ?? curated[low]; if (!known && !l.some(x => coded(b, x.n))) continue; c.coded++;
+    const ats = b.slice(0, b.indexOf(':')); const site = b.split('|')[2]; const low = `${ats}:${b.slice(b.indexOf(':') + 1).split('|')[0].split('~')[0]}`.toLowerCase(); const known = curated[`${low}|${site ?? ''}`.toLowerCase()] ?? curated[low];
+    const code = codeOf(b) ?? (known ? low : null); if (!code || registered.has(b.toLowerCase())) continue; c.boards++;   // an ADP address says nothing of the employer: only the curated list can name it
+    if (!known && !l.some(x => coded(b, x.n))) continue; c.coded++;
     let name = known, how = 'curated';
     if (!name) { name = l.filter(x => !coded(b, x.n) && !/^Unnamed employer/.test(x.n)).sort((x, y) => y.c - x.c || (x.n < y.n ? -1 : 1))[0]?.n; how = 'own_rows'; }
     const q = squash(code), short = q.replace(/\d+$/, ''); const forms = [...new Set([q, short.length > 3 ? short : q])].filter(x => x.length > 2);
