@@ -1,5 +1,5 @@
 {
-  "version": "0.34.27",
+  "version": "0.34.28",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -994,7 +994,7 @@
     {
       "path": "engine/vendor-canary.mjs",
       "kind": "file",
-      "sha256": "65e35d550a3be3fde31f67db0e5183c4c4301486034029726ddefc3b81d51cba"
+      "sha256": "3e1ceca1619cce128dc069f12396bba1f2a7e057bc88ca648f2b1715d6ddee00"
     },
     {
       "path": "engine/verify-data.mjs",
