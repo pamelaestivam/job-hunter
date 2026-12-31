@@ -1,5 +1,5 @@
 {
-  "version": "0.34.21",
+  "version": "0.34.22",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -324,7 +324,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "8aaad71ffb6070d4e70f45447ae07b94fc8a7734f37f3812058a3389b644481a"
+      "sha256": "fa930f7ab3a0e7ab9c753b045e3802a15a3bfaf11ff1c8205a8071bde0c5dff4"
     },
     {
       "path": "engine/lib/funnel.mjs",
