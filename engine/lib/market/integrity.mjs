@@ -238,6 +238,8 @@ export function clearLedger(db, nowISO, liveness = null) {
     else if (r.board == null) { const at = corpusRunAt(r.last_listed_run); k = Number.isFinite(at) && at >= cut ? 'confirmed_corpus_listed' : (c?.state === 'live' && cAt >= cut) ? 'confirmed_page_live' : 'unconfirmed_corpus_carried'; }
     // Seen by another list later than the board's own latest read: newer evidence than that read, whatever the read left out.
     else if (fresh && Number.isFinite(readAt) && seen > readAt && r.last_listed_run && r.last_read_run && !listedByLatest) k = 'confirmed_listed_since';
+    // The same evidence, older than the window: neither that list nor the board came by since. A row waiting for its turn, not one a complete read left out (2026-12-31: 131 such rows were called unexplained).
+    else if (COMPLETE.has(r.st) && Number.isFinite(readAt) && seen > readAt && r.last_listed_run && r.last_read_run && !listedByLatest) k = c?.state === 'live' && cAt >= cut ? 'confirmed_page_live' : 'unconfirmed_not_reached';
     // a held read is not trusted for what it LEFT OUT (it would have closed too many), but a row it listed inside the window was seen: a window row (re-review 2026-12-23)
     else if (r.st === 'held') k = fresh && listedByLatest ? 'confirmed_listed_window' : 'unconfirmed_held_for_second_read';
     else if (COMPLETE.has(r.st) && !listedByLatest) k = (c?.state === 'live' && cAt >= cut) ? 'confirmed_page_live' : holds.has(r.board) ? 'unconfirmed_held_for_second_read' : r.st === 'complete_empty' ? (EMPTY_CLOSE_SYSTEMS.includes(String(r.board).slice(0, String(r.board).indexOf(':'))) ? 'unconfirmed_empty_awaiting_second_read' : 'unconfirmed_empty_not_evidence') : 'unexplained';

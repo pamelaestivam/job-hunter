@@ -1,5 +1,5 @@
 {
-  "version": "0.34.28",
+  "version": "0.34.29",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1289,7 +1289,7 @@
     {
       "path": "engine/lib/market/integrity.mjs",
       "kind": "workspace",
-      "sha256": "b54314253269ee5cf4edd6052808d21049aaa475cb9d680876c99cb052a85937"
+      "sha256": "1ec38775b3182c33de8bfe43e145635c0990ba9b900593008b4a3efdd140d51b"
     },
     {
       "path": "engine/lib/market/known-boards.mjs",
