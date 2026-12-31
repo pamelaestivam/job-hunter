@@ -290,7 +290,8 @@ export function job(company, fields) {
     ...(company.remote_basis ? { remote_basis: company.remote_basis } : {}),
     ats_id: String(fields.ats_id),
     title: (fields.title || '').trim(),
-    location_raw: fields.location_raw,
+    // Always a list. Two readers handed over the town as text (run 52882721815, 2026-12-31): the census joins this list, so one such row ended an 87-minute read with nothing saved.
+    location_raw: [fields.location_raw].flat().filter(Boolean),
     department: departmentText(fields.department),
     employment_type: fields.employment_type ?? null,
     posted_at: fields.posted_at ?? null,      // ISO string when the ATS tells us
