@@ -1,5 +1,5 @@
 {
-  "version": "0.34.24",
+  "version": "0.34.25",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -494,7 +494,7 @@
     {
       "path": "engine/lib/net-client.mjs",
       "kind": "file",
-      "sha256": "d58f7d6359f26abc26744a30a8d0c664235fc8b9303eca40c2aebba7018844c2"
+      "sha256": "8091f7bd4b540290c3f5f36cab5b7dc10ccd4c268271a2e6506feaf3f47274e9"
     },
     {
       "path": "engine/lib/shared-guard.mjs",
@@ -1464,7 +1464,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "f420cbc6580d4e68bb3fedac1406da292d30cb05135baf40c576bd9131cf062b"
+      "sha256": "23cbfa53df581d9ede83aa6e31a7837f216fa625f64fab20fa95ab7276eadaf3"
     },
     {
       "path": "engine/market-job-maps.mjs",
