@@ -191,6 +191,19 @@ export const SR_LAST_PAGE_CITIES = 4;
 export const SR_END_CHECK_EVERY = 20;
 /** Groups pages one board may take in a harvest (six cities a page); a board that needs more, or that the shard's deadline cuts, stays a window. */
 export const SR_HARVEST_GROUP_PAGES = 200;
+/**
+ * THE SITE NAMES AT MOST 1,000 CITIES (2026-12-31, lake of run 52963346460): Domino's, Crossmark, JYSK, Groupement Mousquetaires and dev2 stood at 1,000 to 1,009 cities over all their
+ * reads and nobody above. A list that long may have been cut there, so it is a window and closes nothing (sr_city_ceiling), however whole it looks.
+ */
+export const SR_CITY_CEILING = 1000;
+/**
+ * A READ THE CLOCK CUT KEEPS ITS TURN (2026-12-31). Boards are asked least recently tried first, and a board cut short by the end of its slice counted as tried: it went to the back with a few
+ * of its jobs read. Every SmartRecruiters window of the last six runs was such a board, always the largest ones (Domino's: 45 rows of 9,011, then two days of waiting), 85,000 jobs unconfirmed.
+ * Now its old turn stays, so the next run starts with it. Only when it began in the second half of the slice: a board that had half a slice and more is counted as tried, or a few boards
+ * longer than a slice would stand first for ever.
+ */
+export const CUT_SLACK_MS = 30_000;
+export const cutByClock = ({ partial, startedAt, endedAt, t0, deadlineAt }) => partial === true && endedAt + CUT_SLACK_MS > deadlineAt && startedAt > t0 + (deadlineAt - t0) / 2;
 /** The open jobs the lake holds on one SmartRecruiters board, by city as the site writes it: city -> Map(id -> { title, url }). */
 export function srHeldJobs(lake, token) {
   const out = new Map(); if (!lake) return out;
@@ -246,6 +259,7 @@ export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchTe
     }
   }
   if (!pages.length) return { status: 200, data: { pages: [] } };
+  if (cityN >= SR_CITY_CEILING) { partial = true; c.sr_city_ceiling = (c.sr_city_ceiling || 0) + 1; }
   if (repeated) { partial = true; c.sr_groups_page_repeated = (c.sr_groups_page_repeated || 0) + 1; }
   // the rest of each short city, from the site's own "more" route; a board whose groups list failed or was refused asks nothing more, and every short city is still counted
   const same = heldJobs && shortCities.length && !groupsFailed && !repeated ? srSameCities({ token, cities: shortCities, held: heldJobs(), owner, now: now(), c }) : null;
@@ -841,7 +855,7 @@ export async function shard(argv, deps = {}) {
       if (ats === 'pageup' && onVendorHost(b.token) && !await pageUpTurn()) { c.not_reached++; c.pageup_next_run = (c.pageup_next_run || 0) + 1; continue; }   // not tried: first in line next time
       if (BOARD_PACE_MS[ats] && !shared) await sleep(BOARD_PACE_MS[ats]);
       const bs = { admitted: 0, skips: [], refusedAt: null, answer: null };
-      const r = await readBoard(b, bs, item.held ?? null);
+      const startedAt = now(); const r = await readBoard(b, bs, item.held ?? null);
       const notAsked = bs.admitted === 0 && bs.skips.length > 0;
       if (notAsked && !item.retry) {   // the scheduler kept the board's first request back: not tried, and counted by why
         const why = bs.skips[0];
@@ -853,7 +867,8 @@ export async function shard(argv, deps = {}) {
       const h = hostFor(b.token);
       if (!paced && PER_TENANT_HOST.has(ats) && !notAsked) { h.refused_row = r.status === 429 || r.status === 403 ? (h.refused_row || 0) + 1 : 0; if (h.refused_row >= REFUSED_IN_A_ROW && (h.s429 > 0 || r.status === 429)) h.closed = `${h.refused_row} refusals in a row`; }
       if (item.retry) { if (notAsked) c.requeue_not_asked++; else c.retry_attempts++; } else if (!item.again) { c.tried++; h.requests++; if (b.recheck) c.rechecks_asked++; }
-      if (!notAsked) noteAttempt.run(`${shared ? 'workday-shared' : ats}:${b.token}`, new Date().toISOString());   // every board asked is remembered, whatever came back, so boards that give nothing do not sort first forever
+      if (!notAsked && !shared && cutByClock({ partial: r.data?.partial, startedAt, endedAt: now(), t0, deadlineAt })) { c.cut_keeps_turn = (c.cut_keeps_turn || 0) + 1; (c.cut_keeps_turn_boards ??= []).push(b.token); }
+      else if (!notAsked) noteAttempt.run(`${shared ? 'workday-shared' : ats}:${b.token}`, new Date().toISOString());   // every board asked is remembered, whatever came back, so boards that give nothing do not sort first forever
       // A refusal on the SmartRecruiters city route is a refusal from the careers host: it counts toward the host's stop rule like a list 429 (review
       // 2026-12-23). Checked AFTER the board is counted tried and its attempt remembered, so a halt here never leaves the board unaccounted.
       if (ats === 'smartrecruiters' && r.data?.city_refused) {   // this board's own refusals (four workers share `c`, so a difference of it would count a neighbour's)

@@ -111,10 +111,10 @@ jobs:
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/harvest.yml
     with:
-      # SmartRecruiters beside Workday (2026-12-29): its 10,433 employers cost about 19,800 requests at one per 8 seconds, all on one host, and a job counts as confirmed for 48
-      # hours. The daily harvest reaches about 340 of them (run 52521253847). Another host, so it costs Workday nothing and nobody waits longer: oldest read first, three slices.
+      # SmartRecruiters beside Workday (2026-12-29): its 10,433 employers cost about 30,000 requests at one per 8 seconds, all on one host, and a job counts as confirmed for 48
+      # hours. Three slices gave about 27,000 in 48 hours and 130,000 jobs fell behind (2026-12-31); four, and 150 minutes in the daily harvest, give about 40,000. Another host than Workday, so nobody waits longer.
       systems: workday,smartrecruiters
-      shards: '1,smartrecruiters=3,happydance=4'
+      shards: '1,smartrecruiters=4,happydance=4'
       max_minutes: ${{ inputs.market_minutes || '240' }}
       workday_surface: shared
       workday_scope: full
