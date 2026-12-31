@@ -17,10 +17,9 @@
 import { nameOfBoard, nameTurn } from './name-in-text.mjs';
 import { decodeEntities, htmlToText } from '../html.mjs';
 import { ownAddress } from '../board-readers.mjs';
+import { countryName } from '../workable-xml.mjs';
 
-const NAMES = new Intl.DisplayNames(['en'], { type: 'region' });
-/** A country written as two letters is spelled out: "CA" as a country is Canada, never California. */
-export function countryName(code) { const s = String(code ?? '').trim(); if (!/^[A-Za-z]{2}$/.test(s)) return s; try { return NAMES.of(s.toUpperCase()) ?? s; } catch { return s; } }
+export { countryName };
 export const employerSlug = name => String(name ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || null;
 
 /** The employer's own name in its address: jobs.netapp.com -> netapp, careers.acme.co.uk -> acme. */
