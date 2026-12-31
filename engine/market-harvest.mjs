@@ -22,7 +22,7 @@ import { openLake } from './lib/market/schema.mjs';
 import { harvestBoard, rebuildPart, mergeParts, settleLocations, recordBoardGone, ROW_PARSERS, storedIdFits, keepLakeIds } from './lib/market/harvest.mjs';
 import { splitGroups, rowsIn, readSrCityPages, srSameCities, hostFloor, SR_CITY_GAP_MS, SR_CITY_MAX_PAGES, SR_CITY_PAGE_ROWS } from './lib/sr-careersite.mjs';
 import { readWorkdaySitemapBoard, workdayPathKey } from './lib/market/workday-sitemap.mjs';
-import { LIST_CEILING, SHARED_WHOLE_SHARE, SHORT_LIST_DAYS, WHOLE_DAYS, keptSays, orderSharedBoards, readWorkdaySharedBoard, secondHalfGap, sharedLane } from './lib/market/workday-shared.mjs';
+import { LIST_CEILING, SHARED_WHOLE_SHARE, SHORT_LIST_DAYS, WHOLE_DAYS, isCut, keptSays, orderSharedBoards, readWorkdaySharedBoard, secondHalfGap, sharedLane } from './lib/market/workday-shared.mjs';
 import { safeDecode } from './lib/workday-pages.mjs';
 import { DROPPED, gatedFetchText } from './lib/net-client.mjs';
 import { checkRobots } from './lib/robots.mjs';
@@ -638,7 +638,7 @@ export async function shard(argv, deps = {}) {
     // two dates beside the attempts, under their own names: when a board's site list was last found cut short, and when its pages were last read to the end
     const dates = like => new Map(hasAttempts ? lake.prepare('SELECT board, at FROM board_attempts WHERE board LIKE ?').all(`${like}:%`).map(x => [x.board.slice(like.length + 1), x.at]) : []);
     const shortAt = dates('workday-short'); const wholeAt = dates('workday-whole');
-    boards = boards.map(b => ({ ...b, short: now() - Date.parse(shortAt.get(b.token) ?? '') < SHORT_LIST_DAYS * 864e5, whole_at: wholeAt.get(b.token) ?? (b.last_read_state === 'complete' ? b.last_read_at : null) ?? '' }));   // a board stored as complete was read to its end then
+    boards = boards.map(b => ({ ...b, short: isCut({ ...b, short: now() - Date.parse(shortAt.get(b.token) ?? '') < SHORT_LIST_DAYS * 864e5 }, now()), whole_at: wholeAt.get(b.token) ?? (b.last_read_state === 'complete' ? b.last_read_at : null) ?? '' }));   // a board stored as complete was read to its end then
   } else if (sweep) { boards = orderWorkdayBoards(boards, sweep, triedAt, onlyBoard ? 'all' : (opt(argv, 'pass') ?? 'all'), surface === 'census' ? 'full' : 'box'); /* a named board is read whatever the pass says */ } else boards = boards.sort((a, b) => triedAt(a.token).localeCompare(triedAt(b.token)) || (a.token < b.token ? -1 : 1));
   if (wantBoards) boards = boards.sort((a, b) => (wantBoards.get(`${ats}:${b.token}`) || 0) - (wantBoards.get(`${ats}:${a.token}`) || 0) || (a.token < b.token ? -1 : 1));
   if (ats === 'oracle') boards = biggestOracleFirst(lake, boards); if (ats === 'avature') boards = smallestFirst(lake, ats, boards);
