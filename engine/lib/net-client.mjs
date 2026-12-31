@@ -303,6 +303,8 @@ export function makeTextFetcher({ headers = {}, redirect = null, wait = ms => ne
 }
 /** The error texts of a connection that dropped or was never made: the network's fault, and no word from the server. */
 export const DROPPED = /UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET|ECONNRESET|EPIPE|EAI_AGAIN/;
+/** Nobody answered in time. Not asked again a second later like a dropped connection, but a harvest asks the board once more at the end of its queue (2026-12-31: 35 employers' own sites were lost for a night to one slow first answer; most had answered the night before). */
+export const SILENT = /ETIMEDOUT|^timeout, no answer/;
 
 function textFetchOnce({ headers, redirect }) {
   return async (url, { binary = false } = {}) => {

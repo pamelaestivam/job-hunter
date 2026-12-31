@@ -24,7 +24,7 @@ import { splitGroups, rowsIn, readSrCityPages, srSameCities, hostFloor, SR_CITY_
 import { readWorkdaySitemapBoard, workdayPathKey } from './lib/market/workday-sitemap.mjs';
 import { LIST_CEILING, SHARED_WHOLE_SHARE, SHORT_LIST_DAYS, WHOLE_DAYS, isCut, keptSays, orderSharedBoards, readWorkdaySharedBoard, secondHalfGap, sharedLane } from './lib/market/workday-shared.mjs';
 import { safeDecode } from './lib/workday-pages.mjs';
-import { DROPPED, gatedFetchText } from './lib/net-client.mjs';
+import { DROPPED, SILENT, gatedFetchText } from './lib/net-client.mjs';
 import { checkRobots } from './lib/robots.mjs';
 import { sweepByLakeBoard } from './lib/market/sweep-keys.mjs';
 import { icimsPageUrl, parseIcimsList, parseJobviteList, jobviteUrl, jobviteEmbedUrl } from './lib/board-readers.mjs';
@@ -196,6 +196,11 @@ export const SR_HARVEST_GROUP_PAGES = 200;
  * reads and nobody above. A list that long may have been cut there, so it is a window and closes nothing (sr_city_ceiling), however whole it looks.
  */
 export const SR_CITY_CEILING = 1000;
+export const SR_CITIES_A_PAGE = 6;
+/** A list this much shorter than what the lake holds is doubted once when it ends right after a full page. */
+export const SR_DOUBT_SHARE = 0.75;
+export const SR_DOUBT_WAIT_MS = 60_000;
+const heldCount = held => { let n = 0; for (const m of (held ? held() : new Map()).values()) n += m.size; return n; };
 /**
  * A READ THE CLOCK CUT KEEPS ITS TURN (2026-12-31). Boards are asked least recently tried first, and a board cut short by the end of its slice counted as tried: it went to the back with a few
  * of its jobs read. Every SmartRecruiters window of the last six runs was such a board, always the largest ones (Domino's: 45 rows of 9,011, then two days of waiting), 85,000 jobs unconfirmed.
@@ -211,17 +216,20 @@ export function srHeldJobs(lake, token) {
   return out;
 }
 
-export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchText, pause = () => LIVE_DEPS.pause(), { cityPause = pause, deadlineAt = null, now = () => Date.now(), cityGapMs = 0, endRule = null, maxGroupPages = SR_MAX_PAGES, cityPages: cityBudget, heldIn = null, heldJobs = null } = {}) {   // the shard passes the city route its 8 s floor and its deadline
-  const pages = []; let partial = false; let ended = false; let declared = 0; let declaredKnown = true; let outsideGroups = false; let groupsFailed = false; let repeated = false;
+export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchText, pause = () => LIVE_DEPS.pause(), { cityPause = pause, deadlineAt = null, now = () => Date.now(), cityGapMs = 0, endRule = null, maxGroupPages = SR_MAX_PAGES, cityPages: cityBudget, heldIn = null, heldJobs = null, wait = null } = {}) {   // the shard passes the city route its 8 s floor and its deadline
+  wait ??= () => pause(); const pages = []; let partial = false; let ended = false; let declared = 0; let declaredKnown = true; let outsideGroups = false; let groupsFailed = false; let repeated = false;
   const emptyEnd = r => r.status === 200 && r.robots !== 'disallowed' && r.text === '';
   const owner = new Map(); const shortCities = []; let cityN = 0;
-  let shortBefore = false;
+  let shortBefore = false; let doubted = false;
   for (let p = 0; p < maxGroupPages; p++) {
     if (p > 0 && deadlineAt != null && now() + cityGapMs > deadlineAt) { partial = true; c.sr_groups_time_budget = (c.sr_groups_time_budget || 0) + 1; break; }
     await pause();   // page 0 too: the shard's floor spaces it from the previous board's last request to the same host
     const r = await fetchText(srGroupsUrl(token, p));
     if (p > 0 && emptyEnd(r)) {   // the site's end marker; confirm it with the next page before trusting it
       await pause(); const r2 = await fetchText(srGroupsUrl(token, p + 1));
+      // Two blank pages after a FULL page, and the lake holds clearly more jobs than the list gave: the page is asked once more a minute later (2026-12-31: PROSOL answered blank on page 3 of 13
+      // and more, so 30 of its 293 jobs read as the whole list; 14 other lists that end on a full page were looked at and really end there).
+      if (emptyEnd(r2) && !doubted && cityN % SR_CITIES_A_PAGE === 0 && owner.size < SR_DOUBT_SHARE * heldCount(heldJobs)) { doubted = true; c.sr_end_doubted = (c.sr_end_doubted || 0) + 1; await wait(SR_DOUBT_WAIT_MS); p--; continue; }
       if (emptyEnd(r2)) ended = true; else { partial = true; c.sr_end_unconfirmed = (c.sr_end_unconfirmed || 0) + 1; }
       break;
     }
@@ -236,7 +244,7 @@ export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchTe
     if (r.robots === 'disallowed' || !r.text || [401, 403, 404, 410, 429].includes(r.status) || (r.status && r.status >= 500)) { if (p === 0) return { status: r.status || 0, robots: r.robots, data: null, error: r.error }; partial = true; groupsFailed = true; break; }
     // a later page with text but no job row is not the end marker (only an empty 200 is): an error or interstitial page keeps the board a window
     if (!/class="opening-job/.test(r.text)) { if (p > 0) { partial = true; c.sr_end_unconfirmed = (c.sr_end_unconfirmed || 0) + 1; } break; }
-    pages.push(r.text);
+    pages.push(r.text); if (doubted) { c.sr_end_was_false = (c.sr_end_was_false || 0) + 1; (c.sr_end_was_false_boards ??= []).push(token); doubted = false; }
     if (shortBefore && !endRule.off) { endRule.off = true; c.sr_short_page_contradicted = (c.sr_short_page_contradicted || 0) + 1; (c.sr_short_page_samples ??= []).push(`${token} page ${p}`); }
     // judged CITY BY CITY (second review 2026-12-20): a board-wide sum let a surplus in one city hide a short one, and a city with no data-qty
     // counted as zero; every group must be recognised, state its total and reach it, and no job row may sit outside a group
@@ -790,7 +798,7 @@ export async function shard(argv, deps = {}) {
     }
     if (ONE_NUMBER.has(ats)) { const r = ats === 'careerplug' ? await readCareerPlugBoard(urlFor(b.token), b.token, c, ft, { pause: () => sleep(BOARD_PACE_MS.careerplug), late: () => now() > deadlineAt }) : await readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data) return r;
       const jobs = unclaimed(claims, b.token, r.data.jobs); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length; return { ...r, data: { ...r.data, jobs, declared_total: jobs.length } }; }
-    return OPEN_BOARD_SYSTEMS.includes(ats) ? readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : ats === 'adp' ? readAdpBoard(urlFor(b.token), b.token, c, fj, { pause: () => sleep(BOARD_PACE_MS.adp), late: () => now() > deadlineAt, named: lakeName(censusLake, `adp:${b.token}`) }) : ats === 'workablefile' ? readWorkableFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${WORKABLE_FILE_BOARD}:${id}`)) }) : ats === 'oracle' ? readOracleBoard(b.token, c, fj, { deadlineAt, now, pause: () => sleep(BOARD_PACE_MS.oracle), named: lakeName(censusLake, `oracle:${b.token}`) }) : ats === 'eightfold' ? withoutCopies(b.token, await readEightfoldBoard(urlFor(b.token), c, ft, towns)) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, heldJobs: () => srHeldJobs(censusLake, b.token), maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null }) : ats === 'workable' ? withoutFileJobs(await readWorkableBoard(b.token, c, fj)) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
+    return OPEN_BOARD_SYSTEMS.includes(ats) ? readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : ats === 'adp' ? readAdpBoard(urlFor(b.token), b.token, c, fj, { pause: () => sleep(BOARD_PACE_MS.adp), late: () => now() > deadlineAt, named: lakeName(censusLake, `adp:${b.token}`) }) : ats === 'workablefile' ? readWorkableFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${WORKABLE_FILE_BOARD}:${id}`)) }) : ats === 'oracle' ? readOracleBoard(b.token, c, fj, { deadlineAt, now, pause: () => sleep(BOARD_PACE_MS.oracle), named: lakeName(censusLake, `oracle:${b.token}`) }) : ats === 'eightfold' ? withoutCopies(b.token, await readEightfoldBoard(urlFor(b.token), c, ft, towns)) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, heldJobs: () => srHeldJobs(censusLake, b.token), maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null, wait: sleep }) : ats === 'workable' ? withoutFileJobs(await readWorkableBoard(b.token, c, fj)) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
       : fj(urlFor(b.token));
   };
   // A board answered 429 goes to the END of its queue ONCE, so it is asked again after its lane has cooled; not when the server asked for longer than the run
@@ -813,7 +821,7 @@ export async function shard(argv, deps = {}) {
   // day). Not a refusal, so no wait is owed beyond the queue; not when its turn comes and 25 boards or more were asked and none answered (iCIMS, offline for everybody); a paced lane keeps its own rules.
   const lose = item => { if (item.first) take(item.b, item.first); else c.errors++; };   // the second ask gave nothing
   const askAgain = (q, item, r, first = null) => {   // first = what came before the connection dropped: written if the second ask gives nothing
-    if (item.retry || item.again || paced || shared || halted || r.status || !DROPPED.test(String(r.error ?? '')) || now() > deadlineAt) return false;
+    if (item.retry || item.again || paced || shared || halted || r.status || !(DROPPED.test(String(r.error ?? '')) || SILENT.test(String(r.error ?? ''))) || now() > deadlineAt) return false;
     q.items.push({ b: item.b, again: true, ...(first ? { first } : {}) }); return true;
   };
   const storeCooldown = (fk, sec, said) => { const until = new Date(now() + Math.min(sec, COOLDOWN_CAP_SEC) * 1000).toISOString(); part.prepare('INSERT OR REPLACE INTO host_cooldowns (key, until, said) VALUES (?, ?, ?)').run(fk, until, String(said)); cooldowns.set(fk, { until, said: String(said) }); (c.cooldowns_stored ??= []).push(fk); };
