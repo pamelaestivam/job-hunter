@@ -95,14 +95,16 @@ export function unclaimed(claims, token, jobs) {
 }
 export const OPEN_BOARD_SYSTEMS = Object.freeze(Object.keys(READ));
 
-/** The whole board: { jobs, declared_total }. A description is kept only for a job `wants` names. */
+/** The most jobs one answer of a feed holds: a list exactly this long may go on, so it closes nothing. */
+const FEED_FULL = { teamtailor: 1000 };
+/** The whole board: { jobs, declared_total, partial? }. A description is kept only for a job `wants` names. */
 export async function readOpenBoard(ats, url, token, c, fetchText, { wants = () => false } = {}) {
   const r = await fetchText(url); if (r.status !== 200 || r.robots === 'disallowed' || typeof r.text !== 'string') return r;
   if (/\/JobNotFound\b|jazzhr\.com\/job-seekers/i.test(r.final_url ?? '') || (ats === 'jazzhr' && /<title>JazzHR - Inactive Career Page/.test(r.text ?? ''))) return { status: 404, error: 'the employer has no job page any more' };   // Paylocity and JazzHR say it with a redirect
   const all = READ[ats](r.text, token); if (!all) return { status: 200, data: null, error: 'the answer is not the list of jobs', fail_evidence: { headers: {}, head: r.text.slice(0, 300) } };
   const jobs = all.filter(j => !j.internal); if (all.length > jobs.length) c.internal_jobs_left_out = (c.internal_jobs_left_out || 0) + all.length - jobs.length;
   const at = ownAddress(token) ? { employer_id: employerOfHost(token) } : {};   // a board under the employer's own address
-  return { status: 200, data: { jobs: jobs.map(({ body, internal, places, ...j }) => ({ ...j, ...at, places: uniq(places), ...(body && wants(String(j.id)) ? { description: text(body()) } : {}) })), declared_total: jobs.length } };
+  return { status: 200, data: { jobs: jobs.map(({ body, internal, places, ...j }) => ({ ...j, ...at, places: uniq(places), ...(body && wants(String(j.id)) ? { description: text(body()) } : {}) })), declared_total: jobs.length, ...(all.length === FEED_FULL[ats] ? { partial: true } : {}) } };
 }
 
 const ADP_PAGES = 100;

@@ -20,7 +20,7 @@ const PARTS = { n: '(?<id>\\d+)', k: '(?<id>[A-Za-z]{0,6}-?\\d[A-Za-z0-9-]*)', u
 export function siteOfLine(line) {
   const [host, name, path, index = '/sitemap.xml'] = line.split(/ \| /).map(s => s.trim());
   const job = new RegExp(`^${path.replace(/\{([a-z])\}/g, (_, k) => PARTS[k])}/?(?:\\?.*)?$`);
-  return [host, { name, index, job, parts: 'any', pages: 900, ...(/\{[ts]\}/.test(path) ? {} : { bare: true }) }];
+  return [host, { name, index, job, parts: 'any', ...(/\{[ts]\}/.test(path) ? { pages: 900 } : { pages: 1800, bare: true }) }];   // bare: a job is listed only once its page was opened, so more pages a run (Express: 10,633 jobs)
 }
 
 export const SITE_MAP_SITES = Object.freeze(Object.fromEntries(`

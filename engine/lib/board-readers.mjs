@@ -44,7 +44,7 @@ export const BOARD_URL = {
   personio: t => `https://${t}.jobs.personio.de/xml`,
   breezy: t => `https://${t}.breezy.hr/json`,
   recruitee: t => `https://${ownAddress(t) ? t : `${t}.recruitee.com`}/api/offers/`,
-  teamtailor: t => `https://${ownAddress(t) ? t : `${t}.teamtailor.com`}/jobs.rss`,
+  teamtailor: t => `https://${ownAddress(t) ? t : `${t}.teamtailor.com`}/jobs.rss?per_page=1000`,   // without a number the feed stops at 100 jobs and does not say so: 71 boards stood at exactly 100 on 2026-12-30, Autoliv at 100 of 311
   pinpoint: t => `https://${ownAddress(t) ? t : `${t}.pinpointhq.com`}/postings.json`,
   homerun: host => `https://${host}/`,
   softgarden: host => `https://${host}/${/\.softgarden\.io$/.test(host) ? '' : 'jobs.feed.json'}`,   // the token is the host
