@@ -24,6 +24,7 @@ import { decodeEntities } from '../html.mjs';
 import { ATTRAX_SITES, DEJOBS_SITES } from './career-site-hosts.mjs';
 import { splitAddressWords } from './eightfold-board.mjs';
 import { countryName, employerOfHost, employerSlug } from './open-boards.mjs';
+import { moreOfRadancy } from './radancy-lists.mjs';
 
 const CAP = 500;
 /** /job/<town>/<title>/<organisation>/<number>; a site in another language writes its own word for job, and only a job ends in a number this long. */
@@ -140,8 +141,8 @@ export function parseAttraxMap(xml, host, towns, c = {}) {
 const PARSE = { attrax: parseAttraxMap, radancy: parseRadancyMap, findly: parseFindlyMap, pageup: parsePageUpMap, dejobs: parseDeJobsMap };
 export const SITE_MAP_SYSTEMS = Object.freeze(Object.keys(PARSE));
 
-/** One board, one request. `towns` comes from the lake the shard reads (placeNames of eightfold-board.mjs). */
-export async function readSiteMapBoard(ats, url, c, fetchText, towns, { pause = async () => {} } = {}) {
+/** One board: its file, and for Radancy the site's own count and the jobs the file leaves out (radancy-lists.mjs). `towns` comes from the lake the shard reads (placeNames of eightfold-board.mjs). */
+export async function readSiteMapBoard(ats, url, c, fetchText, towns, { pause = async () => {}, late = () => false } = {}) {
   let r = await fetchText(url); if (r.status !== 200 || r.robots === 'disallowed' || typeof r.text !== 'string') return r;
   if (ats === 'attrax') {   // the first file only names the others; one that does not come leaves the board unread, never half read
     const host = new URL(url).hostname; const maps = [...new Set([...r.text.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].map(m => decodeEntities(m[1])).filter(u => { try { const x = new URL(u); return x.hostname === host && /\/vacanciessitemap\.xml$/.test(x.pathname); } catch { return false; } }))].slice(0, 12);
@@ -149,7 +150,11 @@ export async function readSiteMapBoard(ats, url, c, fetchText, towns, { pause = 
     const locs = []; for (const m of maps) { await pause(); r = await fetchText(m); if (r.status !== 200 || r.robots === 'disallowed' || typeof r.text !== 'string') return r; const l = list(r.text.replace(/^\uFEFF/, '')); if (!l) return { status: 200, data: null, error: 'a file of jobs is not whole' }; locs.push(...l); }
     r = { ...r, text: `<urlset>${locs.map(l => `<url><loc>${l.replace(/&/g, '&amp;')}</loc></url>`).join('')}</urlset>` };
   }
-  const d = PARSE[ats](r.text.replace(/^\uFEFF/, ''), new URL(url).hostname, towns, c); if (!d) return { status: 200, data: null, error: 'the answer is not the site map of this system', fail_evidence: { headers: {}, head: r.text.slice(0, 300) } };
+  const xml = r.text; let d = PARSE[ats](r.text.replace(/^\uFEFF/, ''), new URL(url).hostname, towns, c); if (!d) return { status: 200, data: null, error: 'the answer is not the site map of this system', fail_evidence: { headers: {}, head: r.text.slice(0, 300) } };
+  if (ats === 'radancy' && d.jobs.length) {
+    const more = await moreOfRadancy(list(xml.replace(/^\uFEFF/, '')) ?? [], c, fetchText, { pause, late });
+    if (more) { d = parseRadancyMap(xml.replace(/<\/urlset>\s*$/, () => `${more.extra.map(u => `<url><loc>${u.replace(/&/g, '&amp;')}</loc></url>`).join('')}</urlset>`), new URL(url).hostname); for (const j of d.jobs) { const at = more.said.get(j.id); if (at && /,/.test(at) && !/,/.test(j.places[0] ?? '')) { j.places = [at]; d.unplaced--; } } c.radancy_added = (c.radancy_added || 0) + more.extra.length; d.declared_total = Math.max(more.total, d.jobs.length); if (more.whole) delete d.partial; else d.partial = true; }
+  }
   c.site_map_jobs = (c.site_map_jobs || 0) + d.jobs.length; c.site_map_place_unread = (c.site_map_place_unread || 0) + d.unplaced; if (d.partial) c.site_map_windows = (c.site_map_windows || 0) + 1;
   const { unplaced, ...data } = d; return { status: 200, data };
 }

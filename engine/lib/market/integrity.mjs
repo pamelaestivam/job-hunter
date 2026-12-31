@@ -365,6 +365,20 @@ export function location(db) {
   return { open_by_box: box, unclear: n, by_source: by, structured_fields_stored: false, note: 'the lake keeps location_raw only; vendor structured fields (Workday country code, JSON-LD address parts) are not stored' };
 }
 
+/** Totals a person has looked at and found to be the employers' own. */
+export const EXPLAINED_LIMITS = Object.freeze({ 'smartrecruiters:25': "SmartRecruiters' own total for these boards is 25 too (checked 2026-12-30): small agencies, not a cut list" });
+/**
+ * Limits nobody knew of. A list that stops at a number says nothing, and the read is called whole: 71 Teamtailor boards stood at exactly 100 jobs beside one or two at 97, 98 and 99, some 17,000 jobs short (2026-12-30).
+ * `shared`: a size far more whole boards of one system have than the sizes beside it. `round`: one whole board at 500, 1,000, ... Each is a question to put to the employer's own page, not a finding.
+ */
+export function hiddenLimits(db) {
+  const by = new Map(); const round = [];
+  for (const r of db.prepare("SELECT ats, rows_read n, COUNT(*) c, MIN(board) b FROM boards WHERE last_read_state = 'complete' AND rows_read >= 20 GROUP BY 1, 2").iterate()) { if (!by.has(r.ats)) by.set(r.ats, new Map()); by.get(r.ats).set(r.n, r.c); if (r.n % 500 === 0) round.push({ board: r.b, boards: r.c, rows: r.n }); }
+  const shared = [];
+  for (const [ats, m] of by) for (const [n, c] of m) { if (c < 8) continue; const near = [-3, -2, -1, 1, 2, 3].reduce((a, d) => a + (m.get(n + d) ?? 0), 0) / 6; if (c > near * 3 + 5) shared.push({ system: ats, rows: n, boards: c, beside: Math.round(near * 10) / 10, explained: EXPLAINED_LIMITS[`${ats}:${n}`] ?? null }); }
+  return { shared: shared.sort((a, b) => b.boards * b.rows - a.boards * a.rows), round: round.sort((a, b) => b.rows - a.rows), unexplained: shared.filter(s => !s.explained).length };
+}
+
 /** Premise 7: what the lake keeps that a conditional or change-aware read could use. */
 export function cadence(db) {
   const r = db.prepare('SELECT COUNT(*) n, SUM(etag IS NOT NULL) etag, SUM(fingerprint IS NOT NULL) fp, SUM(last_read_at IS NOT NULL) read_at FROM boards').get();
@@ -504,6 +518,7 @@ export function buildIntegrityReport(db, inputs, { nowISO, previous = null } = {
     identity: identity(db, { routeChanged: inputs.routeChanged, downstream: inputs.downstream }),
     location: location(db),
     cadence: cadence(db),
+    hidden_limits: hiddenLimits(db),
     known_unknowns: knownUnknowns(db, inputs.sweep, nowISO),
     recall: recall(db, { inbox: inputs.inbox, pipeline: inputs.pipeline, seen: inputs.seen, lakeStart }),
     known_employers: knownEmployers(db),

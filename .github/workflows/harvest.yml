@@ -23,7 +23,7 @@ on:
         required: false
       shards:
         description: 'Slices per system: one number, or 1,smartrecruiters=3 where some differ'
-        default: '4'
+        default: '4,happydance=8'
         required: false
       max_minutes:
         description: 'Minutes each shard may read before it stops and reports what it did not reach'
@@ -140,7 +140,7 @@ jobs:
             case "$MERGE_RUN" in *[!0-9]*) echo "::error title=Not a run number::merge_run takes digits only"; exit 1;; esac
             gzip -c .market/lake.sqlite > "lake-${GITHUB_RUN_ID}.sqlite.gz"; node engine/ci/release-file.mjs put market-lake "lake-${GITHUB_RUN_ID}.sqlite.gz"; exit 0
           fi
-          set -- --lake .market/lake.sqlite --shards "${SHARDS:-4}"
+          set -- --lake .market/lake.sqlite --shards "${SHARDS:-4,happydance=8}"
           if [ -n "$SYSTEMS" ]; then set -- "$@" --systems "$SYSTEMS"; fi
           if [ "$OBSERVE" = "true" ]; then set -- --lake .market/lake.sqlite --shards 1 --systems "${SYSTEMS:-greenhouse}"; fi
           node engine/market-harvest.mjs plan "$@" > "$RUNNER_TEMP/plan.json"
@@ -179,7 +179,7 @@ jobs:
           BODIES: ${{ inputs.bodies }}
         run: |
           mkdir -p .market parts data/universe
-          MAXMIN="${MAXMIN:-40}"; if { [ "$ATS" = "oracle" ] || [ "$ATS" = "paradox" ] || [ "$ATS" = "nas" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=75; fi; if { [ "$ATS" = "happydance" ] || [ "$ATS" = "pageup" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=110; fi; if [ "$MAXMIN" -gt 320 ]; then echo "asked for $MAXMIN minutes; 320 is the most that leaves time to save what was read"; MAXMIN=320; fi
+          MAXMIN="${MAXMIN:-40}"; if { [ "$ATS" = "oracle" ] || [ "$ATS" = "paradox" ] || [ "$ATS" = "radancy" ] || [ "$ATS" = "nas" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=75; fi; if { [ "$ATS" = "happydance" ] || [ "$ATS" = "pageup" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=110; fi; if [ "$MAXMIN" -gt 320 ]; then echo "asked for $MAXMIN minutes; 320 is the most that leaves time to save what was read"; MAXMIN=320; fi
           node engine/ci/release-file.mjs get market-lake .market "lake-${GITHUB_RUN_ID}.sqlite.gz"
           gunzip -c ".market/lake-${GITHUB_RUN_ID}.sqlite.gz" > .market/lake.sqlite
           gunzip -c data/market-boards.json.gz > data/universe/board-sweep.json
