@@ -1,5 +1,5 @@
 {
-  "version": "0.34.23",
+  "version": "0.34.24",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1129,7 +1129,7 @@
     {
       "path": ".github/workflows/feed.yml",
       "kind": "workspace",
-      "sha256": "a59805bbac6b98a06c79c1329ed2b2e983417787bf9575a9849d32dd17f0f15d"
+      "sha256": "39031614cdcbfec3d6e94ea7b97ef1cc2044c9f625ff553c762db7f4c7323302"
     },
     {
       "path": ".github/workflows/feed-region.yml",
@@ -1164,7 +1164,7 @@
     {
       "path": ".github/workflows/harvest.yml",
       "kind": "workspace",
-      "sha256": "dc568911b2eb048a5a15a8b6ee68c8bd0c616043108264bbd0aded65f8bfd615"
+      "sha256": "eac0ac42d58ce70e8078d04be0d6bba90d738c3928ec3e54fbc051e5f1a3401e"
     },
     {
       "path": ".github/workflows/verify-market.yml",
@@ -1464,7 +1464,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "d92222143f06e1ea7a3529a246aae016c6b658f1b43e79d56dfd85989b5df4a2"
+      "sha256": "f420cbc6580d4e68bb3fedac1406da292d30cb05135baf40c576bd9131cf062b"
     },
     {
       "path": "engine/market-job-maps.mjs",
