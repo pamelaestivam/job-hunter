@@ -55,13 +55,13 @@ export function placesOfMap(urls) {
 /** The file -> { jobs, declared_total, partial? }, or null when it is not a site map of this kind. */
 export function parseRadancyMap(xml, host) {
   if (!/<urlset\b/.test(xml) || !/<\/urlset>\s*$/.test(xml)) return null;
-  const urls = [...xml.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].map(m => decodeEntities(m[1])); const places = placesOfMap(urls); const jobs = new Map(); const employer_id = employerOfHost(host); let unplaced = 0;
+  const urls = [...xml.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].map(m => decodeEntities(m[1])); const places = placesOfMap(urls); const jobs = new Map(); const employer_id = employerOfHost(host); let unplaced = 0; const townOnly = new Set();
   for (const url of urls) {
-    const m = JOB.exec(url); if (!m || jobs.has(m[3])) continue; const at = places.get(m[1]); if (!at) unplaced++;
+    const m = JOB.exec(url); if (!m || jobs.has(m[3])) continue; const at = places.get(m[1]); if (!at) { unplaced++; townOnly.add(m[3]); }
     jobs.set(m[3], { id: m[3], title: showSlug(m[2]), department: null, posted: null, name: null, employer_id, url, places: [(at ?? [showSlug(m[1])]).join(', ')] });
   }
   if (!jobs.size && !urls.some(u => /\/(search-jobs|job-location|category|location|employment)\b/.test(u))) return null;
-  return { jobs: [...jobs.values()], unplaced, declared_total: jobs.size, ...(jobs.size && jobs.size % CAP === 0 ? { partial: true } : {}) };
+  return { jobs: [...jobs.values()], unplaced, townOnly, declared_total: jobs.size, ...(jobs.size && jobs.size % CAP === 0 ? { partial: true } : {}) };
 }
 
 const STATES = Object.freeze(Object.fromEntries('al Alabama|ak Alaska|az Arizona|ar Arkansas|ca California|co Colorado|ct Connecticut|de Delaware|dc District of Columbia|fl Florida|ga Georgia|hi Hawaii|id Idaho|il Illinois|in Indiana|ia Iowa|ks Kansas|ky Kentucky|la Louisiana|me Maine|md Maryland|ma Massachusetts|mi Michigan|mn Minnesota|ms Mississippi|mo Missouri|mt Montana|ne Nebraska|nv Nevada|nh New Hampshire|nj New Jersey|nm New Mexico|ny New York|nc North Carolina|nd North Dakota|oh Ohio|ok Oklahoma|or Oregon|pa Pennsylvania|ri Rhode Island|sc South Carolina|sd South Dakota|tn Tennessee|tx Texas|ut Utah|vt Vermont|va Virginia|wa Washington|wv West Virginia|wi Wisconsin|wy Wyoming'.split('|').map(x => [x.slice(0, 2), x.slice(3)])));
@@ -153,8 +153,8 @@ export async function readSiteMapBoard(ats, url, c, fetchText, towns, { pause = 
   const xml = r.text; let d = PARSE[ats](r.text.replace(/^\uFEFF/, ''), new URL(url).hostname, towns, c); if (!d) return { status: 200, data: null, error: 'the answer is not the site map of this system', fail_evidence: { headers: {}, head: r.text.slice(0, 300) } };
   if (ats === 'radancy' && d.jobs.length) {
     const more = await moreOfRadancy(list(xml.replace(/^\uFEFF/, '')) ?? [], c, fetchText, { pause, late });
-    if (more) { d = parseRadancyMap(xml.replace(/<\/urlset>\s*$/, () => `${more.extra.map(u => `<url><loc>${u.replace(/&/g, '&amp;')}</loc></url>`).join('')}</urlset>`), new URL(url).hostname); for (const j of d.jobs) { const at = more.said.get(j.id); if (at && /,/.test(at) && !/,/.test(j.places[0] ?? '')) { j.places = [at]; d.unplaced--; } } c.radancy_added = (c.radancy_added || 0) + more.extra.length; d.declared_total = Math.max(more.total, d.jobs.length); if (more.whole) delete d.partial; else d.partial = true; }
+    if (more) { d = parseRadancyMap(xml.replace(/<\/urlset>\s*$/, () => `${more.extra.map(u => `<url><loc>${u.replace(/&/g, '&amp;')}</loc></url>`).join('')}</urlset>`), new URL(url).hostname); for (const j of d.jobs) { const at = more.said.get(j.id); if (at && /,/.test(at) && !/,/.test(j.places[0] ?? '')) { j.places = [at.replace(/\s+/g, ' ')]; if (d.townOnly.has(j.id)) d.unplaced--; } } c.radancy_added = (c.radancy_added || 0) + more.extra.length; d.declared_total = Math.max(more.total, d.jobs.length); if (more.whole) delete d.partial; else d.partial = true; }
   }
   c.site_map_jobs = (c.site_map_jobs || 0) + d.jobs.length; c.site_map_place_unread = (c.site_map_place_unread || 0) + d.unplaced; if (d.partial) c.site_map_windows = (c.site_map_windows || 0) + 1;
-  const { unplaced, ...data } = d; return { status: 200, data };
+  const { unplaced, townOnly, ...data } = d; return { status: 200, data };
 }
