@@ -1,5 +1,5 @@
 {
-  "version": "0.34.25",
+  "version": "0.34.26",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -324,7 +324,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "fa930f7ab3a0e7ab9c753b045e3802a15a3bfaf11ff1c8205a8071bde0c5dff4"
+      "sha256": "770427c34bfe35778e257fc4aa1ef4507a6cf5cfea36ff8df4497db088265ce0"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -745,6 +745,11 @@
       "path": "engine/lib/workday-pages.mjs",
       "kind": "file",
       "sha256": "77a67260a84c2fc8fbcc689e28e95e4bf77ddbfd2fde77d4cf17089249a90870"
+    },
+    {
+      "path": "engine/lib/workable-xml.mjs",
+      "kind": "file",
+      "sha256": "c4fa99144294183912baeac567e8c984e8c4d9f4f6d4d6468e7162f8ab466f8f"
     },
     {
       "path": "engine/lib/workspace-git.mjs",
@@ -1329,7 +1334,7 @@
     {
       "path": "engine/lib/market/open-boards.mjs",
       "kind": "workspace",
-      "sha256": "1a91b1cd660d82e9b2cdb978f2be7766c3f94bf74bcf8884060662f22dcedc5a"
+      "sha256": "c646ed07eb51b1ed3bbef177c5e2af11e34b98f64ab798e78964e7587742c2f9"
     },
     {
       "path": "engine/lib/market/oracle-board.mjs",
@@ -1439,7 +1444,7 @@
     {
       "path": "engine/lib/market/workable-file.mjs",
       "kind": "workspace",
-      "sha256": "6ee47c97601a882de51c1fbfbbe79f341eca3b15ccb1361bdc74b865b77d3e93"
+      "sha256": "e1cf40d1e9f1c2f07b85c7c4583382eb1d8c85f375f41c4952626dffdcabe3ed"
     },
     {
       "path": "engine/lib/market/workday-shared.mjs",

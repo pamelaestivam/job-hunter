@@ -40,6 +40,7 @@ import { extractJsonLdJobs } from './endpoint-discovery.mjs';
 import { listViaBoqResults, enrichViaBoqPosting } from './boq-results-feed.mjs';
 import { parsePostedAt, PRECISION } from './posted.mjs';
 import { departmentText, feedIndex, readFeed } from './feed.mjs';
+import { resetWorkableFile, workableJobsOf } from './workable-xml.mjs';
 
 // The identity, timeout, retry constants and the Retry-After reader live in lib/net-client.mjs (plan 94 action 9). They are
 // re-exported here so every existing import of them from this file keeps resolving.
@@ -478,6 +479,23 @@ const ashby = {
 
 // ─────────────────────────────────────────────────────────────────── Workable
 
+/**
+ * Workable told this process to wait for hours: its own file of every job answers for the rest of the run. `file_name` in the registry is the employer's exact name in that
+ * file (an employer without it is read as before). `deps` is what a test hands in instead of the network.
+ */
+const workableWall = { up: false, names: null, deps: {} };
+export function resetWorkableWall(deps = {}) { workableWall.up = false; workableWall.names = null; workableWall.deps = deps; resetWorkableFile(); }
+function workableFileNames() {
+  if (workableWall.names) return workableWall.names; const names = [];
+  for (const n of ['companies', 'extended-companies', 'remote-companies']) { try { const x = JSON.parse(readFileSync(new URL(`../registry/${n}.json`, import.meta.url), 'utf8')); for (const c of x.companies ?? x) if (c.file_name) names.push(c.file_name); } catch { /* a client may not hold every list */ } }
+  return (workableWall.names = names);
+}
+async function workableByFile(c) {
+  if (!c.file_name) return null; const r = await workableJobsOf(c.file_name, workableFileNames(), workableWall.deps); if (!r.ok) return null;
+  return { ok: true, truncated: r.partial, jobs: r.jobs.map(j => job(c, { ats_id: j.id, title: j.title, location_raw: j.places, department: j.department, posted_at: Number.isNaN(Date.parse(j.date)) ? null : new Date(j.date),
+    apply_url: `https://apply.workable.com/${c.token}/j/${j.id}/`, description: j.description ?? null })) };
+}
+
 const workable = {
   /**
    * Workable pages with an opaque `nextPage` token. The adapter previously read a single
@@ -489,12 +507,14 @@ const workable = {
     const seen = new Set();
     let token = null;
     let truncated = false;
+    if (workableWall.up) { const f = await workableByFile(c); if (f) return f; }
     for (let page = 0; page < (c.max_pages ?? 20); page++) {
       const r = await req(`https://apply.workable.com/api/v3/accounts/${c.token}/jobs`, {
         method: 'POST',
         body: { query: '', location: [], department: [], worktype: [], remote: [], ...(token ? { token } : {}) },
       });
       if (!r.ok) {
+        if (r.status === 429) { workableWall.up = true; const f = await workableByFile(c); if (f) return f; }
         if (!out.length) return r;
         truncated = true;          // partial board, say so rather than look complete
         break;
@@ -536,12 +556,15 @@ const workable = {
   },
   async enrich(c, j) {
     if (!j._enrich) return null;
+    const byFile = async () => (await workableByFile(c))?.jobs.find(x => x.ats_id === String(j._enrich))?.description || null;
+    if (workableWall.up) { const d = await byFile(); if (d) return d; }
     // v2, the address the posting page itself asks (measured 2026-12-26: v3 has no detail route and answered 404 for every job of Amprius, Pony.ai and
     // DeepRoute, 32 jobs without a description; v2 answered 200 with the whole text).
     const r = await req(`https://apply.workable.com/api/v2/accounts/${c.token}/jobs/${j._enrich}`);
     // THROW, never return null. See the note on enrichFailure: a null here is read downstream
     // as "this posting genuinely has no description", which is a different fact with a
     // different fix, and the two were indistinguishable in the record for months.
+    if (r.status === 429) { workableWall.up = true; const d = await byFile(); if (d) return d; }
     if (!r.ok) throw enrichFailure('workable', r);
     return [r.data?.description, r.data?.requirements, r.data?.benefits]
       .filter(Boolean).map(htmlToText).join('\n\n');
