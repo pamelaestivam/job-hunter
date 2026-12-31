@@ -63,7 +63,9 @@ export async function runCanary({ only = null, probe = probeOnce, now = () => ne
 /** Systems that were not up in the previous series and are up now (the resume signal). A system with no history is never a resume. */
 export function resumes(prevLines, lines) {
   const last = new Map();
-  for (const l of prevLines ?? []) last.set(l.vendor, l.verdict);
+  // A refusal (HTTP 401, 403, 429) is an answer to our address, not a system that was down: Workday's 429 of one morning started a needless read of every Workday board that evening (2026-12-31).
+  // Such a line is passed over, so an outage before it is still remembered.
+  for (const l of prevLines ?? []) if (![401, 403, 429].includes(Number(l.data_http))) last.set(l.vendor, l.verdict);
   return lines.filter(l => (l.verdict === 'up' || l.verdict === 'up_despite_status') && last.has(l.vendor) && !['up', 'up_despite_status'].includes(last.get(l.vendor))).map(l => l.vendor);
 }
 
