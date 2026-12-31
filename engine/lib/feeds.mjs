@@ -254,6 +254,9 @@ export function failureProbe(r) {
   };
 }
 
+/** A field that must be text, as text: lists are joined, a named thing gives its name, nothing gives ''. */
+const plainText = v => (typeof v === 'string' ? v : v == null || typeof v === 'boolean' ? '' : Array.isArray(v) ? v.map(plainText).filter(Boolean).join(' ') : typeof v === 'object' ? plainText(v.name ?? v.label ?? '') : String(v));
+
 /**
  * The normalised Job shape every adapter must produce.
  *
@@ -289,12 +292,13 @@ export function job(company, fields) {
     tier: company.tier ?? null,
     ...(company.remote_basis ? { remote_basis: company.remote_basis } : {}),
     ats_id: String(fields.ats_id),
-    title: (fields.title || '').trim(),
+    // Text is text and a list is a list here, whatever a reader handed over: every later step takes the shape for granted, and one row that breaks it ends the whole read.
+    title: plainText(fields.title).trim(),
     // Always a list. Two readers handed over the town as text (run 52882721815, 2026-12-31): the census joins this list, so one such row ended an 87-minute read with nothing saved.
-    location_raw: [fields.location_raw].flat().filter(Boolean),
+    location_raw: [fields.location_raw].flat(Infinity).map(plainText).filter(Boolean),
     department: departmentText(fields.department),
     employment_type: fields.employment_type ?? null,
-    posted_at: fields.posted_at ?? null,      // ISO string when the ATS tells us
+    posted_at: (fields.posted_at instanceof Date ? (Number.isNaN(+fields.posted_at) ? null : fields.posted_at.toISOString()) : fields.posted_at) ?? null,      // ISO string when the ATS tells us
     /**
      * Whether that date is a DATE or a BOUND. `exact` when the source stated one, `at_least`
      * when it stated a floor ("Posted 30+ Days Ago"), null when there is no date at all.
@@ -306,7 +310,7 @@ export function job(company, fields) {
      */
     posted_at_precision: fields.posted_at_precision ?? (fields.posted_at ? PRECISION.EXACT : null),
     apply_url: storableAddress(fields.apply_url),   // a long dash in an address is percent-encoded: our files store the bare one as a hyphen, which is another address (dead)
-    description: fields.description ?? '',    // filled by enrich()
+    description: plainText(fields.description),    // filled by enrich()
     compensation: fields.compensation ?? null,
     // which reader proved the row's place (the SmartRecruiters career site, 2026-12-23): the held corpus carries such a row only with it
     ...(fields.location_proof ? { location_proof: fields.location_proof } : {}),
