@@ -197,6 +197,8 @@ export const SR_HARVEST_GROUP_PAGES = 200;
  */
 export const SR_CITY_CEILING = 1000;
 export const SR_CITIES_A_PAGE = 6;
+/** How long a board that says "nothing", against what the lake holds, waits for its second ask. */
+export const EMPTY_AGAIN_MS = 60_000;
 /** A list this much shorter than what the lake holds is doubted once when it ends right after a full page. */
 export const SR_DOUBT_SHARE = 0.75;
 export const SR_DOUBT_WAIT_MS = 60_000;
@@ -819,6 +821,15 @@ export async function shard(argv, deps = {}) {
   };
   // A board whose connection DROPPED goes to the end of its queue once (2026-12-29: a career site's own file runs to tens of megabytes, and a board lost this way waited for the next
   // day). Not a refusal, so no wait is owed beyond the queue; not when its turn comes and 25 boards or more were asked and none answered (iCIMS, offline for everybody); a paced lane keeps its own rules.
+  // A board that answers "no job at all" while the lake holds open ones there is asked once more, a minute later or more (2026-12-31, run 52963346460: UC San Diego's site said 0 and listed 274
+  // hours later, City Rise Safety 0 and 26). Still empty: the merge holds it for a second run, as before.
+  let holdings = null;
+  const heldOpen = token => { if (!existsSync(lakePath)) return 0; holdings ??= openLake(lakePath, { create: false, readonly: true }); return Number(holdings.prepare('SELECT COUNT(*) n FROM postings WHERE board = ? AND closed_at IS NULL').get(`${ats}:${token}`).n); };
+  const saysNone = (token, data) => !data.filed && data.partial !== true && ROW_PARSERS[ats](data, { token })?.length === 0;
+  const doubtEmpty = (q, item, r) => {
+    if (item.retry || item.again || paced || shared || halted || now() + EMPTY_AGAIN_MS > deadlineAt || !saysNone(item.b.token, r.data) || !heldOpen(item.b.token)) return false;
+    q.items.push({ b: item.b, again: true, empty: true, first: r, notBefore: now() + EMPTY_AGAIN_MS }); c.empty_asked_again = (c.empty_asked_again || 0) + 1; return true;
+  };
   const lose = item => { if (item.first) take(item.b, item.first); else c.errors++; };   // the second ask gave nothing
   const askAgain = (q, item, r, first = null) => {   // first = what came before the connection dropped: written if the second ask gives nothing
     if (item.retry || item.again || paced || shared || halted || r.status || !(DROPPED.test(String(r.error ?? '')) || SILENT.test(String(r.error ?? ''))) || now() > deadlineAt) return false;
@@ -851,7 +862,7 @@ export async function shard(argv, deps = {}) {
       if (q.next >= Math.min(end, q.items.length)) return;
       const item = q.items[q.next++];
       const b = item.b; const fk = familyFor(b.token); let probe = false;
-      if (item.again) { if (!c.read && c.tried >= 25) { lose(item); continue; } c.requeued_dropped = (c.requeued_dropped || 0) + 1; }
+      if (item.again) { if (!c.read && c.tried >= 25) { lose(item); continue; } if (!item.empty) c.requeued_dropped = (c.requeued_dropped || 0) + 1; else if (item.notBefore > now()) await sleep(item.notBefore - now()); }
       if (!item.retry) {
         const cd = cooldowns.get(fk); const cdActive = cd && Date.parse(cd.until) > now();
         probe = Boolean(cdActive && !probed.has(fk)); if (probe) { probed.add(fk); c.probes = (c.probes || 0) + 1; }   // an earlier run's Retry-After grants ONE probe: this run may be on a different address
@@ -904,7 +915,9 @@ export async function shard(argv, deps = {}) {
         continue;
       }
       if (r.data.dropped && askAgain(q, item, { status: 0, error: r.data.dropped }, r)) continue;
-      if (item.again) { if (!r.data.dropped) c.dropped_answered = (c.dropped_answered || 0) + 1; else if ((item.first?.data.jobs?.length ?? 0) > (r.data.jobs?.length ?? 0)) { lose(item); continue; } }
+      if (doubtEmpty(q, item, r)) continue;
+      if (item.empty) { if (!saysNone(b.token, r.data)) { c.empty_was_false = (c.empty_was_false || 0) + 1; (c.empty_was_false_boards ??= []).push(b.token); } }
+      else if (item.again) { if (!r.data.dropped) c.dropped_answered = (c.dropped_answered || 0) + 1; else if ((item.first?.data.jobs?.length ?? 0) > (r.data.jobs?.length ?? 0)) { lose(item); continue; } }
       if (r.data?.deferred_cxs && 'retryAfter' in r.data.deferred_cxs) {   // the CXS half of an auto board answered 429: the same cooldown rules as a refused board, and put back once
         const d = r.data.deferred_cxs; h.s429++; c.deferred_cxs_429 = (c.deferred_cxs_429 || 0) + 1;
         if (d.retryAfterSec == null) c.s429_without_retry_after++; else { c.retry_after_max = Math.max(c.retry_after_max, d.retryAfterSec); if (d.retryAfterSec > RETRY_AFTER_STOP_SEC) storeCooldown(fk, d.retryAfterSec, d.retryAfter); }
@@ -955,7 +968,7 @@ export async function shard(argv, deps = {}) {
       const due = shared ? q.items.filter(x => x.b.g < 4).length : Infinity;
       for (const end of due < q.items.length ? [due, Infinity] : [Infinity]) { let ok = false; try { await worker(q, end); ok = true; } finally { await secondHalves(q, ok); } }
     }) : Array.from({ length: LANES[ats] ?? 4 }, () => worker(queues[0])));
-  } finally { if (paced) sched.setDeadline(null); if (censusLake) censusLake.close(); }
+  } finally { if (paced) sched.setDeadline(null); if (censusLake) censusLake.close(); holdings?.close(); }
   // What no worker reached: a board never asked is not reached; a board put back and never asked again was refused once and stays refused for this run.
   for (const q of queues) for (let i = q.next; i < q.items.length; i++) { const it = q.items[i]; if (it.again) { lose(it); continue; } if (!it.retry) { c.not_reached++; continue; } c.requeue_not_asked++; c.rate_limited++; if (it.held) take(it.b, it.held); }
   if (paced) {
