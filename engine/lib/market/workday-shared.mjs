@@ -24,6 +24,8 @@
  *   - a board whose site list is known to be cut short is not asked for that list again for SHORT_LIST_DAYS: its newest page is read, and the next ones until a page brings nothing
  *     new. Every new job for one or two requests, and the total says whether anything closed (harvest.mjs confirmByCount);
  *   - the whole read is for the boards whose count disagrees, and for each one every WHOLE_DAYS.
+ * FAIR TURNS (2026-12-31). Boards with missing jobs went first, all of them, and on wd1 (2,911 boards, 1,800 requests a run) nobody else ever had a turn: 2,718 were not asked, 1,246 of them
+ * with 99,152 jobs not confirmed for two days. Now each server spends its requests evenly on the two lists (fairTurns).
  */
 import { workdayParts } from '../board-readers.mjs';
 import { workdaySharedApiUrl, workdaySharedLaneKey } from '../politeness.mjs';
@@ -76,7 +78,7 @@ const SAME_RUN_MS = 6 * 36e5;
 /** A first read costs about three requests and a page of a list returns 20 jobs in one: a board never read goes before the pages only from this size. */
 export const FIRST_READ_MIN = 50;
 /**
- * The order of a run, most jobs per request first: large boards never read, then boards whose site list is known to be cut short (most missing first, paged),
+ * The order of a run, most jobs per request first: large boards never read, then boards whose site list is known to be cut short (most jobs per request first, paged),
  * then small boards never read, then the oldest. A board asked in the last `restDays` goes last, EXCEPT one whose stored read is that same site list, cut
  * short: its pages are the second half of one read (found 2026-12-27: 1,240 boards with 331,872 missing jobs would have waited two days, then been paged late).
  */
@@ -92,14 +94,31 @@ export function orderSharedBoards(boards, { sizeOf = () => 0, openOf = () => 0, 
     if (b.last_read_state == null) return sizeOf(b.token) >= FIRST_READ_MIN ? 0 : 2;
     if (atCeiling(b) && !waits) return 1;
     if (b.last_read_state === 'window' && Number(b.declared) - openOf(b.token) >= Math.max(LIST_MIN_GAP, (1 - SHARED_WHOLE_SHARE) * Number(b.declared)) && (!waits || paged(b))) return 1;
+    if (surplus(b) >= Math.max(LIST_MIN_GAP, (1 - SHARED_WHOLE_SHARE) * Number(b.declared)) && paged(b)) return 1;   // more open here than the employer counts: closed jobs still shown, and only a whole read closes them
     return waits ? 4 : 3;
   };
+  const surplus = b => (b.last_read_state === 'window' && b.window_reason === 'sitemap_window' && Number(b.declared) > 0 && !atCeiling(b) ? openOf(b.token) - Number(b.declared) : 0);
   // Paged only when the last read was a site list cut short and the pages can reach the end within this run (`maxPages` requests); otherwise the one-request
   // list is read again. A board the pages cannot finish would else cost the same requests on every run and keep the others waiting (review 2026-12-27).
   const paged = b => (b.window_reason === 'sitemap_window' || overCeiling(b) || (atCeiling(b) && b.last_read_state === 'complete')) && Number(b.declared) / 20 <= maxPages;
   const small = b => { const n = Number(b.declared) || Number(sizeOf(b.token)) || 0; return n > 0 && n <= SMALL_BOARD; };
-  return boards.map(b => { const g = group(b); return { ...b, list: small(b) || ((g === 1 || (g === 3 && overCeiling(b))) && paged(b)), g, size: g === 1 ? (atCeiling(b) ? LIST_CEILING : Number(b.declared) - openOf(b.token)) : sizeOf(b.token) }; })
-    .sort((a, b) => a.g - b.g || (a.g >= 3 ? triedAt(a.token).localeCompare(triedAt(b.token)) : 0) || b.size - a.size || (a.token < b.token ? -1 : 1));
+  const perRequest = b => b.size / turnCost(b, Infinity, now);   // 900 requests bring 14,929 missing jobs in this order, 1,434 brought 11,569 with the largest gap first (wd1, 2026-12-31)
+  return fairTurns(boards.map(b => { const g = group(b); return { ...b, list: small(b) || ((g === 1 || (g === 3 && overCeiling(b))) && paged(b)), g, size: g === 1 ? (atCeiling(b) ? LIST_CEILING : Math.abs(Number(b.declared) - openOf(b.token))) : sizeOf(b.token) }; })
+    .sort((a, b) => a.g - b.g || (a.g >= 3 ? triedAt(a.token).localeCompare(triedAt(b.token)) : 0) || (a.g === 1 ? perRequest(b) - perRequest(a) : 0) || b.size - a.size || (a.token < b.token ? -1 : 1)), { most: maxPages / 2, now });
+}
+
+/** What a turn costs in requests: a board read by its pages, a quick look (two), or a site list with its total and a first look (three). */
+const turnCost = (b, most, now) => (b.list ? Math.min(most, Math.max(1, Math.ceil((Number(b.declared) || 0) / 20))) : isCut(b, now) ? 2 : 3);
+/** Its site list is known to be cut short: the newest page and the total say more than asking for that list again. */
+export const isCut = (b, now = Date.now()) => b.short === true || (b.last_read_state === 'window' && b.window_reason === 'sitemap_window' && now - Date.parse(b.last_read_at) < SHORT_LIST_DAYS * 864e5);
+/** One order for each server: its boards with much to gain and its boards in line take turns, whoever has used fewer requests so far; boards asked lately stay last. */
+export function fairTurns(boards, { most = LIST_CEILING / 20, now = Date.now() } = {}) {
+  const servers = new Map(); for (const b of boards) { const k = String(b.token).split('|')[1] ?? ''; if (!servers.has(k)) servers.set(k, [[], [], []]); servers.get(k)[b.g < 2 ? 0 : b.g < 4 ? 1 : 2].push(b); }
+  return [...servers.values()].flatMap(([gain, line, rest]) => {
+    const out = []; const spent = [0, 0]; let i = 0, j = 0;
+    while (i < gain.length || j < line.length) { const first = j >= line.length || (i < gain.length && spent[0] <= spent[1]); const b = first ? gain[i++] : line[j++]; spent[first ? 0 : 1] += turnCost(b, most, now); out.push(b); }
+    return [...out, ...rest];
+  });
 }
 
 /** What a site list left out, for its pages to be read in the same run: jobs missing (0 = it only confirms what is held), or null when the list was whole or the board says no size. */

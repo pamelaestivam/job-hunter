@@ -1,5 +1,5 @@
 {
-  "version": "0.34.19",
+  "version": "0.34.20",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1444,7 +1444,7 @@
     {
       "path": "engine/lib/market/workday-shared.mjs",
       "kind": "workspace",
-      "sha256": "9221f19763327454d9970ae419901881f3d0329ec37e849b9b9b5687f7ee3b16"
+      "sha256": "83d5ec8ca909255b3eef78502bdc38475d44041c114c00c7974f88e4d482ab1e"
     },
     {
       "path": "engine/lib/market/workday-sitemap.mjs",
@@ -1464,7 +1464,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "ac84fc16ed9cfbf28dbd91cea5d54d55d51f51e0ed027c70526c24b4b1716495"
+      "sha256": "1d661c3e4d8ddf40b485e184d8b1d710028f48e03a6ca5980e834a2947b29662"
     },
     {
       "path": "engine/market-job-maps.mjs",
