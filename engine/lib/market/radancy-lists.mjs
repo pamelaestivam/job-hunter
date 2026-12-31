@@ -5,18 +5,22 @@
  * at 500 of 743. A map of a round 500 was known to be a window; nobody had asked the site how many jobs it has.
  *
  * Two ways to the rest, and the site's own robots.txt says which:
- *   1. its search (`/search-jobs/results`), where robots.txt leaves it open: 500 jobs an answer, 10,000 at most for one question, so a longer list is asked state by state. Walgreens whole: about 90 requests.
- *   2. its location pages, which its map names and robots.txt allows, 15 jobs a page: whole for a short list, else a share of the states a run, starting elsewhere every eight hours. What was read before stays in
+ *   1. its search (`/search-jobs/results`), only where robots.txt closes nothing at all. Many sites say `Disallow: /search-jobs/` and serve the search under a language folder too (`/en/search-jobs/`), which the
+ *      letter of that line does not cover and its meaning does: the first run asked ten of them (2026-12-31), and must not again. Where it is open: 500 jobs an answer, 10,000 at most for one question, so a longer list is asked state by state. Walgreens whole: about 90 requests.
+ *   2. its location pages, which its map names and robots.txt allows, 10 to 20 jobs a page (each page says how many): whole for a short list, else a share of the states a run, starting elsewhere every eight hours. What was read before stays in
  *      the lake (a window closes nothing), so the list fills over some days.
  * Only job addresses are collected; the map's own parser reads title and town from them. One question to each site says how many jobs it has, whatever its map holds (`radancy_short`).
  */
 import { decodeEntities } from '../html.mjs';
 
-const RESULTS = 500, DEPTH = 10000, PER_PAGE = 15; const SLOT_MS = 8 * 36e5;
+const RESULTS = 500, DEPTH = 10000; const SLOT_MS = 8 * 36e5;
 const JOB = /^https?:\/\/[^/]+((?:\/[a-z]{2}(?:-[a-z]{2})?)?)\/(?!location|employment|category|business)[^/]+\/[^/]+\/[^/]+\/(\d+)\/\d{8,}\/?$/i;
 const AREA = /\/[a-z]+\/([^/]+)\/\d+\/(\d+(?:-\d+)*)\/([23])\/?$/;
 const plain = t => String(t ?? '').replace(/\\"/g, '"');
 export const totalOf = t => { const m = /data-total-(?:job-)?results="(\d+)"/.exec(plain(t)); return m ? Number(m[1]) : null; };
+/** Pages of a list, in the page's own words, else from the jobs it shows. */
+const pagesOf = (t, n) => Number(/data-total-pages="(\d+)"/.exec(plain(t))?.[1] ?? 0) || Math.ceil(n / Math.max(1, jobLinks(t, 'https://x.y').length));
+export const closesNothing = robots => !/^\s*disallow\s*:\s*[^\s#]/im.test(robots);
 /** The jobs a list page links to, with the place it prints: only links marked with the job's own number, so a menu or a "similar page" link is none. [{ id, url, place }] */
 export function jobLinks(t, origin) {
   const text = plain(t); const out = new Map(); const found = [...text.matchAll(/<a\b[^>]*>/g)].map(m => ({ at: m.index, id: /data-job-id="(\d{8,})"/.exec(m[0])?.[1], href: /href="([^"]+)"/.exec(m[0])?.[1] })).filter(x => x.id && x.href && x.href.replace(/\/$/, '').endsWith(`/${x.id}`));
@@ -37,7 +41,8 @@ export async function moreOfRadancy(urls, c, fetchText, { pause = async () => {}
 
   const search = (page, area) => `${first.origin}${first.prefix}/search-jobs/results?ActiveFacetID=0&CurrentPage=${page}&RecordsPerPage=${RESULTS}&Distance=50&RadiusUnitType=0&Keywords=&Location=&ShowRadius=False&IsPagination=False&CustomFacetName=&FacetTerm=&FacetType=0&SearchResultsModuleName=Search+Results&SearchFiltersModuleName=&SortCriteria=0&SortDirection=0&SearchType=5&OrganizationIds=${first.org}`
     + (area ? `&FacetFilters%5B0%5D.ID=${area.ids}&FacetFilters%5B0%5D.FacetType=${area.level}&FacetFilters%5B0%5D.Count=1&FacetFilters%5B0%5D.Display=${encodeURIComponent(area.name)}&FacetFilters%5B0%5D.IsApplied=true&FacetFilters%5B0%5D.FieldName=` : '');
-  const one = await ask(search(1)); const total = one?.text ? totalOf(one.text) : null;
+  const said0 = await fetchText(`${first.origin}/robots.txt`); const open = said0.status === 404 || (said0.status === 200 && typeof said0.text === 'string' && closesNothing(said0.text));   // unread: taken for closed
+  const one = open ? await ask(search(1)) : null; const total = one?.text ? totalOf(one.text) : null;
   if (total != null && add(one.text)) {
     if (total <= inMap.size || agrees(total)) return null; bump('radancy_short'); let whole = true;
     const walk = async (area, r) => {   // every page of one question; false when an answer did not come
@@ -51,10 +56,10 @@ export async function moreOfRadancy(urls, c, fetchText, { pause = async () => {}
   if (!countries.length) return null; const main = countries.map(k => [k, statesOf(k).length]).sort((a, b) => b[1] - a[1])[0][0]; const r1 = await ask(main.url); const n1 = r1?.text ? totalOf(r1.text) : null; if (n1 == null) return null;
   add(r1.text); if (n1 <= inMap.size && !round) return null; if (agrees(n1)) return null; bump('radancy_short'); let left = pages - 1; let sum = 0, all = true;
   const list = async (area, r) => {
-    const base = area.url.replace(/\/$/, ''); r ??= left-- > 0 ? await ask(area.url) : null; const n = r?.text ? totalOf(r.text) : null; if (n == null) { all = false; return; } sum += n; add(r.text);
-    for (let p = 2; p <= Math.ceil(Math.min(n, DEPTH) / PER_PAGE); p++) { if (left-- <= 0) { all = false; return; } r = await ask(`${base}/${p}`); if (!r?.text || !add(r.text)) { all = false; return; } } if (n > DEPTH) all = false;
+    const base = area.url.replace(/\/$/, ''); r ??= left-- > 0 ? await ask(area.url) : null; const n = r?.text ? totalOf(r.text) : null; if (n == null) { all = false; return; } sum += n; add(r.text); const first1 = r.text;
+    for (let p = 2; p <= pagesOf(first1, Math.min(n, DEPTH)); p++) { if (left-- <= 0) { all = false; return; } r = await ask(`${base}/${p}`); if (!r?.text || !add(r.text)) { all = false; return; } } if (n > DEPTH) all = false;
   };
-  if (n1 / PER_PAGE <= pages) { await list(main, r1); for (const k of countries) if (k !== main) await list(k); return done(sum, all); }
+  if (pagesOf(r1.text, n1) <= pages) { await list(main, r1); for (const k of countries) if (k !== main) await list(k); const have = inMap.size + got.size; return { ...done(all ? have : Math.max(sum, have), all), whole: all }; }   // a job open in two countries stands in both lists, so their sum is no total: every list read to its end is
   const order = [...countries.filter(k => k !== main), ...statesOf(main)]; const from = order.length ? (Math.floor(now / SLOT_MS) * 7) % order.length : 0; for (const a of [...order.slice(from), ...order.slice(0, from)]) { if (left <= 0) break; await list(a); }
   return { total: Math.max(n1, inMap.size + got.size), extra: [...got.values()], said, whole: false };
 }
