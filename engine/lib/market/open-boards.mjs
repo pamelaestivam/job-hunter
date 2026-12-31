@@ -14,7 +14,7 @@
  *
  * One reader for all: an answer that is not the system's own list is an error, never an empty board; an empty list is empty. Jobs marked internal are left out and counted.
  */
-import { nameOfBoard } from './name-in-text.mjs';
+import { nameOfBoard, nameTurn } from './name-in-text.mjs';
 import { decodeEntities, htmlToText } from '../html.mjs';
 import { ownAddress } from '../board-readers.mjs';
 
@@ -124,7 +124,8 @@ export async function readAdpBoard(url, token, c, fetchJson, { pause = async () 
   }
   if (internal) c.internal_jobs_left_out = (c.internal_jobs_left_out || 0) + internal;
   const list = [...jobs.values()]; const count = k => { c[k] = (c[k] || 0) + 1; };
-  const says = named ?? await nameOfBoard(list, async j => { if (late()) return false; await pause(); const r = await fetchJson(url.replace('/job-requisitions?', `/job-requisitions/${encodeURIComponent(j.id)}?`)); return r.status === 429 || r.status === 403 || r.robots === 'disallowed' ? false : r.data?.requisitionDescription ?? null; }, { day, count });
+  if (named == null && list.length && !nameTurn(token, day)) count('name_boards_another_day');
+  const says = named ?? (!nameTurn(token, day) ? null : await nameOfBoard(list, async j => { if (late()) return false; await pause(); const r = await fetchJson(url.replace('/job-requisitions?', `/job-requisitions/${encodeURIComponent(j.id)}?`)); return r.status === 429 || r.status === 403 || r.robots === 'disallowed' ? false : r.data?.requisitionDescription ?? null; }, { day, count }));
   if (says) for (const j of list) j.name = says;
   return { status: 200, data: { jobs: list, declared_total: total - internal, ...(raw < total ? { partial: true } : {}) } };
 }

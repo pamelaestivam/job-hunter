@@ -664,7 +664,7 @@ export async function shard(argv, deps = {}) {
   // The census looks up, per board just before its read, the keys the lake already holds open there (read-only handle, closed when the shard ends), so a
   // posting keeps its key and no whole-lake map is held in memory: path '/job/{place}/{tail}' of the stored url -> the id after the board prefix.
   // Every Workday read (not only the census) keeps the stored key of a posting at the same address (2026-12-23 review: the CXS list re-keyed 'JR - 118').
-  const censusLake = ['workday', 'smartrecruiters', 'phenom', 'paradox', 'avature', 'eightfold', 'successfactors', 'happydance', 'nas', 'taleo', ...SITE_MAP_SYSTEMS].includes(ats) && existsSync(lakePath) ? openLake(lakePath, { create: false, readonly: true }) : null;
+  const censusLake = ['workday', 'smartrecruiters', 'phenom', 'paradox', 'avature', 'eightfold', 'successfactors', 'happydance', 'nas', 'taleo', 'adp', 'oracle', ...SITE_MAP_SYSTEMS].includes(ats) && existsSync(lakePath) ? openLake(lakePath, { create: false, readonly: true }) : null;
   const knownCounted = new Set(); let phenomBoards = null;
   const knownFor = token => (censusLake ? censusKnown(censusLake, `workday:${token}`) : { known: new Map(), open: 0, paths: 0, badge: 0 });
   const part = openLake(partPath);

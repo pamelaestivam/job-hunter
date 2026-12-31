@@ -30,8 +30,13 @@ export function nameOfTexts(texts) {
 /** HTML to sentences: a heading or a list item ends where its element ends. */
 export const sentences = html => String(html ?? '').replace(/<(\/p|br|\/li|\/h\d|\/div|\/tr)[^>]*>/gi, '. ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&(?:rsquo|lsquo|#39|#8217);/g, "'").replace(/&[a-z#0-9]+;/gi, ' ');
 
+const today = () => Math.floor(Date.now() / 864e5);
+/** Whether a board whose name nobody knows is asked for it on this day: one day in seven, so the asking never takes the time the lists need. On 2026-12-31 every
+ *  unnamed ADP board was asked in one night: 7,800 requests for names, and 2,794 of 5,691 employers' lists were not read at all. */
+export const nameTurn = (token, day = today(), every = 7) => { let h = 0; for (const x of String(token)) h = (h * 31 + x.charCodeAt(0)) >>> 0; return h % every === day % every; };
+
 /** Asks up to three of a board's jobs, others each day, for their text and returns the name they agree on, or null. `ask(job)` answers the text, or null when there is none; false ends the asking. */
-export async function nameOfBoard(jobs, ask, { day = Math.floor(Date.now() / 864e5), tries = 3, count = () => {} } = {}) {
+export async function nameOfBoard(jobs, ask, { day = today(), tries = 3, count = () => {} } = {}) {
   if (!jobs.length) return null; const n = Math.min(tries, jobs.length); const texts = []; count('name_boards_asked');
   for (let i = 0; i < n; i++) { const t = await ask(jobs[(Math.floor(i * jobs.length / n) + day) % jobs.length]); if (t === false) break; count('name_jobs_asked'); if (t) texts.push(sentences(t)); }
   const name = texts.length ? nameOfTexts(texts) : null; count(name ? 'name_boards_named' : 'name_boards_unsaid'); return name;
