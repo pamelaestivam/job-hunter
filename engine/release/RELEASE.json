@@ -1,5 +1,5 @@
 {
-  "version": "0.34.36",
+  "version": "0.34.37",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1264,7 +1264,7 @@
     {
       "path": "engine/lib/market/happydance-board.mjs",
       "kind": "workspace",
-      "sha256": "e82c5f00d426fa15b312ca3cd5b0bb5ab389c97610f850c0803740ed0ee05c13"
+      "sha256": "05e913c2fa0736c3c625a63bb10c639d9205ed4a0c49c6d8543f04d4652c0115"
     },
     {
       "path": "engine/lib/market/harvest.mjs",
@@ -1299,7 +1299,7 @@
     {
       "path": "engine/lib/market/known-employers.mjs",
       "kind": "workspace",
-      "sha256": "677f14ff9c578ccccd7f96867074d50dd2f8a5c0fa127fae5abc74282fb5c33a"
+      "sha256": "0281924c7832b62fd00ad1cefb2dece41ccfafccc8a7187a45f01975920123ff"
     },
     {
       "path": "engine/lib/market/lake-path.mjs",
@@ -1399,7 +1399,7 @@
     {
       "path": "engine/lib/market/site-map-sites.mjs",
       "kind": "workspace",
-      "sha256": "1b308f809c8bdd36b2c46c767d8cd34bdeb7126aeb3fbd5a1a9deee3e23edb58"
+      "sha256": "e313c3cfb9c79f08677bf574b5e02d09b2fdd787029d379b73a3631b7b108e0d"
     },
     {
       "path": "engine/lib/market/successfactors-file.mjs",
