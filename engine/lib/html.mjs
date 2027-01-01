@@ -43,9 +43,16 @@ const NAMED = {
 };
 
 const MARKS = { uml: '\u0308', acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', cedil: '\u0327', ring: '\u030a', caron: '\u030c' };
-/** Decode the HTML entities an ATS actually emits. */
+/**
+ * The same words, holding nothing else in memory. A piece cut out of a page (a match, a slice, a trim) is a window on that page, and the engine keeps the WHOLE page for as long as the piece
+ * lives. One country page of jobs.greatclips.com is 5.8 million characters (11.5 MB held), a runner asks for 827 of them, and about 360 ended the run at 4 GB
+ * (run 53140670730, 2027-01-01). Anything kept from many pages goes through here; decodeEntities does it for every reader.
+ */
+export const ownText = s => (s.length > 12 && s.length < 5000 ? JSON.parse(JSON.stringify(s)) : s);
+
+/** Decode the HTML entities an ATS actually emits. The answer never keeps the page it was cut from in memory. */
 export function decodeEntities(s) {
-  return String(s)
+  return ownText(String(s)
     .replace(/&([A-Za-z])(uml|acute|grave|circ|tilde|cedil|ring|caron);/g, (_, letter, mark) => (letter + MARKS[mark]).normalize('NFC')).replace(/&szlig;/g, '\u00df')   // M&uuml;hl: case matters, so before the names below
     .replace(/&([a-zA-Z][a-zA-Z0-9]{1,9});/g, (whole, name) => {
       const hit = NAMED[name.toLowerCase()];
@@ -60,7 +67,7 @@ export function decodeEntities(s) {
     .replace(/&#0?39;|&apos;/gi, "'")
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/&amp;/gi, '&'); // last, so &amp;lt; decodes to &lt; and not to <
+    .replace(/&amp;/gi, '&')); // last, so &amp;lt; decodes to &lt; and not to <
 }
 
 /**

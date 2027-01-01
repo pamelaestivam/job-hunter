@@ -19,7 +19,7 @@ import { readJsonFileSync } from './lib/loaders.mjs';
 import { dataPath } from './lib/store.mjs';
 import { integrityCheck } from './lib/market/schema.mjs';
 import { openLake } from './lib/market/schema.mjs';
-import { harvestBoard, rebuildPart, mergeParts, settleLocations, recordBoardGone, ROW_PARSERS, storedIdFits, keepLakeIds } from './lib/market/harvest.mjs';
+import { harvestBoard, rebuildPart, mergeParts, settleLocations, recordBoardGone, vendorHome, ROW_PARSERS, storedIdFits, keepLakeIds } from './lib/market/harvest.mjs';
 import { splitGroups, rowsIn, readSrCityPages, srSameCities, hostFloor, SR_CITY_GAP_MS, SR_CITY_MAX_PAGES, SR_CITY_PAGE_ROWS } from './lib/sr-careersite.mjs';
 import { readWorkdaySitemapBoard, workdayPathKey } from './lib/market/workday-sitemap.mjs';
 import { LIST_CEILING, SHARED_WHOLE_SHARE, SHORT_LIST_DAYS, WHOLE_DAYS, isCut, keptSays, orderSharedBoards, readWorkdaySharedBoard, secondHalfGap, sharedLane } from './lib/market/workday-shared.mjs';
@@ -873,6 +873,10 @@ export async function shard(argv, deps = {}) {
     if (b.recheck) { c.rechecks_found++; c.rechecks_rows = (c.rechecks_rows || 0) + out.in; }
     for (const [k, v] of Object.entries(out.dropped)) c.dropped[k] = (c.dropped[k] || 0) + v;
   };
+  // The most memory this shard held, and which boards were being read then (2027-01-01: a shard died at its 4 GB limit after 19 minutes and nothing said on which site).
+  const reading = new Set(); let warned = 0;
+  const heapNow = () => { const mb = Math.round(process.memoryUsage().heapUsed / 1e6); if (mb > (c.heap_peak_mb ?? 0)) { c.heap_peak_mb = mb; c.heap_peak_boards = [...reading].slice(0, 4); } if (mb > 1500 && mb > warned * 1.3) { warned = mb; console.error(`memory: ${mb} MB while reading ${[...reading].slice(0, 4).join(', ')}`); } };
+  const heapTimer = setInterval(heapNow, 10000); heapTimer.unref?.();
   async function worker(q, end = Infinity) {
     for (;;) {
       if (halted || now() - t0 > budget) return;
@@ -893,7 +897,7 @@ export async function shard(argv, deps = {}) {
       if (ats === 'pageup' && onVendorHost(b.token) && !await pageUpTurn()) { c.not_reached++; c.pageup_next_run = (c.pageup_next_run || 0) + 1; continue; }   // not tried: first in line next time
       if (BOARD_PACE_MS[ats] && !shared) await sleep(BOARD_PACE_MS[ats]);
       const bs = { admitted: 0, skips: [], refusedAt: null, answer: null };
-      const startedAt = now(); const r = await readBoard(b, bs, item.held ?? null);
+      const startedAt = now(); reading.add(b.token); const r = await readBoard(b, bs, item.held ?? null).finally(() => { heapNow(); reading.delete(b.token); });
       const notAsked = bs.admitted === 0 && bs.skips.length > 0;
       if (notAsked && !item.retry) {   // the scheduler kept the board's first request back: not tried, and counted by why
         const why = bs.skips[0];
@@ -927,6 +931,7 @@ export async function shard(argv, deps = {}) {
         continue;
       }
       if (r.status === 404 || r.status === 410) { c.not_found++; h.s4xx++; if (!r.dns && recordBoardGone(part, { ats, token: b.token, status: r.status, run })) c.gone_recorded = (c.gone_recorded || 0) + 1; continue; }   // a vanished board is recorded, so the merge can close its rows once a second run agrees
+      const home = r.data ? null : vendorHome(ats, bs.answer?.final_url); if (home) { c.not_found++; if (recordBoardGone(part, { ats, token: b.token, status: home, run })) c.gone_recorded = (c.gone_recorded || 0) + 1; continue; }   // a closed account: the vendor's own front page
       if (r.status >= 500) h.s5xx++; else if (r.status >= 400) h.s4xx++;
       if (!r.data) {
         if (item.retry) { c.rate_limited++; if (item.held) take(b, item.held); continue; }   // refused once, and the second ask gave nothing: still a refused board (a held half is still written)
@@ -998,7 +1003,7 @@ export async function shard(argv, deps = {}) {
   }
   c.boards_unaccounted = c.planned - c.tried - c.skipped_for_cooldown - c.boards_walled - c.not_reached;   // 0 when every planned board is in exactly one of the four
   if (!paced) c.tried_without_outcome = c.tried - c.read - c.empty - c.not_found - c.refused_robots - c.rate_limited - c.errors;   // 0: every board asked got exactly one outcome (Jobvite lost one on 2026-12-29 and nothing said so)
-  c.halted = halted; c.elapsed_ms = now() - t0;
+  clearInterval(heapTimer); heapNow(); c.halted = halted; c.elapsed_ms = now() - t0;
   part.close();
   writeJsonAtomicSync(partPath + '.counters.json', c);
   console.log(JSON.stringify(c));
@@ -1076,7 +1081,7 @@ export function counters(argv) {
     raw: { stored: sum('raw_stored'), bytes: sum('raw_bytes'), gz_bytes: sum('raw_gz_bytes'), skipped_too_big: sum('raw_skipped_too_big'), failed: sum('raw_failed') }, bodies_written: sum('bodies_written'), bodies_wanted_without_text: sum('bodies_wanted_without_text'), stored_facet_reads: sum('stored_facet_reads'), stored_facet_stale: sum('stored_facet_stale'), sitemap: { urls: sum('sitemap_urls'), candidates: sum('sitemap_candidates'), pages_read: sum('sitemap_pages_read'), page_failed: sum('sitemap_page_failed'), no_markup: sum('sitemap_page_no_markup'), page_cap: sum('sitemap_page_cap'), complete_boards: sum('sitemap_complete_boards'), incomplete_boards: sum('sitemap_incomplete_boards'),
       page_429: sum('sitemap_page_429'), census_boards: sum('census_boards'), census_rows: sum('census_rows'), census_rows_written: sum('census_rows_written'), census_known_key: sum('census_known_key'), census_twin_by_path: sum('census_twin_by_path'), workday_lake_id_rows: sum('workday_lake_id_rows'), workday_known_paths: sum('workday_known_paths'), workday_badge_keys_not_carried: sum('workday_badge_keys_not_carried'), census_new_key: sum('census_new_key'), census_page_skipped_after_429: sum('census_page_skipped_after_429'), census_window_fallbacks: sum('census_window_fallbacks'),
       census_lake_open: sum('census_lake_open'), census_known_paths: sum('census_known_paths'), window_by: shardsC.reduce((m, c) => { for (const [k, v] of Object.entries(c.sitemap_window_by ?? {})) m[k] = (m[k] || 0) + v; return m; }, {}), last_page_429: shardsC.map(c => c.last_page_429).filter(Boolean).slice(0, 3) }, retry_after_max: Math.max(0, ...shardsC.map(c => c.retry_after_max || 0)), s429_without_retry_after: sum('s429_without_retry_after'), workday_in_box_boards_in_plan: sum('sweep_in_box_boards'),
-    elapsed_ms_max: Math.max(0, ...shardsC.map(c => c.elapsed_ms || 0)), halted: shardsC.filter(c => c.halted).map(c => ({ ats: c.ats, slice: c.slice, why: c.halted })),
+    elapsed_ms_max: Math.max(0, ...shardsC.map(c => c.elapsed_ms || 0)), heap_peak: shardsC.filter(c => c.heap_peak_mb > 1000).sort((x, y) => y.heap_peak_mb - x.heap_peak_mb).slice(0, 5).map(c => ({ ats: c.ats, slice: c.slice, mb: c.heap_peak_mb, boards: c.heap_peak_boards })), halted: shardsC.filter(c => c.halted).map(c => ({ ats: c.ats, slice: c.slice, why: c.halted })),
     // Boards a shard planned and did not ask because their cluster was cooling down or had stopped (lake integrity evaluation 2026-12-22: the first full-scope run
     // skipped about 5,000 Workday boards this way while this summary said "no system halted, 0 not reached"). Counted per system and per cluster.
     rechecks_planned: sum('rechecks_planned'), rechecks_asked: sum('rechecks_asked'), rechecks_found: sum('rechecks_found'), rechecks_rows: sum('rechecks_rows'),
