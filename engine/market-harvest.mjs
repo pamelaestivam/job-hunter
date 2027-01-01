@@ -145,7 +145,7 @@ export function boardsToAsk(lake, ats, { now = Date.now(), attempts = ats } = {}
   const hasAttempts = lake.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_attempts'").get();
   const at = new Map(hasAttempts ? lake.prepare('SELECT board, at FROM board_attempts WHERE board LIKE ?').all(`${attempts}:%`).map(r => [r.board.slice(attempts.length + 1), r.at]) : []);
   return lake.prepare("SELECT token, postings, declared, last_read_state, last_read_at, window_reason, robots, status, rows_read FROM boards WHERE ats = ? AND status IN ('read', 'empty', 'error') ORDER BY token").all(ats)
-    .map(({ status, rows_read, ...b }) => (status === 'read' || Number(rows_read) > 0 ? b : { ...b, recheck: true })).filter(b => !b.recheck || !(now - Date.parse(at.get(b.token)) < restDays(`${ats}:${b.token}`) * 864e5));
+    .map(({ status, rows_read, ...b }) => (status === 'read' || Number(rows_read) > 0 ? { ...b, listed: Number(rows_read) || 0 } : { ...b, recheck: true })).filter(b => !b.recheck || !(now - Date.parse(at.get(b.token)) < restDays(`${ats}:${b.token}`) * 864e5));
 }
 
 /**
@@ -658,11 +658,12 @@ export async function shard(argv, deps = {}) {
     const openBy = new Map(lake.prepare("SELECT board, COUNT(*) n FROM postings WHERE board LIKE 'workday:%' AND closed_at IS NULL GROUP BY board").all().map(x => [x.board.slice('workday:'.length), Number(x.n)]));
     // its attempts are remembered under their own name: a refusal by the employer's own address says nothing about this one
     const at = new Map(hasAttempts ? lake.prepare("SELECT board, at FROM board_attempts WHERE board LIKE 'workday-shared:%'").all().map(x => [x.board.slice('workday-shared:'.length), x.at]) : []);
-    boards = orderSharedBoards(boards, { sizeOf: t => Number(sweep.get(t)?.postings) || 0, openOf: t => openBy.get(t) ?? 0, triedAt: t => String(at.get(t) ?? ''), now: now(), maxPages: Math.floor(budget / WORKDAY_FULL_PAGE_GAP_MS * 0.8) });
-    // two dates beside the attempts, under their own names: when a board's site list was last found cut short, and when its pages were last read to the end
+    // three dates beside the attempts, under their own names: when a board's site list was last found cut short, when its pages were last read to the end, and when they were last read at all
     const dates = like => new Map(hasAttempts ? lake.prepare('SELECT board, at FROM board_attempts WHERE board LIKE ?').all(`${like}:%`).map(x => [x.board.slice(like.length + 1), x.at]) : []);
-    const shortAt = dates('workday-short'); const wholeAt = dates('workday-whole');
-    boards = boards.map(b => ({ ...b, short: isCut({ ...b, short: now() - Date.parse(shortAt.get(b.token) ?? '') < SHORT_LIST_DAYS * 864e5 }, now()), whole_at: wholeAt.get(b.token) ?? (b.last_read_state === 'complete' ? b.last_read_at : null) ?? '' }));   // a board stored as complete was read to its end then
+    const shortAt = dates('workday-short'); const wholeAt = dates('workday-whole'); const pagedAt = dates('workday-paged'); const wholeOf = b => wholeAt.get(b.token) ?? (b.last_read_state === 'complete' ? b.last_read_at : null) ?? '';   // a board stored as complete was read to its end then
+    const pagesAt = new Map(boards.map(b => [b.token, [wholeOf(b), pagedAt.get(b.token) ?? ''].sort()[1]]));
+    boards = orderSharedBoards(boards, { sizeOf: t => Number(sweep.get(t)?.postings) || 0, openOf: t => openBy.get(t) ?? 0, triedAt: t => String(at.get(t) ?? ''), pagesAt: t => pagesAt.get(t), now: now(), maxPages: Math.floor(budget / WORKDAY_FULL_PAGE_GAP_MS * 0.8) });
+    boards = boards.map(b => ({ ...b, short: isCut({ ...b, short: now() - Date.parse(shortAt.get(b.token) ?? '') < SHORT_LIST_DAYS * 864e5 }, now()), whole_at: wholeOf(b) }));
   } else if (sweep) { boards = orderWorkdayBoards(boards, sweep, triedAt, onlyBoard ? 'all' : (opt(argv, 'pass') ?? 'all'), surface === 'census' ? 'full' : 'box'); /* a named board is read whatever the pass says */ } else boards = boards.sort((a, b) => triedAt(a.token).localeCompare(triedAt(b.token)) || (a.token < b.token ? -1 : 1));
   if (wantBoards) boards = boards.sort((a, b) => (wantBoards.get(`${ats}:${b.token}`) || 0) - (wantBoards.get(`${ats}:${a.token}`) || 0) || (a.token < b.token ? -1 : 1));
   if (ats === 'oracle') boards = biggestOracleFirst(lake, boards); if (ats === 'avature') boards = smallestFirst(lake, ats, boards);
@@ -702,6 +703,7 @@ export async function shard(argv, deps = {}) {
   const run = { id: opt(argv, 'run') ?? `h-${Date.now()}`, at: new Date().toISOString() };
   const c = { ats, slice: `${si}/${sn}`, tried: 0, read: 0, empty: 0, not_found: 0, refused_robots: 0, rate_limited: 0, errors: 0, rows_in: 0, rows_written: 0, dropped: {}, hosts: {}, not_reached: 0, run: run.id, sweep_universe: universe, sweep_in_box_boards: sweep ? boards.filter(b => sweep.get(b.token)?.in_box > 0).length : null, retry_after_max: 0, s429_without_retry_after: 0, skipped_for_cooldown: 0, boards_walled: 0, requeued_429: 0, retried_429_answered: 0, retry_attempts: 0, requeue_not_asked: 0 };
   if (towns) c.town_names = towns.size;
+  if (shared) c.whole_reads_due = boards.filter(b => b.due).length;
   c.rechecks_planned = boards.filter(b => b.recheck).length; c.rechecks_asked = 0; c.rechecks_found = 0;
   c.planned = boards.length;   // the slice this shard owns: tried (each board once) + skipped_for_cooldown + boards_walled + not_reached must add up to it (counters on both sides)
   const t0 = now(); let halted = null; const deadlineAt = t0 + budget;
@@ -847,6 +849,9 @@ export async function shard(argv, deps = {}) {
     if ((out.status === 'shape_unknown' || (out.status === 'read' && !out.in)) && bs?.answer) { const k = hostKey(ats, b.token); const l = ((c.parsed_empty_samples ??= {})[k] ??= []); if (l.length < 3) l.push({ ...bs.answer, parse: out.status === 'read' ? 'empty' : 'shape_unknown' }); }
     if (out.status !== 'read') { c.errors++; return; }
     if (shared && out.state === 'complete') noteAttempt.run(`workday-whole:${b.token}`, new Date(now()).toISOString());
+    // read to its end or as good as (the list may move meanwhile): its next whole read falls due WHOLE_DAYS later. One that fell short is tried again in a day and a half, else a board
+    // that never gets through its pages would stand first in every run
+    if (shared && (b.list || b.second) && r.data.jobPostings?.length) { const got = r.data.jobPostings.length >= 0.9 * Number(r.data.declared_total); if (got) c.whole_reads_done = (c.whole_reads_done || 0) + 1; else c.whole_reads_short = (c.whole_reads_short || 0) + 1; if (got || b.due) noteAttempt.run(`workday-paged:${b.token}`, new Date(now() - (got ? 0 : (WHOLE_DAYS - 1.5) * 864e5)).toISOString()); }
     // a count says something only of a board once read to its end: before that, a job never seen and one closed could cancel out
     if (shared && r.data.count_total && now() - Date.parse(b.whole_at) < 2 * WHOLE_DAYS * 864e5) { noteCount.run(`${ats}:${b.token}`, r.data.count_total, run.at); c.counts_noted = (c.counts_noted || 0) + 1; }
     if (!out.in && !r.data.filed) { c.empty++; if ((c.empty_samples ??= []).length < 3) c.empty_samples.push(emptySample(b.token, r.data)); return; }
@@ -907,7 +912,7 @@ export async function shard(argv, deps = {}) {
         if (h.s429 >= 2) { halted = 'second 429 from the host: stopped for this run'; return; }
         continue;
       }
-      if (r.status === 404 || r.status === 410) { c.not_found++; h.s4xx++; if (recordBoardGone(part, { ats, token: b.token, status: r.status, run })) c.gone_recorded = (c.gone_recorded || 0) + 1; continue; }   // a vanished board is recorded, so the merge can close its rows once a second run agrees
+      if (r.status === 404 || r.status === 410) { c.not_found++; h.s4xx++; if (!r.dns && recordBoardGone(part, { ats, token: b.token, status: r.status, run })) c.gone_recorded = (c.gone_recorded || 0) + 1; continue; }   // a vanished board is recorded, so the merge can close its rows once a second run agrees
       if (r.status >= 500) h.s5xx++; else if (r.status >= 400) h.s4xx++;
       if (!r.data) {
         if (item.retry) { c.rate_limited++; if (item.held) take(b, item.held); continue; }   // refused once, and the second ask gave nothing: still a refused board (a held half is still written)
@@ -952,7 +957,7 @@ export async function shard(argv, deps = {}) {
         if (r?.data?.jobPostings?.length) {
           const got = r.data.jobPostings; c.second_read = (c.second_read || 0) + 1; c.second_rows = (c.second_rows || 0) + got.length;
           if (got.length < SHARED_WHOLE_SHARE * Number(r.data.declared_total)) { const has = new Set(got.map(j => j.externalPath)); r.data.jobPostings = [...got, ...held.data.jobPostings.filter(j => !has.has(j.externalPath))]; }   // the pages did not reach the end: the first half still counts
-          take(b, r, bs);
+          take({ ...b, second: true }, r, bs);
         } else take(b, { ...held, data: { ...held.data, too_long: undefined } });
       }
     }

@@ -321,7 +321,10 @@ export const CLOSE_EVENTS_WHY_SQL = `INSERT INTO events (key, at, run, kind, rea
 /** Share of a list's ids that may carry two addresses before the list counts as collapsed (see harvestBoard). */
 export const COLLAPSE_SHARE = 0.05;
 export const EMPTY_CLOSE_SYSTEMS = Object.freeze(['greenhouse', 'lever', 'ashby', 'gem', 'bamboohr', 'rippling', 'oracle', 'paylocity', 'personio', 'breezy', 'recruitee', 'teamtailor', 'pinpoint', 'jazzhr', 'adp', 'successfactors', 'sharedlist', 'phenom', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'softgarden', 'homerun', 'happydance', 'nas', 'paradox', 'avature', 'taleo', 'careerplug']);   // oracle: an unknown site also answers empty, so its reader says empty only from the server's own list of sites
-export const BOARD_GONE_STATUS = Object.freeze({ greenhouse: [404, 410], lever: [404, 410], ashby: [404, 410], gem: [404, 410] });
+// SmartRecruiters and Jobvite (2027-01-01): a board that is gone answers exactly as an invented name does (404 from the careers host; Jobvite's support page, which its reader
+// turns into 404), and the job pages of 4 of 4 such boards were dead too, while a board with an EMPTY list had a live one (PSG Global Solutions). So their 404 counts here and
+// their empty list still does not. Up to 26 boards (Veolia, Quest Diagnostics) with about 1,200 open jobs had been asked again with no answer on record, because nothing stored it.
+export const BOARD_GONE_STATUS = Object.freeze({ greenhouse: [404, 410], lever: [404, 410], ashby: [404, 410], gem: [404, 410], smartrecruiters: [404, 410], jobvite: [404, 410] });
 /** Record a "no such board" answer in the part (counted by the shard; the merge decides). Returns whether it was recorded. */
 export function recordBoardGone(part, { ats, token, status, run }) {
   if (!(BOARD_GONE_STATUS[ats] ?? []).includes(status)) return false;
@@ -374,7 +377,9 @@ export function mergeParts(lakePath, partPaths, { run, late = false }) {
   // A system may close an empty or gone board in this merge only when it is one whose list is plain JSON (an HTML reader turns an interstitial into an
   // empty list), at least EMPTY_SUSPECT_MIN of its boards were read, and no more than EMPTY_SUSPECT_SHARE of them read empty or gone. Otherwise the reads
   // still place holds, and nothing is confirmed.
-  const emptyMayConfirm = new Map([...sysReads].map(([a, t]) => [a, EMPTY_CLOSE_SYSTEMS.includes(a) && t.n >= EMPTY_SUSPECT_MIN && t.e <= t.n * EMPTY_SUSPECT_SHARE]));
+  const enough = t => t.n >= EMPTY_SUSPECT_MIN && t.e <= t.n * EMPTY_SUSPECT_SHARE;
+  const emptyMayConfirm = new Map([...sysReads].map(([a, t]) => [a, EMPTY_CLOSE_SYSTEMS.includes(a) && enough(t)]));
+  const goneMayConfirm = new Map([...sysReads].map(([a, t]) => [a, Boolean(BOARD_GONE_STATUS[a]) && enough(t)]));   // "no such board" is a clear answer on an HTML system too
   for (const [a, t] of sysReads) if (t.e && !emptyMayConfirm.get(a)) (counters.empty_close_suspended ??= {})[a] = { reads: t.n, empty_or_gone: t.e, why: !EMPTY_CLOSE_SYSTEMS.includes(a) ? 'not_a_json_list_system' : t.n < EMPTY_SUSPECT_MIN ? 'too_few_reads_in_run' : 'most_boards_empty' };
   const prevRead = db.prepare('SELECT last_read_run r FROM boards WHERE board = ?');
   for (const pp of partPaths) {
@@ -482,7 +487,7 @@ export function mergeParts(lakePath, partPaths, { run, late = false }) {
         const held = holdGet.get(holdKey(kind, br.board)); const ats = br.board.slice(0, br.board.indexOf(':'));
         // a run whose system may not confirm (not a JSON list, too few boards read, most boards empty) neither places nor refreshes a hold: its read is not evidence,
         // so it can be neither the first nor the second of two agreeing reads (second review 2026-12-22), and the board is not labelled held for ever
-        if (!emptyMayConfirm.get(ats)) { holdDel.run(holdKey(kind, br.board)); counters.empty_reads_not_evidence = (counters.empty_reads_not_evidence || 0) + 1; continue; }
+        if (!(kind === 'gone' ? goneMayConfirm : emptyMayConfirm).get(ats)) { holdDel.run(holdKey(kind, br.board)); counters.empty_reads_not_evidence = (counters.empty_reads_not_evidence || 0) + 1; continue; }
         if (!held || held.run === run.id || held.run !== prevRead.get(br.board)?.r) { holdPut.run(holdKey(kind, br.board), run.id, run.at, n, n); heldBoards.add(br.board); counters[`${kind}_held_boards`] = (counters[`${kind}_held_boards`] || 0) + 1; counters[`${kind}_held_rows`] = (counters[`${kind}_held_rows`] || 0) + n; continue; }
         holdDel.run(holdKey(kind, br.board)); holdDel.run(br.board);
         const evN = Number(evCloseWhy.run(run.at, run.id, kind === 'gone' ? 'board_gone_confirmed' : 'board_empty_confirmed', br.board, run.id, like).changes); const closedN = Number(upd.run(run.at, br.board, run.id, like).changes);
