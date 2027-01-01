@@ -153,3 +153,8 @@
 {"at":"2027-01-01T08:53:47.843Z","vendor":"lever","status":"ok","data_http":404,"data_error":null,"verdict":"up"}
 {"at":"2027-01-01T08:54:04.652Z","vendor":"ashby","status":"outage","data_http":404,"data_error":null,"verdict":"up_despite_status"}
 {"at":"2027-01-01T08:54:12.782Z","vendor":"workday","status":"none","data_http":429,"data_error":null,"verdict":"address_block_suspected"}
+{"at":"2027-01-01T20:59:49.480Z","vendor":"icims","status":"outage","data_http":null,"data_error":"fetch failed","data_tried":[{"url":"https://careers-rambus.icims.com/robots.txt","http":null,"error":"fetch failed"},{"url":"https://careers-piedmont.icims.com/robots.txt","http":null,"error":"fetch failed"},{"url":"https://jobs-selectmedicalcorp.icims.com/robots.txt","http":null,"error":"fetch failed"}],"verdict":"vendor_outage"}
+{"at":"2027-01-01T21:00:06.877Z","vendor":"greenhouse","status":"ok","data_http":404,"data_error":null,"verdict":"up"}
+{"at":"2027-01-01T21:00:30.311Z","vendor":"lever","status":"ok","data_http":404,"data_error":null,"verdict":"up"}
+{"at":"2027-01-01T21:00:47.030Z","vendor":"ashby","status":"outage","data_http":404,"data_error":null,"verdict":"up_despite_status"}
+{"at":"2027-01-01T21:00:55.156Z","vendor":"workday","status":"none","data_http":429,"data_error":null,"verdict":"address_block_suspected"}
