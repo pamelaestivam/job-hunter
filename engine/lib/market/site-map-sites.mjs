@@ -24,6 +24,9 @@ export function siteOfLine(line) {
 }
 
 export const SITE_MAP_SITES = Object.freeze(Object.fromEntries(`
+  www.shopify.com | Shopify | /careers/{t}_{u} | /careers/sitemap.xml
+  www.sainsburys.jobs | Sainsbury's | /jobs/description/{n} | /job-sitemap.xml
+  careers.aholddelhaize.com | Ahold Delhaize | /vacancy/{n}/{t} | /sitemap.vacancy.xml
   jobs.expresspros.com | Express Employment Professionals | /job/details\\?jobControlNum={n}
   jobs.drk.de | Deutsches Rotes Kreuz | /job-postings/{s} | /sitemap-job-postings.xml
   careers.epam.com | EPAM Systems | /en/vacancy/{t}-(?<id>blt[0-9a-z]+)_en | /sitemap.xml.gz
