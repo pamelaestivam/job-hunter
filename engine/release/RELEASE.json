@@ -1,5 +1,5 @@
 {
-  "version": "0.34.33",
+  "version": "0.34.34",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -389,7 +389,7 @@
     {
       "path": "engine/lib/html.mjs",
       "kind": "file",
-      "sha256": "4164a54f48e167fd7e7d945afad7e30d5cc215c2b2ad060adb024fdb9f032c15"
+      "sha256": "f7dc28c84a24c7ba6191db6fbad14b9c2d545f7289cd6bfa41b089f892b9df7b"
     },
     {
       "path": "engine/lib/httpjson.mjs",
@@ -1269,7 +1269,7 @@
     {
       "path": "engine/lib/market/harvest.mjs",
       "kind": "workspace",
-      "sha256": "aff4a13cd6f136e2333155841718169559d5085e23c326bb6be0b8fcb434ea6c"
+      "sha256": "806b6d02907bcb35a7d80e5d91bc1f72859c4e89a9006934c1bc3b709a26641a"
     },
     {
       "path": "engine/lib/market/identity.mjs",
@@ -1299,7 +1299,7 @@
     {
       "path": "engine/lib/market/known-employers.mjs",
       "kind": "workspace",
-      "sha256": "34ec96132e805686baf94dcbabe345efcb1650f774b286f513cc6897f5b78fe1"
+      "sha256": "77864840e5ccf0a386f74903689ab4d402fe29f8b6e4d57af1bedbd964747a38"
     },
     {
       "path": "engine/lib/market/lake-path.mjs",
@@ -1474,7 +1474,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "fde688caa4accead7b7333b0873cba61996388f15a8e8a44f0f8731a3fc3694d"
+      "sha256": "413c10c62864b9a4a409c44658cf98cb87bf57f865d5f376140ece784d95d13f"
     },
     {
       "path": "engine/market-job-maps.mjs",

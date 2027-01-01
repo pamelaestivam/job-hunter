@@ -324,12 +324,20 @@ export const EMPTY_CLOSE_SYSTEMS = Object.freeze(['greenhouse', 'lever', 'ashby'
 // SmartRecruiters and Jobvite (2027-01-01): a board that is gone answers exactly as an invented name does (404 from the careers host; Jobvite's support page, which its reader
 // turns into 404), and the job pages of 4 of 4 such boards were dead too, while a board with an EMPTY list had a live one (PSG Global Solutions). So their 404 counts here and
 // their empty list still does not. Up to 26 boards (Veolia, Quest Diagnostics) with about 1,200 open jobs had been asked again with no answer on record, because nothing stored it.
-export const BOARD_GONE_STATUS = Object.freeze({ greenhouse: [404, 410], lever: [404, 410], ashby: [404, 410], gem: [404, 410], smartrecruiters: [404, 410], jobvite: [404, 410] });
+export const BOARD_GONE_STATUS = Object.freeze({ greenhouse: [404, 410], lever: [404, 410], ashby: [404, 410], gem: [404, 410], smartrecruiters: [404, 410], jobvite: [404, 410], bamboohr: [404, 410, 'vendor_home'] });
+/**
+ * A vendor that sends the visitor of a closed account to its own front page with a 200 (2027-01-01). Control: a made-up name on bamboohr.com gets the same answer as 74 accounts of the
+ * daily read did; 22 of those still had 139 open jobs here, asked for again every week. Returns 'vendor_home', or null.
+ */
+export function vendorHome(ats, finalUrl) {
+  let u; try { u = new URL(String(finalUrl ?? '')); } catch { return null; }
+  return ats === 'bamboohr' && /^(www\.)?bamboohr\.com$/.test(u.hostname) && u.pathname === '/' ? 'vendor_home' : null;
+}
 /** Record a "no such board" answer in the part (counted by the shard; the merge decides). Returns whether it was recorded. */
 export function recordBoardGone(part, { ats, token, status, run }) {
   if (!(BOARD_GONE_STATUS[ats] ?? []).includes(status)) return false;
   part.exec('CREATE TABLE IF NOT EXISTS board_reads (board TEXT PRIMARY KEY, state TEXT, declared INTEGER, scoped_declared INTEGER, rows_read INTEGER, window_reason TEXT, fingerprint TEXT, at TEXT, run TEXT)');
-  part.prepare("INSERT OR REPLACE INTO board_reads (board, state, declared, scoped_declared, rows_read, window_reason, fingerprint, at, run) VALUES (?, 'gone', NULL, NULL, 0, ?, NULL, ?, ?)").run(`${ats}:${token}`, `http_${status}`, run.at, run.id);
+  part.prepare("INSERT OR REPLACE INTO board_reads (board, state, declared, scoped_declared, rows_read, window_reason, fingerprint, at, run) VALUES (?, 'gone', NULL, NULL, 0, ?, NULL, ?, ?)").run(`${ats}:${token}`, typeof status === 'number' ? `http_${status}` : status, run.at, run.id);
   return true;
 }
 
