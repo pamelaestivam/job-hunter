@@ -1181,7 +1181,7 @@
           "type": "page",
           "start": 1,
           "size": 20,
-          "max_pages": 88
+          "max_pages": 160
         },
         "map": {
           "root": "res.searchResults",
@@ -1279,14 +1279,15 @@
             "base_query": "{term}",
             "result_limit": "{size}",
             "offset": "{offset}",
-            "sort": "recent"
+            "sort": "recent",
+            "normalized_state_name[]": "California"
           }
         },
         "pagination": {
           "type": "offset",
           "start": 0,
           "size": 100,
-          "max_pages": 8
+          "max_pages": 60
         },
         "map": {
           "root": "jobs",
@@ -1299,6 +1300,7 @@
             "title"
           ],
           "location": [
+            "locations",
             "normalized_location",
             "location",
             "city"
@@ -1314,12 +1316,7 @@
           "apply_url_template": "https://www.amazon.jobs{job_path}"
         },
         "search_terms": [
-          "product marketing",
-          "content marketing",
-          "demand generation",
-          "trust and safety",
-          "data quality",
-          "localization"
+          ""
         ],
         "location_filter": "client_side"
       }
@@ -3187,8 +3184,11 @@
           "type": "offset",
           "start": 0,
           "size": 100,
-          "max_offset": 1500
+          "max_offset": 6000
         },
+        "search_terms": [
+          ""
+        ],
         "map": {
           "root": "refineSearch.data.jobs",
           "total": "refineSearch.data.totalHits",
@@ -7338,8 +7338,11 @@
           "type": "offset",
           "start": 0,
           "size": 100,
-          "max_offset": 1500
+          "max_offset": 6000
         },
+        "search_terms": [
+          ""
+        ],
         "map": {
           "root": "refineSearch.data.jobs",
           "total": "refineSearch.data.totalHits",

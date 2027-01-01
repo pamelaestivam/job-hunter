@@ -1,5 +1,5 @@
 {
-  "version": "0.34.30",
+  "version": "0.34.31",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -324,7 +324,7 @@
     {
       "path": "engine/lib/feeds.mjs",
       "kind": "file",
-      "sha256": "770427c34bfe35778e257fc4aa1ef4507a6cf5cfea36ff8df4497db088265ce0"
+      "sha256": "20e792d84184627c8d8d40261dad2aa398b9c9bdd6a88aef38a00622b136489a"
     },
     {
       "path": "engine/lib/funnel.mjs",
@@ -394,7 +394,7 @@
     {
       "path": "engine/lib/httpjson.mjs",
       "kind": "file",
-      "sha256": "590a2d6eefa7970af607010049fd0b81499083fbcf76da6405cd4c0924b744bf"
+      "sha256": "3b3ebae8c9bdca4d4cc310417a398c5b24cfe0d0ff6d45229068d76cd892e5d7"
     },
     {
       "path": "engine/lib/benefits-text.mjs",
@@ -1169,7 +1169,7 @@
     {
       "path": ".github/workflows/harvest.yml",
       "kind": "workspace",
-      "sha256": "eac0ac42d58ce70e8078d04be0d6bba90d738c3928ec3e54fbc051e5f1a3401e"
+      "sha256": "f812303e7acaa093051b820339d7ee7bac3e65389e19469938183be7f941e135"
     },
     {
       "path": ".github/workflows/verify-market.yml",
@@ -1224,7 +1224,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "febb952987bf7e27f984a0a3621a2210f40e3cab9a585cc85a9e1ae32660fab5"
+      "sha256": "7e34d46d4a6c14f5aae1ebd9d4fc4ae516d84b09ef51f3eb5595abe2a28bb1ca"
     },
     {
       "path": "engine/lib/market/careerplug-board.mjs",
@@ -1264,12 +1264,12 @@
     {
       "path": "engine/lib/market/happydance-board.mjs",
       "kind": "workspace",
-      "sha256": "979ff60832e01468467b77cfb0cea0e6b09da7a06dff073a07098a457900bb41"
+      "sha256": "cb4f7fe7da09796436c6f88a37d8b28f69018ca1a089bc87ac39ee0cc6727dc5"
     },
     {
       "path": "engine/lib/market/harvest.mjs",
       "kind": "workspace",
-      "sha256": "574b648d872d521743a49852aa8a83476fcf8d043972feab5a3456a03ee1fd48"
+      "sha256": "aff4a13cd6f136e2333155841718169559d5085e23c326bb6be0b8fcb434ea6c"
     },
     {
       "path": "engine/lib/market/identity.mjs",
@@ -1289,7 +1289,7 @@
     {
       "path": "engine/lib/market/integrity.mjs",
       "kind": "workspace",
-      "sha256": "1ec38775b3182c33de8bfe43e145635c0990ba9b900593008b4a3efdd140d51b"
+      "sha256": "41370e6614a8aa19233f88684b867b63e77b797c5a960faa8483c7cd0a04bdfc"
     },
     {
       "path": "engine/lib/market/known-boards.mjs",
@@ -1384,17 +1384,17 @@
     {
       "path": "engine/lib/market/schwarz-board.mjs",
       "kind": "workspace",
-      "sha256": "1a1e639d1ff5abe84182dbd6e3ac1b4106ddbb515a3d8043bc6ef59c76301222"
+      "sha256": "6b2d483d2d3b3a2ed778ce4823e947d975cec2854f5f5720bcdf9564fa88f4e2"
     },
     {
       "path": "engine/lib/market/shared-list.mjs",
       "kind": "workspace",
-      "sha256": "092632a9be793a3420f785f245bebdecb64288c5747760719d874bafe1f46fcf"
+      "sha256": "b6a5c566b2fad9fb79b2311d93d36f949cf7ac497de9ea972a386dd02b21b8a8"
     },
     {
       "path": "engine/lib/market/site-map-boards.mjs",
       "kind": "workspace",
-      "sha256": "3972048e9199412bb10773ce462b264c550fcdc4ca29ceb8b715497b22945f6e"
+      "sha256": "4e3996d4f7c741a3a25cc6d539e8b8db3c05fd8767ae7d9868dcf138f0ad714f"
     },
     {
       "path": "engine/lib/market/site-map-sites.mjs",
@@ -1414,7 +1414,7 @@
     {
       "path": "engine/lib/market/symphony-board.mjs",
       "kind": "workspace",
-      "sha256": "f7808a4f0f0fcd6cd1764ecff8d8683332f4e60eb08fc249ac9c27d61986e966"
+      "sha256": "cccc54f08fbc46cb3da5b95d1e3076679fe709c17907433e552dbe80390e0fa7"
     },
     {
       "path": "engine/lib/market/table-walk.mjs",
@@ -1447,9 +1447,14 @@
       "sha256": "e1cf40d1e9f1c2f07b85c7c4583382eb1d8c85f375f41c4952626dffdcabe3ed"
     },
     {
+      "path": "engine/lib/market/workday-places.mjs",
+      "kind": "workspace",
+      "sha256": "aae6b8aa031cc98073279de988845bf94d89982e5d4151c0e1f9525b096c660d"
+    },
+    {
       "path": "engine/lib/market/workday-shared.mjs",
       "kind": "workspace",
-      "sha256": "be1166c6c87f7c1e3f7419b7db17b6a5f1d2772dbc6514ee02e2fafc883d8067"
+      "sha256": "83321f882f99bed2de0fda654fc52726fd95bd3fb2755e9abece49d8b5d818b4"
     },
     {
       "path": "engine/lib/market/workday-sitemap.mjs",
@@ -1469,7 +1474,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "da68c06c8aaea2476b156ab4f51531b29b333547c4f1571d443d8a17e970137d"
+      "sha256": "2e04af30c7c786e187f265308feb5f1461da22f3e69294367b8eaf7b6d3be3bf"
     },
     {
       "path": "engine/market-job-maps.mjs",
@@ -1494,7 +1499,7 @@
     {
       "path": "engine/registry/companies.json",
       "kind": "workspace",
-      "sha256": "c543ad6c5c9e8cf152b38c2b6bd99e9ddeebdee260b88811625c2722b2958a9c"
+      "sha256": "0dc3bffded72d9eaa34318e8dfe68fa72bc23443ac77efcec0d360e75414aa38"
     },
     {
       "path": "engine/registry/extended-companies.json",

@@ -76,6 +76,7 @@ export function sharedListPart(lake, part, { docs, elsewhere = [], runId, knownF
   for (const r of lake.prepare(`SELECT board, employer_id i, employer_name n, COUNT(*) c FROM postings WHERE closed_at IS NULL AND board IS NOT NULL AND board NOT LIKE '${SHARED_LIST}:%' GROUP BY board, employer_id`).all()) { most(`id:${r.i}`, Number(r.c)); most(`name:${flat(r.n)}`, Number(r.c)); }
   const get = lake.prepare('SELECT title, department, location_raw, url, posted_at, last_seen, closed_at FROM postings WHERE key = ?');
   const openOn = lake.prepare('SELECT COUNT(*) c FROM postings WHERE board = ? AND closed_at IS NULL');
+  const siteBoards = new Map(); for (const [b, st] of boards.state) { const t = b.slice(b.indexOf(':') + 1); if (st?.last_read_state && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(t) && !b.startsWith(`${SHARED_LIST}:`)) siteBoards.set(t, [...(siteBoards.get(t) ?? []), b]); }
   const write = (board, rows, e, partial) => {
     const i = board.indexOf(':'); const out = harvestBoard(part, { ats: board.slice(0, i), token: board.slice(i + 1), payload: { shared_rows: rows }, run: { id: runId, at: e.at }, partial, storeRawPayload: false }); wrote.add(board);
     c.rows_in += out.in; c.rows_written += out.written; c.dropped.no_title += out.dropped.no_title ?? 0; c.dropped.same_job_twice += out.dropped.duplicate_id ?? 0; 
@@ -95,7 +96,10 @@ export function sharedListPart(lake, part, { docs, elsewhere = [], runId, knownF
       if (!mine) {
         const held = Math.max(heldBy.get(`id:${id}`) ?? 0, heldBy.get(`name:${flat(e.row.name)}`) ?? 0);
         const site = boardsOfRow(e.row).some(b => b.startsWith('phenom:') && boards.state.get(boards.spell(b))?.last_read_state);   // its career site is read by the lake itself
-        if (site || (held && held >= e.jobs.size / 2)) {   // half: a namesake with a handful of jobs must not hide Oracle
+        // Or its site's own address is a board of the lake under a longer name (kaiserpermanentejobs.org, 2027-01-01: 855 Kaiser jobs were held twice).
+        const hosts = new Map(); for (const { job } of jobs) { let h = null; try { h = new URL(job.url).hostname; } catch { /* no link */ } if (h) hosts.set(h, (hosts.get(h) ?? 0) + 1); }
+        const ownSite = [...hosts].some(([h, n]) => n * 2 > jobs.length && (siteBoards.get(h) ?? []).some(b => Number(openOn.get(b).c) >= e.jobs.size / 2));
+        if (site || ownSite || (held && held >= e.jobs.size / 2)) {   // half: a namesake with a handful of jobs must not hide Oracle
           c.dropped.held_under_another_board += jobs.length; c.held_elsewhere.push(id);
           if (Number(openOn.get(board).c)) { write(board, [], e, false); some = true; }
           continue;

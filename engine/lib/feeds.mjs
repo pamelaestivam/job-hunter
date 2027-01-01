@@ -1619,7 +1619,7 @@ const workday = {
           if (!path || seen.has(path)) continue;
           seen.add(path);
           out.push(job(c, {
-            ats_id: workdayReqId(j.bulletFields) || path,
+            ats_id: workdayReqId(j.bulletFields, path) || path,
             title: j.title,
             location_raw: [j.locationsText].filter(Boolean),
             ...postedFields(j.postedOn, nowMs),
@@ -1833,14 +1833,17 @@ const workday = {
  * A requisition id has digits and no spaces; a badge is prose. So: the first bullet field that
  * looks like an id, and no id at all rather than a wrong one, because the caller falls back to
  * `externalPath`, which Workday guarantees is unique per requisition.
+ *
+ * Two fields may both look like an id: a department code or a store code beside the number ('14622' and 'REQ_245072'; 'USA.TX.Austin.Store.00527' and 'JR116562').
+ * The one that is also in the job's own address is the number (2027-01-01: 2,300 jobs of Rochester Regional Health and Driven Brands shared such a code and were lost;
+ * over 12,298 stored lists this changes three boards). With neither in the address the first stands, as before, so no other key moves.
  */
-export function workdayReqId(bulletFields) {
-  for (const f of bulletFields ?? []) {
-    const v = String(f ?? '').trim();
-    // Digits, no whitespace, and long enough not to be a "1" from a display counter.
-    if (v.length >= 4 && v.length <= 40 && /\d/.test(v) && !/\s/.test(v)) return v;
-  }
-  return null;
+export function workdayReqId(bulletFields, address = null) {
+  // Digits, no whitespace, and long enough not to be a "1" from a display counter.
+  const ids = (bulletFields ?? []).map(f => String(f ?? '').trim()).filter(v => v.length >= 4 && v.length <= 40 && /\d/.test(v) && !/\s/.test(v));
+  if (ids.length < 2 || !address) return ids[0] ?? null;
+  const tail = String(address).split('/').pop().toLowerCase();
+  return ids.find(v => tail.includes(v.toLowerCase())) ?? ids[0];
 }
 
 /** Workday emits "Posted 3 Days Ago" / "Posted Today" rather than a date. */

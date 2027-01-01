@@ -15,6 +15,7 @@
  */
 import { decodeEntities, htmlToText, jsonLdBlocks, parseJsonLdBody } from '../html.mjs';
 import { NAMED_JOBS } from './career-site-hosts.mjs';
+import { readPostingsFromPage } from '../jsonld-feed.mjs';
 import { countryName, employerOfHost } from './open-boards.mjs';
 import { OWN_LISTS } from './schwarz-board.mjs';
 import { showSlug } from './site-map-boards.mjs';
@@ -68,6 +69,14 @@ export function jobOfPage(html) {
   const title = /<meta property="og:title" content="([^"]*)"/.exec(html)?.[1]; return place ? { title: title ? decodeEntities(title).trim() : null, places: [place], posted: null, description: null } : null;
 }
 
+/** The last two parts of a job's address, in lower case: the same job under two addresses of one employer. */
+export const addressKey = url => { try { return new URL(url).pathname.toLowerCase().split('/').filter(Boolean).slice(-2).join('/'); } catch { return null; } };
+/** A page whose job is in a form the shared list's reader knows (Google's `af_initdata`), or null. */
+export function jobOfOwnPage(html, url, page_format) {
+  const x = readPostingsFromPage(html, url, { page_format }).postings[0]; const places = (x?.locations ?? []).map(l => (typeof l === 'string' ? l : [l.locality, l.region, l.country].filter(Boolean).join(', '))).filter(Boolean);
+  return x?.title && places.length ? { title: x.title, places: [...new Set(places)], posted: dayOf(x.datePosted), description: x.description ?? null } : null;
+}
+
 /** A page without job data whose address says the town ("x-ray-technologist-us-vt-berlin-130-fisher-rd", UVM Health, 2026-12-30): its headline and that town, or null. */
 export function jobOfAddress(url, html) {
   const m = /-us-([a-z]{2})-([a-z][a-z-]*?)-\d[^/]*\/?$/.exec(url); const h = decodeEntities(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1]?.replace(/<[^>]+>/g, ' ') ?? '').replace(/\s+/g, ' ').trim();
@@ -86,11 +95,11 @@ export function jobOfApplyLink(html) {
  * One site. `held`: number -> { title, places, posted } of the jobs whose page an earlier read opened. At most `pages` job pages are opened, `pause` apart, until `late()`.
  * A site whose map cannot be read whole answers with the failure and closes nothing.
  */
-export async function readHappydanceBoard(url, host, c, fetchText, { held = new Map(), pages = 100, pause = async () => {}, late = () => false, wants = () => false, day = Math.floor(Date.now() / 864e5), elsewhere = () => new Set() } = {}) {
+export async function readHappydanceBoard(url, host, c, fetchText, { held = new Map(), titled = new Map(), seed = null, pages = 100, pause = async () => {}, late = () => false, wants = () => false, day = Math.floor(Date.now() / 864e5), elsewhere = () => new Set() } = {}) {
   const named = NAMED_JOBS[host] ?? {}; if (named.index) url = /^https:/.test(named.index) ? named.index : `https://${host}${named.index}`; pages = pages && (named.pages ?? pages);
   const bump = (k, n = 1) => { c[k] = (c[k] || 0) + n; }; const whole = s => /<\/(urlset|sitemapindex)>(\s|<!--[^>]*-->)*$|<urlset\b[^>]*\/>\s*$/.test(s); const bad = (t, why) => ({ status: 200, data: null, error: why, fail_evidence: { headers: {}, head: String(t).slice(0, 300) } });
   if (named.list) {   // the site's own search answers, a hundred jobs to a page
-    const d = await OWN_LISTS[named.list](host, fetchText, { pause, late, count: bump }); if (d.answer) return d.answer.status === 200 ? bad(d.answer.text, 'the answer is not the list of this site') : d.answer; bump('happydance_jobs', d.jobs.length); bump('happydance_list_short', d.short);
+    const d = await OWN_LISTS[named.list](host, fetchText, { pause, late, count: bump, wants }); if (d.answer) return d.answer.status === 200 ? bad(d.answer.text, 'the answer is not the list of this site') : d.answer; bump('happydance_jobs', d.jobs.length); bump('happydance_list_short', d.short);
     return { status: 200, data: { jobs: d.jobs.map(j => ({ name: named.name ?? null, employer_id: named.employer ?? employerOfHost(host), ...j })), declared_total: d.total, ...(d.short > Math.max(2, d.total * 0.002) ? { partial: true } : {}) } };
   }
   if (named.feed) {   // the employer's own feed of open jobs, everything in one answer
@@ -110,11 +119,14 @@ export async function readHappydanceBoard(url, host, c, fetchText, { held = new 
   // Eploy builds the site and writes its own server into the map (nplweb.eploy.net): the same path on the employer's address is the page a person opens.
   const at = u => { try { return new URL(u).hostname; } catch { return null; } }; if (named.parts === 'any' && urls.length && !urls.some(u => at(u) === host) && new Set(urls.map(at)).size === 1) urls = urls.map(u => u.replace(`://${at(u)}/`, `://${host}/`));
   const days = named.days ? new Map([...r.text.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>\s*<lastmod>(\d{4}-\d\d-\d\d)/g)].map(m => [decodeEntities(m[1]), m[2]])) : null;   // the map says the day of each job
+  if (named.at) urls = urls.map(u => u.replace(named.at[0], named.at[1]));   // the map writes the address that leads to this one
   const found = jobsOfMap(urls, host); if (!found.size && !urls.some(u => u.includes(`://${host}/`))) return bad(r.text, 'the site map names no page of this site');
   if (named.parts === 'any' && !found.size) return bad(r.text, 'no address in the map reads like a job of this site');   // the site changed how it writes them: not an empty list
   const employer_id = named.employer ?? employerOfHost(host); const jobs = []; let stopped = false; bump('happydance_jobs', found.size);
   // `twin`: the numbers the lake holds on the employer's other board are listed there and not here.
   if (named.twin) { const there = elsewhere(named.twin); let n = 0; for (const id of [...found.keys()]) if (there.has(id.toUpperCase())) { found.delete(id); n++; } bump('happydance_on_other_board', n); }
+  // What the shared list already read off these pages (Google, Meta: every job near the candidate), found by the job's address: not opened a second time.
+  if (seed && named.seed) { const was = seed(named.seed); let n = 0; for (const j of found.values()) { const x = held.has(j.id) ? null : was.get(addressKey(j.url)); if (x) { if (!n) held = new Map(held); held.set(j.id, x); n++; } } bump('happydance_seeded', n); }
   // Which pages: the next `pages` of the unknown ones, starting elsewhere each day, because a job the lake holds under another system stays unknown here and must not be opened first forever.
   const unknown = [...found.keys()].filter(id => !held.has(id)); const lead = named.first ? unknown.filter(id => named.first.test(found.get(id).url)) : []; const rest = lead.length ? unknown.filter(id => !named.first.test(found.get(id).url)) : unknown;
   const leads = new Set(lead); const from = unknown.length > pages && rest.length ? (day * pages) % rest.length : 0; const open = new Set([...lead, ...rest.slice(from), ...rest.slice(0, from)].slice(0, pages));
@@ -125,9 +137,11 @@ export async function readHappydanceBoard(url, host, c, fetchText, { held = new 
     await pause(); bump('happydance_pages'); const p = await fetchText(j.url);
     if (p.status === 404 || p.status === 410) { bump('happydance_page_gone'); continue; }   // taken down since the map was written
     if (p.status === 429 || p.status === 403 || p.robots === 'disallowed') { stopped = true; bump('happydance_pages_refused'); (c.happydance_refusals ??= []).push({ host, status: p.status, robots: p.robots ?? null, said: String(p.refusal?.head ?? p.fail_evidence?.head ?? p.text ?? p.error ?? '').replace(/\s+/g, ' ').slice(0, 160) }); jobs.push(base); continue; }   // the list is read; the pages wait for another day
-    const got = p.status === 200 && typeof p.text === 'string' ? jobOfPage(p.text) ?? jobOfAddress(j.url, p.text) ?? jobOfApplyLink(p.text) : null; if (!got) { bump('happydance_page_unread'); jobs.push(base); continue; }
+    const got = p.status === 200 && typeof p.text === 'string' ? (named.page ? jobOfOwnPage(p.text, j.url, named.page) : null) ?? jobOfPage(p.text) ?? jobOfAddress(j.url, p.text) ?? jobOfApplyLink(p.text) : null; if (!got) { bump('happydance_page_unread'); jobs.push(base); continue; }
     const { description, title, ...rest } = got; jobs.push({ ...base, ...rest, ...(title ? { title } : {}), ...(description && wants(j.id) ? { description } : {}) });
   }
+  if (named.bare) for (const j of jobs) j.title ??= titled.get(j.id) ?? null;
   const listed = named.bare ? jobs.filter(j => j.title) : jobs; if (named.bare) bump('happydance_untitled_owed', jobs.length - listed.length);   // a number alone says nothing to a reader
-  return { status: 200, data: { jobs: listed, declared_total: listed.length } };
+  // The number says every job the site lists, also those whose page (the only place that names them) is still to be opened: Accenture's list was called whole with 2,319 jobs while 10,000 were waiting (2027-01-01).
+  return { status: 200, data: { jobs: listed, declared_total: jobs.length, ...(listed.length < jobs.length ? { pages_owed: jobs.length - listed.length } : {}) } };
 }
