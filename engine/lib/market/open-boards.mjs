@@ -146,6 +146,12 @@ READ.talentsoft = (s, t) => {
     const day = l.map(v => /^(\d{2})[./](\d{2})[./](20\d{2})$/.exec(v)).find(Boolean); const at = l.at(-1); return { id: a?.[2], title: text(a?.[3])?.trim() ?? null, department: null, url: a ? `https://${t}.talent-soft.com${decodeEntities(a[1])}` : null, posted: day && Number(day[2]) <= 12 ? `${day[3]}-${day[2]}-${day[1]}` : null, name, places: [!at || /^\d{2}[./]\d{2}[./]20|^R[ée]f\b|^(CDI|CDD|Stage|Alternance|Vollzeit|Teilzeit|Full[- ]time|Part[- ]time)\b/i.test(at) ? null : at] }; });
   return Object.assign(rows, { stated: Number(said.replace(/\D/g, '')) });
 };
+/** Comeet, now Spark Hire Recruit (2027-01-01; many technology firms from Israel): the hosted page carries every job as data, words included, 76 in one answer for Snapscale. The token is `<name>|<its number>`. */
+READ.comeet = s => {
+  const of = w => /COMPANY_POSITIONS_DATA\s*=/.test(s) && json(new RegExp(`\\b${w}\\s*=\\s*([\\[{][\\s\\S]*?[\\]}]);?\\s*\\n`).exec(s)?.[1]); const d = of('COMPANY_POSITIONS_DATA'); if (!Array.isArray(d) || !ended(s)) return null; const firm = of('COMPANY_DATA')?.name;
+  return d.map(j => { const l = j.location ?? {}; const words = j.custom_fields?.details; return { id: j.uid, title: j.name, department: j.department, url: j.url_comeet_hosted_page ?? j.url_active_page, posted: null, name: (j.company_name ?? firm)?.trim() || null, internal: j.is_internal === true,
+    places: [place(l.city, l.state, countryName(l.country)) || l.name, l.is_remote === true ? 'Remote' : null], body: () => (Array.isArray(words) ? words.map(x => x?.value).filter(Boolean).join('\n') : null) }; });
+};
 /** Jobs of one softgarden or Homerun board that no other board holds. `claims` = job number -> board, filled from the lake and by this run; the board that holds a number keeps it. */
 export function unclaimed(claims, token, jobs) {
   return jobs.filter(j => { const id = String(j.id); const by = claims.get(id); if (by && by !== token) return false; claims.set(id, token); return true; });
@@ -159,7 +165,7 @@ const PAGES = { trakstar: { full: 25, max: 40, at: (u, p) => `${u}?p=${p}` }, ma
 /** The whole board: { jobs, declared_total, partial? }. A description is kept only for a job `wants` names. */
 export async function readOpenBoard(ats, url, token, c, fetchText, { wants = () => false, pause = async () => {}, late = () => false } = {}) {
   const r = await fetchText(url); if (r.status !== 200 || r.robots === 'disallowed' || typeof r.text !== 'string') return r;
-  if (/\/JobNotFound\b|jazzhr\.com\/job-seekers/i.test(r.final_url ?? '') || (ats === 'jazzhr' && /<title>JazzHR - Inactive Career Page/.test(r.text ?? '')) || (ats === 'trakstar' && /This employer is no longer using Trakstar Hire/.test(r.text ?? ''))) return { status: 404, error: 'the employer has no job page any more' };   // Paylocity and JazzHR say it with a redirect
+  if (/\/JobNotFound\b|jazzhr\.com\/job-seekers/i.test(r.final_url ?? '') || (ats === 'jazzhr' && /<title>JazzHR - Inactive Career Page/.test(r.text ?? '')) || (ats === 'trakstar' && /This employer is no longer using Trakstar Hire/.test(r.text ?? '')) || (ats === 'comeet' && /<title>\s*Spark Hire Recruit - The Applicant Tracking System/.test(r.text ?? ''))) return { status: 404, error: 'the employer has no job page any more' };   // Paylocity and JazzHR say it with a redirect
   const all = READ[ats](r.text, token); if (!all) return { status: 200, data: null, error: 'the answer is not the list of jobs', fail_evidence: { headers: {}, head: r.text.slice(0, 300) } };
   // A list drawn in pages (PAGES) is whole when it holds the number the employer states, or, where none is stated, when a page with fewer than the full number ended it. A page that fails or adds nothing new leaves a window.
   const pages = PAGES[ats]; const said = Number.isFinite(all.stated) ? all.stated : null; const seen = new Set(all.map(j => String(j.id))); let whole = said != null ? seen.size >= said : all.length !== FEED_FULL[ats] && (!pages || all.length < pages.full);

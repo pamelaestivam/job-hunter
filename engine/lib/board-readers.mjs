@@ -52,6 +52,7 @@ export const BOARD_URL = {
   gupy: t => `https://${t}.gupy.io/`, traffit: t => `https://${t}.traffit.com/public/job_posts/published`, trakstar: t => `https://${t}.hire.trakstar.com/`,   // 2027-01-01, lib/market/open-boards.mjs
   herp: t => `https://herp.careers/v1/${t}`, hrmos: t => `https://hrmos.co/pages/${t}/jobs`, manatal: t => `https://www.careers-page.com/${t}`, hiringthing: t => `https://${t}.hiringthing.com/`, talentsoft: t => `https://${t}.talent-soft.com/offre-de-emploi/liste-toutes-offres.aspx?all=1&mode=list`,
   zoho: t => { const [n, ...d] = String(t).split('.'); return `https://${n}.zohorecruit.${d.join('.') || 'com'}/jobs/Careers`; },   // `acme` or, in the system's other regions, `acme.in`, `acme.eu`
+  comeet: t => `https://www.comeet.com/jobs/${String(t).replace('|', '/')}`,
   applitrack: t => `https://www.applitrack.com/${t}/onlineapp/jobpostings/Output.asp?all=1`,   // lib/market/applitrack-board.mjs
   adp: t => { const [cid, cc] = String(t).split('|'); return `https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=${encodeURIComponent(cid)}&ccId=${encodeURIComponent(cc ?? '')}&lang=en_US&locale=en_US`; },
   phenom: host => `https://${host}/widgets`,   // what the employer's own career site asks for its list; the token is the host (lib/market/phenom-board.mjs)
