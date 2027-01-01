@@ -89,7 +89,7 @@ ROW_PARSERS.workday = (data, { token } = {}) => {
   // key (3,017 open rows standing for many requisitions, lake-merged-50907636706, evaluation 2026-12-22). No uniqueness rule on top: a key that changed when a
   // twin appeared would close and re-open a live posting (second review); two postings that still share an id make the read a window (harvestBoard).
   // `lake_id` (a census posting whose address the lake already holds) is the stored id, verbatim, so one posting keeps one key (workday-sitemap.mjs)
-  return data.jobPostings.filter(j => j && j.externalPath).map(j => ({ id: j.lake_id || workdayReqId(j.bulletFields) || j.externalPath, title: j.title, department: null,
+  return data.jobPostings.filter(j => j && j.externalPath).map(j => ({ id: j.lake_id || workdayReqId(j.bulletFields, j.externalPath) || j.externalPath, title: j.title, department: null,
     location_raw: j.locationsText ?? null, url: j.url ?? `https://${host}/${site}${j.externalPath}`, posted_at: iso(j.postedAt), description: j.description ?? null,
     ...(j.census === true ? { census: true } : {}) }));   // a sitemap census posting (lib/market/workday-sitemap.mjs): built from the URL alone, so the merge never lets it overwrite a richer stored row
 };
@@ -172,7 +172,7 @@ ROW_PARSERS.phenom = data => (Array.isArray(data?.shared_rows) ? data.shared_row
 
 /** The lake key of a board posting: "ats:token:id" (plan 5.4). */
 /** The version of each row parser. Bump an entry when its parser changes what it reads, so a row says which reader produced it (lake integrity, docs/46 section 5). */
-export const PARSER_VERSION = Object.freeze({ default: 1, workday: 2, eightfold: 2 });   // workday 2 (2026-12-22): the id is the recognised requisition number, not bulletFields slot 0
+export const PARSER_VERSION = Object.freeze({ default: 1, workday: 3, eightfold: 2 });   // workday 2 (2026-12-22): the id is the recognised requisition number, not bulletFields slot 0; 3 (2027-01-01): of two such numbers, the one in the job's address
 export const parserVersion = ats => PARSER_VERSION[ats] ?? PARSER_VERSION.default;
 /** The fingerprint of one record as the parser read it (what a rebuild from raw must reproduce). */
 export function recordFingerprint(ats, r) {
@@ -289,7 +289,7 @@ export function harvestBoard(part, { ats, token, payload, run, partial = false, 
   if (collapsed) { part.exec('CREATE TABLE IF NOT EXISTS partial_boards (board TEXT PRIMARY KEY)'); part.prepare('INSERT OR IGNORE INTO partial_boards (board) VALUES (?)').run(`${ats}:${token}`); }
   const declared = Number.isFinite(Number(payload?.declared_total ?? payload?.declared)) && (payload?.declared_total ?? payload?.declared) != null ? Number(payload.declared_total ?? payload.declared) : null;
   const scoped = payload?.scoped_total != null && Number.isFinite(Number(payload.scoped_total)) ? Number(payload.scoped_total) : null;
-  const reason = !partial && !collapsed ? null : collapsed ? 'duplicate_ids' : ats === 'workday' && payload?.census === true ? 'sitemap_window' : ats === 'workday' ? (scoped != null ? 'location_scope' : (declared != null && declared > 2000 ? 'list_ceiling' : 'list_ceiling_or_scope')) : ats === 'smartrecruiters' ? 'sample_cities' : 'partial_read';
+  const reason = !partial && !collapsed ? (payload?.pages_owed > 0 ? 'pages_owed' : null) : collapsed ? 'duplicate_ids' : ats === 'workday' && payload?.census === true ? 'sitemap_window' : ats === 'workday' ? (scoped != null ? 'location_scope' : (declared != null && declared > 2000 ? 'list_ceiling' : 'list_ceiling_or_scope')) : ats === 'smartrecruiters' ? 'sample_cities' : 'partial_read';
   // complete_empty means the list itself was empty and declared nothing: the merge may close the whole board on it (after a second read). A list whose rows were ALL
   // dropped (no id, no title) or that declared postings it did not list is not an empty board: it is named and never closes anything (evaluation 2026-12-22).
   const state = partial || collapsed ? 'window' : written > 0 ? 'complete' : rows.length > 0 ? 'complete_unparsed' : declared ? 'complete_declared_unlisted' : 'complete_empty';

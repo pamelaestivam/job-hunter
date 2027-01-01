@@ -137,7 +137,7 @@ export function boardAccounting(db, sweepResults = {}) {
     v.boards++; v.declared += declared; v.open += o;
     const gap = declared - o; if (gap <= 0) { v.surplus += -gap; if (b.st === 'held') v.held_surplus = (v.held_surplus ?? 0) + -gap; continue; }   // a held empty or gone board shows as rows awaiting a close
     v.gap += gap;
-    const reason = String(b.robots ?? '').startsWith('declined') && b.st == null ? 'declined_by_employer' : b.st == null ? 'not_read_by_current_reader' : b.st === 'window' ? `window:${b.window_reason ?? 'unspecified'}` : b.st === 'held' ? 'held' : 'unexplained';
+    const reason = String(b.robots ?? '').startsWith('declined') && b.st == null ? 'declined_by_employer' : b.st == null ? 'not_read_by_current_reader' : b.st === 'window' ? `window:${b.window_reason ?? 'unspecified'}` : b.st === 'held' ? 'held' : b.window_reason === 'pages_owed' ? 'pages_owed' : 'unexplained';   // pages_owed: the list is whole and closes what it must; some jobs wait for their page to be opened
     add(b.ats, reason, gap);
   }
   const inBoards = db.prepare('SELECT 1 x FROM boards WHERE board = ?');

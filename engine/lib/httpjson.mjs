@@ -251,6 +251,8 @@ export function normaliseLocations(v) {
   if (v == null) return [];
   const flat = Array.isArray(v) ? v : [v];
   return flat.map(x => {
+    // A place can be an object written as text (Amazon's `locations`, 2027-01-01). Read from the first place alone, a job in Seattle and Sunnyvale was a job in Seattle.
+    if (typeof x === 'string' && /^\s*\{.*\}\s*$/s.test(x)) { try { x = JSON.parse(x); } catch { return x; } if (x.normalizedLocation) return String(x.normalizedLocation); }
     if (typeof x === 'string') return x;
     if (x && typeof x === 'object') {
       const parts = [

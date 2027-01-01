@@ -179,7 +179,7 @@ jobs:
           BODIES: ${{ inputs.bodies }}
         run: |
           mkdir -p .market parts data/universe
-          MAXMIN="${MAXMIN:-40}"; if { [ "$ATS" = "oracle" ] || [ "$ATS" = "paradox" ] || [ "$ATS" = "radancy" ] || [ "$ATS" = "nas" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=75; fi; if { [ "$ATS" = "happydance" ] || [ "$ATS" = "pageup" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=110; fi; if [ "$ATS" = "smartrecruiters" ] && [ "$MAXMIN" -eq 40 ]; then MAXMIN=150; fi; if [ "$MAXMIN" -gt 320 ]; then echo "asked for $MAXMIN minutes; 320 is the most that leaves time to save what was read"; MAXMIN=320; fi
+          MAXMIN="${MAXMIN:-40}"; if { [ "$ATS" = "oracle" ] || [ "$ATS" = "paradox" ] || [ "$ATS" = "findly" ] || [ "$ATS" = "nas" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=75; fi; if { [ "$ATS" = "happydance" ] || [ "$ATS" = "pageup" ] || [ "$ATS" = "radancy" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=110; fi; if [ "$ATS" = "smartrecruiters" ] && [ "$MAXMIN" -eq 40 ]; then MAXMIN=150; fi; if [ "$MAXMIN" -gt 320 ]; then echo "asked for $MAXMIN minutes; 320 is the most that leaves time to save what was read"; MAXMIN=320; fi
           node engine/ci/release-file.mjs get market-lake .market "lake-${GITHUB_RUN_ID}.sqlite.gz"
           gunzip -c ".market/lake-${GITHUB_RUN_ID}.sqlite.gz" > .market/lake.sqlite
           gunzip -c data/market-boards.json.gz > data/universe/board-sweep.json

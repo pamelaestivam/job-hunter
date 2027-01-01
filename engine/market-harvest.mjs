@@ -97,7 +97,7 @@ import { readOracleBoard } from './lib/market/oracle-board.mjs';
 import { filePhenomJobs, readPhenomBoard } from './lib/market/phenom-board.mjs';
 import { readSiteMapBoard, SITE_MAP_SYSTEMS } from './lib/market/site-map-boards.mjs';
 import { onVendorHost, readPageUpBoard, vendorHostLast, vendorTurns } from './lib/market/pageup-board.mjs';
-import { readHappydanceBoard } from './lib/market/happydance-board.mjs';
+import { addressKey, readHappydanceBoard } from './lib/market/happydance-board.mjs';
 import { readSymphonyBoard } from './lib/market/symphony-board.mjs';
 import { readCareerPlugBoard } from './lib/market/careerplug-board.mjs';
 import { readTaleoBoard } from './lib/market/taleo-board.mjs';
@@ -333,6 +333,14 @@ export const ICIMS_HARVEST_PAGES = 30;
 export function placedJobs(lake, board) {
   return new Map(lake ? lake.prepare('SELECT key, title, location_raw l, posted_at p FROM postings WHERE board = ? AND location_raw IS NOT NULL').all(board).map(r => [r.key.slice(board.length + 1), { title: r.title, places: r.l.split(' | '), posted: r.p }]) : []);
 }
+/** What a board's open rows say, by the address of each job. */
+export function readByAddress(lake, board) {
+  return new Map(lake ? lake.prepare('SELECT title, location_raw l, posted_at p, url FROM postings WHERE board = ? AND closed_at IS NULL AND location_raw IS NOT NULL AND url IS NOT NULL').all(board).map(r => [addressKey(r.url), { title: r.title, places: r.l.split(' | '), posted: r.p }]) : []);
+}
+/** The open jobs of a board held with a title and no place. A site that gives only numbers must still list them when their page is not opened again, or its whole list would close them. */
+export function titledJobs(lake, board) {
+  return new Map(lake ? lake.prepare('SELECT key, title FROM postings WHERE board = ? AND location_raw IS NULL AND closed_at IS NULL').all(board).map(r => [r.key.slice(board.length + 1), r.title]) : []);
+}
 /** The career sections of a Taleo employer that open jobs of the lake came from. */
 export function taleoSections(lake, token) {
   return new Set(lake ? lake.prepare("SELECT DISTINCT url FROM postings WHERE board = ? AND closed_at IS NULL AND url LIKE '%/careersection/%'").all(`taleo:${token}`).map(r => /\/careersection\/([^/]+)\/jobdetail/.exec(r.url)?.[1]).filter(Boolean) : []);
@@ -358,6 +366,8 @@ const ONE_NUMBER = new Set(['softgarden', 'homerun', 'careerplug']);   // one jo
 export const LANES = Object.freeze({ happydance: 16 });
 /** What the lake calls this board's employer, when it knows: its jobs are not asked for the name again. */
 const lakeName = (lake, board) => lake?.prepare("SELECT employer_name n FROM postings WHERE board = ? AND employer_name NOT LIKE 'Unnamed employer%' LIMIT 1").get(board)?.n ?? null;
+/** List pages one Radancy site may be asked for: what the run's clock allows with a quarter of an hour kept for the sites after it, 900 at most (Great Clips: 12,404 jobs on about 830 pages). It was 150 whatever the clock said, and the runs ended after 9 of their 75 minutes (2027-01-01). */
+export const listPagesFor = left => Math.max(150, Math.min(900, Math.floor((left - 15 * 6e4) / 4000)));
 export const BOARD_PACE_MS = { workday: 400, greenhouse: 700, eightfold: 3000, lever: 1000, rippling: 1000, oracle: 1000, paylocity: 4000, personio: 12000, breezy: 2000, recruitee: 2000, teamtailor: 2000, pinpoint: 2000, jazzhr: 2000, adp: 3000, successfactors: 3000, phenom: 3000, radancy: 3000, findly: 15000, pageup: 5000, dejobs: 20000, attrax: 3000, softgarden: 2000, homerun: 24000, careerplug: 3000, taleo: 2000, happydance: 3000, nas: 2500, paradox: 2000, avature: 3000 };   // dejobs: 8 of 47 sites answered 202 with nothing in it at 5000 (run 52741249481), one shared server; eightfold: every tenant is one vendor's server; personio refused every runner after about 400 boards at 2000 (run 52482906307)
 
 /** What an answered-but-empty board looked like, in the page's own vocabulary (instrument first): size, the page title, how many posting-shaped links it held and its first words. Three per shard, so a zero-row system names its cause on the next run. */
@@ -773,7 +783,7 @@ export async function shard(argv, deps = {}) {
       if (shared) {
         const keptAnswer = keptSays(b.robots, now());
         if (!b.second) { c.census_boards = (c.census_boards || 0) + 1; c.census_known_paths = (c.census_known_paths || 0) + kn.paths; c.census_lake_open = (c.census_lake_open || 0) + kn.open; b.held_open = kn.open; }
-        return keep(await readWorkdaySharedBoard(b.token, c, { fetchText: ft, fetchJson: fj, known: kn.known, expected: { sweep: sweep.get(b.token)?.postings, lake: kn.open, declared: b.declared }, list: b.list === true, short: b.short === true, onShort: () => noteAttempt.run(`workday-short:${b.token}`, new Date(now()).toISOString()), says: keptAnswer,
+        return keep(await readWorkdaySharedBoard(b.token, c, { fetchText: ft, fetchJson: fj, known: kn.known, expected: { sweep: sweep.get(b.token)?.postings, lake: kn.open, declared: b.declared }, list: b.list === true, short: b.short === true, onShort: () => noteAttempt.run(`workday-short:${b.token}`, new Date(now()).toISOString()), says: keptAnswer, places: !b.second, sizeOf: f => { const x = facetListSize(flattenFacets(f).map(y => ({ param: y.param, sum: y.values.reduce((n, v) => n + (v.count ?? 0), 0), place: isLocationFacet(y.param, y.values) })), LIST_CEILING); return x.proved ? x.n : null; },
           onSays: v => { b.robots = `${v} ${new Date(now()).toISOString().slice(0, 10)}`; noteRobots.run(`${ats}:${b.token}`, b.robots); },
           readList: viaShared => readWorkdayBoard(b.token, c, viaShared, async () => {}, null, { full: true, deadlineAt: b.until ?? deadlineAt, now, pagePause: async () => {}, ...(b.second ? { rotate: b.turn } : { pageLimit: sharedPageLimit }) }) }));   // the lane itself spaces the pages
       }
@@ -794,11 +804,11 @@ export async function shard(argv, deps = {}) {
       if (!r.data) return r; const was = c.rows_written; const data = filePhenomJobs(censusLake, part, r.data, { host: b.token, run, c, knownFor, own, ats }); return { ...r, data: { ...data, filed: c.rows_written - was } };
     }
     if (ats === 'successfactors' || ats === 'happydance' || ats === 'nas' || ats === 'taleo' || SITE_MAP_SYSTEMS.includes(ats)) {
-      const r = ats === 'taleo' ? await readTaleoBoard(b.token, c, ft, fj, { known: taleoSections(censusLake, b.token), pause: () => sleep(BOARD_PACE_MS.taleo), late: () => now() > deadlineAt }) : ats === 'nas' ? await readNasBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `nas:${b.token}`), pause: () => sleep(BOARD_PACE_MS.nas), late: () => now() > deadlineAt }) : ats === 'happydance' ? await readHappydanceBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `happydance:${b.token}`), elsewhere: board => numbersOn(censusLake, board), pages: Math.max(50, Math.floor(budget / 3500 * LANES.happydance / Math.max(1, boards.length))),
-        pause: () => sleep(NAMED_JOBS[b.token]?.pace ?? BOARD_PACE_MS.happydance), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : SITE_MAP_SYSTEMS.includes(ats) ? (ats === 'findly' ? await readSymphonyBoard(b.token, c, ft, { pause: () => sleep(2500), late: () => now() > deadlineAt }) : ats === 'pageup' ? await readPageUpBoard(b.token, c, ft, towns, { mapUrl: urlFor(b.token), pause: () => (onVendorHost(b.token) ? pageUpTurn() : sleep(BOARD_PACE_MS.pageup)), late: () => now() > deadlineAt }) : null) ?? await readSiteMapBoard(ats, urlFor(b.token), c, ft, towns, { pause: () => sleep(BOARD_PACE_MS[ats]), late: () => now() > deadlineAt }) : await readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data || !censusLake) return r;
+      const r = ats === 'taleo' ? await readTaleoBoard(b.token, c, ft, fj, { known: taleoSections(censusLake, b.token), pause: () => sleep(BOARD_PACE_MS.taleo), late: () => now() > deadlineAt }) : ats === 'nas' ? await readNasBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `nas:${b.token}`), pause: () => sleep(BOARD_PACE_MS.nas), late: () => now() > deadlineAt }) : ats === 'happydance' ? await readHappydanceBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `happydance:${b.token}`), titled: titledJobs(censusLake, `happydance:${b.token}`), seed: board => readByAddress(censusLake, board), elsewhere: board => numbersOn(censusLake, board), pages: Math.max(50, Math.floor(budget / 3500 * LANES.happydance / Math.max(1, boards.length))),
+        pause: () => sleep(NAMED_JOBS[b.token]?.pace ?? BOARD_PACE_MS.happydance), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : SITE_MAP_SYSTEMS.includes(ats) ? (ats === 'findly' ? await readSymphonyBoard(b.token, c, ft, { pause: () => sleep(2500), late: () => now() > deadlineAt }) : ats === 'pageup' ? await readPageUpBoard(b.token, c, ft, towns, { mapUrl: urlFor(b.token), pause: () => (onVendorHost(b.token) ? pageUpTurn() : sleep(BOARD_PACE_MS.pageup)), late: () => now() > deadlineAt }) : null) ?? await readSiteMapBoard(ats, urlFor(b.token), c, ft, towns, { pause: () => sleep(BOARD_PACE_MS[ats]), late: () => now() > deadlineAt, pages: listPagesFor(deadlineAt - now()) }) : await readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data || !censusLake) return r;
       const held = (ats === 'happydance' || ats === 'taleo') && censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs) : censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs, { system: ats }) : new Set();   // the first two carry the hiring system's own job number; on the others the number is the site's, so only another address of the same system can share it
       const copy = copiesElsewhere(censusLake, `${ats}:${b.token}`); const jobs = r.data.jobs.filter(j => !held.has(j.id) && !copy([j.employer_id, j.name, ...(j.also ?? [])], j.title, j.places, j.said)); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length;
-      return { ...r, data: { ...r.data, jobs, declared_total: r.data.partial ? Math.max(jobs.length, (r.data.declared_total ?? 0) - (r.data.jobs.length - jobs.length)) : jobs.length } };
+      return { ...r, data: { ...r.data, jobs, declared_total: r.data.partial ? Math.max(jobs.length, (r.data.declared_total ?? 0) - (r.data.jobs.length - jobs.length)) : jobs.length + (r.data.pages_owed ?? 0) } };
     }
     if (ONE_NUMBER.has(ats)) { const r = ats === 'careerplug' ? await readCareerPlugBoard(urlFor(b.token), b.token, c, ft, { pause: () => sleep(BOARD_PACE_MS.careerplug), late: () => now() > deadlineAt }) : await readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data) return r;
       const jobs = unclaimed(claims, b.token, r.data.jobs); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length; return { ...r, data: { ...r.data, jobs, declared_total: jobs.length } }; }
@@ -851,7 +861,7 @@ export async function shard(argv, deps = {}) {
     if (shared && out.state === 'complete') noteAttempt.run(`workday-whole:${b.token}`, new Date(now()).toISOString());
     // read to its end or as good as (the list may move meanwhile): its next whole read falls due WHOLE_DAYS later. One that fell short is tried again in a day and a half, else a board
     // that never gets through its pages would stand first in every run
-    if (shared && (b.list || b.second) && r.data.jobPostings?.length) { const got = r.data.jobPostings.length >= 0.9 * Number(r.data.declared_total); if (got) c.whole_reads_done = (c.whole_reads_done || 0) + 1; else c.whole_reads_short = (c.whole_reads_short || 0) + 1; if (got || b.due) noteAttempt.run(`workday-paged:${b.token}`, new Date(now() - (got ? 0 : (WHOLE_DAYS - 1.5) * 864e5)).toISOString()); }
+    if (shared && (r.data.by_places ? r.data.places_exact : b.list || b.second) && r.data.jobPostings?.length) { const got = r.data.jobPostings.length >= 0.9 * Number(r.data.declared_total); if (got) c.whole_reads_done = (c.whole_reads_done || 0) + 1; else c.whole_reads_short = (c.whole_reads_short || 0) + 1; if (got || b.due) noteAttempt.run(`workday-paged:${b.token}`, new Date(now() - (got ? 0 : (WHOLE_DAYS - 1.5) * 864e5)).toISOString()); }
     // a count says something only of a board once read to its end: before that, a job never seen and one closed could cancel out
     if (shared && r.data.count_total && now() - Date.parse(b.whole_at) < 2 * WHOLE_DAYS * 864e5) { noteCount.run(`${ats}:${b.token}`, r.data.count_total, run.at); c.counts_noted = (c.counts_noted || 0) + 1; }
     if (!out.in && !r.data.filed) { c.empty++; if ((c.empty_samples ??= []).length < 3) c.empty_samples.push(emptySample(b.token, r.data)); return; }

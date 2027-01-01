@@ -669,6 +669,12 @@ export const NAMED_JOBS = Object.freeze({
   // Aramark (5,645): robots.txt names a map that is not there; the list is beside it, the way Appcast builds its sites (Pizza Hut and Encompass Health too). It asks for ten seconds between two requests.
   'careers.aramark.com': { name: 'Aramark', index: '/jobs-sitemap.xml', job: /^\/job\/(?<title>[^/]+)\/(?<town>[^/]+)-(?<state>[a-z]{2})\/(?<id>\d+)\/?$/, pages: 300, pace: 10000 },
   'www.governmentjobs.com': { list: 'neogov', pace: 700 },   // the public employers of the United States that hire through NEOGOV, each under its own name
+  // 2027-01-01: the largest employers were held only as far as the shared list reads them (jobs near one candidate, or the answers to six search words) and called whole: Amazon 1,375 of 20,341, Apple 1,728 of
+  // 6,774, Google 1,025 of 2,447, Meta 986 of 1,526. Each site allows its own list of every job. `seed`: the board whose rows already say what a page says; `at`: the map writes an address that leads to this one.
+  'www.amazon.jobs': { name: 'Amazon', employer: 'amazon', list: 'amazon' },
+  'jobs.apple.com': { name: 'Apple', employer: 'apple', list: 'apple' },
+  'www.google.com': { name: 'Google', employer: 'google', index: '/about/careers/applications/jobs/sitemap.xml', at: ['https://careers.google.com/', 'https://www.google.com/about/careers/applications/'], job: /^\/about\/careers\/applications\/jobs\/results\/(?<id>\d+)-(?<title>[^/]*)\/?$/, seed: 'sharedlist:google', page: 'af_initdata', pages: 1000 },
+  'www.metacareers.com': { name: 'Meta', employer: 'meta', index: '/jobsearch/sitemap.xml', job: /^\/profile\/job_details\/(\d+)\/?$/, bare: true, seed: 'sharedlist:meta', pages: 1000 },
   'careers.tencent.com': { name: 'Tencent', employer: 'tencent', list: 'tencent' },
   // 2026-12-30: their Workday boards ask not to be read (305 boards do); these sites are their own, allow it and list every job. On the first three the page's "apply" says the place.
   'careers.cygnetgroup.com': { name: 'Cygnet', parts: /\/job_listing-sitemap\d*\.xml$/, index: '/sitemap_index.xml', job: /^\/job\/(?<id>(?<title>[a-z0-9][a-z0-9-]{3,}))\/?$/, pages: 300 },
@@ -692,7 +698,7 @@ export const NAMED_JOBS = Object.freeze({
  *  the others (Box, Uber, Gartner, Regeneron, BAYADA and so on) are read whole from their own system. */
 export const HAPPYDANCE_HOSTS = Object.freeze([...unpack(`
   uvmhealthcareers.org careers.cloud.com careers.situsamc.com jobs.mercedes-benz.com www.accenture.com www.gapinc.com jobs.leehealth.org jobs.sportclips.com jobs.hopkinsmedicine.org careers.cleanharbors.com careers.encompasshealth.com careers.travelandleisureco.com jobs.pizzahut.com careers.christushealth.org careers.societegenerale.com
-  www.werkenbijabnamro.nl jobs.migros.ch wendys-careers.com careers.db.com careers.aramark.com careers.tencent.com
+  www.werkenbijabnamro.nl jobs.migros.ch wendys-careers.com careers.db.com careers.aramark.com careers.tencent.com www.amazon.jobs jobs.apple.com www.google.com www.metacareers.com
   careers.cygnetgroup.com www.fugro.com www.home.sandvik jobs.kenvue.com careers.insmed.com jobs.ucf.edu jobs.wisc.edu careers.halfordscareers.com careers.crocs.com opportunities.columbia.edu www.governmentjobs.com
   careers.dana-farber.org
   careers.hubspot.com

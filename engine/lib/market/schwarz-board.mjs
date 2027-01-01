@@ -3,7 +3,7 @@
  * about 18,000, none of them held: they were listed as SuccessFactors sites, whose file of jobs they do not have.
  *   general={"page":2,"resultsPerPage":100} -> { jobs: [{ requisitionId, title, company, location: { city, state, country }, onlineFrom, availableLanguages: [{ href }] }], meta: { totalCount } }
  */
-import { decodeEntities } from '../html.mjs';
+import { decodeEntities, htmlToText } from '../html.mjs';
 import { countryName, employerSlug } from './open-boards.mjs';
 
 export const SCHWARZ_PAGE = 100;
@@ -82,5 +82,56 @@ export async function readNeogovList(host, fetchText, { pause = async () => {}, 
   return { jobs: [...jobs.values()], total, short: Math.max(0, total - jobs.size) };
 }
 
+/**
+ * Amazon (2027-01-01): its own search answers 100 jobs at a time and stops at 10,000, so each of its 37 job categories is read, the largest of which has 3,395: 20,341 jobs. Every job is in one category, and the
+ * first answer says how many each has, which is the number the read is held against. The same answer's countries add up to the same jobs; towns do not (one job, several towns).
+ */
+export const AMAZON_PAGE = 100;
+export const amazonUrl = (host, category, offset) => `https://${host}/en/search.json?base_query=&sort=recent&result_limit=${category ? AMAZON_PAGE : 1}&offset=${offset}${category ? `&category%5B%5D=${category}` : '&facets%5B%5D=category'}`;
+export const amazonSlug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const monthDay = x => { const at = Date.parse(`${x ?? ''} UTC`); return Number.isFinite(at) ? new Date(at).toISOString().slice(0, 10) : null; };
+export async function readAmazonList(host, fetchText, { pause = async () => {}, late = () => false, count = () => {}, wants = () => false } = {}) {
+  const ask = async u => { const r = await fetchText(u); let d = null; try { d = JSON.parse(r.text); } catch { /* below */ } return { r, d: r.status === 200 && Number.isInteger(d?.hits) ? d : null }; };
+  const first = await ask(amazonUrl(host, null, 0)); const cats = (first.d?.facets?.category_facet ?? []).flatMap(x => Object.entries(x)); if (!cats.length) return { answer: first.r };
+  const jobs = new Map(); const said = x => String(x ?? '').replace(/\s+/g, ' ').trim(); let total = 0; let refused = false;
+  for (const [name, n] of cats) {
+    total += Number(n); let got = 0;
+    for (let at = 0, hits = Number(n); at < hits && !refused && !late(); at += AMAZON_PAGE) {
+      await pause(); let a = await ask(amazonUrl(host, amazonSlug(name), at)); if (!a.d && ![401, 403, 429].includes(a.r.status) && a.r.robots !== 'disallowed') { await pause(); a = await ask(amazonUrl(host, amazonSlug(name), at)); }
+      if (!a.d) { count('amazon_pages_lost'); refused = [401, 403, 429].includes(a.r.status) || a.r.robots === 'disallowed'; continue; } hits = a.d.hits; if (!a.d.jobs?.length) break;
+      for (const j of a.d.jobs) {
+        const id = said(j.id_icims), title = said(j.title); if (!/^[A-Za-z]*\d+$/.test(id) || !title) continue; got++;
+        const places = [j.normalized_location, ...(Array.isArray(j.locations) ? j.locations : []).map(l => { try { return JSON.parse(l).normalizedLocation; } catch { return null; } })].map(said).filter((x, i, l) => x && l.indexOf(x) === i);
+        jobs.set(id, { id, title, url: `https://${host}${/^\/[a-z-]+\/jobs\//i.test(j.job_path ?? '') ? j.job_path : `/en/jobs/${id}`}`, department: said(j.job_category) || null, posted: monthDay(j.posted_date), places: places.length ? places : [said(j.location)].filter(Boolean),
+          ...(wants(id) ? { description: [j.description, j.basic_qualifications, j.preferred_qualifications].filter(Boolean).map(x => htmlToText(String(x))).join('\n\n') } : {}) });
+      }
+    }
+    if (!got) count('amazon_categories_unread');
+  }
+  return { jobs: [...jobs.values()], total: Math.max(total, jobs.size), short: Math.max(0, total - jobs.size) };
+}
+
+/** Apple (2027-01-01): every page of its search carries its answer as data, 20 jobs to a page and no end before the last: 6,774 jobs, the shops of every country included. */
+export const appleUrl = (host, page) => `https://${host}/en-us/search?sort=newest&page=${page}`;
+export function appleAnswer(html) {
+  const m = /__staticRouterHydrationData = JSON\.parse\((".*?[^\\]")\);/s.exec(String(html ?? '')); if (!m) return null;
+  try { const s = JSON.parse(JSON.parse(m[1])).loaderData?.search; return Array.isArray(s?.searchResults) && Number.isInteger(s.totalRecords) ? s : null; } catch { return null; }
+}
+export async function readAppleList(host, fetchText, { pause = async () => {}, late = () => false, count = () => {}, wants = () => false } = {}) {
+  const jobs = new Map(); let total = null; let lost = 0; const said = x => String(x ?? '').replace(/\s+/g, ' ').trim();
+  for (let page = 1; total === null || (page - 1) * 20 < total; page++) {
+    if (page > 1) { if (late()) break; await pause(); } let r = await fetchText(appleUrl(host, page)); let s = r.status === 200 ? appleAnswer(r.text) : null;
+    if (!s) { if (page === 1) return { answer: r }; if ([401, 403, 429].includes(r.status) || r.robots === 'disallowed' || ++lost > 5) break; await pause(); r = await fetchText(appleUrl(host, page)); s = r.status === 200 ? appleAnswer(r.text) : null; if (!s) { count('apple_pages_lost'); continue; } }
+    total = s.totalRecords; if (!s.searchResults.length) break;
+    for (const j of s.searchResults) {
+      const number = said(j.id).replace(/^PIPE-/, ''), title = said(j.postingTitle); if (!/^\d{6,}(-\d+)?$/.test(number) || !title) continue;
+      const places = (j.locations ?? []).map(l => [...new Set([l.city || l.name, l.stateProvince, l.countryName].map(said).filter(Boolean))].join(', ')).filter((x, i, l) => x && l.indexOf(x) === i);
+      jobs.set(number, { id: number, title, url: `https://${host}/en-us/details/${number}`, department: said(j.team?.teamName) || null, posted: /^\d{4}-\d\d-\d\d/.exec(j.postDateInGMT ?? '')?.[0] ?? monthDay(j.postingDate), places: j.homeOffice ? [...places, 'Remote'] : places,
+        ...(wants(number) && j.jobSummary ? { description: said(j.jobSummary) } : {}) });
+    }
+  }
+  return { jobs: [...jobs.values()], total, short: Math.max(0, total - jobs.size) };
+}
+
 /** `list` of a site in NAMED_JOBS -> its reader. */
-export const OWN_LISTS = Object.freeze({ schwarz: readSchwarzList, beesite: readBeesiteList, tencent: readTencentList, neogov: readNeogovList });
+export const OWN_LISTS = Object.freeze({ schwarz: readSchwarzList, beesite: readBeesiteList, tencent: readTencentList, neogov: readNeogovList, amazon: readAmazonList, apple: readAppleList });
