@@ -165,7 +165,7 @@ ROW_PARSERS.oracle = (data, { token } = {}) => (data && Array.isArray(data.jobs)
 ROW_PARSERS.workablefile = data => (data && Array.isArray(data.jobs) ? data.jobs.map(j => ({ id: j.id, title: j.title, department: j.department, location_raw: j.places.join(' | ') || null, url: j.url, posted_at: iso(j.date), description: j.description ?? null, employer_name: j.company, employer_id: employerSlug(j.company) })) : null);
 
 /** Paylocity, Personio, Breezy, Recruitee, Teamtailor, Pinpoint, JazzHR and ADP: the whole board is public (lib/market/open-boards.mjs). */
-for (const ats of [...OPEN_BOARD_SYSTEMS, 'adp', 'successfactors', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'happydance', 'nas', 'taleo', 'careerplug']) ROW_PARSERS[ats] = openBoardRows(ats, iso);
+for (const ats of [...OPEN_BOARD_SYSTEMS, 'adp', 'successfactors', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'happydance', 'nas', 'taleo', 'careerplug', 'applitrack']) ROW_PARSERS[ats] = openBoardRows(ats, iso);
 
 /** Phenom: the rows left after the jobs behind a system the lake reads went under that system's board (lib/market/phenom-board.mjs filePhenomJobs). */
 ROW_PARSERS.phenom = data => (Array.isArray(data?.shared_rows) ? data.shared_rows : null); ROW_PARSERS.paradox = ROW_PARSERS.phenom; ROW_PARSERS.avature = ROW_PARSERS.phenom;
@@ -320,7 +320,7 @@ export const CLOSE_EVENTS_WHY_SQL = `INSERT INTO events (key, at, run, kind, rea
  *  of SmartRecruiters, iCIMS and Jobvite turn an interstitial into an empty list). Only these may close a board on an empty read. */
 /** Share of a list's ids that may carry two addresses before the list counts as collapsed (see harvestBoard). */
 export const COLLAPSE_SHARE = 0.05;
-export const EMPTY_CLOSE_SYSTEMS = Object.freeze(['greenhouse', 'lever', 'ashby', 'gem', 'bamboohr', 'rippling', 'oracle', 'paylocity', 'personio', 'breezy', 'recruitee', 'teamtailor', 'pinpoint', 'jazzhr', 'adp', 'successfactors', 'sharedlist', 'phenom', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'softgarden', 'homerun', 'happydance', 'nas', 'paradox', 'avature', 'taleo', 'careerplug', 'gupy', 'traffit', 'trakstar']);   // oracle: an unknown site also answers empty, so its reader says empty only from the server's own list of sites
+export const EMPTY_CLOSE_SYSTEMS = Object.freeze(['greenhouse', 'lever', 'ashby', 'gem', 'bamboohr', 'rippling', 'oracle', 'paylocity', 'personio', 'breezy', 'recruitee', 'teamtailor', 'pinpoint', 'jazzhr', 'adp', 'successfactors', 'sharedlist', 'phenom', 'radancy', 'findly', 'pageup', 'dejobs', 'attrax', 'softgarden', 'homerun', 'happydance', 'nas', 'paradox', 'avature', 'taleo', 'careerplug', 'gupy', 'traffit', 'trakstar', 'applitrack', 'herp', 'hrmos', 'manatal', 'zoho', 'hiringthing', 'talentsoft']);   // oracle: an unknown site also answers empty, so its reader says empty only from the server's own list of sites
 // SmartRecruiters and Jobvite (2027-01-01): a board that is gone answers exactly as an invented name does (404 from the careers host; Jobvite's support page, which its reader
 // turns into 404), and the job pages of 4 of 4 such boards were dead too, while a board with an EMPTY list had a live one (PSG Global Solutions). So their 404 counts here and
 // their empty list still does not. Up to 26 boards (Veolia, Quest Diagnostics) with about 1,200 open jobs had been asked again with no answer on record, because nothing stored it.

@@ -35,6 +35,7 @@ const place = (...p) => uniq(p.map(x => String(x ?? '').trim())).join(', ');
 const text = v => { const s = htmlToText(String(v ?? '')); return s && s.trim() ? s : null; };
 const tag = (x, n) => { const m = new RegExp(`<${n}>\\s*(?:<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|([\\s\\S]*?))\\s*</${n}>`).exec(x); return m ? (m[1] ?? decodeEntities(m[2])).trim() || null : null; };
 const tags = (x, n) => [...x.matchAll(new RegExp(`<${n}>([\\s\\S]*?)</${n}>`, 'g'))].map(m => m[1]);
+const ended = s => /<\/html>\s*$/.test(s);   // a page cut off on its way is no list
 const json = s => { try { return JSON.parse(s); } catch { return null; } };
 
 /** One per system: the answer's text -> [{ id, title, department, places, url, posted, name, body }] or null when it is not the list. `internal: true` marks a job not meant for applicants. */
@@ -103,10 +104,47 @@ READ.gupy = (s, t) => {
 /** Traffit (Poland, 2027-01-01): the file its own career pages are drawn from. */
 READ.traffit = s => { const d = json(s); return Array.isArray(d) ? d.filter(j => j?.advert).map(({ advert: a, ...j }) => ({ id: j.id, title: a.name, department: null, url: j.url, posted: j.valid_start ? j.valid_start.slice(0, 10) : null,
   places: [...(a.locations ?? []).map(l => place(l.locality, l.region1, countryName(l.iso?.toUpperCase()) || l.country)), j.options?.remote === '1' ? 'Remote' : null], body: () => (a.values ?? []).filter(v => v.field_id !== 'geolocation').map(v => v.value).join('\n') })) : null; };
-/** Trakstar Hire (2027-01-01): the employer's front page draws its first 25 jobs; a list of exactly 25 may go on and closes nothing. */
+/** Trakstar Hire (2027-01-01): the employer's front page draws its first 25 jobs, the next stand at ?p=2. */
 READ.trakstar = (s, t) => {
-  const name = decodeEntities(/<title>\s*([^<|]*?)\s+jobs\s*\|/.exec(s)?.[1] ?? '').trim(); if (!name || !/<\/html>\s*$/.test(s)) return null; const cell = (x, k) => text(new RegExp(`js-job-list-${k}[^>]*>([\\s\\S]*?)</(?:h3|div)>`).exec(x)?.[1])?.replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim() || null;
+  const name = decodeEntities(/<title>\s*([^<]*?)\s+jobs\s*\|/.exec(s)?.[1] ?? '').trim(); if (!name || !/<\/html>\s*$/.test(s)) return null; const cell = (x, k) => text(new RegExp(`js-job-list-${k}[^>]*>([\\s\\S]*?)</(?:h3|div)>`).exec(x)?.[1])?.replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim() || null;
   return s.split(/data-href="\/jobs\//).slice(1).map(x => { const id = /^[a-z0-9]+/i.exec(x)?.[0]; return { id, title: cell(x, 'opening-name'), department: null, url: `https://${t}.hire.trakstar.com/jobs/${id}/`, posted: null, name, places: [cell(x, 'opening-loc')] }; });
+};
+/** HERP (Japan, 2027-01-01): the employer's page draws every open job with its title; the town stands on the job's own page only. An employer with nothing open says so. */
+READ.herp = (s, t) => {
+  const name = /<title>([^<]*?)\s*の全ての求人一覧/.exec(s)?.[1]; if (name === undefined || !ended(s)) return null; const cards = s.split('class="card requisition-list-card"').slice(1); if (!cards.length && !/現在公開中の求人はありません/.test(s)) return null;
+  return cards.map(x => { const id = /href="\/v1\/[^"/]+\/([A-Za-z0-9_-]+)"/.exec(x)?.[1]; return { id, title: text(/<h2[^>]*>([\s\S]*?)<\/h2>/.exec(x)?.[1]), department: null, url: `https://herp.careers/v1/${t}/${id}`, posted: null, name: decodeEntities(name).trim() || null, places: ['Japan'] }; });
+};
+/** HRMOS (Japan, 2027-01-01): 100 jobs a page, and every page says how many there are in all. */
+READ.hrmos = (s, t) => {
+  if (!ended(s)) return null;
+  const said = /全\s*([\d,]+)\s*件中/.exec(s)?.[1]; if (said === undefined && !/公開されている[^<]*の求人はありません/.test(s)) return null; const name = text(/<title[^>]*>([^<]*)/.exec(s)?.[1])?.trim() ?? null;
+  const rows = s.split('jsc-joblist-cassette"').slice(1).map(x => { const id = /href="https:\/\/hrmos\.co\/pages\/[^"/]+\/jobs\/([^"/?]+)"/.exec(x)?.[1]; const at = text(/sg-tag-location">([^<]*)/.exec(x)?.[1])?.trim();
+    return { id, title: text(/<h2[^>]*>([\s\S]*?)<\/h2>/.exec(x)?.[1]), department: null, url: `https://hrmos.co/pages/${t}/jobs/${id}`, posted: null, name, places: [at ? `${at}, Japan` : 'Japan'] }; });
+  return Object.assign(rows, { stated: said === undefined ? 0 : Number(said.replace(/,/g, '')) });
+};
+/** Manatal (www.careers-page.com, 2027-01-01): 50 jobs a page, each with its full place. Staffing companies and employers in India, South-East Asia and the United States. */
+READ.manatal = (s, t) => {
+  const name = /<title>\s*-\s*([^<]*?)\s*\|\s*Career Page\s*<\/title>/.exec(s)?.[1]; if (!name || !ended(s)) return null;
+  return s.split('<li class="media">').slice(1).flatMap(x => { const id = new RegExp('/job/([A-Z0-9]{6,12})"').exec(x)?.[1]; if (!id) return []; return [{ id, title: text(/<h5[^>]*>([\s\S]*?)<\/h5>/.exec(x)?.[1]), department: null, url: `https://www.careers-page.com/${t}/job/${id}`, posted: null, name: decodeEntities(name), places: [text(/fa-map-marker-alt"\s*><\/i>([^<]*)/.exec(x)?.[1])?.replace(/\s+/g, ' ').trim()] }]; });
+};
+/** Zoho Recruit (2027-01-01): the page carries the whole list as data, 139 jobs in one answer for one employer. A job not published, or locked, is left out. */
+READ.zoho = s => {
+  const d = json(decodeEntities(/value="([^"]*)"\s+id="jobs"/.exec(s)?.[1] ?? '')); if (!Array.isArray(d)) return null; const title = decodeEntities(/<title>([^<]*)/.exec(s)?.[1] ?? '').trim(); const name = /^Jobs at (.+)$/.exec(title)?.[1]?.trim() ?? null; const base = /https:\/\/[a-z0-9-]+\.zohorecruit\.[a-z.]+\/jobs\/[^"'&?<>/\s]+/i.exec(s)?.[0] ?? null;
+  return d.map(j => ({ id: j.id, title: j.Posting_Title ?? j.Job_Opening_Name, department: j.Industry ?? null, url: base ? `${base}/${j.id}` : null, posted: j.Date_Opened ?? null, name, internal: j.Publish === false || j.Is_Locked === true, places: [place(j.City, j.State, j.Country), j.Remote_Job === true ? 'Remote' : null], body: () => j.Job_Description }));
+};
+/** HiringThing (2027-01-01): every open job on the employer's front page with its place and its words, 108 in one answer for TheraCare. */
+READ.hiringthing = (s, t) => {
+  const name = /<title>\s*([^<]*?)\s*Career Opportunities\s*<\/title>/.exec(s)?.[1]; if (name === undefined || !/HiringThing/.test(s) || !ended(s)) return null;
+  const parts = s.split(/<div class="job-container" data-job-id="/).slice(1); if (!parts.length && !/No open positions/i.test(s)) return null;
+  return parts.map(x => { const id = /^\d+/.exec(x)?.[0]; return { id, title: text(/<h2[^>]*>([\s\S]*?)<\/h2>/.exec(x)?.[1]), department: null, url: `https://${t}.hiringthing.com${/href="(\/job\/[^"]+)"/.exec(x)?.[1] ?? `/job/${id}`}`, posted: null, name: decodeEntities(name).trim() || null,
+    places: [text(/class="job-location">([^<]*)/.exec(x)?.[1])?.replace(/\s+/g, ' ').trim()], body: () => /<div class="job-description">([\s\S]*)/.exec(x)?.[1] }; });
+};
+/** Talentsoft (France and Germany, 2027-01-01): 10 jobs a page, the title of the page says how many in all. The last line of a job is its place; a line that is a date, a reference or a contract is not one. */
+READ.talentsoft = (s, t) => {
+  const head = decodeEntities(/<title>([^<]*)/.exec(s)?.[1] ?? '').replace(/\s+/g, ' ').trim(); const said = /\((\d[\d\s.,\u00a0\u202f]*)[^()\d,]+,\s*\S+\s+\d+\)/.exec(head)?.[1]; if (said === undefined || !ended(s)) return null; const name = /^(.+?)\s+-\s+/.exec(head)?.[1]?.trim() ?? null;
+  const rows = s.split('ts-offer-list-item offerlist-item').slice(1).map(x => { const a = /<a class="ts-offer-list-item__title-link[^"]*"\s+href="([^"]*_(\d+)\.aspx)[^"]*"[^>]*>([\s\S]*?)<\/a>/.exec(x); const l = [...(/<ul class="ts-offer-list-item__description[^>]*>([\s\S]*?)<\/ul>/.exec(x)?.[1] ?? '').matchAll(/<li[^>]*>([^<]*)<\/li>/g)].map(m => decodeEntities(m[1]).replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const day = l.map(v => /^(\d{2})[./](\d{2})[./](20\d{2})$/.exec(v)).find(Boolean); const at = l.at(-1); return { id: a?.[2], title: text(a?.[3])?.trim() ?? null, department: null, url: a ? `https://${t}.talent-soft.com${decodeEntities(a[1])}` : null, posted: day && Number(day[2]) <= 12 ? `${day[3]}-${day[2]}-${day[1]}` : null, name, places: [!at || /^\d{2}[./]\d{2}[./]20|^R[ée]f\b|^(CDI|CDD|Stage|Alternance|Vollzeit|Teilzeit|Full[- ]time|Part[- ]time)\b/i.test(at) ? null : at] }; });
+  return Object.assign(rows, { stated: Number(said.replace(/\D/g, '')) });
 };
 /** Jobs of one softgarden or Homerun board that no other board holds. `claims` = job number -> board, filled from the lake and by this run; the board that holds a number keeps it. */
 export function unclaimed(claims, token, jobs) {
@@ -115,15 +153,23 @@ export function unclaimed(claims, token, jobs) {
 export const OPEN_BOARD_SYSTEMS = Object.freeze(Object.keys(READ));
 
 /** The most jobs one answer of a feed holds: a list exactly this long may go on, so it closes nothing. */
-const FEED_FULL = { teamtailor: 1000, trakstar: 25 };
+const FEED_FULL = { teamtailor: 1000 };
+/** Lists drawn in pages: how many jobs a full page holds, the address of page p, and how far to go. Seen 2027-01-01: Trakstar 25 and 6 (Elliott-Lewis), Manatal 50 and 24 (Next Move Healthcare), HRMOS 100 a page of 1,021 (Ain), Talentsoft 10 of 269 (Elis). */
+const PAGES = { trakstar: { full: 25, max: 40, at: (u, p) => `${u}?p=${p}` }, manatal: { full: 50, max: 60, at: (u, p) => `${u}?page=${p}` }, hrmos: { full: 100, max: 60, at: (u, p) => `${u}?page=${p}` }, talentsoft: { full: 10, max: 150, at: (u, p) => `${u}&page=${p}` } };
 /** The whole board: { jobs, declared_total, partial? }. A description is kept only for a job `wants` names. */
-export async function readOpenBoard(ats, url, token, c, fetchText, { wants = () => false } = {}) {
+export async function readOpenBoard(ats, url, token, c, fetchText, { wants = () => false, pause = async () => {}, late = () => false } = {}) {
   const r = await fetchText(url); if (r.status !== 200 || r.robots === 'disallowed' || typeof r.text !== 'string') return r;
-  if (/\/JobNotFound\b|jazzhr\.com\/job-seekers/i.test(r.final_url ?? '') || (ats === 'jazzhr' && /<title>JazzHR - Inactive Career Page/.test(r.text ?? ''))) return { status: 404, error: 'the employer has no job page any more' };   // Paylocity and JazzHR say it with a redirect
+  if (/\/JobNotFound\b|jazzhr\.com\/job-seekers/i.test(r.final_url ?? '') || (ats === 'jazzhr' && /<title>JazzHR - Inactive Career Page/.test(r.text ?? '')) || (ats === 'trakstar' && /This employer is no longer using Trakstar Hire/.test(r.text ?? ''))) return { status: 404, error: 'the employer has no job page any more' };   // Paylocity and JazzHR say it with a redirect
   const all = READ[ats](r.text, token); if (!all) return { status: 200, data: null, error: 'the answer is not the list of jobs', fail_evidence: { headers: {}, head: r.text.slice(0, 300) } };
+  // A list drawn in pages (PAGES) is whole when it holds the number the employer states, or, where none is stated, when a page with fewer than the full number ended it. A page that fails or adds nothing new leaves a window.
+  const pages = PAGES[ats]; const said = Number.isFinite(all.stated) ? all.stated : null; const seen = new Set(all.map(j => String(j.id))); let whole = said != null ? seen.size >= said : all.length !== FEED_FULL[ats] && (!pages || all.length < pages.full);
+  if (pages && !whole) for (let p = 2; p <= pages.max && !whole && !late(); p++) {
+    await pause(); const n = await fetchText(pages.at(url, p)); const more = n.status === 200 && n.robots !== 'disallowed' && typeof n.text === 'string' ? READ[ats](n.text, token) : null; if (!more) break;
+    const fresh = more.filter(j => !seen.has(String(j.id))); for (const j of fresh) { seen.add(String(j.id)); all.push(j); } c.further_pages = (c.further_pages || 0) + 1; whole = said != null ? seen.size >= said : more.length < pages.full; if (!fresh.length) break;
+  }
   const jobs = all.filter(j => !j.internal); if (all.length > jobs.length) c.internal_jobs_left_out = (c.internal_jobs_left_out || 0) + all.length - jobs.length;
   const at = ownAddress(token) ? { employer_id: employerOfHost(token) } : {};   // a board under the employer's own address
-  return { status: 200, data: { jobs: jobs.map(({ body, internal, places, ...j }) => ({ ...j, ...at, places: uniq(places), ...(body && wants(String(j.id)) ? { description: text(body()) } : {}) })), declared_total: jobs.length, ...(all.length === FEED_FULL[ats] ? { partial: true } : {}) } };
+  return { status: 200, data: { jobs: jobs.map(({ body, internal, places, ...j }) => ({ ...j, ...at, places: uniq(places), ...(body && wants(String(j.id)) ? { description: text(body()) } : {}) })), declared_total: jobs.length, ...(whole ? {} : { partial: true }) } };
 }
 
 const ADP_PAGES = 100;

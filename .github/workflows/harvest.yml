@@ -131,7 +131,7 @@ jobs:
           MERGE_RUN: ${{ inputs.merge_run }}
         run: |
           # Scheduled even days: every system but Workday (a dispatch that names systems is never overridden; a test holds the list complete).
-          if [ -z "$SYSTEMS" ] && [ "$EVENT" = "schedule" ] && [ $((10#$(date -u +%j) % 2)) -eq 0 ]; then SYSTEMS="adp,ashby,attrax,avature,bamboohr,breezy,careerplug,dejobs,eightfold,findly,gem,greenhouse,gupy,happydance,homerun,icims,jazzhr,jobvite,lever,nas,oracle,pageup,paradox,paylocity,personio,pinpoint,radancy,recruitee,rippling,phenom,smartrecruiters,softgarden,successfactors,taleo,teamtailor,traffit,trakstar,workable,workablefile"; echo "even day: every system but Workday"; fi
+          if [ -z "$SYSTEMS" ] && [ "$EVENT" = "schedule" ] && [ $((10#$(date -u +%j) % 2)) -eq 0 ]; then SYSTEMS="adp,applitrack,ashby,attrax,avature,bamboohr,breezy,careerplug,dejobs,eightfold,findly,gem,greenhouse,gupy,happydance,herp,hiringthing,homerun,hrmos,icims,jazzhr,jobvite,lever,manatal,nas,oracle,pageup,paradox,paylocity,personio,phenom,pinpoint,radancy,recruitee,rippling,smartrecruiters,softgarden,successfactors,talentsoft,taleo,teamtailor,traffit,trakstar,workable,workablefile,zoho"; echo "even day: every system but Workday"; fi
           node engine/market-public.mjs ready --lake .market/lake.sqlite
           node engine/market-harvest.mjs check --lake .market/lake.sqlite
           node engine/market-public.mjs check --lake .market/lake.sqlite
@@ -179,7 +179,7 @@ jobs:
           BODIES: ${{ inputs.bodies }}
         run: |
           mkdir -p .market parts data/universe
-          MAXMIN="${MAXMIN:-40}"; if { [ "$ATS" = "oracle" ] || [ "$ATS" = "paradox" ] || [ "$ATS" = "findly" ] || [ "$ATS" = "nas" ] || [ "$ATS" = "adp" ] || [ "$ATS" = "paylocity" ] || [ "$ATS" = "personio" ] || [ "$ATS" = "homerun" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=75; fi; if { [ "$ATS" = "happydance" ] || [ "$ATS" = "radancy" ] || [ "$ATS" = "avature" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=110; fi; if { [ "$ATS" = "smartrecruiters" ] || [ "$ATS" = "pageup" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=150; fi; if [ "$MAXMIN" -gt 320 ]; then echo "asked for $MAXMIN minutes; 320 is the most that leaves time to save what was read"; MAXMIN=320; fi
+          MAXMIN="${MAXMIN:-40}"; if { [ "$ATS" = "oracle" ] || [ "$ATS" = "paradox" ] || [ "$ATS" = "findly" ] || [ "$ATS" = "nas" ] || [ "$ATS" = "adp" ] || [ "$ATS" = "paylocity" ] || [ "$ATS" = "personio" ] || [ "$ATS" = "homerun" ] || [ "$ATS" = "hrmos" ] || [ "$ATS" = "manatal" ] || [ "$ATS" = "talentsoft" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=75; fi; if { [ "$ATS" = "happydance" ] || [ "$ATS" = "radancy" ] || [ "$ATS" = "avature" ] || [ "$ATS" = "applitrack" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=110; fi; if { [ "$ATS" = "smartrecruiters" ] || [ "$ATS" = "pageup" ]; } && [ "$MAXMIN" -eq 40 ]; then MAXMIN=150; fi; if [ "$MAXMIN" -gt 320 ]; then echo "asked for $MAXMIN minutes; 320 is the most that leaves time to save what was read"; MAXMIN=320; fi
           node engine/ci/release-file.mjs get market-lake .market "lake-${GITHUB_RUN_ID}.sqlite.gz"
           gunzip -c ".market/lake-${GITHUB_RUN_ID}.sqlite.gz" > .market/lake.sqlite
           gunzip -c data/market-boards.json.gz > data/universe/board-sweep.json
