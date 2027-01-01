@@ -1,5 +1,5 @@
 {
-  "version": "0.34.38",
+  "version": "0.34.39",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1169,7 +1169,7 @@
     {
       "path": ".github/workflows/harvest.yml",
       "kind": "workspace",
-      "sha256": "4071bbb6e60c4a54443c10a666c3e2ce98e32304742e4da9adc9649f9e617d59"
+      "sha256": "153c52844d29ebf903d1640a361b8c11c42200e6292e28a0404a5769e3406b35"
     },
     {
       "path": ".github/workflows/verify-market.yml",
@@ -1199,7 +1199,7 @@
     {
       "path": "engine/lib/board-readers.mjs",
       "kind": "workspace",
-      "sha256": "8ed353373a429cd63af804f220509f3ae3af9f186f28e6d57a0ff21f8e9d1b36"
+      "sha256": "6e67c79e8e4e16aae80873de306f71c34218940e882624e13a3a5f5881ba2c10"
     },
     {
       "path": "engine/lib/http2.mjs",
@@ -1274,7 +1274,7 @@
     {
       "path": "engine/lib/market/harvest.mjs",
       "kind": "workspace",
-      "sha256": "10dd6bb6083085adb35d2c0d3c1bf07d7055a80307f5ab0e5d00fd38da4807a7"
+      "sha256": "2105d4e15fe9b6c318ac28cb1d84c8ef0fe440c0a2befca5557e31e496130be7"
     },
     {
       "path": "engine/lib/market/identity.mjs",
@@ -1294,7 +1294,7 @@
     {
       "path": "engine/lib/market/integrity.mjs",
       "kind": "workspace",
-      "sha256": "ba3855a33936e4c56c4dd5779aa7d4ee542f3364089262ad5cee223686fc1919"
+      "sha256": "f4110b2ab12e908dacb723c6368829a658303dd30ab6e1f41bb2b45faf6cd524"
     },
     {
       "path": "engine/lib/market/known-boards.mjs",
@@ -1314,7 +1314,7 @@
     {
       "path": "engine/lib/market/more-boards.mjs",
       "kind": "workspace",
-      "sha256": "eacb532d7d94fba7fad0bb3742d6b387f65676e193599a6c4d33b3de145c54d7"
+      "sha256": "eb99cfe0c2b2304d90e7a73fc4897a7c78d8d510be1d7e80329bf741626c6dcb"
     },
     {
       "path": "engine/lib/market/name-in-text.mjs",
@@ -1339,7 +1339,7 @@
     {
       "path": "engine/lib/market/open-boards.mjs",
       "kind": "workspace",
-      "sha256": "bf1e3e59216f9eba624293414a66e7c63ffcd558475d58d67e54715b20369d37"
+      "sha256": "39e1271bc4bc2948d05f07c1f2ca626e61d791dec9d8ae5fe599d2e93311acc9"
     },
     {
       "path": "engine/lib/market/oracle-board.mjs",
@@ -1484,7 +1484,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "47cafcb122955ed8338c3bed40cefdf49c58db9e8379dc9207b6f6386b7936a8"
+      "sha256": "3eb2bd4b9893eb930c31699e8cf9444990271bcd572fe2db174871329a0f7384"
     },
     {
       "path": "engine/market-job-maps.mjs",
