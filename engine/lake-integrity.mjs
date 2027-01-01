@@ -5,7 +5,7 @@
  *   node engine/lake-integrity.mjs --lake <lake.sqlite> [--now <iso>] [--json] [--write]
  *
  * Reads the lake read-only plus the committed files (data/universe/board-sweep.json, data/market/manifest.json, data/liveness.json,
- * data/inbox/*.json, data/pipeline.json, data/seen.json, data/market/reads.ndjson, engine/registry/*.json) and prints, with what each
+ * data/inbox/*.json, data/pipeline.json, data/jobs.json, data/remote/jobs.json, data/market/outside-refs.json, data/seen.json, data/market/reads.ndjson, engine/registry/*.json) and prints, with what each
  * number was measured against: row conservation from the sweep to the view, freshness and valid-until, provenance coverage, each
  * board's declared total against the rows held, identity duplicates and orphans, unclear places, what a change-aware read could use,
  * the register of known unknowns, and recall against links a person handed us.
@@ -39,6 +39,8 @@ export async function loadInputs({ dataDir = DATA, root = ROOT } = {}) {
   const pipelineRaw = readJson(join(dataDir, 'pipeline.json'), {});
   const pipeline = Object.entries(pipelineRaw).filter(([k]) => k.includes(':')).map(([k, v]) => ({ key: k, company_id: k.split(':')[0], id: k.slice(k.indexOf(':') + 1), url: v?.apply_url ?? null, at: v?.history?.[0]?.at ?? v?.updated_at ?? null }));
   const seen = readJson(join(dataDir, 'seen.json'), {});
+  const lists = [...new Map(['jobs.json', join('remote', 'jobs.json')].flatMap(f => { const d = readJson(join(dataDir, f), []); return Array.isArray(d) ? d : (d.jobs ?? []); })
+    .map(j => [j.key, { key: j.key, company_id: j.company_id ?? null, id: j.ats_id ?? null, url: j.apply_url ?? null }])).values()];
   const readsPath = join(dataDir, 'market', 'reads.ndjson');
   const reads = existsSync(readsPath) ? (await readNdjson(readsPath)).map(r => r?.key).filter(Boolean) : [];
   const routeChanged = {};
@@ -51,7 +53,7 @@ export async function loadInputs({ dataDir = DATA, root = ROOT } = {}) {
     sweep: sweep.results ?? {}, sweepAt: sweep.generated_at ?? null, manifest: readJson(join(dataDir, 'market', 'manifest.json')), liveness: readJson(join(dataDir, 'liveness.json')),
     captureRecapture: readJson(join(dataDir, 'market', 'capture-recapture.json')), harvest: readJson(join(dataDir, 'market', 'health.json'))?.harvest ?? null,
     falseOpenSample: /* results of another draw are never joined */ (() => { const sample = readJson(join(dataDir, 'market', 'false-open-sample.json')); const res = readJson(join(dataDir, 'market', 'false-open-results.json')); return sample && res && res.sample_seed === sample.seed && res.sample_now === sample.now ? { sample, results: res.results ?? {}, at: res.at ?? null } : null; })(),
-    inbox, pipeline, seen, routeChanged, downstream: { pipeline: pipeline.map(p => p.key), reads, inbox: inbox.map(i => i.key).filter(Boolean) },
+    inbox, pipeline, seen, lists, checkedRefs: readJson(join(dataDir, 'market', 'outside-refs.json'), {}), routeChanged, downstream: { pipeline: pipeline.map(p => p.key), reads, inbox: inbox.map(i => i.key).filter(Boolean) },
   };
 }
 
@@ -107,8 +109,8 @@ function printReport(r) {
   const k = r.known_unknowns;
   L.push('', '8 KNOWN UNKNOWNS', `  not readable: ${Object.entries(k.not_readable).map(([s, v]) => `${s} ${n(v.boards)}`).join(', ')}; unverified addresses ${n(k.unverified_addresses)}; empty ${n(k.empty_boards)}`);
   L.push(`  held but unconfirmed (no read inside ${r.freshness.valid_hours} h): ${n(k.held_unconfirmed_boards)} boards, ${n(k.held_unconfirmed_rows)} rows ${JSON.stringify(Object.fromEntries(Object.entries(k.held_unconfirmed).map(([a, v]) => [a, v.rows])))}`);
-  const rc = r.recall; const one = (lab, x) => `  ${lab}: n ${x.n}; in lake ${x.in_lake} (${x.lake_recall.p} %, 95% ${x.lake_recall.lower} to ${x.lake_recall.upper}); in our stored lists ${x.in_seen} (${x.stored_recall.p} %); seen by us before the hand-off ${x.seen_by_us_before}; handed after the lake began ${x.after_lake_start} (in lake ${x.after_lake_start_in_lake})`;
-  L.push('', `9 RECALL (${rc.measured_against})`, one('handed links (closest to independent)', rc.inbox), one('applications (not independent)', rc.pipeline), `  ${rc.caveat}`);
+  const rc = r.recall; const one = (lab, x) => `  ${lab}: n ${x.n}; in lake ${x.in_lake} (${x.lake_recall.p} %, 95% ${x.lake_recall.lower} to ${x.lake_recall.upper}); in our stored lists ${x.in_seen} (${x.stored_recall.p} %); seen by us before the hand-off ${x.seen_by_us_before}; handed after the lake began ${x.after_lake_start} (in lake ${x.after_lake_start_in_lake})\n    the ${x.n - x.in_lake} not held: closed by our record ${x.closed_by_record}, closed by a page check ${x.closed_by_check}, NOT EXPLAINED ${x.unexplained.length}${x.unexplained.length ? `: ${x.unexplained.slice(0, 40).join(', ')}` : ''}`;
+  L.push('', `9 RECALL (${rc.measured_against})`, one('handed links (closest to independent)', rc.inbox), one('applications (not independent)', rc.pipeline), ...(rc.lists ? [one('jobs on the saved lists (found by the sweep)', rc.lists)] : []), `  ${rc.caveat}`);
   const ke = r.known_employers; if (ke) { L.push('', `10 THE EMPLOYERS EVERYBODY KNOWS (names written down without looking at the lake): ${ke.held} of ${ke.names} held; not looked at ${ke.unexplained.length} (must be 0)`);
     for (const st of ['waiting', 'owed', 'closed']) { const xs = ke.explained.filter(x => x.state === st); if (xs.length) L.push(`  ${st} ${xs.length}: ${xs.map(x => x.name).join(', ')}`); }
     for (const x of ke.unexplained) L.push(`  NOT LOOKED AT ${x.name}: ${x.jobs} open jobs ${x.boards.join('; ')}`); }

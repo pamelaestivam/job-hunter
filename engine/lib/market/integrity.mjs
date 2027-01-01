@@ -422,7 +422,7 @@ export function knownUnknowns(db, sweepResults, nowISO) {
  * rows one of them could match are kept: an index of all 4.3 million rows took 3 GB (2026-12-30).
  */
 export function keyIndex(db, refs = null) {
-  const want = refs && { keys: new Set(refs.map(r => r.key).filter(Boolean)), ids: new Set(refs.map(refId).filter(Boolean)), urls: new Set(refs.filter(r => r.url).map(r => normUrl(r.url))) };
+  const want = refs && { keys: new Set(refs.map(r => r.key).filter(Boolean)), ids: new Set(refs.flatMap(r => [refId(r), ...urlIds(r.url)]).filter(Boolean)), urls: new Set(refs.filter(r => r.url).map(r => normUrl(r.url))) };
   const keys = new Set(); const byEmpId = new Map(); const byUrl = new Map(); const byId = new Map();
   for (const r of db.prepare('SELECT key, employer_id, url, first_seen, closed_at FROM postings').iterate()) {
     const id = trailingId(r.key).toLowerCase(); if (want && !want.ids.has(id) && !want.keys.has(r.key) && !(r.url && want.urls.has(normUrl(r.url)))) continue;
@@ -436,6 +436,8 @@ export function keyIndex(db, refs = null) {
   }
   return { keys, byEmpId, byUrl, byId };
 }
+/** The job numbers an address carries: a handed link is often stored under a name made from its title, while its address holds the employer's number (Apple, 2027-01-01: counted as missing, held all along). */
+export const urlIds = url => String(url ?? '').split(/[?#]/)[0].split('/').slice(3).filter(seg => /\d{5}/.test(seg)).flatMap(seg => { const s = seg.toLowerCase(); const lead = s.match(/^\d{8,}/)?.[0]; return lead ? [...new Set([s, lead])] : []; });
 const refId = ref => String(ref.id ?? (ref.key ? trailingId(ref.key) : '')).toLowerCase();
 export const normUrl = u => String(u).toLowerCase().replace(/^https?:\/\//, '').replace(/[?#].*$/, '').replace(/\/(application|apply)\/?$/, '').replace(/\/+$/, '');
 
@@ -446,33 +448,38 @@ export function matchRef(idx, ref) {
   const e = ref.company_id && id ? idx.byEmpId.get(`${ref.company_id}|${id}`) : null; if (e) return { how: 'employer_id', key: e.key };
   const u = ref.url ? idx.byUrl.get(normUrl(ref.url)) : null; if (u) return { how: 'url', key: u.key };
   const i = id.length >= 8 ? idx.byId.get(id) : null; if (i) return { how: 'id', key: i.key };
+  for (const x of ref.company_id ? urlIds(ref.url) : []) { const hit = idx.byEmpId.get(`${ref.company_id}|${x}`); if (hit) return { how: 'url_number', key: hit.key }; }
   return null;
 }
 
 /**
  * Premise 9: recall against references our readers did not produce. `inbox` (links a person handed us) is the independent set;
  * `pipeline` (applications) is reported beside it but is NOT independent: most applications were picked from our own lists.
+ * `lists` (the jobs on the candidate's saved lists, found by the sweep and not by the harvest) is a third set.
+ * A miss is never left as a number: it is closed by our own record (`seen`), settled by a check a person or a session made (`checked`, data/market/outside-refs.json: { state: 'closed' | 'held_as', key, evidence, at }),
+ * or it is NOT EXPLAINED and named. Until 2027-01-01 21 of 27 links were misses with no reason beside them, and nobody could say whether one was an open job.
  * `seen` asks the wider question: was the requisition in ANY of our stored lists, and was it first observed BY US before the hand-off
  * (an `ats_posted_at` first_seen is the employer's date, not ours, so it does not count as observed earlier).
  */
-export function recall(db, { inbox = [], pipeline = [], seen = {}, lakeStart = null } = {}) {
-  const idx = keyIndex(db, [...inbox, ...pipeline]);
+export function recall(db, { inbox = [], pipeline = [], lists = [], checked = {}, seen = {}, lakeStart = null } = {}) {
+  const heldAs = Object.values(checked).filter(c => c?.state === 'held_as' && c.key).map(c => ({ key: c.key }));
+  const idx = keyIndex(db, [...inbox, ...pipeline, ...lists, ...heldAs]);
   const run = refs => {
-    const out = { n: refs.length, in_lake: 0, in_seen: 0, seen_by_us_before: 0, after_lake_start: 0, after_lake_start_in_lake: 0, misses: [] };
+    const out = { n: refs.length, in_lake: 0, in_seen: 0, seen_by_us_before: 0, after_lake_start: 0, after_lake_start_in_lake: 0, closed_by_record: 0, closed_by_check: 0, unexplained: [], misses: [] };
     for (const r of refs) {
-      const m = matchRef(idx, r); const s = r.key ? seen[r.key] : null;
+      const c = checked[r.key] ?? null; const m = matchRef(idx, r) ?? (c?.state === 'held_as' && idx.keys.has(c.key) ? { how: 'checked', key: c.key } : null); const s = r.key ? seen[r.key] : null;
       if (m) out.in_lake++;
       if (s) out.in_seen++;
       if (s && r.at && s.origin !== 'ats_posted_at' && s.first_seen && Date.parse(s.first_seen) < Date.parse(r.at)) out.seen_by_us_before++;
       if (lakeStart && r.at && Date.parse(r.at) >= Date.parse(lakeStart)) { out.after_lake_start++; if (m) out.after_lake_start_in_lake++; }
-      if (!m) out.misses.push(r.key ?? r.url);
+      if (!m) { out.misses.push(r.key ?? r.url); if (s?.closed) out.closed_by_record++; else if (c?.state === 'closed') out.closed_by_check++; else out.unexplained.push(r.key ?? r.url); }
     }
     out.lake_recall = interval(out.in_lake, out.n); out.stored_recall = interval(out.in_seen, out.n);
     out.lake_recall_after_lake_start = interval(out.after_lake_start_in_lake, out.after_lake_start);
     return out;
   };
   return { measured_against: 'outside, with a caveat: links a person handed us (inbox; a person found them, but some may have come from lists we built, so it is the closest to independent we have, not proven independent) and applications (pipeline, not independent)', lake_start: lakeStart,
-    inbox: run(inbox), pipeline: run(pipeline),
+    inbox: run(inbox), pipeline: run(pipeline), ...(lists.length ? { lists: run(lists) } : {}),
     caveat: 'The lake began 2026-11-18; a link handed before then can be absent because it closed before the lake existed, so lake recall here is a lower bound and the after-lake-start figure is the clean one' };
 }
 
@@ -522,7 +529,7 @@ export function buildIntegrityReport(db, inputs, { nowISO, previous = null } = {
     cadence: cadence(db),
     hidden_limits: hiddenLimits(db),
     known_unknowns: knownUnknowns(db, inputs.sweep, nowISO),
-    recall: recall(db, { inbox: inputs.inbox, pipeline: inputs.pipeline, seen: inputs.seen, lakeStart }),
+    recall: recall(db, { inbox: inputs.inbox, pipeline: inputs.pipeline, lists: inputs.lists, checked: inputs.checkedRefs, seen: inputs.seen, lakeStart }),
     known_employers: knownEmployers(db),
   };
   // Counter agreement between sections built by DIFFERENT queries (the first two checks were true by construction; second review 2026-12-20).

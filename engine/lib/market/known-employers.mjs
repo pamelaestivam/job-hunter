@@ -8,7 +8,7 @@
  * One word is one employer: other names after "|", "^" for a name that must match whole, "~" for a space, and after "=" the board that carries it when no name says so (Cleveland Clinic is "ccf").
  */
 const NAMES = `
-  walmart amazon unitedhealth optum=taleo:uhg apple cvs=workday:cvshealth| exxon=successfactors:jobs.exxonmobil.com alphabet|google mckesson cencora|amerisource costco jpmorgan|chase microsoft
+  walmart amazon unitedhealth optum=radancy:careers.uhg.com apple cvs=workday:cvshealth| exxon=successfactors:jobs.exxonmobil.com alphabet|google mckesson cencora|amerisource costco jpmorgan|chase microsoft
   cardinalhealth chevron cigna ford bankofamerica|ghr=workday:ghr| generalmotors|^gm elevance citi centene homedepot|home~depot marathonpetroleum kroger phillips66 fanniemae walgreens valero meta
   verizon att|at&t comcast wellsfargo goldman freddiemac target humana statefarm tesla morganstanley johnsonjohnson|jnj=workday:jj| archerdaniels|^adm pepsico ups fedex disney dell lowes procter|^pg|^p&g
   energytransfer boeing albertsons sysco rtx=workday:globalhr| generalelectric|geaerospace lockheed=eightfold:lockheedmartin.eightfold.ai americanexpress caterpillar
@@ -17,7 +17,7 @@ const NAMES = `
   plains worldkinect=workday:wfscorp| aig cocacola|coca-cola tiaa chs brsitol|bristol|bms dow bestbuy|best~buy thermofisher massmutual usaa generaldynamics|^gd=workday:gdit| travelers warnerbros|wbd
   usbank|u.s.~bank abbott northropgrumman|ngc honeywell dollargeneral|dollar~general qualcomm truist philipmorris=phenom:join.pmicareers.com jabil enterprise|^erac nucor salesforce pnc cummins
   netflix paccar msc ^jacobs abm=oracle:eiqg.fa.us2. aramark sodexo compass starbucks mcdonald subway wendys=workday:carlislellc|wd5|wendys-careers tacobell kfc pizzahut=happydance:jobs.pizzahut.com
-  burgerking=phenom:careers.rbi.com dominos chipotle marriott hilton hyatt ihg accor wyndham volkswagen toyota stellantis bmw mercedes hyundai honda nissan=workday:alliance|wd3|nissanjobs
+  burgerking=phenom:careers.rbi.com dominos chipotle marriott hilton hyatt ihg=oracle:fa-evax-saasfaprod1. accor wyndham volkswagen toyota stellantis bmw mercedes hyundai honda nissan=workday:alliance|wd3|nissanjobs
   renault=workday:alliancewd|wd3|renault-group-careers volvo siemens bosch thyssenkrupp|thyssen basf=successfactors:basf.jobs bayer continental zf|zfgroup deutschepost|dhl telekom
   deutschebank=workday:db| allianz munichre sap adidas henkel lufthansa rewe edeka aldi lidl metro schwarz fresenius infineon merckgroup=phenom:careers.emdgroup.com rwe eon|e-on vonovia
   airbus=workday:ag|wd3|airbus totalenergies carrefour=icims:recrute1-carrefour axa bnpparibas creditagricole societegenerale=happydance:careers.societegenerale.com lvmh loreal sanofi danone engie
@@ -68,13 +68,14 @@ export function knownEmployers(db, { list = KNOWN_EMPLOYERS, why = WHY } = {}) {
     const t = r.board.slice(r.board.indexOf(':') + 1).split('|')[0]; const parts = t.includes('.') ? t.split('.').filter(p => !NOT_A_NAME.test(p)).map(plain) : [plain(t)]; return { board: r.board, n: Number(r.n), parts, keys: [...new Set([parts.join(''), plain(r.e), plain(r.nm)])] }; });
   const ends = ['', 'careers', 'group', 'inc', 'corp', 'external', 'us', 'usa', 'uk']; const out = { names: list.length, held: 0, explained: [], unexplained: [] };
   for (const w of list) {
-    const mine = new Map(); let own = 0;
+    const mine = new Map(); let own = 0, written = false;
     for (const r of rows) {
       const named = w.board && r.board.toLowerCase().startsWith(w.board.toLowerCase()); const itself = named || w.alt.some(a => r.parts.includes(a.key));
       if (!itself && !w.alt.some(a => r.keys.some(k => (a.whole ? ends.some(e => k === a.key + e) : k.startsWith(a.key))))) continue;
-      mine.set(r.board, (mine.get(r.board) ?? 0) + r.n); if (itself && states.get(r.board) === 'complete') own += r.n;
+      mine.set(r.board, (mine.get(r.board) ?? 0) + r.n); if (named && states.get(r.board) === 'complete') written = true; if (itself && states.get(r.board) === 'complete') own += r.n;
     }
-    const jobs = [...mine.values()].reduce((a, b) => a + b, 0); if (jobs >= FEW || own >= OWN_FEW) { out.held++; continue; }
+    const jobs = [...mine.values()].reduce((a, b) => a + b, 0); if (jobs >= FEW || own >= OWN_FEW || written) {   // `written`: a person looked the board up and wrote it in the list, and it was read to its end: its few jobs are all it has (Prosus, 13)
+       out.held++; continue; }
     if (why[w.name]) out.explained.push({ name: w.name, jobs, ...why[w.name] }); else out.unexplained.push({ name: w.name, jobs, boards: [...mine].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([b, n]) => `${b} ${n}`) });
   }
   return out;
