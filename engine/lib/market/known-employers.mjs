@@ -64,7 +64,7 @@ export const FEW = 60, OWN_FEW = 20;
 /** { names, held, explained: [{ name, jobs, state, why }], unexplained: [{ name, jobs, boards }] }. `rows`: open jobs by board and employer; `states`: board -> its last reading. */
 export function knownEmployers(db, { list = KNOWN_EMPLOYERS, why = WHY } = {}) {
   const states = new Map(db.prepare("SELECT board, status, last_read_state s FROM boards WHERE status = 'read'").all().map(b => [b.board, b.s]));
-  const rows = db.prepare('SELECT board, employer_id e, MAX(employer_name) nm, COUNT(*) n FROM postings WHERE closed_at IS NULL AND board IS NOT NULL GROUP BY board, employer_id').all().map(r => {
+  const rows = db.prepare("SELECT board, employer_id e, MAX(CASE WHEN employer_name LIKE 'Unnamed%' THEN NULL ELSE employer_name END) nm, COUNT(*) n FROM postings WHERE closed_at IS NULL AND board IS NOT NULL GROUP BY board, employer_id").all().map(r => {
     const t = r.board.slice(r.board.indexOf(':') + 1).split('|')[0]; const parts = t.includes('.') ? t.split('.').filter(p => !NOT_A_NAME.test(p)).map(plain) : [plain(t)]; return { board: r.board, n: Number(r.n), parts, keys: [...new Set([parts.join(''), plain(r.e), plain(r.nm)])] }; });
   const ends = ['', 'careers', 'group', 'inc', 'corp', 'external', 'us', 'usa', 'uk']; const out = { names: list.length, held: 0, explained: [], unexplained: [] };
   for (const w of list) {
