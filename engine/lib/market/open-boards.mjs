@@ -88,6 +88,20 @@ READ.homerun = s => {
   const name = text(/og:site_name"\s+content="([^"]*)"/.exec(s)?.[1]) ?? text(/<title>([^<]*)/.exec(s)?.[1]);
   return c.vacancies.map(j => { const l = at.get(j.location_id); return { id: j.id, title: j.title, department: dep.get(j.department_id)?.name ?? null, url: j.url, posted: null, name, places: [l?.locality ? place(l.locality, l.region, countryName(l.country)) : l?.name] }; });
 };
+/** Gupy (Brazil, 2027-01-01): the employer's page carries the whole list as data, 345 jobs in one answer for Ambev. 14 employers taken at regular steps of its 1,282 addresses held 433 jobs. */
+READ.gupy = (s, t) => {
+  const p = json(/id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(s)?.[1])?.props?.pageProps; if (!Array.isArray(p?.jobs) || !p.careerPage) return null; const shut = (p.careerPage.visibility ?? 'public') !== 'public';
+  return p.jobs.map(j => { const a = j.workplace?.address ?? {}; return { id: j.id, title: j.title, department: j.department || null, url: `https://${t}.gupy.io/jobs/${j.id}`, posted: null, name: String(p.careerPage.name ?? '').trim() || null, internal: shut,
+    places: [place(a.city, a.state, /^brasil$/i.test(a.country ?? '') ? 'Brazil' : a.country), j.workplace?.workplaceType === 'remote' ? 'Remote' : null] }; });
+};
+/** Traffit (Poland, 2027-01-01): the file its own career pages are drawn from. */
+READ.traffit = s => { const d = json(s); return Array.isArray(d) ? d.filter(j => j?.advert).map(({ advert: a, ...j }) => ({ id: j.id, title: a.name, department: null, url: j.url, posted: j.valid_start ? j.valid_start.slice(0, 10) : null,
+  places: [...(a.locations ?? []).map(l => place(l.locality, l.region1, countryName(l.iso?.toUpperCase()) || l.country)), j.options?.remote === '1' ? 'Remote' : null], body: () => (a.values ?? []).filter(v => v.field_id !== 'geolocation').map(v => v.value).join('\n') })) : null; };
+/** Trakstar Hire (2027-01-01): the employer's front page draws its first 25 jobs; a list of exactly 25 may go on and closes nothing. */
+READ.trakstar = (s, t) => {
+  const name = decodeEntities(/<title>\s*([^<|]*?)\s+jobs\s*\|/.exec(s)?.[1] ?? '').trim(); if (!name || !/<\/html>\s*$/.test(s)) return null; const cell = (x, k) => text(new RegExp(`js-job-list-${k}[^>]*>([\\s\\S]*?)</(?:h3|div)>`).exec(x)?.[1])?.replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim() || null;
+  return s.split(/data-href="\/jobs\//).slice(1).map(x => { const id = /^[a-z0-9]+/i.exec(x)?.[0]; return { id, title: cell(x, 'opening-name'), department: null, url: `https://${t}.hire.trakstar.com/jobs/${id}/`, posted: null, name, places: [cell(x, 'opening-loc')] }; });
+};
 /** Jobs of one softgarden or Homerun board that no other board holds. `claims` = job number -> board, filled from the lake and by this run; the board that holds a number keeps it. */
 export function unclaimed(claims, token, jobs) {
   return jobs.filter(j => { const id = String(j.id); const by = claims.get(id); if (by && by !== token) return false; claims.set(id, token); return true; });
@@ -95,7 +109,7 @@ export function unclaimed(claims, token, jobs) {
 export const OPEN_BOARD_SYSTEMS = Object.freeze(Object.keys(READ));
 
 /** The most jobs one answer of a feed holds: a list exactly this long may go on, so it closes nothing. */
-const FEED_FULL = { teamtailor: 1000 };
+const FEED_FULL = { teamtailor: 1000, trakstar: 25 };
 /** The whole board: { jobs, declared_total, partial? }. A description is kept only for a job `wants` names. */
 export async function readOpenBoard(ats, url, token, c, fetchText, { wants = () => false } = {}) {
   const r = await fetchText(url); if (r.status !== 200 || r.robots === 'disallowed' || typeof r.text !== 'string') return r;

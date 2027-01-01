@@ -669,6 +669,9 @@ export const NAMED_JOBS = Object.freeze({
   // Aramark (5,645): robots.txt names a map that is not there; the list is beside it, the way Appcast builds its sites (Pizza Hut and Encompass Health too). It asks for ten seconds between two requests.
   'careers.aramark.com': { name: 'Aramark', index: '/jobs-sitemap.xml', job: /^\/job\/(?<title>[^/]+)\/(?<town>[^/]+)-(?<state>[a-z]{2})\/(?<id>\d+)\/?$/, pages: 300, pace: 10000 },
   'www.governmentjobs.com': { list: 'neogov', pace: 700 },   // the public employers of the United States that hire through NEOGOV, each under its own name
+  // 2027-01-01: two hiring systems that publish one map of the open jobs of all their employers (tenant-map-board.mjs): 48,389 jobs at 9,428 employers and 1,772 at 240, none of them held.
+  'careers.hireology.com': { list: 'hireology', pace: 1000 },
+  'careers.jobscore.com': { list: 'jobscore', pace: 1500 },
   // 2027-01-01: the largest employers were held only as far as the shared list reads them (jobs near one candidate, or the answers to six search words) and called whole: Amazon 1,375 of 20,341, Apple 1,728 of
   // 6,774, Google 1,025 of 2,447, Meta 986 of 1,526. Each site allows its own list of every job. `seed`: the board whose rows already say what a page says; `at`: the map writes an address that leads to this one.
   'www.amazon.jobs': { name: 'Amazon', employer: 'amazon', list: 'amazon' },
@@ -688,6 +691,8 @@ export const NAMED_JOBS = Object.freeze({
   'opportunities.columbia.edu': { name: 'Columbia University', job: /^\/jobs\/([a-z0-9][a-z0-9-]{7,})\/?$/, pages: 900, pace: 5000 },
   'careers.halfordscareers.com': { name: 'Halfords', job: /^\/jobs\/([a-z0-9][a-z0-9-]{7,})\/?$/, pages: 600, pace: 5000 },
   'careers.crocs.com': { name: 'Crocs', job: /^\/(?:[a-z]{2}-[a-z]{2}\/)?jobs\/(?<title>.+)-(?<id>\d+)-jobs--[^/]*\/?$/, pages: 600 },
+  // Danone's map is written in two ways that take turns from one minute to the next; the one without /jobs/ leads to a page that is not there.
+  'careers.danone.com': { name: 'Danone', parts: 'any', at: [/\/en-global\/(?=[^/]+-\d{4,}-[a-z]{2}-[a-z]{2,3}\.html)/, '/en-global/jobs/'], job: /^\/en-global\/jobs\/(?<title>[^/]+)-(?<id>\d{4,})-[a-z]{2}-[a-z]{2,3}\.html$/, pages: 900 },
   ...SITE_MAP_SITES,   // one line a site: site-map-sites.mjs
   'careers.db.com': { name: 'Deutsche Bank', employer: 'deutschebank', list: 'beesite' },
   ...Object.fromEntries(LIDL_SITES.map(h => [h, { name: 'Lidl', employer: 'lidl', list: 'schwarz' }])),
@@ -699,7 +704,7 @@ export const NAMED_JOBS = Object.freeze({
 export const HAPPYDANCE_HOSTS = Object.freeze([...unpack(`
   uvmhealthcareers.org careers.cloud.com careers.situsamc.com jobs.mercedes-benz.com www.accenture.com www.gapinc.com jobs.leehealth.org jobs.sportclips.com jobs.hopkinsmedicine.org careers.cleanharbors.com careers.encompasshealth.com careers.travelandleisureco.com jobs.pizzahut.com careers.christushealth.org careers.societegenerale.com
   www.werkenbijabnamro.nl jobs.migros.ch wendys-careers.com careers.db.com careers.aramark.com careers.tencent.com www.amazon.jobs jobs.apple.com www.google.com www.metacareers.com
-  careers.cygnetgroup.com www.fugro.com www.home.sandvik jobs.kenvue.com careers.insmed.com jobs.ucf.edu jobs.wisc.edu careers.halfordscareers.com careers.crocs.com opportunities.columbia.edu www.governmentjobs.com
+  careers.cygnetgroup.com www.fugro.com www.home.sandvik jobs.kenvue.com careers.insmed.com jobs.ucf.edu jobs.wisc.edu careers.halfordscareers.com careers.crocs.com opportunities.columbia.edu www.governmentjobs.com careers.hireology.com careers.jobscore.com careers.danone.com
   careers.dana-farber.org
   careers.hubspot.com
   careers.aristocrat.com careers.caterpillar.com careers.cognizant.com careers.cushmanwakefield.com careers.equifax.com careers.evokeplc.com careers.flutteruki.com

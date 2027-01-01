@@ -29,6 +29,7 @@
  * every one of them now sends through `netFetch`, so the counters and the gate see all of it.
  */
 
+import { gunzipSync } from 'node:zlib';
 import { checkRobots, robotsFetchImpl } from './robots.mjs';
 import { USER_AGENT_CONTACT } from './paths.mjs';
 
@@ -424,7 +425,8 @@ export async function gatedFetchText(url, { timeoutMs = 25_000, accept = ANY_TEX
   try {
     const res = await netFetch(url, { ...(form ? { method: 'POST', body: new URLSearchParams(form).toString() } : {}), signal: ctl.signal, headers: { 'user-agent': SCOUT_UA, accept, ...(form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}), ...(listOnly ? { 'x-requested-with': 'XMLHttpRequest' } : {}) } });
     clearTimeout(timer);
-    const body = await withBody(ctl, () => res.text());
+    // A packed file (careers.xml.gz) that the server sends as it lies there, without saying it is packed, is unpacked here (2027-01-01: JobScore's map arrived as 53 KB of noise).
+    const body = await withBody(ctl, async () => { if (!/\.gz$/.test(new URL(url).pathname) || !res.arrayBuffer) return res.text(); const b = Buffer.from(await res.arrayBuffer()); return (b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b).toString('utf8'); });
     let refusal = null;
     if (res.status === 429 || res.status === 403) {
       const kept = {}; for (const k of REFUSAL_HEADERS) { const v = res.headers.get(k); if (v) kept[k] = v.slice(0, 160); }

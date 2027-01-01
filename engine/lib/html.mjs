@@ -45,8 +45,7 @@ const NAMED = {
 const MARKS = { uml: '\u0308', acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', cedil: '\u0327', ring: '\u030a', caron: '\u030c' };
 /**
  * The same words, holding nothing else in memory. A piece cut out of a page (a match, a slice, a trim) is a window on that page, and the engine keeps the WHOLE page for as long as the piece
- * lives. One country page of jobs.greatclips.com is 5.8 million characters (11.5 MB held), a runner asks for 827 of them, and about 360 ended the run at 4 GB
- * (run 53140670730, 2027-01-01). Anything kept from many pages goes through here; decodeEntities does it for every reader.
+ * lives: 1,500 town names from 100 pages of 2 MB held 200 MB (2027-01-01). Anything kept from many pages goes through here; decodeEntities does it for every reader.
  */
 export const ownText = s => (s.length > 12 && s.length < 5000 ? JSON.parse(JSON.stringify(s)) : s);
 

@@ -363,14 +363,14 @@ export const WORKDAY_REQUEST_GAP_MS = 700;
  *  the full scope added 2026-12-21 paged at 0.7 s, up to 100 pages a board). The in-box read keeps WORKDAY_REQUEST_GAP_MS until the owners rule on it. */
 export const WORKDAY_FULL_PAGE_GAP_MS = 8000;
 const REFUSED_IN_A_ROW = 6;
-const ONE_NUMBER = new Set(['softgarden', 'homerun', 'careerplug']);   // one job number at every address of the system
+const ONE_NUMBER = new Set(['softgarden', 'homerun', 'careerplug', 'gupy']);   // one job number at every address of the system
 /** How many boards of one system are read side by side (4 where nothing is said). Every happydance board is another employer's own server, asked one request at a time at its own pace: 250 of them need more than four readers. */
 export const LANES = Object.freeze({ happydance: 16 });
 /** What the lake calls this board's employer, when it knows: its jobs are not asked for the name again. */
 const lakeName = (lake, board) => lake?.prepare("SELECT employer_name n FROM postings WHERE board = ? AND employer_name NOT LIKE 'Unnamed employer%' LIMIT 1").get(board)?.n ?? null;
 /** List pages one Radancy site may be asked for: what the run's clock allows with a quarter of an hour kept for the sites after it, 900 at most (Great Clips: 12,404 jobs on about 830 pages). It was 150 whatever the clock said, and the runs ended after 9 of their 75 minutes (2027-01-01). */
 export const listPagesFor = left => Math.max(150, Math.min(900, Math.floor((left - 15 * 6e4) / 4000)));
-export const BOARD_PACE_MS = { workday: 400, greenhouse: 700, eightfold: 3000, lever: 1000, rippling: 1000, oracle: 1000, paylocity: 4000, personio: 12000, breezy: 2000, recruitee: 2000, teamtailor: 2000, pinpoint: 2000, jazzhr: 2000, adp: 3000, successfactors: 3000, phenom: 3000, radancy: 3000, findly: 15000, pageup: 5000, dejobs: 20000, attrax: 3000, softgarden: 2000, homerun: 24000, careerplug: 3000, taleo: 2000, happydance: 3000, nas: 2500, paradox: 2000, avature: 3000 };   // dejobs: 8 of 47 sites answered 202 with nothing in it at 5000 (run 52741249481), one shared server; eightfold: every tenant is one vendor's server; personio refused every runner after about 400 boards at 2000 (run 52482906307)
+export const BOARD_PACE_MS = { workday: 400, greenhouse: 700, eightfold: 3000, lever: 1000, rippling: 1000, oracle: 1000, paylocity: 4000, personio: 12000, breezy: 2000, recruitee: 2000, teamtailor: 2000, pinpoint: 2000, jazzhr: 2000, adp: 3000, successfactors: 3000, phenom: 3000, radancy: 3000, findly: 15000, pageup: 5000, dejobs: 20000, attrax: 3000, softgarden: 2000, homerun: 24000, careerplug: 3000, taleo: 2000, happydance: 3000, nas: 2500, paradox: 2000, avature: 3000, gupy: 1500, traffit: 2000, trakstar: 2000 };   // dejobs: 8 of 47 sites answered 202 with nothing in it at 5000 (run 52741249481), one shared server; eightfold: every tenant is one vendor's server; personio refused every runner after about 400 boards at 2000 (run 52482906307)
 
 /** What an answered-but-empty board looked like, in the page's own vocabulary (instrument first): size, the page title, how many posting-shaped links it held and its first words. Three per shard, so a zero-row system names its cause on the next run. */
 export function emptySample(token, data) {

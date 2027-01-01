@@ -5,6 +5,7 @@
  */
 import { decodeEntities, htmlToText } from '../html.mjs';
 import { countryName, employerSlug } from './open-boards.mjs';
+import { readHireologyList, readJobscoreList } from './tenant-map-board.mjs';
 
 export const SCHWARZ_PAGE = 100;
 export const schwarzUrl = (host, page) => `https://${host}/api/v1/search?general=${encodeURIComponent(JSON.stringify({ page, resultsPerPage: SCHWARZ_PAGE }))}`;
@@ -85,9 +86,12 @@ export async function readNeogovList(host, fetchText, { pause = async () => {}, 
 /**
  * Amazon (2027-01-01): its own search answers 100 jobs at a time and stops at 10,000, so each of its 37 job categories is read, the largest of which has 3,395: 20,341 jobs. Every job is in one category, and the
  * first answer says how many each has, which is the number the read is held against. The same answer's countries add up to the same jobs; towns do not (one job, several towns).
+ * A category is asked for BY THE NAME THE SITE SHOWS. Its page address is a word of its own that cannot be worked out from the name (Applied Science is machine-learning-science, PR is
+ * public-relations): the first read used a guessed word, five categories answered 0 and 1,685 jobs were missing. By name all 37 answer their own number (measured 2027-01-01).
+ * A category that says 0 after the site counted jobs in it is asked once more by the worked-out word, then counted as unread.
  */
 export const AMAZON_PAGE = 100;
-export const amazonUrl = (host, category, offset) => `https://${host}/en/search.json?base_query=&sort=recent&result_limit=${category ? AMAZON_PAGE : 1}&offset=${offset}${category ? `&category%5B%5D=${category}` : '&facets%5B%5D=category'}`;
+export const amazonUrl = (host, category, offset) => `https://${host}/en/search.json?base_query=&sort=recent&result_limit=${category ? AMAZON_PAGE : 1}&offset=${offset}${category ? `&category%5B%5D=${encodeURIComponent(category)}` : '&facets%5B%5D=category'}`;
 export const amazonSlug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const monthDay = x => { const at = Date.parse(`${x ?? ''} UTC`); return Number.isFinite(at) ? new Date(at).toISOString().slice(0, 10) : null; };
 export async function readAmazonList(host, fetchText, { pause = async () => {}, late = () => false, count = () => {}, wants = () => false } = {}) {
@@ -95,9 +99,10 @@ export async function readAmazonList(host, fetchText, { pause = async () => {}, 
   const first = await ask(amazonUrl(host, null, 0)); const cats = (first.d?.facets?.category_facet ?? []).flatMap(x => Object.entries(x)); if (!cats.length) return { answer: first.r };
   const jobs = new Map(); const said = x => String(x ?? '').replace(/\s+/g, ' ').trim(); let total = 0; let refused = false;
   for (const [name, n] of cats) {
-    total += Number(n); let got = 0;
+    total += Number(n); let got = 0; let word = name;
     for (let at = 0, hits = Number(n); at < hits && !refused && !late(); at += AMAZON_PAGE) {
-      await pause(); let a = await ask(amazonUrl(host, amazonSlug(name), at)); if (!a.d && ![401, 403, 429].includes(a.r.status) && a.r.robots !== 'disallowed') { await pause(); a = await ask(amazonUrl(host, amazonSlug(name), at)); }
+      await pause(); let a = await ask(amazonUrl(host, word, at)); if (!a.d && ![401, 403, 429].includes(a.r.status) && a.r.robots !== 'disallowed') { await pause(); a = await ask(amazonUrl(host, word, at)); }
+      if (a.d?.hits === 0 && at === 0 && word === name) { word = amazonSlug(name); await pause(); a = await ask(amazonUrl(host, word, at)); }
       if (!a.d) { count('amazon_pages_lost'); refused = [401, 403, 429].includes(a.r.status) || a.r.robots === 'disallowed'; continue; } hits = a.d.hits; if (!a.d.jobs?.length) break;
       for (const j of a.d.jobs) {
         const id = said(j.id_icims), title = said(j.title); if (!/^[A-Za-z]*\d+$/.test(id) || !title) continue; got++;
@@ -134,4 +139,4 @@ export async function readAppleList(host, fetchText, { pause = async () => {}, l
 }
 
 /** `list` of a site in NAMED_JOBS -> its reader. */
-export const OWN_LISTS = Object.freeze({ schwarz: readSchwarzList, beesite: readBeesiteList, tencent: readTencentList, neogov: readNeogovList, amazon: readAmazonList, apple: readAppleList });
+export const OWN_LISTS = Object.freeze({ schwarz: readSchwarzList, beesite: readBeesiteList, tencent: readTencentList, neogov: readNeogovList, amazon: readAmazonList, apple: readAppleList, hireology: readHireologyList, jobscore: readJobscoreList });
