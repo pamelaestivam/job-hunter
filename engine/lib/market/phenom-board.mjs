@@ -93,5 +93,6 @@ export function filePhenomJobs(lake, part, data, { host, run, knownFor, c, own =
     c.rows_in += o.in; c.rows_written += o.written; c.phenom_filed_boards = (c.phenom_filed_boards || 0) + 1;
   }
   keepOwnState(part, own.state, filed.keys());
-  return { shared_rows: rows, declared_total: rows.length, ...(data.partial ? { partial: true } : {}) };
+  // A site read in part says what it still owes: written as its own number, 4,000 missing jobs looked like none (2027-01-01).
+  return { shared_rows: rows, declared_total: rows.length + (data.partial ? Math.max(0, (Number(data.declared_total) || 0) - data.jobs.length) : 0), ...(data.partial ? { partial: true } : {}) };
 }

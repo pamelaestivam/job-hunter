@@ -1,5 +1,5 @@
 {
-  "version": "0.34.31",
+  "version": "0.34.32",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1274,7 +1274,7 @@
     {
       "path": "engine/lib/market/identity.mjs",
       "kind": "workspace",
-      "sha256": "14ab59889dcf2f2594c88e41ee9f48d819f1c4fcc909b268cd23cdfb76250d4a"
+      "sha256": "2336029cd44bcdba43ad8ad45a4cdceda7f64ba9b87871141c0876cdd01a28f7"
     },
     {
       "path": "engine/lib/market/ingest.mjs",
@@ -1299,7 +1299,7 @@
     {
       "path": "engine/lib/market/known-employers.mjs",
       "kind": "workspace",
-      "sha256": "e206c036490a904dc441b61e4e95d7513d17fff5d4f9bbe3f940e4a0de6492ca"
+      "sha256": "ca2c8c11f1d7517f7a31419652b5d4d3b68a29890b216c71b616cfcb0bad190c"
     },
     {
       "path": "engine/lib/market/lake-path.mjs",
@@ -1364,7 +1364,7 @@
     {
       "path": "engine/lib/market/phenom-board.mjs",
       "kind": "workspace",
-      "sha256": "0ac5951e8afe7a48253602272de833dafa41e9391818ca9b03c9e28a15d55caf"
+      "sha256": "6e21c08643a4cea9e79fb47f2c254e45eefe978bd3e735d5c149592d08f1980b"
     },
     {
       "path": "engine/lib/market/public-lake.mjs",
@@ -1389,7 +1389,7 @@
     {
       "path": "engine/lib/market/shared-list.mjs",
       "kind": "workspace",
-      "sha256": "b6a5c566b2fad9fb79b2311d93d36f949cf7ac497de9ea972a386dd02b21b8a8"
+      "sha256": "e1608c18239766a838e520a736109e29392aac54fb651774293bd5eb817a78b1"
     },
     {
       "path": "engine/lib/market/site-map-boards.mjs",

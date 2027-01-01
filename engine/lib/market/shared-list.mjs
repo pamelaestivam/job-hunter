@@ -77,11 +77,20 @@ export function sharedListPart(lake, part, { docs, elsewhere = [], runId, knownF
   const get = lake.prepare('SELECT title, department, location_raw, url, posted_at, last_seen, closed_at FROM postings WHERE key = ?');
   const openOn = lake.prepare('SELECT COUNT(*) c FROM postings WHERE board = ? AND closed_at IS NULL');
   const siteBoards = new Map(); for (const [b, st] of boards.state) { const t = b.slice(b.indexOf(':') + 1); if (st?.last_read_state && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(t) && !b.startsWith(`${SHARED_LIST}:`)) siteBoards.set(t, [...(siteBoards.get(t) ?? []), b]); }
+  // The same job under another board, by its number and title (2027-01-01: Dell 561 of 563, Stanford 447 of 451, Snap and EY were held twice; the other board has no name for its employer).
+  const all = employersOf(docs, elsewhere); const wanted = new Map(); const num = n => (flat(n).length >= 4 ? flat(n) : null);
+  for (const e of all.values()) if (!ownBoard(e.row, boards) && !COVERED.has(e.row.ats)) for (const n of e.jobs.keys()) if (num(n)) wanted.set(num(n), null);
+  if (wanted.size) for (const r of lake.prepare(`SELECT key k, board b, title t FROM postings WHERE closed_at IS NULL AND board IS NOT NULL AND board NOT LIKE '${SHARED_LIST}:%'`).iterate()) { const n = flat(r.k.slice(r.b.length + 1)); if (wanted.has(n)) wanted.set(n, [...(wanted.get(n) ?? []), [r.b, flat(r.t)]]); }
+  const heldByNumber = jobs => {   // a job the files name by number alone counts on a board that holds the titled ones
+    const on = new Map(); for (const x of jobs) for (const [b, t] of (x.job.title && wanted.get(num(x.n))) || []) if (t === flat(x.job.title)) on.set(b, [...(on.get(b) ?? []), x]);
+    const out = new Set([...on].filter(([, l]) => l.length >= 3).flatMap(([, l]) => l)); for (const x of jobs) if (!x.job.title && (wanted.get(num(x.n)) ?? []).some(([b]) => (on.get(b)?.length ?? 0) >= 3)) out.add(x);
+    return out.size * 2 >= jobs.length ? out : new Set();
+  };
   const write = (board, rows, e, partial) => {
     const i = board.indexOf(':'); const out = harvestBoard(part, { ats: board.slice(0, i), token: board.slice(i + 1), payload: { shared_rows: rows }, run: { id: runId, at: e.at }, partial, storeRawPayload: false }); wrote.add(board);
     c.rows_in += out.in; c.rows_written += out.written; c.dropped.no_title += out.dropped.no_title ?? 0; c.dropped.same_job_twice += out.dropped.duplicate_id ?? 0; 
   };
-  for (const [id, e] of [...employersOf(docs, elsewhere)].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+  for (const [id, e] of [...all].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     c.planned++; c.tried++; c.jobs_in += e.jobs.size; const who = { employer_id: id, employer_name: e.row.name };
     if (COVERED.has(e.row.ats)) { c.dropped.in_the_workable_file += e.jobs.size; c.empty++; continue; }
     const own = ownBoard(e.row, boards); const rest = own ?? `${SHARED_LIST}:${id}`; const groups = new Map([[rest, []]]);
@@ -91,7 +100,7 @@ export function sharedListPart(lake, part, { docs, elsewhere = [], runId, knownF
       if (!groups.has(board)) groups.set(board, []); groups.get(board).push({ n: at?.id ?? n, job: at ? { ...job, key_url: at.url } : job });
     }
     let some = false;
-    for (const [board, jobs] of groups) {
+    for (let [board, jobs] of groups) {
       const mine = board !== `${SHARED_LIST}:${id}`; const rows = []; const st = mine ? boards.state.get(board) : null; const ownWord = st?.last_read_state === 'complete' ? st.last_read_at : null;
       if (!mine) {
         const held = Math.max(heldBy.get(`id:${id}`) ?? 0, heldBy.get(`name:${flat(e.row.name)}`) ?? 0);
@@ -104,6 +113,7 @@ export function sharedListPart(lake, part, { docs, elsewhere = [], runId, knownF
           if (Number(openOn.get(board).c)) { write(board, [], e, false); some = true; }
           continue;
         }
+        const out = heldByNumber(jobs); if (out.size) { jobs = jobs.filter(x => !out.has(x)); c.dropped.held_under_another_board += out.size; c.held_by_number = (c.held_by_number || 0) + out.size; }   // what only this list names stays
         const last = boards.state.get(board)?.last_read_at; if (last && last >= e.at) { c.already_taken++; c.dropped.held_newer += jobs.length; continue; }   // the same list twice is not a second read
       }
       for (const { n, job } of jobs) {

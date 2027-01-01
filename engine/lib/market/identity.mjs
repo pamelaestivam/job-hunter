@@ -74,9 +74,26 @@ function employerOf(db) {
   return r => { const g = /^(teamtailor|recruitee):/.exec(r.board ?? '')?.[1]; if (g) return `${g}:`; const t = tenantOf(r.board); return t ? named.get(t) ?? t : r.employer_id; };
 }
 
+/**
+ * Two names that list the same jobs are one employer (2027-01-01): Red Lobster's English and Spanish sites, Peraton and Perspecta, a board nobody named and the shared list's copy of it. 32,349 open
+ * rows repeated that way and were counted as different jobs. Measured on 4.09 million rows, the two kinds stand far apart: real twins share a third to all of the smaller list by number and
+ * title (586 pairs of boards), look-alikes a handful of thousands (Dollar Tree and Family Dollar 6 of 10,256). Returns Map(employer -> the one name both go by). Nothing is deleted by it.
+ */
+export const TWIN_SHARE = 0.3, TWIN_LEAST = 5;
+export function twinEmployers(db, employer) {
+  const OPEN = "SELECT board, employer_id, requisition, title_norm FROM postings WHERE closed_at IS NULL AND partition = 'default'"; const size = new Map(); const seat = r => `${r.requisition}\u0000${r.title_norm}`;
+  const whole = r => r.employer_id && r.requisition && r.requisition.length >= MIN_ID && r.title_norm;
+  const shared = repeatedOnly((function* () { for (const r of db.prepare(OPEN).iterate()) { if (!r.employer_id) continue; const e = employer(r); size.set(e, (size.get(e) ?? 0) + 1); if (whole(r)) yield seat(r); } })());
+  const at = new Map(); for (const r of db.prepare(OPEN).iterate()) { if (!whole(r)) continue; const k = seat(r); if (!shared.has(k)) continue; const e = employer(r); const w = at.get(k); if (w) w.add(e); else at.set(k, new Set([e])); }
+  const pairs = new Map(); for (const w of at.values()) { if (w.size < 2 || w.size > 8) continue; const l = [...w].sort(); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const p = `${l[i]}\u0001${l[j]}`; pairs.set(p, (pairs.get(p) ?? 0) + 1); } }
+  const up = new Map(); const top = e => { while (up.has(e)) e = up.get(e); return e; };
+  for (const [p, n] of pairs) { const [a, b] = p.split('\u0001'); if (n < TWIN_LEAST || n < TWIN_SHARE * Math.min(size.get(a), size.get(b))) continue; const [x, y] = [top(a), top(b)].sort(); if (x !== y) up.set(y, x); }
+  return new Map([...up.keys()].map(e => [e, top(e)]));
+}
+
 export function candidateJoins(db) {
-  const employer = employerOf(db);
-  const c = { examined: 0, no_employer: 0, short_id: 0, no_title: 0, same_route: 0, groups: 0, candidates: 0, already_joined: 0 };
+  const first = employerOf(db); const twins = twinEmployers(db, first); const employer = r => { const e = first(r); return twins.get(e) ?? e; };
+  const c = { examined: 0, no_employer: 0, short_id: 0, no_title: 0, same_route: 0, groups: 0, candidates: 0, already_joined: 0, twin_names: twins.size };
   const by = new Map(); const groupOf = r => `${employer(r)}\u0000${r.requisition}\u0000${r.title_norm}`; const whole = r => r.employer_id && r.requisition && r.requisition.length >= MIN_ID && r.title_norm;
   // First which groups hold two rows or more, then only their rows: one object for every open row was more than a runner holds (3.8 million rows, 2026-12-30).
   const OPEN = "closed_at IS NULL AND partition = 'default'"; const names = function* () { for (const r of db.prepare(`SELECT board, employer_id, requisition, title_norm FROM postings WHERE ${OPEN}`).iterate()) if (whole(r)) yield groupOf(r); };
