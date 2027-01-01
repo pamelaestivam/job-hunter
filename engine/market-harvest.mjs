@@ -140,12 +140,14 @@ const restDays = board => (OWN_SITES.has(board) ? OWN_SITE_RECHECK_DAYS : RECHEC
  */
 export const RECHECKS_PER_READ = 20;
 
+/** When a system's reader learned to read what it used to fail on. An empty or failed board last asked before that day does not rest: the answer was the old reader's, not the employer's. */
+export const READER_LEARNED = Object.freeze({ taleo: '2027-01-01T09:30:00Z' });
 /** The boards of one system a run may ask: every read one, and every empty or failed one that has rested (`recheck: true`). One definition, for the plan and the shards. */
 export function boardsToAsk(lake, ats, { now = Date.now(), attempts = ats } = {}) {
   const hasAttempts = lake.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_attempts'").get();
   const at = new Map(hasAttempts ? lake.prepare('SELECT board, at FROM board_attempts WHERE board LIKE ?').all(`${attempts}:%`).map(r => [r.board.slice(attempts.length + 1), r.at]) : []);
   return lake.prepare("SELECT token, postings, declared, last_read_state, last_read_at, window_reason, robots, status, rows_read FROM boards WHERE ats = ? AND status IN ('read', 'empty', 'error') ORDER BY token").all(ats)
-    .map(({ status, rows_read, ...b }) => (status === 'read' || Number(rows_read) > 0 ? { ...b, listed: Number(rows_read) || 0 } : { ...b, recheck: true })).filter(b => !b.recheck || !(now - Date.parse(at.get(b.token)) < restDays(`${ats}:${b.token}`) * 864e5));
+    .map(({ status, rows_read, ...b }) => (status === 'read' || Number(rows_read) > 0 ? { ...b, listed: Number(rows_read) || 0 } : { ...b, recheck: true })).filter(b => !b.recheck || Date.parse(at.get(b.token)) < Date.parse(READER_LEARNED[ats]) || !(now - Date.parse(at.get(b.token)) < restDays(`${ats}:${b.token}`) * 864e5));
 }
 
 /**
@@ -849,6 +851,8 @@ export async function shard(argv, deps = {}) {
   };
   const storeCooldown = (fk, sec, said) => { const until = new Date(now() + Math.min(sec, COOLDOWN_CAP_SEC) * 1000).toISOString(); part.prepare('INSERT OR REPLACE INTO host_cooldowns (key, until, said) VALUES (?, ?, ?)').run(fk, until, String(said)); cooldowns.set(fk, { until, said: String(said) }); (c.cooldowns_stored ??= []).push(fk); };
   // Write what a board answered (the harvest step, unchanged in what it counts).
+  // ANSWERED AND NOT READ: a page that came and that no reader here understands. Until 2027-01-01 it was one more "error" beside dead addresses, so 1,864 jobs of Encompass Health stayed unread for two days and no list named the employer.
+  const unreadAnswer = (b, r, bs) => { if (r?.status !== 200) return; c.answered_unread = (c.answered_unread || 0) + 1; if ((c.answered_unread_samples ??= []).length < 60) { const a = bs?.answer ?? {}; c.answered_unread_samples.push({ token: b.token, url: a.final_url ?? a.url ?? null, error: String(r.error ?? 'a shape no parser knows').slice(0, 120), head: String(a.head ?? '').slice(0, 120) }); } };
   const take = (b, r, bs = null) => {
     const h = hostFor(b.token); h.s2xx++; c.consec429 = 0;
     const out = harvestBoard(part, { ats, token: b.token, payload: r.data, run, partial: r.data && r.data.partial === true, wantBodies: surface !== 'cxs' && ats === 'workday' ? { has: () => true } : wantKeys });
@@ -857,7 +861,7 @@ export async function shard(argv, deps = {}) {
     if (out.census_written) c.census_rows_written = (c.census_rows_written || 0) + out.census_written;   // the write side of census_rows (a census twin of a list posting is a counted duplicate)
     // A 200 that parsed to ZERO rows (an empty list, or a shape no parser knows) keeps the answer itself, three per host key, so a system that reads nothing names why.
     if ((out.status === 'shape_unknown' || (out.status === 'read' && !out.in)) && bs?.answer) { const k = hostKey(ats, b.token); const l = ((c.parsed_empty_samples ??= {})[k] ??= []); if (l.length < 3) l.push({ ...bs.answer, parse: out.status === 'read' ? 'empty' : 'shape_unknown' }); }
-    if (out.status !== 'read') { c.errors++; return; }
+    if (out.status !== 'read') { c.errors++; unreadAnswer(b, r, bs); return; }
     if (shared && out.state === 'complete') noteAttempt.run(`workday-whole:${b.token}`, new Date(now()).toISOString());
     // read to its end or as good as (the list may move meanwhile): its next whole read falls due WHOLE_DAYS later. One that fell short is tried again in a day and a half, else a board
     // that never gets through its pages would stand first in every run
@@ -926,7 +930,7 @@ export async function shard(argv, deps = {}) {
       if (r.status >= 500) h.s5xx++; else if (r.status >= 400) h.s4xx++;
       if (!r.data) {
         if (item.retry) { c.rate_limited++; if (item.held) take(b, item.held); continue; }   // refused once, and the second ask gave nothing: still a refused board (a held half is still written)
-        if (!askAgain(q, item, r)) lose(item);
+        if (!askAgain(q, item, r)) { lose(item); if (!item.first) unreadAnswer(b, r, bs); }
         continue;
       }
       if (r.data.dropped && askAgain(q, item, { status: 0, error: r.data.dropped }, r)) continue;
@@ -1085,6 +1089,7 @@ export function counters(argv) {
     lanes: shardsC.reduce((m, c) => { for (const [k, v] of Object.entries(c.lanes ?? {})) { const o = (m[k] ??= { requests: 0, answered: 0, refused: 0, skipped: 0, tenants_walled: 0, gap_ms_max: 0, stopped_in_shards: 0 }); o.requests += v.requests || 0; o.answered += v.answered || 0; o.refused += v.refused || 0; o.skipped += v.skipped || 0; o.tenants_walled += v.tenants_walled || 0; o.gap_ms_max = Math.max(o.gap_ms_max, v.gap_ms || 0); if (v.stopped) o.stopped_in_shards++; } return m; }, {}),
     // Every request a shard sent, by system and EXACT status code ('0' is no answer), and up to three failing answers per system with their headers and first words.
     by_status: shardsC.reduce((m, c) => { for (const h of Object.values(c.hosts ?? {})) for (const [code, n] of Object.entries(h.statuses ?? {})) { const o = (m[c.ats] ??= {}); o[code] = (o[code] || 0) + n; } return m; }, {}),
+    answered_unread: Object.fromEntries(Object.entries(shardsC.reduce((m, c) => { if (c.answered_unread) { const x = (m[c.ats] ??= { boards: 0, samples: [] }); x.boards += c.answered_unread; x.samples.push(...(c.answered_unread_samples ?? [])); } return m; }, {})).map(([k, v]) => [k, { boards: v.boards, samples: v.samples.slice(0, 60) }])),
     fail_samples: shardsC.reduce((m, c) => { for (const x of c.fail_samples ?? []) { const l = (m[c.ats] ??= []); if (l.length < 3) l.push(x); } return m; }, {}),
     // 200 answers that parsed to zero rows, up to three per system and host key (the 2026-12-18 iCIMS run read 0 rows on 200 answers and kept nothing of them).
     parsed_empty_samples: shardsC.reduce((m, c) => { for (const [k, xs] of Object.entries(c.parsed_empty_samples ?? {})) for (const x of xs) { const l = ((m[c.ats] ??= {})[k] ??= []); if (l.length < 3) l.push(x); } return m; }, {}),

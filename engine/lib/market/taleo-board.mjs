@@ -5,8 +5,10 @@
  * page gives its portal number, and the list it draws is asked of the same host in pages of 25 with the total. An employer has one or more career sections (offices, shops, students); a
  * job may stand in several, so the board is the EMPLOYER (`taleo:<employer>`) and its job number is kept once. The sections come from the public address index of Common Crawl (taleo-sites.mjs).
  *
- * A section that is closed, unknown or sent on to another site is counted and says nothing more. A section on the older page (it carries no portal number) or behind a check that a person is
- * there is not read and not worked around: the board is then a window, and a window closes nothing.
+ * THE OLDER PAGE (2027-01-01). 140 employers answered with a page without a portal number and were written off for two days as "needs a signed session". It does not: the page carries its own form, its total and
+ * the names of its columns, and the same form sent back gives any page of the list, 100 jobs at a time, without an account or a cookie. Encompass Health: 1,864 of 1,864 jobs in 20 requests.
+ *
+ * A section that is closed, unknown or sent on to another site is counted and says nothing more. A section behind a check that a person is there is not read and not worked around: the board is then a window, and a window closes nothing.
  */
 import { decodeEntities } from '../html.mjs';
 import { countryName, employerSlug } from './open-boards.mjs';
@@ -62,6 +64,24 @@ export function taleoJob(q, token, section) {
   return { id, title, places: [...new Set(places)], department: null, posted: col.filter((_, i) => i !== at && !where.includes(i)).map(taleoDay).find(Boolean) ?? null, name, employer_id: employerSlug(name), url: `https://${token}.taleo.net/careersection/${section}/jobdetail.ftl?job=${encodeURIComponent(id)}&lang=en` };
 }
 
+/** The older page: { total, cols, form } from its hidden fields and the column names its own script lists; null when it is not that page. */
+export function olderTaleo(text) {
+  const t = String(text ?? ''); const at = t.search(/\blistRequisition:\s*\{/); const cols = at < 0 ? null : /_hlid:\s*\[([^\]]*)\]/.exec(t.slice(at))?.[1].split(',').map(x => x.trim().replace(/^'|'$/g, '').replace(/^reqlistitem\./, '').toLowerCase());
+  const form = {}; for (const [tag] of t.matchAll(/<input\b[^>]*\btype="hidden"[^>]*>/gi)) { const n = /\bname="([^"]*)"/.exec(tag)?.[1]; if (n) form[n] = decodeEntities(/\bvalue="([^"]*)"/.exec(tag)?.[1] ?? ''); }
+  const total = form['listRequisition.nbElements']; return cols?.includes('contestnumber') && cols.includes('title') && /^\d+$/.test(total ?? '') ? { total: Number(total), cols, form } : null;
+}
+const OLDER_SIZE = 100;
+/** What its "next page" button sends. */
+export const olderAsk = (form, p) => ({ ...form, ftlinterfaceid: 'requisitionListInterface', ftlcompid: 'rlPager', jsfCmdId: 'rlPager', ftlcompclass: 'PagerComponent', ftlcallback: 'ftlPager_processResponse', ftlajaxid: 'ftlx1',
+  'rlPager.currentPage': String(p), 'listRequisition.size': String(OLDER_SIZE), dropListSize: String(OLDER_SIZE) });
+const plainValue = v => words(decodeEntities(String(v ?? '').replace(/%([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\(.)/g, '$1')));
+/** Its answer: { total, size, rows: [{ column: value }] }, or null when it is not a page of the list. */
+export function olderRows(text, cols) {
+  const parts = String(text ?? '').split('!$!'); const num = k => { const m = new RegExp(`listRequisition\\.${k}!\\|!(\\d+)`).exec(parts.at(-1)); return m ? Number(m[1]) : null; }; const total = num('nbElements'); if (parts.length < 4 || total === null) return null;
+  const v = parts[2].split('!|!'); if (v.length === 1 && !v[0].trim()) return { total, size: num('size') || OLDER_SIZE, rows: [] }; if (v.length % cols.length) return null;
+  const rows = []; for (let i = 0; i < v.length; i += cols.length) { const o = {}; cols.forEach((k, j) => { if (!o[k]) o[k] = plainValue(v[i + j]); }); rows.push(o); } return { total, size: num('size') || OLDER_SIZE, rows };
+}
+
 /** One employer, every section -> { jobs, declared_total, partial? }. */
 export async function readTaleoBoard(token, c, fetchText, fetchJson, { sections = (TALEO_SITES[token] ?? '').split(' ').filter(Boolean), pause = async () => {}, late = () => false, known = new Set() } = {}) {
   const bump = (k, n = 1) => { if (n) c[k] = (c[k] || 0) + n; }; const jobs = new Map(); let read = 0, unread = 0, failed = null;
@@ -71,7 +91,8 @@ export async function readTaleoBoard(token, c, fetchText, fetchJson, { sections 
     if (r.status === 404 || r.status === 410) { bump('taleo_sections_closed'); continue; }
     if (r.status !== 200 || typeof r.text !== 'string') { unread++; failed = r; bump('taleo_sections_unread'); if (r.status === 429 || r.status === 403 || !r.status) break; continue; }   // a refusal or no answer is the whole host's: the other sections are not asked
     const portal = /portalNo:\s*'(\d+)'/.exec(r.text)?.[1]; const title = words(/<title>([^<]*)/i.exec(r.text)?.[1]);
-    if (!portal) {
+    const older = portal ? null : olderTaleo(r.text);
+    if (!portal && !older) {
       if (/^just a moment/i.test(title)) { unread++; failed = { status: 200, data: null, error: 'the site first checks that a person is there' }; bump('taleo_person_checks'); break; }
       if (/unavailable|not available/i.test(title) || (r.final_url && new URL(r.final_url).hostname !== `${token}.taleo.net`)) { bump('taleo_sections_closed'); continue; }
       // A page the lake never had a job from takes nothing from the sections that are read. Counted as unread, one such page made an employer a window for good, and no job it closed was ever closed here.
@@ -89,7 +110,19 @@ export async function readTaleoBoard(token, c, fetchText, fetchJson, { sections 
       }
       return { total, rows, towns, whole: size.size >= pages && (rows.size >= total * TALEO_SHOWN || total <= 5) };
     };
-    const g = await list(null); if (!g.rows) { failed = g; unread++; bump('taleo_sections_unread'); continue; }
+    const olderList = async () => {
+      const rows = new Map(); let total = older.total, pages = total ? null : 0, got = 0, bad = 0;
+      for (let p = 1; pages === null || p <= Math.min(pages, TALEO_PAGES); p++) {
+        if (p > 1 && late()) break; await pause(); const url = `https://${token}.taleo.net/careersection/${s}/jobsearch.ajax`; let a = await fetchText(url, { form: olderAsk(older.form, p) }); let o = a.status === 200 ? olderRows(a.text, older.cols) : null;
+        if (!o && a.status !== 403 && a.status !== 429 && !late()) { await pause(); bump('taleo_page_again'); a = await fetchText(url, { form: olderAsk(older.form, p) }); o = a.status === 200 ? olderRows(a.text, older.cols) : null; }
+        if (!o) { if (pages === null) return a.status === 200 ? { status: 200, data: null, error: 'the older page\'s answer is not the list of jobs' } : a; bump('taleo_page_failed'); if (a.status === 403 || a.status === 429 || ++bad === 3) break; continue; }
+        if (pages === null) { total = o.total; pages = Math.ceil(total / o.size); } got++;
+        for (const x of o.rows) { const places = [x.basiclocations, x.extendedlocations].flatMap(l => String(l ?? '').split(/,\s+(?=[^,]*-)/)).map(l => words(l).replace(/^,\s*/, '')).filter(Boolean); const posted = taleoDay(x.postingdate);   // `unpostingdate` beside it is the closing day
+          const j = taleoJob({ contestNo: x.contestnumber, column: [x.title, JSON.stringify(places), posted ?? ''], linkedColumn: 0, locationsColumns: [1] }, token, s); if (!j) { bump('taleo_unread_jobs'); continue; } if (/^true$/i.test(x.hasmorelocations ?? '')) bump('taleo_more_places'); rows.set(j.id, j); }
+      }
+      bump('taleo_older_read'); return { total, rows, towns: [], whole: got >= pages && rows.size >= total * 0.98 };
+    };
+    const g = older ? await olderList() : await list(null); if (!g.rows) { failed = g; unread++; bump('taleo_sections_unread'); continue; }
     read++; bump('taleo_sections_read'); bump('taleo_counted_not_shown', Math.max(0, g.total - g.rows.size)); if (!g.whole) { unread++; bump('taleo_sections_cut'); }
     const deep = Math.max(0, ...g.towns.map(t => Number(t.level) || 0)); const towns = g.towns.filter(t => Number(t.level) === deep && words(t.text));
     if (g.rows.size && towns.length && towns.length <= TALEO_TOWNS && ![...g.rows.values()].some(x => x.places.length)) {

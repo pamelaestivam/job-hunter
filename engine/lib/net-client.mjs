@@ -416,13 +416,13 @@ export async function gatedFetchJson(url, { method = 'GET', body = null, headers
 export const ANY_TEXT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
 
 /** Robots-gated GET returning text. A host that does not resolve is reported as `dns`, because for iCIMS it means "no such portal". */
-export async function gatedFetchText(url, { timeoutMs = 25_000, accept = ANY_TEXT, listOnly = false } = {}) {   // listOnly: ask for the list without the page around it, as the page's own script does (governmentjobs.com, 18 KB in place of 441)
+export async function gatedFetchText(url, { timeoutMs = 25_000, accept = ANY_TEXT, listOnly = false, form = null } = {}) {   // form: the fields of the page's own form, sent as the page sends them (Taleo's older list). listOnly: ask for the list without the page around it, as the page's own script does (governmentjobs.com, 18 KB in place of 441)
   const gate = await checkRobots(url);
   if (gate.verdict === 'disallowed') return { status: 0, robots: 'disallowed', error: gate.reason };
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const res = await netFetch(url, { signal: ctl.signal, headers: { 'user-agent': SCOUT_UA, accept, ...(listOnly ? { 'x-requested-with': 'XMLHttpRequest' } : {}) } });
+    const res = await netFetch(url, { ...(form ? { method: 'POST', body: new URLSearchParams(form).toString() } : {}), signal: ctl.signal, headers: { 'user-agent': SCOUT_UA, accept, ...(form ? { 'content-type': 'application/x-www-form-urlencoded' } : {}), ...(listOnly ? { 'x-requested-with': 'XMLHttpRequest' } : {}) } });
     clearTimeout(timer);
     const body = await withBody(ctl, () => res.text());
     let refusal = null;
