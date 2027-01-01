@@ -26,6 +26,9 @@
  *   - the whole read is for the boards whose count disagrees, and for each one every WHOLE_DAYS.
  * FAIR TURNS (2026-12-31). Boards with missing jobs went first, all of them, and on wd1 (2,911 boards, 1,800 requests a run) nobody else ever had a turn: 2,718 were not asked, 1,246 of them
  * with 99,152 jobs not confirmed for two days. Now each server spends its requests evenly on the two lists (fairTurns).
+ * WHOLE READS FALL DUE (2027-01-01). A board whose count differs from ours by a few jobs was never read whole: its looks confirm the newest 20 to 100 jobs, and no number of visits
+ * confirms, or closes, the rest. On wd1, wd3 and wd5 that was 2,184 boards with 221,000 jobs nobody had confirmed for two days. Now the boards whose pages were read longest ago, never
+ * first, have a third list of their own in the same turns (dueWhole); one that does not fit in this run keeps its look.
  */
 import { workdayParts } from '../board-readers.mjs';
 import { workdaySharedApiUrl, workdaySharedLaneKey } from '../politeness.mjs';
@@ -79,10 +82,10 @@ const SAME_RUN_MS = 6 * 36e5;
 export const FIRST_READ_MIN = 50;
 /**
  * The order of a run, most jobs per request first: large boards never read, then boards whose site list is known to be cut short (most jobs per request first, paged),
- * then small boards never read, then the oldest. A board asked in the last `restDays` goes last, EXCEPT one whose stored read is that same site list, cut
+ * then one line of small boards never read and boards read before, the longest waiting first. A board asked in the last `restDays` goes last, EXCEPT one whose stored read is that same site list, cut
  * short: its pages are the second half of one read (found 2026-12-27: 1,240 boards with 331,872 missing jobs would have waited two days, then been paged late).
  */
-export function orderSharedBoards(boards, { sizeOf = () => 0, openOf = () => 0, triedAt = () => '', now = Date.now(), restDays = 1.5, maxPages = LIST_CEILING / 20 } = {}) {
+export function orderSharedBoards(boards, { sizeOf = () => 0, openOf = () => 0, triedAt = () => '', now = Date.now(), restDays = 1.5, maxPages = LIST_CEILING / 20, pagesAt = null } = {}) {
   const halfRead = b => b.last_read_state === 'window' && b.window_reason === 'sitemap_window' && Date.parse(triedAt(b.token)) - Date.parse(b.last_read_at) < SAME_RUN_MS;
   const rested = b => { const t = Date.parse(triedAt(b.token)); return !(now - t < restDays * 864e5); };
   const atCeiling = b => Number(b.declared) === LIST_CEILING;   // how many it really has is not known until it is read by category (readWorkdayBoard)
@@ -102,22 +105,45 @@ export function orderSharedBoards(boards, { sizeOf = () => 0, openOf = () => 0, 
   // list is read again. A board the pages cannot finish would else cost the same requests on every run and keep the others waiting (review 2026-12-27).
   const paged = b => (b.window_reason === 'sitemap_window' || overCeiling(b) || (atCeiling(b) && b.last_read_state === 'complete')) && Number(b.declared) / 20 <= maxPages;
   const small = b => { const n = Number(b.declared) || Number(sizeOf(b.token)) || 0; return n > 0 && n <= SMALL_BOARD; };
+  // Small boards never read and boards to be read again stand in ONE line, by the day they were last asked and then the larger first (2027-01-01): in front of it, 332 small boards
+  // that mostly hold nothing took every turn of the line on wd1, and 115 boards with jobs (Ameren, Elevance, Altasciences) had never been asked on this address.
+  const place = b => (b.g === 2 ? 3 : b.g);
   const perRequest = b => b.size / turnCost(b, Infinity, now);   // 900 requests bring 14,929 missing jobs in this order, 1,434 brought 11,569 with the largest gap first (wd1, 2026-12-31)
   return fairTurns(boards.map(b => { const g = group(b); return { ...b, list: small(b) || ((g === 1 || (g === 3 && overCeiling(b))) && paged(b)), g, size: g === 1 ? (atCeiling(b) ? LIST_CEILING : Math.abs(Number(b.declared) - openOf(b.token))) : sizeOf(b.token) }; })
-    .sort((a, b) => a.g - b.g || (a.g >= 3 ? triedAt(a.token).localeCompare(triedAt(b.token)) : 0) || (a.g === 1 ? perRequest(b) - perRequest(a) : 0) || b.size - a.size || (a.token < b.token ? -1 : 1)), { most: maxPages / 2, now });
+    .sort((a, b) => place(a) - place(b) || (a.g >= 2 ? triedAt(a.token).localeCompare(triedAt(b.token)) : 0) || (a.g === 1 ? perRequest(b) - perRequest(a) : 0) || b.size - a.size || (a.token < b.token ? -1 : 1)), { most: maxPages / 2, now, due: pagesAt ? list => dueWhole(list, { pagesAt, triedAt, openOf, now, requests: maxPages / 0.8 }) : null });
+}
+
+/**
+ * Of one server's boards, the ones to read whole in this run because their pages were not read for WHOLE_DAYS: first those holding jobs their last read did not list, never read whole
+ * before longest ago, the most jobs first; then the boards a site list shows entirely (only a whole read closes what is gone). Only boards asked on this address before (their site list
+ * is asked first: it may be the whole board), not closed by their employer, with a count and under the list's ceiling. They get a third of the run, or what the other two lists leave.
+ */
+export function dueWhole(list, { pagesAt, triedAt = () => '', openOf = () => 0, now = Date.now(), requests }) {
+  const others = list.filter(b => b.g < 4).reduce((s, b) => s + turnCost(b, requests / 2, now), 0); let room = Math.max(requests / 3, requests - others);
+  const at = b => String(pagesAt(b.token) ?? ''); const shown = b => b.last_read_state !== 'complete' && openOf(b.token) - (Number(b.listed) || 0) < LIST_MIN_GAP; const chosen = new Set();
+  for (const b of list.filter(b => (b.g === 3 || b.g === 4) && !b.list && !b.recheck && triedAt(b.token) && keptSays(b.robots, now) !== 'declined' && Number(b.declared) > SMALL_BOARD && Number(b.declared) < LIST_CEILING
+    && !(now - Date.parse(at(b)) < WHOLE_DAYS * 864e5)).sort((a, b) => shown(a) - shown(b) || at(a).localeCompare(at(b)) || openOf(b.token) - openOf(a.token) || (a.token < b.token ? -1 : 1))) {
+    const cost = Math.ceil(Number(b.declared) / 20); if (cost <= room) { room -= cost; chosen.add(b.token); }
+  }
+  return chosen;
 }
 
 /** What a turn costs in requests: a board read by its pages, a quick look (two), or a site list with its total and a first look (three). */
 const turnCost = (b, most, now) => (b.list ? Math.min(most, Math.max(1, Math.ceil((Number(b.declared) || 0) / 20))) : isCut(b, now) ? 2 : 3);
 /** Its site list is known to be cut short: the newest page and the total say more than asking for that list again. */
 export const isCut = (b, now = Date.now()) => b.short === true || (b.last_read_state === 'window' && b.window_reason === 'sitemap_window' && now - Date.parse(b.last_read_at) < SHORT_LIST_DAYS * 864e5);
-/** One order for each server: its boards with much to gain and its boards in line take turns, whoever has used fewer requests so far; boards asked lately stay last. */
-export function fairTurns(boards, { most = LIST_CEILING / 20, now = Date.now() } = {}) {
-  const servers = new Map(); for (const b of boards) { const k = String(b.token).split('|')[1] ?? ''; if (!servers.has(k)) servers.set(k, [[], [], []]); servers.get(k)[b.g < 2 ? 0 : b.g < 4 ? 1 : 2].push(b); }
-  return [...servers.values()].flatMap(([gain, line, rest]) => {
-    const out = []; const spent = [0, 0]; let i = 0, j = 0;
-    while (i < gain.length || j < line.length) { const first = j >= line.length || (i < gain.length && spent[0] <= spent[1]); const b = first ? gain[i++] : line[j++]; spent[first ? 0 : 1] += turnCost(b, most, now); out.push(b); }
-    return [...out, ...rest];
+/** One order for each server: its boards with much to gain, its whole reads that are due and its boards in line take turns, whichever has used fewest requests so far; boards asked lately stay last. */
+export function fairTurns(boards, { most = LIST_CEILING / 20, now = Date.now(), due = null } = {}) {
+  const servers = new Map(); for (const b of boards) { const k = String(b.token).split('|')[1] ?? ''; if (!servers.has(k)) servers.set(k, []); servers.get(k).push(b); }
+  return [...servers.values()].flatMap(all => {
+    const whole = due?.(all) ?? new Set(); const byToken = new Map(all.map(b => [b.token, b]));
+    const lists = [all.filter(b => b.g < 2), [...whole].map(t => ({ ...byToken.get(t), list: true, due: true, g: 1 })), all.filter(b => b.g >= 2 && b.g < 4 && !whole.has(b.token))];
+    const out = []; const spent = [0, 0, 0]; const next = [0, 0, 0];
+    for (;;) {
+      let k = -1; for (let i = 0; i < 3; i++) if (next[i] < lists[i].length && (k < 0 || spent[i] < spent[k])) k = i;
+      if (k < 0) break; const b = lists[k][next[k]++]; spent[k] += turnCost(b, most, now); out.push(b);
+    }
+    return [...out, ...all.filter(b => b.g >= 4 && !whole.has(b.token))];
   });
 }
 
