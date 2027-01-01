@@ -17,16 +17,16 @@ const NAMES = `
   plains worldkinect=workday:wfscorp| aig cocacola|coca-cola tiaa chs brsitol|bristol|bms dow bestbuy|best~buy thermofisher massmutual usaa generaldynamics|^gd=workday:gdit| travelers warnerbros|wbd
   usbank|u.s.~bank abbott northropgrumman|ngc honeywell dollargeneral|dollar~general qualcomm truist philipmorris=phenom:join.pmicareers.com jabil enterprise|^erac nucor salesforce pnc cummins
   netflix paccar msc ^jacobs abm=oracle:eiqg.fa.us2. aramark sodexo compass starbucks mcdonald subway wendys=workday:carlislellc|wd5|wendys-careers tacobell kfc pizzahut=happydance:jobs.pizzahut.com
-  burgerking=phenom:careers.rbi.com dominos chipotle marriott hilton hyatt ihg=oracle:fa-evax-saasfaprod1. accor wyndham volkswagen toyota stellantis bmw mercedes hyundai honda nissan=workday:alliance|wd3|nissanjobs
+  burgerking=phenom:careers.rbi.com dominos chipotle marriott hilton hyatt ihg=oracle:fa-evax-saasfaprod1. accor wyndham=successfactors:careers.wyndhamhotels.com volkswagen toyota stellantis bmw mercedes hyundai honda nissan=workday:alliance|wd3|nissanjobs
   renault=workday:alliancewd|wd3|renault-group-careers volvo siemens bosch thyssenkrupp|thyssen basf=successfactors:basf.jobs bayer continental zf|zfgroup deutschepost|dhl telekom
   deutschebank=workday:db| allianz munichre sap adidas henkel lufthansa rewe edeka aldi lidl metro schwarz fresenius infineon merckgroup=phenom:careers.emdgroup.com rwe eon|e-on vonovia
   airbus=workday:ag|wd3|airbus totalenergies carrefour=icims:recrute1-carrefour axa bnpparibas creditagricole societegenerale=happydance:careers.societegenerale.com lvmh loreal sanofi danone=happydance:careers.danone.com engie
   edf ^orange vinci bouygues saintgobain|saint-gobain schneider michelin veolia capgemini auchan leclerc sncf laposte ^safran thales kering hermes shell bp hsbc=eightfold:portal.careers.hsbc.com
   barclays ^lloyds=workday:lbg| natwest tesco sainsbury=happydance:www.sainsburys.jobs morrisons asda unilever gsk astrazeneca riotinto vodafone bt|btgroup nhs diageo rollsroyce|rolls-royce baesystems
   jlr|jaguar=successfactors:www.jaguarlandrovercareers.com compassgroup jcb nestle=successfactors:jobdetails.nestle.com novartis roche glencore ubs zurich abb migros=happydance:jobs.migros.ch coop
-  swissre lafargeholcim|holcim eni enel=avature:jobs.enel.com intesa unicredit ^generali leonardo santander telefonica bbva iberdrola inditex|zara repsol mercadona ferrovial philips ing ahold=happydance:careers.aholddelhaize.com
+  swissre lafargeholcim|holcim eni=oracle:fa-evkm-saasfaprod1. enel=avature:jobs.enel.com intesa unicredit ^generali leonardo santander telefonica bbva iberdrola inditex|zara repsol mercadona ferrovial philips ing ahold=happydance:careers.aholddelhaize.com
   heineken asml abnamro=happydance:www.werkenbijabnamro.nl rabobank randstad akzonobel ikea ericsson hm|h&m volvocars nordea equinor=workday:equinor| telenor maersk novonordisk carlsberg nokia kone samsung=workday:sec|
-  lg=greenhouse:lgelectronics sk|skhynix posco sony hitachi panasonic toshiba mitsubishi softbank fujitsu canon nec takeda uniqlo|fastretailing tata ^reliance infosys wipro hcl tataconsultancy mahindra icici
+  lg=greenhouse:lgelectronics sk|skhynix posco sony hitachi panasonic toshiba mitsubishi softbank fujitsu canon nec takeda uniqlo|fastretailing tata ^reliance infosys wipro hcl tataconsultancy mahindra=successfactors:jobs.mahindracareers.com icici
   hdfc axisbank flipkart bharti|airtel huawei tencent alibaba bytedance|tiktok lenovo xiaomi byd jd|jdcom petrobras vale itau bradesco ambev=gupy:ambev jbs natura embraer cemex femsa
   bimbo=eightfold:careers.bimbobakeriesusa.com rbc scotiabank bmo cibc manulife sunlife loblaw telus rogers|rogers couchetard|circlek magna bombardier shopify=happydance:www.shopify.com cn|cnrail suncor enbridge bhp
   commbank=workday:cba|wd3| westpac=oracle:ebuu.fa.ap1. anz nab telstra woolworths=avature:careers.woolworthsgroup.com.au coles wesfarmers qantas macquarie=avature:recruitment.macquarie.com sabic
@@ -53,7 +53,7 @@ export const WHY = Object.freeze(Object.fromEntries([
   ...said('owed', 'its own site map names its openings (jobs.publix.com, 470), no reader yet; shop jobs are on another address', 'publix'),
   ...said('closed', 'its career address does not answer', 'marathonpetroleum upmc aramco stellantis heineken bharti mckinsey hcl medstar bjc skanska novant'),
   ...said('closed', 'hires through a government or franchise site that is not its own', 'usps nasa veterans nhs subway'),
-  ...said('owed', 'its own career site, no reader yet', 'performancefood orange generali reliance edeka creditagricole lvmh leclerc laposte eni inditex mercadona posco softbank mahindra axisbank alibaba xiaomi wesfarmers mtn mit ucla dillards wyndham mercedes equinor enbridge ulta icici edf'),
+  ...said('owed', 'its own career site, no reader yet', 'performancefood generali reliance edeka creditagricole lvmh leclerc laposte inditex mercadona posco axisbank alibaba xiaomi wesfarmers mit ucla dillards ulta icici edf'),
 ]));
 const plain = x => String(x ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const NOT_A_NAME = /^(www|careers?|jobs?|com|org|net|co|uk|de|fr|apply|work|karriere)$/;
