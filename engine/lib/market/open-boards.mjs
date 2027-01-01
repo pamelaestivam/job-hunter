@@ -59,6 +59,12 @@ export const READ = {
   pinpoint: s => { const d = json(s); return Array.isArray(d?.data) ? d.data.map(j => ({ id: j.id, title: j.title, department: j.job?.department?.name, url: j.url, posted: null, places: [place(j.location?.city, j.location?.province) || j.location?.name, j.workplace_type === 'remote' ? 'Remote' : null], body: () => [j.description, j.key_responsibilities, j.skills_knowledge_expertise].filter(Boolean).join('\n') })) : null; },
 };
 READ.jazzhr = s => {
+  // A third page (2027-01-01, MagnaCare, First Federal Bank of Kansas City): one table, a row for a job with its team and place in named columns. A page that links more jobs than its rows hold is no answer.
+  if (/<table class="resumator-job-listings">/.test(s) && /<title>[^<]*- Career Page\s*<\/title>/.test(s)) {
+    const who = decodeEntities(/<title>([^<]*?)\s*- Career Page/.exec(s)[1]).trim() || null; const cell = (x, w) => { const v = text(new RegExp(`<td class="resumator-${w}-column">([\\s\\S]*?)</td>`).exec(x)?.[1] ?? '').trim(); return v && v !== '(none)' ? v : null; };
+    const rows = s.split('<tr class="resumator-table-row').slice(1).map(x => { const m = /<a href="([^"]*\/apply\/([A-Za-z0-9]+)[^"]*)"[^>]*>([\s\S]*?)<\/a>/.exec(x); return { id: m?.[2], title: m ? decodeEntities(m[3]).trim() : null, url: m?.[1], department: cell(x, 'department'), posted: null, name: who, places: [cell(x, 'job-location')] }; });
+    return new Set(rows.map(j => j.id)).size < new Set([...s.matchAll(/\.applytojob\.com\/apply\/([A-Za-z0-9]{4,14})\/[A-Za-z0-9]/g)].map(m => m[1])).size ? null : rows;
+  }
   const old = s.indexOf('resumator-home-joblist'); const at = old >= 0 ? old : s.indexOf("jobs-list'"); if (at < 0 || !/<title>[^<]*- Career Page\s*<\/title>/.test(s)) return null;   // a switched-off page has no list
   const name = decodeEntities(/<title>([^<]*?)\s*- Career Page/.exec(s)[1]).trim() || null; const icon = (x, i) => decodeEntities((new RegExp(`${i}'></i>([^<]*)`).exec(x)?.[1] ?? '')).trim() || null;
   // some employers keep JazzHR's older page (2026-12-29: about 5 in 100): same links, the place and team written as "Location:" and "Department:"

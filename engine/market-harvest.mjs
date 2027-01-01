@@ -126,13 +126,20 @@ const opt = (a, n) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] 
  */
 export const RECHECK_DAYS = 7;
 /**
+ * EVERY SECOND DAY WHERE THERE IS TIME (2027-01-01). About 12,000 employers stand as empty or failed. 160 of them, ten of each of 16 systems, were asked one request each: most truly had nothing, and about 1 in 30
+ * of the empty ones had openings again and would have waited up to a week to be seen. Those systems finish in 1 to 37 of their minutes, so the week bought nothing. The three below are short of time: there an
+ * employer without openings would take the turn of one with jobs, so they keep the week.
+ */
+export const RECHECK_SOON_DAYS = 1.5;
+export const SHORT_OF_TIME = new Set(['smartrecruiters', 'pageup', 'workday']);
+/**
  * An employer's own career site (engine/lib/market/career-site-hosts.mjs) rests less than a day (2026-12-30). Each was looked at before it was listed, so a failed read is news about us or about
  * a bad hour: Arby's (5,857 jobs) failed at 10:15 on a defect mended at 11:52 and would have waited until January 6. It costs one request to that employer's own server. An account on a
- * vendor's shared address (acme.homerun.co) keeps the week: most of those that fail were closed.
+ * vendor's shared address (acme.homerun.co) rests longer: most of those that fail were closed.
  */
 export const OWN_SITE_RECHECK_DAYS = 0.75;
 const OWN_SITES = new Set(CAREER_SITE_BOARDS.filter(b => /\./.test(b) && !/\.(homerun\.co|softgarden\.(io|de)|teamtailor\.com|recruitee\.com)$/.test(b)));
-const restDays = board => (OWN_SITES.has(board) ? OWN_SITE_RECHECK_DAYS : RECHECK_DAYS);
+const restDays = board => (OWN_SITES.has(board) ? OWN_SITE_RECHECK_DAYS : SHORT_OF_TIME.has(board.split(':')[0]) ? RECHECK_DAYS : RECHECK_SOON_DAYS);
 /**
  * This many rechecks go before the next read board while any are left, so neither kind waits for the other to finish. Twenty, not three (2026-12-28): measured
  * on run 52218610341, a board not read before cost 1.2 requests (1,304 boards) and one already held 14.2 (442 boards), so at three to one four fifths of
@@ -140,8 +147,11 @@ const restDays = board => (OWN_SITES.has(board) ? OWN_SITE_RECHECK_DAYS : RECHEC
  */
 export const RECHECKS_PER_READ = 20;
 
-/** When a system's reader learned to read what it used to fail on. An empty or failed board last asked before that day does not rest: the answer was the old reader's, not the employer's. */
-export const READER_LEARNED = Object.freeze({ taleo: '2027-01-01T09:30:00Z' });
+/** When a system's reader learned to read what it used to fail on. An empty or failed board last asked before that day does not rest: the answer was the old reader's, not the employer's.
+ * The same holds for a day on which one server behind many employers had begun to refuse: run 52726238926 wrote 557 Homerun employers down as failed and run 52853351079 139 PageUp customers, and all of them
+ * would have rested a week without ever having been asked properly (found 2027-01-01; one Homerun employer in six of a sample lists jobs).
+ * JazzHR: 599 employers failed on 2026-12-29 before its second and third page layouts were read; 5 of 24 asked again list jobs, the rest are closed accounts. */
+export const READER_LEARNED = Object.freeze({ taleo: '2027-01-01T09:30:00Z', homerun: '2026-12-31T00:00:00Z', pageup: '2026-12-31T00:00:00Z', jazzhr: '2027-01-01T19:20:00Z' });
 /** The boards of one system a run may ask: every read one, and every empty or failed one that has rested (`recheck: true`). One definition, for the plan and the shards. */
 export function boardsToAsk(lake, ats, { now = Date.now(), attempts = ats } = {}) {
   const hasAttempts = lake.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_attempts'").get();
@@ -910,6 +920,7 @@ export async function shard(argv, deps = {}) {
       if (!paced && PER_TENANT_HOST.has(ats) && !notAsked) { h.refused_row = r.status === 429 || r.status === 403 ? (h.refused_row || 0) + 1 : 0; if (h.refused_row >= REFUSED_IN_A_ROW && (h.s429 > 0 || r.status === 429)) h.closed = `${h.refused_row} refusals in a row`; }
       if (item.retry) { if (notAsked) c.requeue_not_asked++; else c.retry_attempts++; } else if (!item.again) { c.tried++; h.requests++; if (b.recheck) c.rechecks_asked++; }
       if (!notAsked && !shared && cutByClock({ partial: r.data?.partial, startedAt, endedAt: now(), t0, deadlineAt })) { c.cut_keeps_turn = (c.cut_keeps_turn || 0) + 1; (c.cut_keeps_turn_boards ??= []).push(b.token); }
+      else if (!r.data && c.pageup_refused && ats === 'pageup' && onVendorHost(b.token)) c.refused_keeps_turn = (c.refused_keeps_turn || 0) + 1;   // the address all PageUp customers share refused: that says nothing about this one, so it does not rest a week
       else if (!notAsked) noteAttempt.run(`${shared ? 'workday-shared' : ats}:${b.token}`, new Date().toISOString());   // every board asked is remembered, whatever came back, so boards that give nothing do not sort first forever
       // A refusal on the SmartRecruiters city route is a refusal from the careers host: it counts toward the host's stop rule like a list 429 (review
       // 2026-12-23). Checked AFTER the board is counted tried and its attempt remembered, so a halt here never leaves the board unaccounted.
