@@ -12,7 +12,7 @@ const NAMES = `
   cardinalhealth chevron cigna ford bankofamerica|ghr=workday:ghr| generalmotors|^gm elevance citi centene homedepot|home~depot marathonpetroleum kroger phillips66 fanniemae walgreens valero meta
   verizon att|at&t comcast wellsfargo goldman freddiemac target humana statefarm tesla morganstanley johnsonjohnson|jnj=workday:jj| archerdaniels|^adm pepsico ups fedex disney dell lowes procter|^pg|^p&g
   energytransfer boeing albertsons sysco rtx=workday:globalhr| generalelectric|geaerospace lockheed=eightfold:lockheedmartin.eightfold.ai americanexpress caterpillar
-  metlife=avature:www.metlifecareers.com hca ^progressive ibm deere nvidia stonex=icims:english-stonex ^merck=workday:msd| conocophillips pfizer delta td tdsynnex|synnex publix allstate cisco nationwide ^charter=radancy:jobs.spectrum.com abbvie
+  metlife=avature:www.metlifecareers.com hca ^progressive ibm deere nvidia stonex=icims:english-stonex ^merck=workday:msd| conocophillips pfizer delta td tdsynnex|synnex publix=happydance:jobs.publix.com allstate cisco nationwide ^charter=radancy:jobs.spectrum.com abbvie
   newyorklife intel tjx prudential hp|^hpinc unitedairlines|^united performancefood tyson=workday:tysonfoods| americanairlines|^aa libertymutual nike oracle enterpriseproducts=taleo:epco capitalone
   plains worldkinect=workday:wfscorp| aig cocacola|coca-cola tiaa chs brsitol|bristol|bms dow bestbuy|best~buy thermofisher massmutual usaa generaldynamics|^gd=workday:gdit| travelers warnerbros|wbd
   usbank|u.s.~bank abbott northropgrumman|ngc honeywell dollargeneral|dollar~general qualcomm truist philipmorris=phenom:join.pmicareers.com jabil enterprise|^erac nucor salesforce pnc cummins
@@ -50,7 +50,6 @@ export const WHY = Object.freeze(Object.fromEntries([
   ...said('closed', 'its site answers with a check for a person', 'ibm jacobs'),
   ...said('closed', 'its Workday board asks not to be read', 'riotinto bp'),
   ...said('closed', 'its vendor has no public list (Cadient) or closes it (UKG), or shows 50 jobs and asks for a session value for the rest (Brassring: Best Buy 1,089 in all, 2027-01-01)', 'archerdaniels bestbuy hobbylobby petsmart gamestop'),
-  ...said('owed', 'its own site map names its openings (jobs.publix.com, 470), no reader yet; shop jobs are on another address', 'publix'),
   ...said('closed', 'its career address does not answer', 'marathonpetroleum upmc aramco stellantis heineken bharti mckinsey hcl medstar bjc skanska novant'),
   ...said('closed', 'hires through a government or franchise site that is not its own', 'usps nasa veterans nhs subway'),
   ...said('owed', 'its own career site, no reader yet', 'performancefood generali reliance edeka creditagricole lvmh leclerc laposte inditex mercadona posco axisbank alibaba xiaomi wesfarmers mit ucla dillards ulta icici edf'),

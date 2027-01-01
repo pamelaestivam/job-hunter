@@ -26,7 +26,7 @@ export function siteOfLine(line) {
 export const SITE_MAP_SITES = Object.freeze(Object.fromEntries(`
   www.shopify.com | Shopify | /careers/{t}_{u} | /careers/sitemap.xml
   www.sainsburys.jobs | Sainsbury's | /jobs/description/{n} | /job-sitemap.xml
-  careers.aholddelhaize.com | Ahold Delhaize | /vacancy/{n}/{t} | /sitemap.vacancy.xml
+  jobs.publix.com | Publix | /job-opening/{s} | /job_opening-sitemap.xml
   jobs.expresspros.com | Express Employment Professionals | /job/details\\?jobControlNum={n}
   jobs.drk.de | Deutsches Rotes Kreuz | /job-postings/{s} | /sitemap-job-postings.xml
   careers.epam.com | EPAM Systems | /en/vacancy/{t}-(?<id>blt[0-9a-z]+)_en | /sitemap.xml.gz
@@ -189,7 +189,6 @@ export const SITE_MAP_SITES = Object.freeze(Object.fromEntries(`
   coralogix.com | Coralogix | /careers/co/[^/]+/(?<id>[0-9A-F]{2}\\.[0-9A-F]{3})/{t}/all | /careers/sitemap.xml
   www.spitzke.com | SPITZKE | /karriere/jobs/{s} | /sitemap_index.xml
   www.bergfreunde.de | Bergfreunde | /jobs/{s} | /jobs/sitemap.xml
-  www.jobs.gla.ac.uk | University of Glasgow | /job/{t}-{n}
   jobs.miracosta.edu | MiraCosta College | /jobs/{s}
   jobs.le.ac.uk | University of Leicester | /vacancies/{n}/{t}\\.html
   jobs.bmstores.co.uk | B&M | /vacancies/{n}/{t}\\.html

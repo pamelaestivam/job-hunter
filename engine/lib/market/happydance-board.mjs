@@ -56,10 +56,11 @@ export function jobsOfFeed(xml, host) {
 /** "Jan 29, 2024" (Wendy's) -> 2024-01-29; a day already written the common way stays as it is. */
 const dayOf = x => { const t = String(x ?? '').trim(); if (!t || /^\d{4}-\d\d-\d\d/.test(t)) return t || null; const at = Date.parse(`${t} UTC`); return Number.isFinite(at) ? new Date(at).toISOString().slice(0, 10) : null; };
 
-/** Two employers' own pages, which carry no job data but name its parts (2027-01-01): a mark of the page -> where title, places and day stand. Sainsbury's writes a hidden block for readers, Danone its head lines. */
+/** Three employers' own pages, which carry no job data but name its parts (2027-01-01): a mark of the page -> where title, places and day stand. Sainsbury's writes a hidden block for readers, Danone its head lines, Publix its apply button. */
 const MARKED = [
   { mark: 'class="hidden scraping"', title: /<div class="title">([^<]*)/, at: [/<div class="location">([^<]*)/] },
   { mark: 'dn-jobdetails__meta-head', title: /dn-jobdetails__meta-head">\s*<h1>([\s\S]*?)<\/h1>/, at: [/__procedure-icon--city">([^<]*)/, /dn-jobdetails__countries">([\s\S]*?)<\/span>/], day: /__posteddate">\s*Posted:([^<]*)/ },
+  { mark: 'data-gtm-jn="', title: /data-gtm-jn="([^"]*)"/, at: [/data-gtm-jl="([^"]*)"/], day: /data-gtm-jdt="([^"]*)"/ },
 ];
 export function jobOfMarks(html) {
   const m = MARKED.find(x => html.includes(x.mark)); if (!m) return null; const s = re => decodeEntities((re.exec(html)?.[1] ?? '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
