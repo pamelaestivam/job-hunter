@@ -1,5 +1,5 @@
 {
-  "version": "0.34.46",
+  "version": "0.34.47",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1009,7 +1009,7 @@
     {
       "path": "engine/verify-live.mjs",
       "kind": "file",
-      "sha256": "f1d57ba66a0fb435808a9e5d9601ffae32fd1418327f14c4837537cc18741a8f"
+      "sha256": "257314870f83c67947ef3a8f84eac0a17f2db40cd1f36a33bbfd564194b25c3a"
     },
     {
       "path": "engine/verify-workday.mjs",
@@ -1144,7 +1144,7 @@
     {
       "path": ".github/workflows/verify-feed.yml",
       "kind": "workspace",
-      "sha256": "4f7dcedae9337a8a630e3abe229b44994319209984c109dc5fff8f3b34e4b17d"
+      "sha256": "e1f98878fbd948a04bc8011b7b3639f27a3187131816557c290bc470512cb8c2"
     },
     {
       "path": ".github/workflows/slot-watch.yml",
@@ -1344,7 +1344,7 @@
     {
       "path": "engine/lib/market/open-boards.mjs",
       "kind": "workspace",
-      "sha256": "068de4556bdae12474fd9b2a7d55d2fd9b171908af89c16fa6ef1e4a61ecda5f"
+      "sha256": "342c868387ebc7d544213a11d661a64fe8f46f35977b5b374e5958e181cc9bc2"
     },
     {
       "path": "engine/lib/market/oracle-board.mjs",
