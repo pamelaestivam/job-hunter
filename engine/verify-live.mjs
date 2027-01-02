@@ -29,6 +29,7 @@
  * to fetch a page has said nothing whatever about whether the job is open.
  */
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolvePick, jobKey, DATA_DIR } from './lib/store.mjs';
@@ -190,18 +191,16 @@ export function adapterJobFor(row, company = null) {
  */
 export function makeBoardCache() {
   const cache = new Map();
-  return async (company, { liveIdsImpl = null } = {}) => {
-    if (cache.has(company.id)) return cache.get(company.id);
-    const adapter = ADAPTERS[company.ats];
-    const impl = liveIdsImpl ?? adapter?.liveIds?.bind(adapter);
-    let entry;
-    try {
-      entry = { ids: await impl(company), error: null };
-    } catch (e) {
-      entry = { ids: null, error: e };
+  // The promise is kept, not the answer: two lanes that ask for one employer at the same time share one read (2027-01-02).
+  return (company, { liveIdsImpl = null } = {}) => {
+    if (!cache.has(company.id)) {
+      cache.set(company.id, (async () => {
+        const adapter = ADAPTERS[company.ats];
+        const impl = liveIdsImpl ?? adapter?.liveIds?.bind(adapter);
+        try { return { ids: await impl(company), error: null }; } catch (e) { return { ids: null, error: e }; }
+      })());
     }
-    cache.set(company.id, entry);
-    return entry;
+    return cache.get(company.id);
   };
 }
 
@@ -491,9 +490,11 @@ export function selectRows(jobs, liveness, args, { nowISO = null, reviewBar = 41
     const checks = liveness?.checks ?? {};
     // A dead verdict about a posting's OLD address is not one about this row (deadForRow), so a renamed job is asked at its new address now.
     const moved = j => [GONE, CLOSED].includes(checks[j.key]?.state) && !deadForRow(checks[j.key], j);
-    const due = j => !isFresh(checks[j.key], { nowISO }) || moved(j);
+    const due = j => !isFresh(checks[j.key], { nowISO, ...(args.dueHours ? { hours: args.dueHours } : {}) }) || moved(j);
+    // The one that waited longest goes first. In list order the bottom of a long list never got its turn: on 2027-01-02, 12,000 San Francisco jobs were last asked 5 to 7 days before.
+    const asked = j => Date.parse(checks[j.key]?.checked_at ?? '') || 0; const oldest = (a, b) => asked(a) - asked(b);
     // Then the ones asked lately that got no answer: after the due ones, so a --limit never spends itself on them first.
-    return { rows: [...all.filter(due), ...all.filter(j => !due(j) && waitsForAnswer(checks[j.key], { nowISO }))], missing: [] };
+    return { rows: [...all.filter(due).sort(oldest), ...all.filter(j => !due(j) && waitsForAnswer(checks[j.key], { nowISO })).sort(oldest)], missing: [] };
   }
   return { rows: [], missing: [] };
 }
@@ -617,6 +618,29 @@ export function refusingHosts() {
 }
 
 /**
+ * Rows asked in lanes: one lane per host group, each asked one page at a time with its own pause, and at most `lanes` pages open at once. No server is asked faster than in one
+ * line; servers that have nothing to do with each other no longer wait for each other (2027-01-02: 6,000 pages took 170 minutes, 24,176 were due). A Workday cluster refuses a
+ * burst, so it keeps WORKDAY_LANE_PAUSE_MS. `ask(row)` never throws. Returns how many rows nobody got to.
+ */
+export const WORKDAY_LANE_PAUSE_MS = 8000;
+export const lanePause = (group, n, budgetMs = null) => (group.startsWith('workday:') ? WORKDAY_LANE_PAUSE_MS : budgetMs ? Math.round(Math.min(8000, Math.max(PAUSE_MS, (0.35 * budgetMs) / n))) : PAUSE_MS);
+export async function inLanes(rows, { lanes, ask, outOfTime = () => false, budgetMs = null, wait = pause }) {
+  const by = new Map(); for (const r of rows) { const g = groupOf(r); (by.get(g) ?? by.set(g, []).get(g)).push(r); }
+  let open = 0; const queue = []; let notReached = 0;
+  const enter = () => (open < lanes ? (open++, Promise.resolve()) : new Promise(r => queue.push(r)));
+  const leave = () => { const next = queue.shift(); if (next) next(); else open--; };
+  await Promise.all([...by].map(async ([g, list]) => {
+    const ms = lanePause(g, list.length, budgetMs);
+    for (let i = 0; i < list.length; i++) {
+      await enter(); let sent = true;
+      try { if (outOfTime()) { notReached += list.length - i; return; } sent = await ask(list[i]); } finally { leave(); }
+      if (sent !== false && i < list.length - 1 && !outOfTime()) await wait(ms);
+    }
+  }));
+  return notReached;
+}
+
+/**
  * An employer whose server made SLOW_IN_ROW checks in a row take longer than SLOW_MS each is left for the next run. 2027-01-02: Microsoft's answered one check a minute, held the San Francisco page check for four
  * hours, and the limit of the machine then threw away every answer of that run.
  */
@@ -661,6 +685,7 @@ export async function main(argv = process.argv.slice(2)) {
     company: opt('company') || null,
     band: flag('band'),
     stale: flag('stale'),
+    dueHours: Number(opt('due-hours')) || null,   // ask again before the 36 hours are over, so an answer does not run out between two runs
     kits: flag('kits'),
   };
   const limit = Number(opt('limit', '400')) || 400;
@@ -668,7 +693,12 @@ export async function main(argv = process.argv.slice(2)) {
 
   let pipeline = null;
   if (args.kits) { try { pipeline = await loadData('pipeline', { dir: DATA_DIR }); } catch { pipeline = {}; } }
-  const { rows, missing } = selectRows(jobs, liveness, args, { nowISO, pipeline });
+  const { rows: chosen, missing } = selectRows(jobs, liveness, args, { nowISO, pipeline });
+  // Jobs another list also holds are that list's work: its check asks them in the same run and its answers are merged (verify-feed.yml). Every Bay Area job is also in the San Francisco list.
+  const theirs = new Set(opt('except-feeds').split(',').filter(p => p && existsSync(p)).flatMap(p => (readFeed(p).rows ?? []).map(jobKey)));
+  const rows = theirs.size ? chosen.filter(r => !theirs.has(r.key)) : chosen; const leftToOtherLists = chosen.length - rows.length;
+  if (leftToOtherLists) console.log(`${leftToOtherLists} due requisition(s) are checked by the other lists' part of this run`);
+  if (leftToOtherLists && !rows.length) return 0;
   if (missing.length) {
     console.error(`these ids are not in the ${jobs.generated_at} run: ${missing.join(', ')}`);
     return 2;
@@ -711,22 +741,22 @@ export async function main(argv = process.argv.slice(2)) {
   let decidedByWorkdayS22 = 0;
   // Rows nothing was asked about (walled, and the shared route sent nothing): no verdict is written for them. Unknown answers that did not
   // replace a fresh known verdict (lib/liveness.mjs keepsKnownVerdict).
-  let rowsNotReached = 0; const slow = slowEmployers();
+  let rowsNotReached = 0; let rowsFailed = 0; let firstError = null; const slow = slowEmployers();
   let rowsNotAsked = 0; let unknownKeptPrior = 0; const brokenPages = {};
   // Of the dead verdicts, how many are about the ADDRESS only (HTTP 404, a redirect, Workday's own "no posting here"): they stop applying if the row
   // comes back at a new address (lib/liveness.mjs deadForRow).
   let deadAddressOnly = 0;
   try {
-  for (const [i, job] of work.entries()) {
-    if (endsAt !== null && Date.now() >= endsAt) { rowsNotReached = work.length - i; break; }
-    if (slow.left(job)) { rowsNotAsked++; continue; }
+  // One requisition, asked and recorded. False: nothing was sent, so there is nothing to wait for.
+  const askOne = async (job, i) => {
+    if (slow.left(job)) { rowsNotAsked++; return false; }
     if (guard) await guard.check(`row ${i}`);
     const asked = Date.now();
     const markupIsNorm = markupIsNormFor(job.company_id, markupRates);
     const company = byCompany.get(job.company_id) ?? null;
     const v = await verifyOne(job, { nowISO, company, board, markupIsNorm, siblings: addresses.get(job.company_id) ?? [], pageRefused: wall.before(job, company) ?? refusing.before(job) });
     wall.after(job, company, v); refusing.after(job, v); slow.after(job, Date.now() - asked);
-    if (v.nothing_asked) { rowsNotAsked++; continue; }   // nothing was sent, so nothing to wait for and nothing to record
+    if (v.nothing_asked) { rowsNotAsked++; return false; }   // nothing was sent, so nothing to wait for and nothing to record
     // A dead page for a job the hiring system still lists: the employer's own pages are broken, or it moved. Counted by employer, so it is seen.
     if (v.state === GONE && v.address_only && ADAPTERS[company?.ats]?.liveIds) {
       const { ids } = await board(company);
@@ -745,7 +775,20 @@ export async function main(argv = process.argv.slice(2)) {
       dead.push({ key: job.key, company: job.company, title: job.title, ...v });
       console.log(`  ${v.state.toUpperCase().padEnd(7)} ${job.company}: ${job.title}\n            ${v.reason}`);
     }
-    if (i < work.length - 1) await pause(PAUSE_MS);
+    return true;
+  };
+  const outOfTime = () => endsAt !== null && Date.now() >= endsAt;
+  const lanes = Number(opt('lanes')) || 1;
+  if (lanes > 1) {
+    let i = 0;
+    // One check that crashes is our own bug and costs its own row, not the other lanes' answers; it is counted, and many of them fail the run below.
+    const ask = async job => { try { return await askOne(job, i++); } catch (e) { rowsFailed++; firstError ??= `${job.key}: ${e.message}`; return true; } };
+    rowsNotReached = await inLanes(work, { lanes, ask, outOfTime, budgetMs: endsAt === null ? null : endsAt - Date.now() });
+  } else {
+    for (const [i, job] of work.entries()) {
+      if (outOfTime()) { rowsNotReached = work.length - i; break; }
+      if (await askOne(job, i) && i < work.length - 1) await pause(PAUSE_MS);
+    }
   }
   } finally {
     walledClusters = wall.end(); Object.assign(distrusted, distrustDeadRoute(liveness.checks, listedKeys));
@@ -754,7 +797,8 @@ export async function main(argv = process.argv.slice(2)) {
 
   liveness.generated_at = nowISO;
   liveness.last_batch = {
-    checked: work.length - rowsNotAsked - rowsNotReached, ...counts,
+    checked: work.length - rowsNotAsked - rowsNotReached - rowsFailed, ...counts,
+    selected: rows.length, left_to_other_lists: leftToOtherLists, rows_failed: rowsFailed, ...(firstError ? { first_error: firstError } : {}),
     rows_not_reached: rowsNotReached, slow_employers: slow.end(),
     rows_not_asked: rowsNotAsked,
     refusing_hosts: refusing.end(),
@@ -778,6 +822,7 @@ export async function main(argv = process.argv.slice(2)) {
   console.log(`${emptyPageOffList} had an empty page AND are missing from the employer's own complete list; ${decidedByList} of them were read as closed on that (the owners' decision, lib/liveness.mjs OFF_LIST_MEANS_CLOSED).`);
   console.log(`${decidedByWorkdayS22} were decided by Workday's closed-posting code (403 S22).`);
   console.log(`${rowsNotAsked} were not asked at all and keep what they had; ${unknownKeptPrior} unknown answer(s) left a fresh live or dead verdict in place.`);
+  if (rowsFailed) console.log(`${rowsFailed} check(s) crashed in our own code, first: ${firstError}`);
   console.log(`${rowsNotReached} were not reached before the time was up; employers left because their server took more than ${SLOW_MS / 1000} s a check: ${JSON.stringify(slow.end())}`);
   console.log(`${deadAddressOnly} of the dead verdicts are about the address only: the job closed, or was renamed and has a new link.`);
   console.log(`dead pages for jobs their hiring system still lists, by employer: ${JSON.stringify(brokenPages)}`);
@@ -790,7 +835,7 @@ export async function main(argv = process.argv.slice(2)) {
     console.log(`\n${dead.length} requisition(s) must not be shown to the candidate. Run scout to rebuild the corpus,`);
     console.log('or node engine/verify-live.mjs --stale after the next run to re-check the rest.');
   }
-  return 0;
+  return rowsFailed > work.length / 10 ? 1 : 0;
 }
 
 if (isEntrypoint(import.meta.url)) runAsCommand(main);
