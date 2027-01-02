@@ -60,6 +60,15 @@ export async function moreOfRadancy(urls, c, fetchText, { pause = async () => {}
     for (let p = 2; p <= pagesOf(first1, Math.min(n, DEPTH)); p++) { if (left-- <= 0) { all = false; return; } r = await ask(`${base}/${p}`); if (!r?.text || !add(r.text)) { all = false; return; } } if (n > DEPTH) all = false;
   };
   if (pagesOf(r1.text, n1) <= pages) { await list(main, r1); for (const k of countries) if (k !== main) await list(k); const have = inMap.size + got.size; return { ...done(all ? have : Math.max(sum, have), all), whole: all }; }   // a job open in two countries stands in both lists, so their sum is no total: every list read to its end is
-  const order = [...countries.filter(k => k !== main), ...statesOf(main)]; const from = order.length ? (Math.floor(now / SLOT_MS) * 7) % order.length : 0; for (const a of [...order.slice(from), ...order.slice(0, from)]) { if (left <= 0) break; await list(a); }
-  return { total: Math.max(n1, inMap.size + got.size), extra: [...got.values()], said, whole: false };
+  const order = [...countries.filter(k => k !== main), ...statesOf(main)]; const from = order.length ? (Math.floor(now / SLOT_MS) * 7) % order.length : 0; const turn = [...order.slice(from), ...order.slice(0, from)];
+  // What the map leaves out stands at the END of each list, two thirds of which the map has (MEASURED 2027-01-02 on Great Clips: in Texas, Florida and Ohio pages 20 to 41 nothing new, the last ones nothing else;
+  // 689 pages read from the front had found 276 jobs). So every list is read from its last page back, until two pages in a row bring nothing.
+  let counted = n1, every = true; const news = t => { const had = got.size; return add(t) ? got.size - had : -1; };
+  for (const a of turn) {
+    if (left-- <= 0) { every = false; break; } const r = await ask(a.url); const n = r?.text ? totalOf(r.text) : null; if (n == null) { every = false; if (refused) break; continue; } add(r.text); if (a.level === 2) counted += n; const base = a.url.replace(/\/$/, '');
+    for (let p = pagesOf(r.text, Math.min(n, DEPTH)), dry = 0; p > 1 && dry < 2; p--) { if (left-- <= 0) { every = false; break; } const q = await ask(`${base}/${p}`); const k = q?.text ? news(q.text) : -1; if (k < 0) { every = false; break; } bump('radancy_tail_pages'); dry = k ? 0 : dry + 1; }
+  }
+  if (every && inMap.size + got.size >= counted - Math.max(2, counted * 0.002)) return done(Math.max(counted, inMap.size + got.size), true);   // every list was asked and its jobs are here
+  for (const a of turn) { if (left <= 0) break; await list(a); }
+  return { total: Math.max(counted, inMap.size + got.size), extra: [...got.values()], said, whole: false };
 }
