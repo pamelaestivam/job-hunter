@@ -1,5 +1,5 @@
 {
-  "version": "0.34.45",
+  "version": "0.34.46",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1384,7 +1384,7 @@
     {
       "path": "engine/lib/market/radancy-lists.mjs",
       "kind": "workspace",
-      "sha256": "e5aca6d5b86a06f22aa4b28f1000ac4fb2d0a9ec9eaa18f2eeeef64d735607b0"
+      "sha256": "64de6af0b8522aaef001ddce4c15dafac66031235c05e004d9529f93b79ec38e"
     },
     {
       "path": "engine/lib/market/schema.mjs",
