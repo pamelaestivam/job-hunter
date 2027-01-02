@@ -33,7 +33,7 @@ import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolvePick, jobKey, DATA_DIR } from './lib/store.mjs';
-import { classifyLiveness, classifyAtsVerdict, isFresh, waitsForAnswer, distrustDeadRoute, markupRateByCompany, markupIsNormFor, deadForRow, keepsKnownVerdict, OFF_LIST_MEANS_CLOSED, LIVE, GONE, CLOSED, UNKNOWN } from './lib/liveness.mjs';
+import { classifyLiveness, classifyAtsVerdict, isFresh, waitsForAnswer, distrustDeadRoute, distrustMaintenance, markupRateByCompany, markupIsNormFor, deadForRow, keepsKnownVerdict, OFF_LIST_MEANS_CLOSED, LIVE, GONE, CLOSED, UNKNOWN } from './lib/liveness.mjs';
 import { ADAPTERS, SCOUT_UA, setWorkdaySharedRoute, setWorkdaySharedOnly, WORKDAY_SHARED_HOST } from './lib/feeds.mjs';
 import { feedRunActive } from './lib/feed-guard.mjs';
 import { scheduler, familyOf, workdaySharedApiUrl, workdaySharedLaneKey } from './lib/politeness.mjs';
@@ -675,6 +675,7 @@ export async function main(argv = process.argv.slice(2)) {
   const liveness = await loadDataOr('liveness', { checks: {} }, DATA_DIR);   // first run: none yet
   liveness.checks ??= {};
   const listedKeys = (jobs.jobs ?? []).map(j => j.key); const distrusted = distrustDeadRoute(liveness.checks, listedKeys);
+  const fromMaintenance = distrustMaintenance(liveness.checks); if (fromMaintenance) console.log(`${fromMaintenance} stored answer(s) came from a maintenance page and are asked again`);
   // Frozen BEFORE this sweep writes a single new verdict, so no row in this run can ever vote on
   // its own classification. See lib/liveness.mjs's markupRateByCompany for why this exists.
   const markupRates = markupRateByCompany(liveness);

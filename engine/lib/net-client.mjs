@@ -32,6 +32,7 @@
 import { gunzipSync } from 'node:zlib';
 import { checkRobots, robotsFetchImpl } from './robots.mjs';
 import { USER_AGENT_CONTACT } from './paths.mjs';
+import { isMaintenancePage } from './liveness.mjs';
 
 /**
  * The identity every scout request sends, and the ONE definition of it.
@@ -204,7 +205,7 @@ export async function requestJson(url, { method = 'GET', body, headers = {}, noR
       // A hiring system in a maintenance window answers every API call with a redirect to its maintenance page (Workday: 303 to
       // community.workday.com/maintenance-page, or wd5.myworkday.com/wday/drs/outage; observed 2026-11-14 on the Target tenant, which then
       // read as "response was not JSON" and tripped the stuck-employer rule). That is the server being down, so it is transient like a 503.
-      if (res.url && /maintenance-page|\/drs\/outage/i.test(res.url)) {
+      if (isMaintenancePage(res.url)) {
         lastErr = new Error('HTTP 503 (the hiring system answered with its maintenance page)');
         lastStatus = 503;
         continue;

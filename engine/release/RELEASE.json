@@ -1,5 +1,5 @@
 {
-  "version": "0.34.48",
+  "version": "0.34.49",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -479,7 +479,7 @@
     {
       "path": "engine/lib/liveness.mjs",
       "kind": "file",
-      "sha256": "bbdf3060333a031c84e689cb15513177980cdfb2d463cd78086e2c34c47afb43"
+      "sha256": "38bd62db73bac2d2d4a9f5540d2c3ac1a568fd532838d9c80d922ce6aaa19041"
     },
     {
       "path": "engine/lib/loaders.mjs",
@@ -494,7 +494,7 @@
     {
       "path": "engine/lib/net-client.mjs",
       "kind": "file",
-      "sha256": "d9671fac5a04a6c7fcb38bdad9f06ecad513c427a1b173c267717bc89579a651"
+      "sha256": "41929883ca57ee6083ee848674a480c8c9cbee79ec8dd86ef1709c0158892bc2"
     },
     {
       "path": "engine/lib/shared-guard.mjs",
@@ -1009,7 +1009,7 @@
     {
       "path": "engine/verify-live.mjs",
       "kind": "file",
-      "sha256": "251765b2f54eb6014ff9ed955534b2649021a0b85e532c0f094e31c048a8f7b8"
+      "sha256": "bcc4b8f3293b3737ced46c88e406fd7fe492cf0e68afa36ef87ad98be0e00304"
     },
     {
       "path": "engine/verify-workday.mjs",
@@ -1134,7 +1134,7 @@
     {
       "path": ".github/workflows/feed.yml",
       "kind": "workspace",
-      "sha256": "39031614cdcbfec3d6e94ea7b97ef1cc2044c9f625ff553c762db7f4c7323302"
+      "sha256": "17f03f8bd4a7b06688aee87d9d38dcc82dec875d0307a73d27cbca361190432c"
     },
     {
       "path": ".github/workflows/feed-region.yml",
@@ -1489,7 +1489,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "b08779ac24b955de7995f0970a014bb8660dd5aee99f58eb9d707076351f07fb"
+      "sha256": "33ac95d7b68ea1436fa535df3fa67584fd4f11cb617b6d1bdfa121128dbf8075"
     },
     {
       "path": "engine/market-job-maps.mjs",

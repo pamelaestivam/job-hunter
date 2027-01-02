@@ -25,6 +25,7 @@ import { readWorkdaySitemapBoard, workdayPathKey } from './lib/market/workday-si
 import { LIST_CEILING, SHARED_WHOLE_SHARE, SHORT_LIST_DAYS, WHOLE_DAYS, isCut, keptSays, orderSharedBoards, readWorkdaySharedBoard, secondHalfGap, sharedLane } from './lib/market/workday-shared.mjs';
 import { safeDecode } from './lib/workday-pages.mjs';
 import { DROPPED, SILENT, gatedFetchText } from './lib/net-client.mjs';
+import { isMaintenancePage } from './lib/liveness.mjs';
 import { checkRobots } from './lib/robots.mjs';
 import { sweepByLakeBoard } from './lib/market/sweep-keys.mjs';
 import { icimsPageUrl, parseIcimsList, parseJobviteList, jobviteUrl, jobviteEmbedUrl } from './lib/board-readers.mjs';
@@ -402,6 +403,9 @@ export function emptySample(token, data) {
  * and the counters kept neither the code nor the words.
  */
 export const FAIL_SAMPLE_HEADERS = ['server', 'cf-ray', 'cf-mitigated', 'x-iinfo', 'retry-after'];
+/** How long the harvest waits before it asks a server that showed its maintenance page again, and how that page is known. */
+export const DOWN_WAIT_MS = 300_000;
+export const serverDown = r => isMaintenancePage(r?.final_url) || /maintenance page/.test(String(r?.error ?? ''));
 export function failSample(token, url, r) {
   const ev = r?.fail_evidence ?? r?.refusal ?? {};
   const headers = {}; for (const k of FAIL_SAMPLE_HEADERS) { const v = ev.headers?.[k] ?? (k === 'retry-after' && r?.retryAfter != null ? r.retryAfter : null); if (v != null && v !== '') headers[k] = String(v).slice(0, 160); }
@@ -756,13 +760,26 @@ export async function shard(argv, deps = {}) {
   // The fetchers one board reads through. `bs` records whether the scheduler kept a request back, so a board whose every request was kept back is counted as
   // not asked (walled, cooling or out of time) and never as tried.
   const politeFetch = (raw, surface, token, bs) => async (url, o) => {
-    const lane = laneOf(url, token);
+    const lane = laneOf(url, token); const DOWN = { status: 503, data: null, error: 'the server was down for maintenance until this run ended' };
     if (paced) {
+      if (c.server_down?.[politenessFamily(lane)]?.to_the_end) { bs.down = true; return DOWN; }   // no time left to wait for it: its other boards are not sent there
       const adm = await sched.pace(lane, surface);
       if (!adm.ok) { bs.skips.push(adm.why); return { status: 0, skipped: adm.why, error: `skipped: ${adm.family} ${surface} lane said ${adm.why}; not asked` }; }
     }
     bs.admitted++;
-    const r = await raw(url, o);
+    let r = await raw(url, o);
+    // The whole server is down for maintenance: the same request waits and is asked again, so the boards of that server keep their place. 2027-01-02, run 53204900785: wd1, wd3 and wd5 were down for
+    // 70 minutes of a Saturday, each board was asked once into the maintenance page, and 1,192 lost their turn with nothing read.
+    if (paced && serverDown(r)) {
+      const k = politenessFamily(lane); const d = ((c.server_down ??= {})[k] ??= { from: new Date(now()).toISOString(), asks: 0 });
+      while (serverDown(r)) {
+        d.asks++; d.until = new Date(now()).toISOString(); bs.down = true;
+        if (now() + DOWN_WAIT_MS + 60000 > deadlineAt) { d.to_the_end = true; return DOWN; }
+        await sleep(DOWN_WAIT_MS); const again = await sched.pace(lane, surface); if (!again.ok) { bs.skips.push(again.why); return { status: 0, skipped: again.why, error: `skipped: ${again.why} after maintenance` }; }
+        r = await raw(url, o);
+      }
+      bs.down = false; d.back = new Date(now()).toISOString();
+    }
     if (r.robots === 'disallowed') return r;
     if (r.status >= 200 && r.status < 500 && r.status !== 429 && r.status !== 403) bs.answered = true;
     tally(token, url, r);
@@ -915,10 +932,12 @@ export async function shard(argv, deps = {}) {
       if (BOARD_PACE_MS[ats] && !shared) await sleep(BOARD_PACE_MS[ats]);
       const bs = { admitted: 0, skips: [], refusedAt: null, answer: null };
       const startedAt = now(); reading.add(b.token); const r = await readBoard(b, bs, item.held ?? null).finally(() => { heapNow(); reading.delete(b.token); });
-      const notAsked = bs.admitted === 0 && bs.skips.length > 0;
+      if (bs.down && !r.data) bs.skips = ['server_down'];   // down until the run ended: the board was not asked, it keeps its place
+      const notAsked = (bs.admitted === 0 || (bs.down && !r.data)) && bs.skips.length > 0;
       if (notAsked && !item.retry) {   // the scheduler kept the board's first request back: not tried, and counted by why
         const why = bs.skips[0];
         if (why === 'tenant_refused') c.boards_walled++;
+        else if (why === 'server_down') { c.not_reached++; c.not_reached_server_down = (c.not_reached_server_down || 0) + 1; }
         else if (why === 'time_budget') { c.not_reached++; c.not_reached_lane_budget = (c.not_reached_lane_budget || 0) + 1; }
         else { c.skipped_for_cooldown++; (c.skipped_by_family ??= {})[fk] = (c.skipped_by_family[fk] || 0) + 1; }
         continue;
