@@ -14,6 +14,7 @@
  * Several of these employers' Workday addresses refuse readers in robots.txt. That stays so: this reads another site, which allows it.
  */
 import { decodeEntities, htmlToText, jsonLdBlocks, parseJsonLdBody } from '../html.mjs';
+import { placeInAddress, readWendysPlaces } from './address-places.mjs';
 import { NAMED_JOBS } from './career-site-hosts.mjs';
 import { readPostingsFromPage } from '../jsonld-feed.mjs';
 import { countryName, employerOfHost } from './open-boards.mjs';
@@ -108,7 +109,7 @@ export function jobOfApplyLink(html) {
  * One site. `held`: number -> { title, places, posted } of the jobs whose page an earlier read opened. At most `pages` job pages are opened, `pause` apart, until `late()`.
  * A site whose map cannot be read whole answers with the failure and closes nothing.
  */
-export async function readHappydanceBoard(url, host, c, fetchText, { held = new Map(), titled = new Map(), seed = null, pages = 100, pause = async () => {}, late = () => false, wants = () => false, day = Math.floor(Date.now() / 864e5), elsewhere = () => new Set() } = {}) {
+export async function readHappydanceBoard(url, host, c, fetchText, { held = new Map(), titled = new Map(), seed = null, pages = 100, pause = async () => {}, late = () => false, wants = () => false, day = Math.floor(Date.now() / 864e5), elsewhere = () => new Set(), towns = new Set() } = {}) {
   const named = NAMED_JOBS[host] ?? {}; if (named.index) url = /^https:/.test(named.index) ? named.index : `https://${host}${named.index}`; pages = pages && (named.pages ?? pages);
   const bump = (k, n = 1) => { c[k] = (c[k] || 0) + n; }; const whole = s => /<\/(urlset|sitemapindex)>(\s|<!--[^>]*-->)*$|<urlset\b[^>]*\/>\s*$/.test(s); const bad = (t, why) => ({ status: 200, data: null, error: why, fail_evidence: { headers: {}, head: String(t).slice(0, 300) } });
   if (named.list) {   // the site's own search answers, a hundred jobs to a page
@@ -140,16 +141,24 @@ export async function readHappydanceBoard(url, host, c, fetchText, { held = new 
   if (named.twin) { const there = elsewhere(named.twin); let n = 0; for (const id of [...found.keys()]) if (there.has(id.toUpperCase())) { found.delete(id); n++; } bump('happydance_on_other_board', n); }
   // What the shared list already read off these pages (Google, Meta: every job near the candidate), found by the job's address: not opened a second time.
   if (seed && named.seed) { const was = seed(named.seed); let n = 0; for (const j of found.values()) { const x = held.has(j.id) ? null : was.get(addressKey(j.url)); if (x) { if (!n) held = new Map(held); held.set(j.id, x); n++; } } bump('happydance_seeded', n); }
+  // Wendy's own search says where its jobs are, ten at a time.
+  if (named.search === 'wendys') { const want = new Set([...found.keys()].filter(id => !held.has(id))); if (want.size) held = new Map([...held, ...await readWendysPlaces(host, want, fetchText, { towns, pause, late, bump })]); }
+  // What an address says of the place stands until the page is read. Such a job is known by what the page would have changed: it has no day, and its title and place are the address's.
+  const said = new Map(); for (const j of found.values()) { const x = placeInAddress(j.url, towns); if (x) said.set(j.id, x); }
+  const waits = id => { const had = held.get(id), x = said.get(id); return !had || Boolean(x && !had.posted && had.title === x.title && had.places?.[0] === x.place); };
   // Which pages: the next `pages` of the unknown ones, starting elsewhere each day, because a job the lake holds under another system stays unknown here and must not be opened first forever.
-  const unknown = [...found.keys()].filter(id => !held.has(id)); const lead = named.first ? unknown.filter(id => named.first.test(found.get(id).url)) : []; const rest = lead.length ? unknown.filter(id => !named.first.test(found.get(id).url)) : unknown;
+  const unknown = [...found.keys()].filter(waits); const lead = named.first ? unknown.filter(id => named.first.test(found.get(id).url)) : []; const rest = lead.length ? unknown.filter(id => !named.first.test(found.get(id).url)) : unknown;
   const leads = new Set(lead); const from = unknown.length > pages && rest.length ? (day * pages) % rest.length : 0; const open = new Set([...lead, ...rest.slice(from), ...rest.slice(0, from)].slice(0, pages));
   const inOrder = named.first ? [...lead, ...found.keys()].filter((id, i) => i < lead.length || !leads.has(id)).map(id => found.get(id)) : found.values();
+  let busy = 0;   // answers in a row without a page
   for (const { lang, at, ...j } of inOrder) {
-    const base = { ...j, department: null, name: named.name ?? null, employer_id, posted: days?.get(j.url) ?? null, places: at ? [at] : [] }; const had = held.get(j.id); if (had) { jobs.push({ ...base, ...had }); continue; }
+    const x = said.get(j.id); const base = { ...j, ...(x ? { title: x.title } : {}), department: null, name: named.name ?? null, employer_id, posted: days?.get(j.url) ?? null, places: at ? [at] : x ? [x.place] : [] }; if (!waits(j.id)) { jobs.push({ ...base, ...held.get(j.id) }); continue; }
     if (stopped || !open.has(j.id) || late()) { bump('happydance_pages_owed'); jobs.push(base); continue; }
     await pause(); bump('happydance_pages'); opened++; const p = await fetchText(j.url);
     if (p.status === 404 || p.status === 410) { bump('happydance_page_gone'); gone++; if (gone >= 5 && gone === opened) return bad(r.text, 'the map names pages that are not there: every job page asked was gone'); continue; }   // taken down since the map was written
     if (p.status === 429 || p.status === 403 || p.robots === 'disallowed') { stopped = true; bump('happydance_pages_refused'); (c.happydance_refusals ??= []).push({ host, status: p.status, robots: p.robots ?? null, said: String(p.refusal?.head ?? p.fail_evidence?.head ?? p.text ?? p.error ?? '').replace(/\s+/g, ' ').slice(0, 160) }); jobs.push(base); continue; }   // the list is read; the pages wait for another day
+    // A server that is busy is left alone for ten turns after every third answer, and for the day after the ninth: on 2027-01-02 893 pages in a row were asked of servers that had said so.
+    if (!(p.status > 0 && p.status < 500)) { bump('happydance_page_busy'); jobs.push(base); busy++; if (busy >= 9) { stopped = true; bump('happydance_sites_busy'); } else if (busy % 3 === 0) for (let i = 0; i < 10 && !late(); i++) await pause(); continue; } busy = 0;
     const got = p.status === 200 && typeof p.text === 'string' ? (named.page ? jobOfOwnPage(p.text, j.url, named.page) : null) ?? jobOfPage(p.text) ?? jobOfMarks(p.text) ?? jobOfAddress(j.url, p.text) ?? jobOfApplyLink(p.text) : null; if (!got) { bump('happydance_page_unread'); jobs.push(base); continue; }
     const { description, title, ...rest } = got; jobs.push({ ...base, ...rest, ...(title ? { title } : {}), ...(description && wants(j.id) ? { description } : {}) });
   }
