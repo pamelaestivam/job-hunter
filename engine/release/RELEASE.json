@@ -1,5 +1,5 @@
 {
-  "version": "0.34.40",
+  "version": "0.34.41",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1359,7 +1359,7 @@
     {
       "path": "engine/lib/market/pageup-board.mjs",
       "kind": "workspace",
-      "sha256": "2850752c5e21f73d3dc9862ae6e77cd7b3359a08da84d6214def072cd93a0e8e"
+      "sha256": "225c4bd51d29eff863d6ca5c449e59993a503b1bd6d64d5f9213c82dfb3af8b7"
     },
     {
       "path": "engine/lib/market/paradox-board.mjs",
@@ -1484,7 +1484,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "85bdd0286bfee87a2858c7982e1274a051401394da89bb1e65c07c53c03d7a3c"
+      "sha256": "2dd4644025dbbc692cddba57b93f34fe40f31256d832c65523bed3e333f211a2"
     },
     {
       "path": "engine/market-job-maps.mjs",

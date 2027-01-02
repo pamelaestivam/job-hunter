@@ -7,6 +7,10 @@
  * All customers stand on one host, so one bot check ends the reading of all of them for the run (`pageup_refused`). MEASURED on the first public run (52853351079, 2026-12-30): four runners with four
  * readers each were refused after 10 to 22 requests. The host is therefore asked by one runner, once every PAGEUP_SHARED_GAP_MS; a customer whose turn did not come is not counted as tried, so it is first in
  * line the next day, and all of them are read about every second day.
+ *
+ * THE SAME GUARD STANDS BEFORE THE LIST PAGE OF AN EMPLOYER'S OWN ADDRESS (2027-01-02, run 53189840619): 110 requests to employers' own hosts in three minutes, 82 site maps all answered, and after the seventh list
+ * page every list page, on 17 different employers' hosts, answered with the check; the shared host then refused its first request, so 176 customers, California State University's 2,639 jobs among them, were not asked.
+ * So the shared lists come first, a list page takes a turn wherever it stands, and a list page met by the check ends the lists, not the site maps.
  */
 import { decodeEntities } from '../html.mjs';
 import { isBotCheck, listUrlOf, PAGE, rowsOfPageUp } from '../pageup-feed.mjs';
@@ -15,11 +19,17 @@ import { parsePageUpMap } from './site-map-boards.mjs';
 
 export const PAGEUP_SHARED_GAP_MS = 70000;
 export const onVendorHost = token => /^\d+~/.test(token);
-/** Employers with their own address first: the customers of the slow shared host take a day's whole time, and would leave the others unasked. */
-export const vendorHostLast = boards => [...boards.filter(b => !onVendorHost(b.token)), ...boards.filter(b => onVendorHost(b.token))];
-/** Turns on the vendor's host: each waits its gap after the one before it, whoever asks. False when the time is up or the host has refused: the board was not asked. */
+/** The list that holds the jobs of a whole university system is asked before any other, every time. */
+const FIRST = new Set(['873~cw~en-us']);
+/** Own addresses whose jobs a customer's list on the shared host holds too: asked last, so they never take the turn of an employer nothing else shows. */
+const HELD_BY_A_LIST = /(?:^|\.)(?:csu\w+|calpoly|cpp|sdsu|sjsu|sfsu|humboldt|calstatela|fresnostate|uoregon|udel|umassp|umassd|massachusetts|vt|rollins|mtsu|indwes|lctcs)\.edu$|^careers\.myer\.com\.au$/;
+/** The order of a run: the shared host's lists, the employers a site map answers, those whose list page needs a turn, and last those a shared list holds anyway. Each part keeps its own order. */
+export const listsFirst = boards => { const rank = b => (FIRST.has(b.token) ? 0 : onVendorHost(b.token) ? 1 : HELD_BY_A_LIST.test(b.token) ? 4 : b.recheck ? 3 : 2); return [0, 1, 2, 3, 4].flatMap(n => boards.filter(b => rank(b) === n)); };
+/** The time the shared lists leave at the end of a run for the employers' own addresses. */
+export const ownAddressTime = budget => Math.min(30 * 60000, budget / 4);
+/** Turns for the guarded list pages: each waits its gap after the one before it, whoever asks. False when the time (less `keep`) is up or the guard has refused: the page was not asked. */
 export function vendorTurns(c, { now, sleep, deadlineAt }) {
-  let next = -Infinity; return async () => { const at = Math.max(now(), next); if (c.pageup_refused || at > deadlineAt) return false; next = at + PAGEUP_SHARED_GAP_MS; await sleep(Math.max(0, at - now())); return !c.pageup_refused; };
+  let next = -Infinity; return async (keep = 0) => { const at = Math.max(now(), next); if (c.pageup_refused || at > deadlineAt - keep) return false; next = at + PAGEUP_SHARED_GAP_MS; await sleep(Math.max(0, at - now())); return !c.pageup_refused; };
 }
 
 /** Names no page title says well. A customer not named here is called what its list's title says. */
@@ -55,19 +65,20 @@ export function nameOfTitle(html) {
 const jobRow = (x, name, places) => ({ id: x.id, title: x.title, department: x.department, posted: x.posted, name, employer_id: employerSlug(name), url: x.url, places });
 
 /** One board. `towns` is only for the addresses of the new layout. A list that says "More Jobs" to the end is a window and closes nothing. */
-export async function readPageUpBoard(token, c, fetchText, towns, { pause = async () => {}, late = () => false, mapUrl = null } = {}) {
+export async function readPageUpBoard(token, c, fetchText, towns, { pause = async () => {}, turn = pause, late = () => false, mapUrl = null } = {}) {
   const bump = (k, n = 1) => { c[k] = (c[k] || 0) + n; }; const shared = onVendorHost(token);
-  const refused = r => { bump('pageup_bot_checks'); if (shared) c.pageup_refused = 1; return { ...r, data: null, error: 'a bot check, which nothing here answers' }; };
-  if (shared && c.pageup_refused) return { status: 202, data: null, error: 'the host refused earlier in this run' };
+  const refused = (r, list = true) => { bump('pageup_bot_checks'); if (list) c.pageup_refused = 1; return { ...r, data: null, error: 'a bot check, which nothing here answers', ...(list ? { keeps_turn: true } : {}) }; };
+  if (shared && c.pageup_refused) return { status: 202, data: null, error: 'the host refused earlier in this run', keeps_turn: true };
   if (!shared) {
-    const r = await fetchText(mapUrl); if (isBotCheck(r)) return refused(r); if (r.status === 429 || r.status === 403 || r.robots === 'disallowed') return r;
+    const r = await fetchText(mapUrl); if (isBotCheck(r)) return refused(r, false); if (r.status === 429 || r.status === 403 || r.robots === 'disallowed') return r;
     const d = r.status === 200 && typeof r.text === 'string' ? parsePageUpMap(r.text.replace(/^\uFEFF/, ''), token, towns) : null;
     if (d) { bump('site_map_jobs', d.jobs.length); bump('site_map_place_unread', d.unplaced); return { status: 200, data: { jobs: d.jobs, declared_total: d.declared_total } }; }
-    if (!r.status) return r; await pause();   // no such host
+    if (!r.status) return r;   // no such host
+    if (await turn() === false) { bump('pageup_lists_next_run'); return { status: 202, data: null, error: 'its list page waits for a turn in the next run', keeps_turn: true }; }
   }
   const jobs = new Map(); let name = null, whole = false, last = null;
   for (let page = 1; page <= 20; page++) {
-    if (page > 1 && (late() || await pause() === false)) break;
+    if (page > 1 && (late() || await turn() === false)) break;
     const url = listUrlOf(token, page); const r = last = await fetchText(url); if (isBotCheck(r)) { if (jobs.size) { refused(r); break; } return refused(r); } if (r.status !== 200 || r.robots === 'disallowed' || typeof r.text !== 'string') { if (page === 1) return r; break; }
     if (page === 1 && !shared && !/class="job-link"/.test(r.text)) return readNewLayout(token, r.text, bump, fetchText, towns, { pause, late, refused });
     const got = rowsOfPageUp(r.text, url); if (!got) break; name ??= shared ? NAMES[token.split('~').slice(0, 2).join('~')] ?? nameOfTitle(r.text) ?? `Unnamed employer (PageUp ${token.split('~')[0]})` : null;
@@ -85,7 +96,7 @@ async function readNewLayout(host, first, bump, fetchText, towns, { pause, late,
   const found = new Set(addresses(first, host)); if (!found.size) return { status: 200, data: null, error: 'neither the site map nor the list names a job', fail_evidence: { headers: {}, head: first.slice(0, 300) } };
   const urls = new Set(); let last = 1, whole = false;
   for (let page = 1; page <= Math.min(last, 80); page++) {
-    if (late()) break; await pause(); const r = await fetchText(`https://${host}/jobs/search?page=${page}`); if (isBotCheck(r)) { refused(r); break; } if (r.status !== 200 || r.robots === 'disallowed') break;
+    if (late()) break; await pause(); const r = await fetchText(`https://${host}/jobs/search?page=${page}`); if (isBotCheck(r)) { refused(r, false); break; } if (r.status !== 200 || r.robots === 'disallowed') break;
     const l = addresses(r.text, host); const before = urls.size; for (const u of l) urls.add(u); last = Math.max(last, pagesOf(r.text)); if (urls.size === before) break; whole = page === last;
   }
   for (const u of found) urls.add(u);

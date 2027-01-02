@@ -96,7 +96,7 @@ import { eightfoldName, placeNames, readEightfoldBoard } from './lib/market/eigh
 import { readOracleBoard } from './lib/market/oracle-board.mjs';
 import { filePhenomJobs, readPhenomBoard } from './lib/market/phenom-board.mjs';
 import { readSiteMapBoard, SITE_MAP_SYSTEMS } from './lib/market/site-map-boards.mjs';
-import { onVendorHost, readPageUpBoard, vendorHostLast, vendorTurns } from './lib/market/pageup-board.mjs';
+import { listsFirst, onVendorHost, ownAddressTime, readPageUpBoard, vendorTurns } from './lib/market/pageup-board.mjs';
 import { addressKey, readHappydanceBoard } from './lib/market/happydance-board.mjs';
 import { readSymphonyBoard } from './lib/market/symphony-board.mjs';
 import { readCareerPlugBoard } from './lib/market/careerplug-board.mjs';
@@ -154,7 +154,7 @@ export const RECHECKS_PER_READ = 20;
  * The same holds for a day on which one server behind many employers had begun to refuse: run 52726238926 wrote 557 Homerun employers down as failed and run 52853351079 139 PageUp customers, and all of them
  * would have rested a week without ever having been asked properly (found 2027-01-01; one Homerun employer in six of a sample lists jobs).
  * JazzHR: 599 employers failed on 2026-12-29 before its second and third page layouts were read; 5 of 24 asked again list jobs, the rest are closed accounts. */
-export const READER_LEARNED = Object.freeze({ taleo: '2027-01-01T09:30:00Z', homerun: '2026-12-31T00:00:00Z', pageup: '2026-12-31T00:00:00Z', jazzhr: '2027-01-01T19:20:00Z' });
+export const READER_LEARNED = Object.freeze({ taleo: '2027-01-01T09:30:00Z', homerun: '2026-12-31T00:00:00Z', pageup: '2027-01-02T03:00:00Z', jazzhr: '2027-01-01T19:20:00Z' });
 /** The boards of one system a run may ask: every read one, and every empty or failed one that has rested (`recheck: true`). One definition, for the plan and the shards. */
 export function boardsToAsk(lake, ats, { now = Date.now(), attempts = ats } = {}) {
   const hasAttempts = lake.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_attempts'").get();
@@ -696,7 +696,7 @@ export async function shard(argv, deps = {}) {
   if (ats === 'oracle') boards = biggestOracleFirst(lake, boards); if (ats === 'avature') boards = smallestFirst(lake, ats, boards);
   boards = boards.filter((b, i) => i % sn === si);
   if (ats !== 'workday') boards = interleaveRechecks(boards);   // after the slicing: before it, one slice of four would get every read board
-  if (ats === 'pageup') boards = vendorHostLast(boards);
+  if (ats === 'pageup') boards = listsFirst(boards);
   if (limit) boards = boards.slice(0, limit);
   // Stored cooldowns by family key (a legacy `<ats>:address` key from before WP2 is ignored: it named no cluster and would stop all of them).
   const cooldowns = new Map();
@@ -782,7 +782,7 @@ export async function shard(argv, deps = {}) {
     c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length; return { ...r, data: { ...r.data, jobs, declared_total: jobs.length } };
   };
   const urlFor = t => (ats === 'greenhouse' && wantKeys ? `${BOARD_URL.greenhouse(t)}?content=true` : BOARD_URL[ats](t));
-  const pageUpTurn = vendorTurns(c, { now, sleep, deadlineAt });   // all PageUp customers stand on one host
+  const pageUpTurn = vendorTurns(c, { now, sleep, deadlineAt });   // one guard stands before every PageUp list page
   const srEndRule = { seen: 0, off: false };   // one per shard: what one board teaches about the site's page size holds for the next
   const srCityBudget = Math.max(SR_CITY_MAX_PAGES, Math.floor(budget / SR_CITY_GAP_MS / 2));   // one board may take half of the shard's requests, never less than before
   const sharedPageLimit = Math.floor(budget / WORKDAY_FULL_PAGE_GAP_MS * 0.4);   // one employer may take this share of a server's requests before the others had their turn
@@ -822,7 +822,7 @@ export async function shard(argv, deps = {}) {
     }
     if (ats === 'successfactors' || ats === 'happydance' || ats === 'nas' || ats === 'taleo' || SITE_MAP_SYSTEMS.includes(ats)) {
       const r = ats === 'taleo' ? await readTaleoBoard(b.token, c, ft, fj, { known: taleoSections(censusLake, b.token), pause: () => sleep(BOARD_PACE_MS.taleo), late: () => now() > deadlineAt }) : ats === 'nas' ? await readNasBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `nas:${b.token}`), pause: () => sleep(BOARD_PACE_MS.nas), late: () => now() > deadlineAt }) : ats === 'happydance' ? await readHappydanceBoard(urlFor(b.token), b.token, c, ft, { held: placedJobs(censusLake, `happydance:${b.token}`), titled: titledJobs(censusLake, `happydance:${b.token}`), seed: board => readByAddress(censusLake, board), elsewhere: board => numbersOn(censusLake, board), pages: Math.max(50, Math.floor(budget / 3500 * LANES.happydance / Math.max(1, boards.length))),
-        pause: () => sleep(NAMED_JOBS[b.token]?.pace ?? BOARD_PACE_MS.happydance), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : SITE_MAP_SYSTEMS.includes(ats) ? (ats === 'findly' ? await readSymphonyBoard(b.token, c, ft, { pause: () => sleep(2500), late: () => now() > deadlineAt }) : ats === 'pageup' ? await readPageUpBoard(b.token, c, ft, towns, { mapUrl: urlFor(b.token), pause: () => (onVendorHost(b.token) ? pageUpTurn() : sleep(BOARD_PACE_MS.pageup)), late: () => now() > deadlineAt }) : null) ?? await readSiteMapBoard(ats, urlFor(b.token), c, ft, towns, { pause: () => sleep(BOARD_PACE_MS[ats]), late: () => now() > deadlineAt, pages: listPagesFor(deadlineAt - now()) }) : await readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data || !censusLake) return r;
+        pause: () => sleep(NAMED_JOBS[b.token]?.pace ?? BOARD_PACE_MS.happydance), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : SITE_MAP_SYSTEMS.includes(ats) ? (ats === 'findly' ? await readSymphonyBoard(b.token, c, ft, { pause: () => sleep(2500), late: () => now() > deadlineAt }) : ats === 'pageup' ? await readPageUpBoard(b.token, c, ft, towns, { mapUrl: urlFor(b.token), pause: () => sleep(BOARD_PACE_MS.pageup), turn: () => pageUpTurn(), late: () => now() > deadlineAt }) : null) ?? await readSiteMapBoard(ats, urlFor(b.token), c, ft, towns, { pause: () => sleep(BOARD_PACE_MS[ats]), late: () => now() > deadlineAt, pages: listPagesFor(deadlineAt - now()) }) : await readSuccessFactorsFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data || !censusLake) return r;
       const held = (ats === 'happydance' || ats === 'taleo') && censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs) : censusLake ? numbersElsewhere(censusLake, `${ats}:${b.token}`, r.data.jobs, { system: ats }) : new Set();   // the first two carry the hiring system's own job number; on the others the number is the site's, so only another address of the same system can share it
       const copy = copiesElsewhere(censusLake, `${ats}:${b.token}`); const jobs = r.data.jobs.filter(j => !held.has(j.id) && !copy([j.employer_id, j.name, ...(j.also ?? [])], j.title, j.places, j.said)); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length;
       return { ...r, data: { ...r.data, jobs, declared_total: r.data.partial ? Math.max(jobs.length, (r.data.declared_total ?? 0) - (r.data.jobs.length - jobs.length)) : jobs.length + (r.data.pages_owed ?? 0) } };
@@ -910,7 +910,7 @@ export async function shard(argv, deps = {}) {
       } else if (cooling(fk)) { c.requeue_not_asked++; c.rate_limited++; if (item.held) take(b, item.held); continue; }   // a Retry-After stored after the board was put back holds its second ask too
       // One server behind many names (*.homerun.co) that said 429 and then only refuses is not asked again in this run: 515 Homerun boards were asked after it had begun to refuse (run 52726238926).
       if (!paced && hostFor(b.token).closed) { if (item.retry) { c.requeue_not_asked++; c.rate_limited++; if (item.held) take(b, item.held); } else if (item.again) lose(item); else c.boards_walled++; continue; }
-      if (ats === 'pageup' && onVendorHost(b.token) && !await pageUpTurn()) { c.not_reached++; c.pageup_next_run = (c.pageup_next_run || 0) + 1; continue; }   // not tried: first in line next time
+      if (ats === 'pageup' && onVendorHost(b.token) && !await pageUpTurn(ownAddressTime(budget))) { c.not_reached++; c.pageup_next_run = (c.pageup_next_run || 0) + 1; continue; }   // not tried: first in line next time
       if (BOARD_PACE_MS[ats] && !shared) await sleep(BOARD_PACE_MS[ats]);
       const bs = { admitted: 0, skips: [], refusedAt: null, answer: null };
       const startedAt = now(); reading.add(b.token); const r = await readBoard(b, bs, item.held ?? null).finally(() => { heapNow(); reading.delete(b.token); });
@@ -926,7 +926,7 @@ export async function shard(argv, deps = {}) {
       if (!paced && PER_TENANT_HOST.has(ats) && !notAsked) { h.refused_row = r.status === 429 || r.status === 403 ? (h.refused_row || 0) + 1 : 0; if (h.refused_row >= REFUSED_IN_A_ROW && (h.s429 > 0 || r.status === 429)) h.closed = `${h.refused_row} refusals in a row`; }
       if (item.retry) { if (notAsked) c.requeue_not_asked++; else c.retry_attempts++; } else if (!item.again) { c.tried++; h.requests++; if (b.recheck) c.rechecks_asked++; }
       if (!notAsked && !shared && cutByClock({ partial: r.data?.partial, startedAt, endedAt: now(), t0, deadlineAt })) { c.cut_keeps_turn = (c.cut_keeps_turn || 0) + 1; (c.cut_keeps_turn_boards ??= []).push(b.token); }
-      else if (!r.data && c.pageup_refused && ats === 'pageup' && onVendorHost(b.token)) c.refused_keeps_turn = (c.refused_keeps_turn || 0) + 1;   // the address all PageUp customers share refused: that says nothing about this one, so it does not rest a week
+      else if (!r.data && r.keeps_turn) c.refused_keeps_turn = (c.refused_keeps_turn || 0) + 1;   // the guard all PageUp lists share refused: that says nothing about this one, so it does not rest a week
       else if (!notAsked) noteAttempt.run(`${shared ? 'workday-shared' : ats}:${b.token}`, new Date().toISOString());   // every board asked is remembered, whatever came back, so boards that give nothing do not sort first forever
       // A refusal on the SmartRecruiters city route is a refusal from the careers host: it counts toward the host's stop rule like a list 429 (review
       // 2026-12-23). Checked AFTER the board is counted tried and its attempt remembered, so a halt here never leaves the board unaccounted.
