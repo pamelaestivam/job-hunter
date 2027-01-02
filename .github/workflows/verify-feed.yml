@@ -74,7 +74,7 @@ jobs:
           fi
 
       - name: Check every posting with no fresh verdict
-        run: node engine/verify-live.mjs --feed "${{ matrix.dir }}/feed/${{ matrix.feed }}" --stale --limit 6000
+        run: node engine/verify-live.mjs --feed "${{ matrix.dir }}/feed/${{ matrix.feed }}" --stale --limit 6000 --minutes 200
 
       - name: Publish the verdicts
         env:

@@ -616,6 +616,20 @@ export function refusingHosts() {
   };
 }
 
+/**
+ * An employer whose server made SLOW_IN_ROW checks in a row take longer than SLOW_MS each is left for the next run. 2027-01-02: Microsoft's answered one check a minute, held the San Francisco page check for four
+ * hours, and the limit of the machine then threw away every answer of that run.
+ */
+export const SLOW_MS = 30_000; export const SLOW_IN_ROW = 5;
+export function slowEmployers() {
+  const inRow = new Map(); const left = new Map();
+  return {
+    left(row) { const k = row.company_id ?? null; if (k === null || (inRow.get(k) ?? 0) < SLOW_IN_ROW) return false; left.set(k, (left.get(k) ?? 0) + 1); return true; },
+    after(row, tookMs) { const k = row.company_id ?? null; if (k !== null) inRow.set(k, tookMs > SLOW_MS ? (inRow.get(k) ?? 0) + 1 : 0); },
+    end: () => Object.fromEntries(left),
+  };
+}
+
 export async function main(argv = process.argv.slice(2)) {
   const opt = (name, dflt = '') => {
     const eq = argv.find(a => a.startsWith(`--${name}=`));
@@ -650,6 +664,7 @@ export async function main(argv = process.argv.slice(2)) {
     kits: flag('kits'),
   };
   const limit = Number(opt('limit', '400')) || 400;
+  const endsAt = Number(opt('minutes')) > 0 ? Date.now() + Number(opt('minutes')) * 60_000 : null;   // the run's own clock: it stops asking and saves, before the machine's limit throws everything away
 
   let pipeline = null;
   if (args.kits) { try { pipeline = await loadData('pipeline', { dir: DATA_DIR }); } catch { pipeline = {}; } }
@@ -696,17 +711,21 @@ export async function main(argv = process.argv.slice(2)) {
   let decidedByWorkdayS22 = 0;
   // Rows nothing was asked about (walled, and the shared route sent nothing): no verdict is written for them. Unknown answers that did not
   // replace a fresh known verdict (lib/liveness.mjs keepsKnownVerdict).
+  let rowsNotReached = 0; const slow = slowEmployers();
   let rowsNotAsked = 0; let unknownKeptPrior = 0; const brokenPages = {};
   // Of the dead verdicts, how many are about the ADDRESS only (HTTP 404, a redirect, Workday's own "no posting here"): they stop applying if the row
   // comes back at a new address (lib/liveness.mjs deadForRow).
   let deadAddressOnly = 0;
   try {
   for (const [i, job] of work.entries()) {
+    if (endsAt !== null && Date.now() >= endsAt) { rowsNotReached = work.length - i; break; }
+    if (slow.left(job)) { rowsNotAsked++; continue; }
     if (guard) await guard.check(`row ${i}`);
+    const asked = Date.now();
     const markupIsNorm = markupIsNormFor(job.company_id, markupRates);
     const company = byCompany.get(job.company_id) ?? null;
     const v = await verifyOne(job, { nowISO, company, board, markupIsNorm, siblings: addresses.get(job.company_id) ?? [], pageRefused: wall.before(job, company) ?? refusing.before(job) });
-    wall.after(job, company, v); refusing.after(job, v);
+    wall.after(job, company, v); refusing.after(job, v); slow.after(job, Date.now() - asked);
     if (v.nothing_asked) { rowsNotAsked++; continue; }   // nothing was sent, so nothing to wait for and nothing to record
     // A dead page for a job the hiring system still lists: the employer's own pages are broken, or it moved. Counted by employer, so it is seen.
     if (v.state === GONE && v.address_only && ADAPTERS[company?.ats]?.liveIds) {
@@ -735,7 +754,8 @@ export async function main(argv = process.argv.slice(2)) {
 
   liveness.generated_at = nowISO;
   liveness.last_batch = {
-    checked: work.length - rowsNotAsked, ...counts,
+    checked: work.length - rowsNotAsked - rowsNotReached, ...counts,
+    rows_not_reached: rowsNotReached, slow_employers: slow.end(),
     rows_not_asked: rowsNotAsked,
     refusing_hosts: refusing.end(),
     dead_page_still_listed: brokenPages,
@@ -758,6 +778,7 @@ export async function main(argv = process.argv.slice(2)) {
   console.log(`${emptyPageOffList} had an empty page AND are missing from the employer's own complete list; ${decidedByList} of them were read as closed on that (the owners' decision, lib/liveness.mjs OFF_LIST_MEANS_CLOSED).`);
   console.log(`${decidedByWorkdayS22} were decided by Workday's closed-posting code (403 S22).`);
   console.log(`${rowsNotAsked} were not asked at all and keep what they had; ${unknownKeptPrior} unknown answer(s) left a fresh live or dead verdict in place.`);
+  console.log(`${rowsNotReached} were not reached before the time was up; employers left because their server took more than ${SLOW_MS / 1000} s a check: ${JSON.stringify(slow.end())}`);
   console.log(`${deadAddressOnly} of the dead verdicts are about the address only: the job closed, or was renamed and has a new link.`);
   console.log(`dead pages for jobs their hiring system still lists, by employer: ${JSON.stringify(brokenPages)}`);
   console.log(`hosts that refused page after page and were left alone: ${JSON.stringify(refusing.end())}`);
