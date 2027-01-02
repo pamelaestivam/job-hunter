@@ -34,14 +34,17 @@ jobs:
             box: ''
             dir: data
             feed: postings.json.gz
+            others: ''
           - region: remote
             box: remote
             dir: data/remote
             feed: postings-remote.json.gz
+            others: postings.json.gz postings-extended.json.gz
           - region: extended
             box: extended
             dir: data/extended
             feed: postings-extended.json.gz
+            others: postings.json.gz
     runs-on: ubuntu-latest
     timeout-minutes: 240
     env:
@@ -60,6 +63,9 @@ jobs:
         run: |
           mkdir -p "${{ matrix.dir }}/feed"
           node engine/ci/release-file.mjs get feed-latest "${{ matrix.dir }}/feed" "${{ matrix.feed }}"
+          # A job two lists hold is checked once: by the first of bay-area, extended, remote that holds it. The others take its answer, here and again before they publish.
+          mkdir -p "$RUNNER_TEMP/others"
+          if [ -n "${{ matrix.others }}" ]; then node engine/ci/release-file.mjs get feed-latest "$RUNNER_TEMP/others" ${{ matrix.others }}; fi
           # Not there is the only thing that means "first run"; a file that cannot be brought ends the job (engine/ci/release-file.mjs).
           node engine/ci/release-file.mjs get feed-latest "$RUNNER_TEMP" "liveness-${{ matrix.region }}.json.gz" liveness-workday.json.gz --optional
           if [ -f "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz" ]; then
@@ -73,14 +79,32 @@ jobs:
             node engine/verify-workday.mjs --merge "$RUNNER_TEMP/liveness-workday.json.gz" --into "${{ matrix.dir }}/liveness.json" --feed "${{ matrix.dir }}/feed/${{ matrix.feed }}"
           fi
 
+      - name: Take the other lists' answers for jobs this list also holds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node engine/ci/release-file.mjs get feed-latest "$RUNNER_TEMP/others" liveness-bay-area.json.gz liveness-extended.json.gz liveness-remote.json.gz --optional
+          for r in bay-area extended remote; do
+            if [ "$r" != "${{ matrix.region }}" ] && [ -f "$RUNNER_TEMP/others/liveness-$r.json.gz" ]; then node engine/verify-workday.mjs --merge "$RUNNER_TEMP/others/liveness-$r.json.gz" --into "${{ matrix.dir }}/liveness.json" --feed "${{ matrix.dir }}/feed/${{ matrix.feed }}"; fi
+          done
+
+      # Ten lanes: servers that have nothing to do with each other are asked side by side, one page at a time each. --due-hours 26: an answer is good for 36 hours and the next
+      # run can be 10 hours away.
       - name: Check every posting with no fresh verdict
-        run: node engine/verify-live.mjs --feed "${{ matrix.dir }}/feed/${{ matrix.feed }}" --stale --limit 6000 --minutes 200
+        id: check
+        run: node engine/verify-live.mjs --feed "${{ matrix.dir }}/feed/${{ matrix.feed }}" --stale --due-hours 26 --limit 30000 --lanes 10 --minutes 200 --except-feeds "$(ls "$RUNNER_TEMP"/others/postings*.json.gz 2>/dev/null | paste -sd, -)"
 
       - name: Publish the verdicts
+        if: ${{ !cancelled() && steps.check.outcome != 'skipped' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           test -s "${{ matrix.dir }}/liveness.json"
+          rm -f "$RUNNER_TEMP"/others/liveness-*.json.gz
+          node engine/ci/release-file.mjs get feed-latest "$RUNNER_TEMP/others" liveness-bay-area.json.gz liveness-extended.json.gz liveness-remote.json.gz --optional
+          for r in bay-area extended remote; do
+            if [ "$r" != "${{ matrix.region }}" ] && [ -f "$RUNNER_TEMP/others/liveness-$r.json.gz" ]; then node engine/verify-workday.mjs --merge "$RUNNER_TEMP/others/liveness-$r.json.gz" --into "${{ matrix.dir }}/liveness.json" --feed "${{ matrix.dir }}/feed/${{ matrix.feed }}"; fi
+          done
           gzip -c "${{ matrix.dir }}/liveness.json" > "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz"
           node engine/ci/release-file.mjs put feed-latest "$RUNNER_TEMP/liveness-${{ matrix.region }}.json.gz"
           node -e 'const l=require(process.argv[1]+"/liveness.json");console.log(JSON.stringify({region:process.argv[2],verdicts:Object.keys(l.checks).length,last_batch:l.last_batch}))' "$PWD/${{ matrix.dir }}" "${{ matrix.region }}" | tee -a "$GITHUB_STEP_SUMMARY"

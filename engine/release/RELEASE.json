@@ -1,5 +1,5 @@
 {
-  "version": "0.34.47",
+  "version": "0.34.48",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1009,7 +1009,7 @@
     {
       "path": "engine/verify-live.mjs",
       "kind": "file",
-      "sha256": "257314870f83c67947ef3a8f84eac0a17f2db40cd1f36a33bbfd564194b25c3a"
+      "sha256": "251765b2f54eb6014ff9ed955534b2649021a0b85e532c0f094e31c048a8f7b8"
     },
     {
       "path": "engine/verify-workday.mjs",
@@ -1144,7 +1144,7 @@
     {
       "path": ".github/workflows/verify-feed.yml",
       "kind": "workspace",
-      "sha256": "e1f98878fbd948a04bc8011b7b3639f27a3187131816557c290bc470512cb8c2"
+      "sha256": "6c4182ac5530c95dafd208cbb0a08223f3459d032b619eaa7931131761cd7af5"
     },
     {
       "path": ".github/workflows/slot-watch.yml",
