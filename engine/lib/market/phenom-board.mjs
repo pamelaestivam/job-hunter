@@ -47,11 +47,16 @@ export async function readPhenomBoard(url, host, c, fetchJson, { pause = async (
   let ok = true;
   // Jobs of one day change places between two pages: KCE's five pages held 2,479 rows and 2,405 different jobs, and the same list from the oldest day gave the other 74 (2027-01-02). So a list that is short is read once more from its other end.
   const turned = async (total, fields) => { c.phenom_turned = (c.phenom_turned || 0) + 1; const had = seen.size; const r = await pages(total, fields, 0, 'asc'); c.phenom_turned_found = (c.phenom_turned_found || 0) + seen.size - had; return r; };
-  if (first.total <= PHENOM_WINDOW) { ok = await pages(first.total, {}, PHENOM_PAGE); if (ok && seen.size + unread < first.total) ok = await turned(first.total, {}); }
-  else {
-    c.phenom_split = (c.phenom_split || 0) + 1;
+  const missing = () => first.total - seen.size - unread;
+  // Up to one page under the window: Family Dollar counts 9,985 and answers the page from 9,500 with nothing.
+  const direct = first.total <= PHENOM_WINDOW - PHENOM_PAGE;
+  if (direct) { ok = await pages(first.total, {}, PHENOM_PAGE); if (ok && missing() > 0) ok = await turned(first.total, {}); }
+  // Too long for one list, or still short: thousands of Family Dollar's jobs carry one day, so no order holds them still, and 1,536 were never handed over (2027-01-02). State by state the lists are short.
+  if (!direct || (ok && missing() >= Math.max(5, first.total / 200))) {
+    c.phenom_split = (c.phenom_split || 0) + 1; const byState = Object.keys(first.groups.find(g => g.field === 'state')?.value ?? {}).length > 1;
     for (const field of ['state', 'country']) for (const [value, n] of Object.entries(first.groups.find(g => g.field === field)?.value ?? {}).sort((a, b) => b[1] - a[1])) {
-      if (!ok || seen.size + unread >= first.total) break; if (field === 'country' && n > PHENOM_WINDOW) continue; group = new Set(); ok = await pages(n, { [field]: [value] }); if (ok && n > PHENOM_PAGE && group.size < n) ok = await turned(n, { [field]: [value] });
+      if (!ok || seen.size + unread >= first.total) break; if (field === 'country' && (n > PHENOM_WINDOW || (byState && n > first.total / 2))) continue;   // the country its states were just read for brings nothing new (20 requests, 2027-01-02)
+      group = new Set(); ok = await pages(n, { [field]: [value] }); if (ok && n > PHENOM_PAGE && group.size < n) ok = await turned(n, { [field]: [value] });
     }
   }
   const short = Math.max(0, first.total - seen.size); if (short) c.phenom_short = (c.phenom_short || 0) + short; if (unread) c.phenom_unread = (c.phenom_unread || 0) + unread;

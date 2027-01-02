@@ -4,6 +4,7 @@
  * Moved out of board-sweep.mjs, discover.mjs and board-universe.mjs on 2026-12-25 (which re-export every name, so their callers did not
  * change), because the market harvest runs from the public runner repository and needs these and none of the rest of those three files.
  */
+import { srGroupsUrl, srSearchUrl } from './sr-careersite.mjs';
 import { listUrlOf as pageUpList } from './pageup-feed.mjs';
 import { gatedFetchJson, gatedFetchText } from './net-client.mjs';
 import { isRecognisedPlace } from './geo.mjs';
@@ -68,7 +69,7 @@ export const BOARD_URL = {
 
 /** The SmartRecruiters CAREER SITE (not the API, whose robots.txt is closed for good): postings grouped under a city heading. */
 export const SR_MAX_PAGES = 12;
-export const srGroupsUrl = (slug, page) => `https://careers.smartrecruiters.com/${encodeURIComponent(slug)}/api/groups?page=${page}`;
+export { srGroupsUrl, srSearchUrl };
 
 /** A Jobvite board: one page lists every posting, grouped under department headings (measured on three boards, 2026-10-27). */
 export const jobviteUrl = slug => `https://jobs.jobvite.com/${encodeURIComponent(slug)}/jobs`;
