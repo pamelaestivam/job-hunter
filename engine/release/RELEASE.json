@@ -1,5 +1,5 @@
 {
-  "version": "0.34.42",
+  "version": "0.34.43",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1339,7 +1339,7 @@
     {
       "path": "engine/lib/market/open-boards.mjs",
       "kind": "workspace",
-      "sha256": "47209eb529a24239e5d9977aa9c9dc51a3b2ee38aeef7ce4420f7bd857d301b6"
+      "sha256": "068de4556bdae12474fd9b2a7d55d2fd9b171908af89c16fa6ef1e4a61ecda5f"
     },
     {
       "path": "engine/lib/market/oracle-board.mjs",
