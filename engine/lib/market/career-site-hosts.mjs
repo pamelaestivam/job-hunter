@@ -670,7 +670,7 @@ export const NAMED_JOBS = Object.freeze({
   'careers.aramark.com': { name: 'Aramark', index: '/jobs-sitemap.xml', job: /^\/job\/(?<title>[^/]+)\/(?<town>[^/]+)-(?<state>[a-z]{2})\/(?<id>\d+)\/?$/, pages: 300, pace: 10000 },
   'www.governmentjobs.com': { list: 'neogov', pace: 700 },   // the public employers of the United States that hire through NEOGOV, each under its own name
   // 2027-01-01: two hiring systems that publish one map of the open jobs of all their employers (tenant-map-board.mjs): 48,389 jobs at 9,428 employers and 1,772 at 240, none of them held.
-  'careers.hireology.com': { list: 'hireology', pace: 1000 },
+  'careers.hireology.com': { list: 'hireology', pace: 4000 },   // 2027-01-02: at one page a second it refused after 168 pages and the next day after 10
   'careers.jobscore.com': { list: 'jobscore', pace: 1500 },
   // 2027-01-01: the largest employers were held only as far as the shared list reads them (jobs near one candidate, or the answers to six search words) and called whole: Amazon 1,375 of 20,341, Apple 1,728 of
   // 6,774, Google 1,025 of 2,447, Meta 986 of 1,526. Each site allows its own list of every job. `seed`: the board whose rows already say what a page says; `at`: the map writes an address that leads to this one.

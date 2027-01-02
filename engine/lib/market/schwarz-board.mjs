@@ -63,22 +63,32 @@ export async function readTencentList(host, fetchText, { pause = async () => {},
 
 /**
  * governmentjobs.com (2026-12-30): NEOGOV, the hiring system of American cities, counties, states, water districts, colleges and school districts, shows the open jobs of all of them in one list, ten to a
- * page: 31,532 jobs, none of them held. Its robots.txt refused every reader until 2026-12-03 and has not existed since 2026-12-25. Oldest first, so what is posted during the read lands at the end. When the
+ * page: 31,532 jobs, none of them held. Its robots.txt refused every reader until 2026-12-03 and has not existed since 2026-12-25. When the
  * total falls, a job before this page was taken down and every later one moved up by one: the page before is asked again. One page that fails is asked again, then left out; a refusal ends the read.
+ *
+ * By TITLE since 2027-01-02. By date, hundreds of jobs share a day and the site changes their order during the hour a read takes: 3,031 pages held 2,500 jobs twice and missed 2,273 of 30,062, most of them
+ * of the last days (two reads a day apart held 30,147 together). Few jobs share a title. What is still short afterwards is looked for from the newest day back, until the count is met or sixty pages bring nothing.
  */
 export const NEOGOV_PAGE = 10;
-export const neogovUrl = (host, page) => `https://${host}/jobs?page=${page}&sort=date&isDescendingSort=False`;
+export const neogovUrl = (host, page, newest = false) => `https://${host}/jobs?page=${page}&sort=${newest ? 'date' : 'PositionTitle'}&isDescendingSort=${newest ? 'True' : 'False'}`;
 export async function readNeogovList(host, fetchText, { pause = async () => {}, late = () => false, count = () => {} } = {}) {
   const jobs = new Map(); let total = null; let again = 0; let lost = 0; const said = x => decodeEntities(String(x ?? '')).replace(/\s+/g, ' ').trim();
-  for (let page = 1; total === null || (page - 1) * NEOGOV_PAGE < total; page++) {
-    if (page > 1) { if (late()) break; await pause(); } const r = await fetchText(neogovUrl(host, page), { listOnly: true }); const n = Number(/>\s*(\d+) jobs found/.exec(r.text ?? '')?.[1] ?? NaN);
-    if (r.status !== 200 || !Number.isInteger(n)) { if (page === 1 && !again) return { answer: r }; if ([401, 403, 429].includes(r.status) || r.robots === 'disallowed' || lost > 20) break; if (again !== page) { again = page; page--; continue; } lost++; count('neogov_pages_lost'); continue; }
-    const fell = total !== null && n < total; total = n;
-    for (const [tag] of r.text.matchAll(/<li class="job-item"[^>]*>/g)) {
+  const read = text => { const before = jobs.size;
+    for (const [tag] of text.matchAll(/<li class="job-item"[^>]*>/g)) {
       const at = k => said(new RegExp(` data-job-${k}="([^"]*)"`).exec(tag)?.[1]); const id = at('id'), title = at('title'), name = at('employer'); if (!/^\d+-\d+$/.test(id) || !title || !name || name === 'Dell') continue;   // the one job of "Dell" is the vendor's own trial
-      const path = new RegExp(`href="(/jobs/${id}/[^"?#]*)`).exec(r.text)?.[1] ?? `/jobs/${id}`; jobs.set(id, { id, title, url: `https://${host}${path}`, department: at('department') || at('category') || null, posted: null, places: [at('location')].filter(Boolean), name, employer_id: employerSlug(name) });
-    }
+      const path = new RegExp(`href="(/jobs/${id}/[^"?#]*)`).exec(text)?.[1] ?? `/jobs/${id}`; jobs.set(id, { id, title, url: `https://${host}${path}`, department: at('department') || at('category') || null, posted: null, places: [at('location')].filter(Boolean), name, employer_id: employerSlug(name) });
+    } return jobs.size - before; };
+  let ended = false; const stated = text => Number(/>\s*(\d+) jobs found/.exec(text ?? '')?.[1] ?? NaN); const refused = r => [401, 403, 429].includes(r.status) || r.robots === 'disallowed';
+  for (let page = 1; total === null || (page - 1) * NEOGOV_PAGE < total; page++) {
+    if (page > 1) { if (late()) break; await pause(); } const r = await fetchText(neogovUrl(host, page), { listOnly: true }); const n = stated(r.text);
+    if (r.status !== 200 || !Number.isInteger(n)) { if (page === 1 && !again) return { answer: r }; if (refused(r) || lost > 20) { ended = true; break; } if (again !== page) { again = page; page--; continue; } lost++; count('neogov_pages_lost'); continue; }
+    const fell = total !== null && n < total; total = n;
+    read(r.text);
     if (fell && page > 1 && again !== page) { again = page; page -= 2; count('neogov_steps_back'); }
+  }
+  for (let page = 1, idle = 0; !ended && !late() && total - jobs.size > Math.max(2, total * 0.002) && idle < 60 && (page - 1) * NEOGOV_PAGE < total; page++) {
+    await pause(); const r = await fetchText(neogovUrl(host, page, true), { listOnly: true }); if (refused(r)) break; const n = r.status === 200 ? stated(r.text) : NaN; if (!Number.isInteger(n)) { idle += 10; continue; }
+    total = n; const more = read(r.text); idle = more ? 0 : idle + 1; count('neogov_newest_pages'); count('neogov_newest_found', more);
   }
   return { jobs: [...jobs.values()], total, short: Math.max(0, total - jobs.size) };
 }
