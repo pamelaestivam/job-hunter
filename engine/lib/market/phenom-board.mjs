@@ -19,7 +19,7 @@ export const PHENOM_PAGE = 500;
 export const PHENOM_WINDOW = 10000;
 /** A job its own board closed this recently is not opened again by a career site that may be a day behind. */
 export const FRESH_CLOSE_DAYS = 3;
-const ask = (from, { size = PHENOM_PAGE, fields = {}, counts = false } = {}) => ({ method: 'POST', body: { ddoKey: 'refineSearch', from, jobs: true, counts, ...(counts ? { all_fields: ['country', 'state'] } : {}), size, keywords: '', global: true, selected_fields: fields, sort: { order: 'desc', field: 'postedDate' }, pageName: 'search-results', siteType: 'external' } });
+const ask = (from, { size = PHENOM_PAGE, fields = {}, counts = false, order = 'desc' } = {}) => ({ method: 'POST', body: { ddoKey: 'refineSearch', from, jobs: true, counts, ...(counts ? { all_fields: ['country', 'state'] } : {}), size, keywords: '', global: true, selected_fields: fields, sort: { order, field: 'postedDate' }, pageName: 'search-results', siteType: 'external' } });
 const words = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 /** "Houston, Texas, N/A" and "All, Texas, 00000" say nothing in the parts that are not places. */
 const cleanPlace = s => [...new Set(words(s).split(',').map(x => x.trim()).filter(x => x && !/^(n\/?a|all|\d[\d\s-]*)$/i.test(x)))].join(', ');
@@ -33,27 +33,29 @@ export function phenomJob(j) {
 
 /** The whole list of one site: { jobs, declared_total, partial? }. Partial unless every job the site counts was handed over. */
 export async function readPhenomBoard(url, host, c, fetchJson, { pause = async () => {}, late = () => false } = {}) {
-  const seen = new Map(); let asked = 0; let unread = 0; let last = null;
+  const seen = new Map(); let asked = 0; let unread = 0; let group = new Set(); let last = null;
   const page = async (from, o) => {
     if (asked && late()) return null; if (asked) await pause(); asked++;
     const r = await fetchJson(url, ask(from, o)); last = r; const s = r.data?.refineSearch; const l = s?.data?.jobs;
     if (r.status !== 200 || r.robots === 'disallowed' || !Array.isArray(l) || !Number.isFinite(Number(s.totalHits))) return null;
-    for (const j of l) { const x = phenomJob(j); if (!x) unread++; else if (!seen.has(x.seq)) seen.set(x.seq, x); }
+    for (const j of l) { const x = phenomJob(j); if (!x) unread++; else { group.add(x.seq); if (!seen.has(x.seq)) seen.set(x.seq, x); } }
     return { total: Number(s.totalHits), n: l.length, groups: s.data.aggregations ?? [] };
   };
-  const pages = async (total, fields, from = 0) => { for (let at = from; at < Math.min(total, PHENOM_WINDOW); at += PHENOM_PAGE) if (!await page(at, { fields, size: Math.min(PHENOM_PAGE, PHENOM_WINDOW - at) })) return false; return true; };
+  const pages = async (total, fields, from = 0, order = 'desc') => { for (let at = from; at < Math.min(total, PHENOM_WINDOW); at += PHENOM_PAGE) { if (at && order === 'asc' && seen.size + unread >= first.total) break; if (!await page(at, { fields, size: Math.min(PHENOM_PAGE, PHENOM_WINDOW - at), order })) return false; } return true; };
   const first = await page(0, { counts: true });
   if (!first) return last.status === 200 && last.data ? { status: 200, data: null, error: 'the answer is not the list of jobs' } : last;
   let ok = true;
-  if (first.total <= PHENOM_WINDOW) ok = await pages(first.total, {}, PHENOM_PAGE);
+  // Jobs of one day change places between two pages: KCE's five pages held 2,479 rows and 2,405 different jobs, and the same list from the oldest day gave the other 74 (2027-01-02). So a list that is short is read once more from its other end.
+  const turned = async (total, fields) => { c.phenom_turned = (c.phenom_turned || 0) + 1; const had = seen.size; const r = await pages(total, fields, 0, 'asc'); c.phenom_turned_found = (c.phenom_turned_found || 0) + seen.size - had; return r; };
+  if (first.total <= PHENOM_WINDOW) { ok = await pages(first.total, {}, PHENOM_PAGE); if (ok && seen.size + unread < first.total) ok = await turned(first.total, {}); }
   else {
     c.phenom_split = (c.phenom_split || 0) + 1;
     for (const field of ['state', 'country']) for (const [value, n] of Object.entries(first.groups.find(g => g.field === field)?.value ?? {}).sort((a, b) => b[1] - a[1])) {
-      if (!ok || seen.size + unread >= first.total) break; if (field === 'country' && n > PHENOM_WINDOW) continue; ok = await pages(n, { [field]: [value] });
+      if (!ok || seen.size + unread >= first.total) break; if (field === 'country' && n > PHENOM_WINDOW) continue; group = new Set(); ok = await pages(n, { [field]: [value] }); if (ok && n > PHENOM_PAGE && group.size < n) ok = await turned(n, { [field]: [value] });
     }
   }
   const short = Math.max(0, first.total - seen.size); if (short) c.phenom_short = (c.phenom_short || 0) + short; if (unread) c.phenom_unread = (c.phenom_unread || 0) + unread;
-  return { status: 200, data: { host, jobs: [...seen.values()], declared_total: first.total, ...(ok && !short ? {} : { partial: true }) } };
+  return { status: 200, data: { host, jobs: [...seen.values()], declared_total: first.total, ...(!short ? {} : { partial: true }) } };
 }
 
 /**
