@@ -22,7 +22,8 @@ const capital = s => s.replace(/(^|[\s-])([a-z])/g, (m, a, b) => a + b.toUpperCa
 
 /** The list: { jobs, stated, state } or null when the answer is not a district's list. */
 export function readApplitrackList(text, token) {
-  const s = String(text ?? '').replace(/'\);\s*document\.write\('/g, '').replace(/\\(['"\\/])/g, '$1'); const stated = /<b>([\d,]+)<\/b>\s*opening/.exec(s)?.[1]; if (stated === undefined || !/AppliTrackListContent/.test(s)) return null;
+  const s = String(text ?? '').replace(/'\);\s*document\.write\('/g, '').replace(/\\(['"\\/])/g, '$1'); const stated = /<b>([\d,]+)<\/b>\s*opening/.exec(s)?.[1] ?? (/Openings as of/.test(s) && /class="normal"[^>]*>&nbsp;\(no results\)</.test(s) ? '0' : undefined);   // a district without a job says so in words (92 of them, run 53192237160)
+  if (stated === undefined || (stated !== '0' && !/AppliTrackListContent/.test(s))) return null;
   const state = /k12jobspot\.com\/([a-z -]+?)-teaching-jobs/i.exec(s.replace(/%20/g, ' '))?.[1]; const jobs = [];
   for (const x of s.split(/<ul class='postingsList' id='p/).slice(1)) {
     const top = x.split(/id='DescriptionText/)[0]; const said = w => line(new RegExp(`class=["']label["']\\s*>\\s*${w}:?\\s*</span>\\s*<br/?>([\\s\\S]*?)</span>`, 'i').exec(top)?.[1]);
