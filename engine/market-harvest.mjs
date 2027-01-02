@@ -153,8 +153,9 @@ export const RECHECKS_PER_READ = 20;
 /** When a system's reader learned to read what it used to fail on. An empty or failed board last asked before that day does not rest: the answer was the old reader's, not the employer's.
  * The same holds for a day on which one server behind many employers had begun to refuse: run 52726238926 wrote 557 Homerun employers down as failed and run 52853351079 139 PageUp customers, and all of them
  * would have rested a week without ever having been asked properly (found 2027-01-01; one Homerun employer in six of a sample lists jobs).
+ * Manatal, Talentsoft, AppliTrack: 286 employers answered run 53192237160 in layouts learned the same day.
  * JazzHR: 599 employers failed on 2026-12-29 before its second and third page layouts were read; 5 of 24 asked again list jobs, the rest are closed accounts. */
-export const READER_LEARNED = Object.freeze({ taleo: '2027-01-01T09:30:00Z', homerun: '2026-12-31T00:00:00Z', pageup: '2027-01-02T03:00:00Z', jazzhr: '2027-01-01T19:20:00Z' });
+export const READER_LEARNED = Object.freeze({ taleo: '2027-01-01T09:30:00Z', homerun: '2026-12-31T00:00:00Z', pageup: '2027-01-02T03:00:00Z', jazzhr: '2027-01-01T19:20:00Z', manatal: '2027-01-02T05:00:00Z', talentsoft: '2027-01-02T05:00:00Z', applitrack: '2027-01-02T05:00:00Z' });
 /** The boards of one system a run may ask: every read one, and every empty or failed one that has rested (`recheck: true`). One definition, for the plan and the shards. */
 export function boardsToAsk(lake, ats, { now = Date.now(), attempts = ats } = {}) {
   const hasAttempts = lake.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_attempts'").get();

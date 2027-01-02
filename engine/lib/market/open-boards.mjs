@@ -124,7 +124,11 @@ READ.hrmos = (s, t) => {
 };
 /** Manatal (www.careers-page.com, 2027-01-01): 50 jobs a page, each with its full place. Staffing companies and employers in India, South-East Asia and the United States. */
 READ.manatal = (s, t) => {
-  const name = /<title>\s*-\s*([^<]*?)\s*\|\s*Career Page\s*<\/title>/.exec(s)?.[1]; if (!name || !ended(s)) return null;
+  const name = /<title>\s*-?\s*([^<]*?)\s*\|\s*(?:Career Page|[^<|]*carr[^<|]*)\s*<\/title>/i.exec(s)?.[1]; if (!name || !ended(s)) return null;
+  // A second layout (177 employers, run 53192237160): 10 jobs a page in two columns, and the page says how many in all.
+  const said = /text-align:\s*right;\s*margin:\s*auto;?">\s*([\d,]+)\s/.exec(s)?.[1];
+  if (said !== undefined && !s.includes('<li class="media">')) return Object.assign(s.split('class="row job-element-in-list"').slice(1).flatMap(x => { const a = /href="\/[^"]*\/job\/([A-Z0-9]{6,12})"[^>]*>([\s\S]*?)<\/a>/.exec(x); if (!a) return [];
+    return [{ id: a[1], title: text(a[2])?.replace(/\s+/g, ' ').trim(), department: text(/<p>\s*Department:\s*([^<]*)/.exec(x)?.[1])?.trim() || null, url: `https://www.careers-page.com/${t}/job/${a[1]}`, posted: null, name: decodeEntities(name), places: [text(/fa-map-marker'>\s*<\/span>([^<]*)/.exec(x)?.[1])?.replace(/\s+/g, ' ').trim()] }]; }), { stated: Number(said.replace(/,/g, '')) });
   return s.split('<li class="media">').slice(1).flatMap(x => { const id = new RegExp('/job/([A-Z0-9]{6,12})"').exec(x)?.[1]; if (!id) return []; return [{ id, title: text(/<h5[^>]*>([\s\S]*?)<\/h5>/.exec(x)?.[1]), department: null, url: `https://www.careers-page.com/${t}/job/${id}`, posted: null, name: decodeEntities(name), places: [text(/fa-map-marker-alt"\s*><\/i>([^<]*)/.exec(x)?.[1])?.replace(/\s+/g, ' ').trim()] }]; });
 };
 /** Zoho Recruit (2027-01-01): the page carries the whole list as data, 139 jobs in one answer for one employer. A job not published, or locked, is left out. */
@@ -139,11 +143,12 @@ READ.hiringthing = (s, t) => {
   return parts.map(x => { const id = /^\d+/.exec(x)?.[0]; return { id, title: text(/<h2[^>]*>([\s\S]*?)<\/h2>/.exec(x)?.[1]), department: null, url: `https://${t}.hiringthing.com${/href="(\/job\/[^"]+)"/.exec(x)?.[1] ?? `/job/${id}`}`, posted: null, name: decodeEntities(name).trim() || null,
     places: [text(/class="job-location">([^<]*)/.exec(x)?.[1])?.replace(/\s+/g, ' ').trim()], body: () => /<div class="job-description">([\s\S]*)/.exec(x)?.[1] }; });
 };
-/** Talentsoft (France and Germany, 2027-01-01): 10 jobs a page, the title of the page says how many in all. The last line of a job is its place; a line that is a date, a reference or a contract is not one. */
+/** Talentsoft (France and Germany, 2027-01-01): 10 jobs a page, the title of the page says how many in all. The last line of a job is its place; a line that is a date, a reference, a contract or the employer's own name is not one, and where the first line repeats the title with its number (WildBrain) the last is the department and the place stands before it. */
 READ.talentsoft = (s, t) => {
-  const head = decodeEntities(/<title>([^<]*)/.exec(s)?.[1] ?? '').replace(/\s+/g, ' ').trim(); const said = /\((\d[\d\s.,\u00a0\u202f]*)[^()\d,]+,\s*\S+\s+\d+\)/.exec(head)?.[1]; if (said === undefined || !ended(s)) return null; const name = /^(.+?)\s+-\s+/.exec(head)?.[1]?.trim() ?? null;
+  const head = decodeEntities(/<title>([^<]*)/.exec(s)?.[1] ?? '').replace(/\s+/g, ' ').trim(); const said = /\((\d[\d\s.,\u00a0\u202f]*)[^()\d,]+(?:,\s*\S+\s+)?\d+\)/.exec(head)?.[1];   // English sites: "(11 vacancies/1)" and "(17 job openings 1)" (17 employers, run 53192237160)
+  if (said === undefined || !ended(s)) return null; const name = /^(.+?)\s+-\s+/.exec(head)?.[1]?.trim() ?? null;
   const rows = s.split('ts-offer-list-item offerlist-item').slice(1).map(x => { const a = /<a class="ts-offer-list-item__title-link[^"]*"\s+href="([^"]*_(\d+)\.aspx)[^"]*"[^>]*>([\s\S]*?)<\/a>/.exec(x); const l = [...(/<ul class="ts-offer-list-item__description[^>]*>([\s\S]*?)<\/ul>/.exec(x)?.[1] ?? '').matchAll(/<li[^>]*>([^<]*)<\/li>/g)].map(m => decodeEntities(m[1]).replace(/\s+/g, ' ').trim()).filter(Boolean);
-    const day = l.map(v => /^(\d{2})[./](\d{2})[./](20\d{2})$/.exec(v)).find(Boolean); const at = l.at(-1); return { id: a?.[2], title: text(a?.[3])?.trim() ?? null, department: null, url: a ? `https://${t}.talent-soft.com${decodeEntities(a[1])}` : null, posted: day && Number(day[2]) <= 12 ? `${day[3]}-${day[2]}-${day[1]}` : null, name, places: [!at || /^\d{2}[./]\d{2}[./]20|^R[ée]f\b|^(CDI|CDD|Stage|Alternance|Vollzeit|Teilzeit|Full[- ]time|Part[- ]time)\b/i.test(at) ? null : at] }; });
+    const day = l.map(v => /^(\d{2})[./](\d{2})[./](20\d{2})$/.exec(v)).find(Boolean); const own = /^(?!R[ée]f\b)\S.* : \d{4}-\d+$/.test(l[0] ?? '') && l.length > 2; const at = own ? l.at(-2) : l.at(-1) === name ? null : l.at(-1); return { id: a?.[2], title: text(a?.[3])?.trim() ?? null, department: own ? l.at(-1) : null, url: a ? `https://${t}.talent-soft.com${decodeEntities(a[1])}` : null, posted: day && Number(day[2]) <= 12 ? `${day[3]}-${day[2]}-${day[1]}` : null, name, places: [!at || /^\d{2}[./]\d{2}[./]20|^R[ée]f\b|^(CDI|CDD|Stage|Alternance|Vollzeit|Teilzeit|Full[- ]time|Part[- ]time)\b/i.test(at) ? null : at] }; });
   return Object.assign(rows, { stated: Number(said.replace(/\D/g, '')) });
 };
 /** Comeet, now Spark Hire Recruit (2027-01-01; many technology firms from Israel): the hosted page carries every job as data, words included, 76 in one answer for Snapscale. The token is `<name>|<its number>`. */

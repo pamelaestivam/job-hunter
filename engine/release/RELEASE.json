@@ -1,5 +1,5 @@
 {
-  "version": "0.34.41",
+  "version": "0.34.42",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1209,7 +1209,7 @@
     {
       "path": "engine/lib/market/applitrack-board.mjs",
       "kind": "workspace",
-      "sha256": "c294696a3557fd787c98f8f9f9d3da5f57e1dc6b6829df634d5ff35284600321"
+      "sha256": "0e5ec678ed32febcef362af66f25af0c1bdf3cba801253f30180160603b7fdbe"
     },
     {
       "path": "engine/lib/market/avature-board.mjs",
@@ -1339,7 +1339,7 @@
     {
       "path": "engine/lib/market/open-boards.mjs",
       "kind": "workspace",
-      "sha256": "39e1271bc4bc2948d05f07c1f2ca626e61d791dec9d8ae5fe599d2e93311acc9"
+      "sha256": "47209eb529a24239e5d9977aa9c9dc51a3b2ee38aeef7ce4420f7bd857d301b6"
     },
     {
       "path": "engine/lib/market/oracle-board.mjs",
@@ -1484,7 +1484,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "2dd4644025dbbc692cddba57b93f34fe40f31256d832c65523bed3e333f211a2"
+      "sha256": "04c8c9a87f67ddb7934fe570974296b7b96ff455b8fac8a21962f65489d49a7d"
     },
     {
       "path": "engine/market-job-maps.mjs",
