@@ -665,7 +665,7 @@ export const NAMED_JOBS = Object.freeze({
   'www.werkenbijabnamro.nl': { name: 'ABN AMRO', index: '/sitemap.xml', parts: /\/sitemap\.vacancy\.xml$/, job: /^\/(?:en\/)?vaca(?:ture|ncy)\/(?<id>\d+)\/(?<title>[^/]+)\/?$/, pages: 300 },
   'jobs.migros.ch': { name: 'Migros', index: '/de/jobs-sitemap.xml', job: /^\/(?:de\/)?unsere-unternehmen\/job\/[^/]+\/(?<title>[^/]+)\/(?<id>[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/, pages: 600 },
   // Wendy's restaurants and their owners (16,963 jobs, the number its own search says; its Workday board holds 1,846 of other places). The map says the day of each job, the oldest of 2018, and the page the place.
-  'wendys-careers.com': { name: "Wendy's", index: '/wp-content/themes/wendys/site-map.php', job: /^\/job-search\/posting\/(?<title>[^/]+)\/(?<id>\d+)\/?$/, days: true, pages: 1200 },
+  'wendys-careers.com': { name: "Wendy's", index: '/wp-content/themes/wendys/site-map.php', job: /^\/job-search\/posting\/(?<title>[^/]+)\/(?<id>\d+)\/?$/, days: true, search: 'wendys', pages: 300, pace: 2500 },
   // Aramark (5,645): robots.txt names a map that is not there; the list is beside it, the way Appcast builds its sites (Pizza Hut and Encompass Health too). It asks for ten seconds between two requests.
   'careers.aramark.com': { name: 'Aramark', index: '/jobs-sitemap.xml', job: /^\/job\/(?<title>[^/]+)\/(?<town>[^/]+)-(?<state>[a-z]{2})\/(?<id>\d+)\/?$/, pages: 300, pace: 10000 },
   'www.governmentjobs.com': { list: 'neogov', pace: 700 },   // the public employers of the United States that hire through NEOGOV, each under its own name

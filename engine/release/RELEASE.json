@@ -1,5 +1,5 @@
 {
-  "version": "0.34.43",
+  "version": "0.34.44",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1207,6 +1207,11 @@
       "sha256": "2927c1520aa97ff8e08d70af6a66771185fd858f4a5e40f04eb51131348fefb0"
     },
     {
+      "path": "engine/lib/market/address-places.mjs",
+      "kind": "workspace",
+      "sha256": "a17c66df98001bf9e7d306afe4e5c66ea3a68fe6a7955114858befea4367f5fa"
+    },
+    {
       "path": "engine/lib/market/applitrack-board.mjs",
       "kind": "workspace",
       "sha256": "0e5ec678ed32febcef362af66f25af0c1bdf3cba801253f30180160603b7fdbe"
@@ -1229,7 +1234,7 @@
     {
       "path": "engine/lib/market/career-site-hosts.mjs",
       "kind": "workspace",
-      "sha256": "86199709be0b18e65cb8ce1cbd6a9fefe6b9213da09de2239e83edd30c7f0e79"
+      "sha256": "9a550a3dae80be6a17ca6f96d9fba658e8e7f3253b6989a643f696ae3e820e38"
     },
     {
       "path": "engine/lib/market/careerplug-board.mjs",
@@ -1269,7 +1274,7 @@
     {
       "path": "engine/lib/market/happydance-board.mjs",
       "kind": "workspace",
-      "sha256": "05e913c2fa0736c3c625a63bb10c639d9205ed4a0c49c6d8543f04d4652c0115"
+      "sha256": "fc83332bdad628d7b4d87d8a88d54a0ea7a4f5b7a57d023392e92348e54a5bdc"
     },
     {
       "path": "engine/lib/market/harvest.mjs",
@@ -1484,7 +1489,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "04c8c9a87f67ddb7934fe570974296b7b96ff455b8fac8a21962f65489d49a7d"
+      "sha256": "b08779ac24b955de7995f0970a014bb8660dd5aee99f58eb9d707076351f07fb"
     },
     {
       "path": "engine/market-job-maps.mjs",
