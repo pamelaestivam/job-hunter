@@ -1,5 +1,5 @@
 {
-  "version": "0.34.49",
+  "version": "0.34.50",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -684,7 +684,12 @@
     {
       "path": "engine/lib/sr-careersite.mjs",
       "kind": "file",
-      "sha256": "8ba28b22a10389643bcef2fb7e16572e282afc8c93383f57a1ee73148022e2ce"
+      "sha256": "3fd7623770a5724dc1a074b9c4b8345c260ba59b0f8452628db0dfc1b8dfa238"
+    },
+    {
+      "path": "engine/lib/sr-whole-list.mjs",
+      "kind": "file",
+      "sha256": "40760b6c937c73c5246f4d18729a1ceaaaa6a496cbd055cffa3a093d6394684b"
     },
     {
       "path": "engine/lib/stage.mjs",
@@ -1199,7 +1204,7 @@
     {
       "path": "engine/lib/board-readers.mjs",
       "kind": "workspace",
-      "sha256": "6e67c79e8e4e16aae80873de306f71c34218940e882624e13a3a5f5881ba2c10"
+      "sha256": "b9914b037ad147c149b2457f7b5c1d248b3206fd688ec0aa7515adedf4667806"
     },
     {
       "path": "engine/lib/http2.mjs",
@@ -1374,7 +1379,7 @@
     {
       "path": "engine/lib/market/phenom-board.mjs",
       "kind": "workspace",
-      "sha256": "cddd3b234da3074aa6316776c6688c9483d5a7b32ceb08e00032122a03aedc1f"
+      "sha256": "312ad92c2048421e7eb212bdfd0bc06b74fae14933a1686238de5937fed7f1a2"
     },
     {
       "path": "engine/lib/market/public-lake.mjs",
@@ -1489,7 +1494,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "33ac95d7b68ea1436fa535df3fa67584fd4f11cb617b6d1bdfa121128dbf8075"
+      "sha256": "33814cb0fa112604a1aeb86ad6a182158f8d9985a0e9afa7532fc676e12f7946"
     },
     {
       "path": "engine/market-job-maps.mjs",

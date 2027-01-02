@@ -20,6 +20,8 @@ import { dataPath } from './lib/store.mjs';
 import { integrityCheck } from './lib/market/schema.mjs';
 import { openLake } from './lib/market/schema.mjs';
 import { harvestBoard, rebuildPart, mergeParts, settleLocations, recordBoardGone, vendorHome, ROW_PARSERS, storedIdFits, keepLakeIds } from './lib/market/harvest.mjs';
+import { readSrWhole, SR_CITY_CEILING, SR_DOUBT_SHARE } from './lib/sr-whole-list.mjs';
+export { SR_CITY_CEILING };
 import { splitGroups, rowsIn, readSrCityPages, srSameCities, hostFloor, SR_CITY_GAP_MS, SR_CITY_MAX_PAGES, SR_CITY_PAGE_ROWS } from './lib/sr-careersite.mjs';
 import { readWorkdaySitemapBoard, workdayPathKey } from './lib/market/workday-sitemap.mjs';
 import { LIST_CEILING, SHARED_WHOLE_SHARE, SHORT_LIST_DAYS, WHOLE_DAYS, isCut, keptSays, orderSharedBoards, readWorkdaySharedBoard, secondHalfGap, sharedLane } from './lib/market/workday-shared.mjs';
@@ -208,16 +210,9 @@ export const SR_LAST_PAGE_CITIES = 4;
 export const SR_END_CHECK_EVERY = 20;
 /** Groups pages one board may take in a harvest (six cities a page); a board that needs more, or that the shard's deadline cuts, stays a window. */
 export const SR_HARVEST_GROUP_PAGES = 200;
-/**
- * THE SITE NAMES AT MOST 1,000 CITIES (2026-12-31, lake of run 52963346460): Domino's, Crossmark, JYSK, Groupement Mousquetaires and dev2 stood at 1,000 to 1,009 cities over all their
- * reads and nobody above. A list that long may have been cut there, so it is a window and closes nothing (sr_city_ceiling), however whole it looks.
- */
-export const SR_CITY_CEILING = 1000;
 export const SR_CITIES_A_PAGE = 6;
 /** How long a board that says "nothing", against what the lake holds, waits for its second ask. */
 export const EMPTY_AGAIN_MS = 60_000;
-/** A list this much shorter than what the lake holds is doubted once when it ends right after a full page. */
-export const SR_DOUBT_SHARE = 0.75;
 export const SR_DOUBT_WAIT_MS = 60_000;
 const heldCount = held => { let n = 0; for (const m of (held ? held() : new Map()).values()) n += m.size; return n; };
 /**
@@ -235,27 +230,31 @@ export function srHeldJobs(lake, token) {
   return out;
 }
 
-export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchText, pause = () => LIVE_DEPS.pause(), { cityPause = pause, deadlineAt = null, now = () => Date.now(), cityGapMs = 0, endRule = null, maxGroupPages = SR_MAX_PAGES, cityPages: cityBudget, heldIn = null, heldJobs = null, wait = null } = {}) {   // the shard passes the city route its 8 s floor and its deadline
+export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchText, pause = () => LIVE_DEPS.pause(), { cityPause = pause, deadlineAt = null, now = () => Date.now(), cityGapMs = 0, endRule = null, maxGroupPages = SR_MAX_PAGES, cityPages: cityBudget, heldIn = null, heldJobs = null, wait = null, whole = null } = {}) {   // the shard passes the city route its 8 s floor and its deadline
   wait ??= () => pause(); const pages = []; let partial = false; let ended = false; let declared = 0; let declaredKnown = true; let outsideGroups = false; let groupsFailed = false; let repeated = false;
   const emptyEnd = r => r.status === 200 && r.robots !== 'disallowed' && r.text === '';
   const owner = new Map(); const shortCities = []; let cityN = 0;
   let shortBefore = false; let doubted = false;
+  // Read in one answer where the site gives it: the pages below are then the ones already here, judged by the same rules, and nothing more is asked for them.
+  const one = whole && !whole.off ? await readSrWhole({ token, fetchText, pause, c, whole, held: heldJobs ? heldJobs() : new Map(), deadlineAt, now, gapMs: cityGapMs }) : null;
+  if (one?.answer) return one.answer;
+  const here = one?.pages ?? null; if (here) { const site = fetchText; pause = async () => {}; endRule = null; maxGroupPages = here.length + 2; fetchText = async u => (u.includes('/api/groups') ? { status: 200, text: here[Number(new URL(u).searchParams.get('page'))] ?? '' } : site(u)); }
   for (let p = 0; p < maxGroupPages; p++) {
-    if (p > 0 && deadlineAt != null && now() + cityGapMs > deadlineAt) { partial = true; c.sr_groups_time_budget = (c.sr_groups_time_budget || 0) + 1; break; }
+    if (!here && p > 0 && deadlineAt != null && now() + cityGapMs > deadlineAt) { partial = true; c.sr_groups_time_budget = (c.sr_groups_time_budget || 0) + 1; break; }
     await pause();   // page 0 too: the shard's floor spaces it from the previous board's last request to the same host
     const r = await fetchText(srGroupsUrl(token, p));
     if (p > 0 && emptyEnd(r)) {   // the site's end marker; confirm it with the next page before trusting it
       await pause(); const r2 = await fetchText(srGroupsUrl(token, p + 1));
       // Two blank pages after a FULL page, and the lake holds clearly more jobs than the list gave: the page is asked once more a minute later (2026-12-31: PROSOL answered blank on page 3 of 13
       // and more, so 30 of its 293 jobs read as the whole list; 14 other lists that end on a full page were looked at and really end there).
-      if (emptyEnd(r2) && !doubted && cityN % SR_CITIES_A_PAGE === 0 && owner.size < SR_DOUBT_SHARE * heldCount(heldJobs)) { doubted = true; c.sr_end_doubted = (c.sr_end_doubted || 0) + 1; await wait(SR_DOUBT_WAIT_MS); p--; continue; }
+      if (emptyEnd(r2) && !here && !doubted && cityN % SR_CITIES_A_PAGE === 0 && owner.size < SR_DOUBT_SHARE * heldCount(heldJobs)) { doubted = true; c.sr_end_doubted = (c.sr_end_doubted || 0) + 1; await wait(SR_DOUBT_WAIT_MS); p--; continue; }
       if (emptyEnd(r2)) ended = true; else { partial = true; c.sr_end_unconfirmed = (c.sr_end_unconfirmed || 0) + 1; }
       break;
     }
     // The same blank answer on page 0 is a board with no opening (22 boards on 2026-12-28, 21 of them already known as empty): confirmed by page 1 it is an
     // empty read, which closes nothing on this system (EMPTY_CLOSE_SYSTEMS in lib/market/harvest.mjs). It used to be counted as an error.
     if (p === 0 && emptyEnd(r)) {
-      await pause(); const r2 = await fetchText(srGroupsUrl(token, 1));
+      let r2 = r; if (!one?.blank) { await pause(); r2 = await fetchText(srGroupsUrl(token, 1)); }   // the searched list was blank too: that is the second answer
       if (emptyEnd(r2)) { c.sr_blank_boards = (c.sr_blank_boards || 0) + 1; return { status: 200, data: { pages: [] } }; }
       c.sr_end_unconfirmed = (c.sr_end_unconfirmed || 0) + 1;   // anything else says nothing about the board: a refusal is passed on as one, the rest is an error as before
       return { ...(r2.status === 429 ? r2 : { status: 200, error: 'page 0 blank, page 1 not' }), text: undefined, data: null };
@@ -286,7 +285,7 @@ export async function readSmartRecruitersBoard(token, c, fetchText = liveFetchTe
     }
   }
   if (!pages.length) return { status: 200, data: { pages: [] } };
-  if (cityN >= SR_CITY_CEILING) { partial = true; c.sr_city_ceiling = (c.sr_city_ceiling || 0) + 1; }
+  if (here ? !one.ended : cityN >= SR_CITY_CEILING) { partial = true; c.sr_city_ceiling = (c.sr_city_ceiling || 0) + 1; }
   if (repeated) { partial = true; c.sr_groups_page_repeated = (c.sr_groups_page_repeated || 0) + 1; }
   // the rest of each short city, from the site's own "more" route; a board whose groups list failed or was refused asks nothing more, and every short city is still counted
   const same = heldJobs && shortCities.length && !groupsFailed && !repeated ? srSameCities({ token, cities: shortCities, held: heldJobs(), owner, now: now(), c }) : null;
@@ -801,6 +800,7 @@ export async function shard(argv, deps = {}) {
   };
   const urlFor = t => (ats === 'greenhouse' && wantKeys ? `${BOARD_URL.greenhouse(t)}?content=true` : BOARD_URL[ats](t));
   const pageUpTurn = vendorTurns(c, { now, sleep, deadlineAt });   // one guard stands before every PageUp list page
+  const srWhole = { seen: 0, off: false };
   const srEndRule = { seen: 0, off: false };   // one per shard: what one board teaches about the site's page size holds for the next
   const srCityBudget = Math.max(SR_CITY_MAX_PAGES, Math.floor(budget / SR_CITY_GAP_MS / 2));   // one board may take half of the shard's requests, never less than before
   const sharedPageLimit = Math.floor(budget / WORKDAY_FULL_PAGE_GAP_MS * 0.4);   // one employer may take this share of a server's requests before the others had their turn
@@ -848,7 +848,7 @@ export async function shard(argv, deps = {}) {
     if (ONE_NUMBER.has(ats)) { const r = ats === 'careerplug' ? await readCareerPlugBoard(urlFor(b.token), b.token, c, ft, { pause: () => sleep(BOARD_PACE_MS.careerplug), late: () => now() > deadlineAt }) : await readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data) return r;
       const jobs = unclaimed(claims, b.token, r.data.jobs); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length; return { ...r, data: { ...r.data, jobs, declared_total: jobs.length } }; }
     if (ats === 'applitrack') return readApplitrackBoard(b.token, c, ft, { town: lakeTown(censusLake, `applitrack:${b.token}`), pause: () => sleep(BOARD_PACE_MS.applitrack), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) });
-    return OPEN_BOARD_SYSTEMS.includes(ats) ? readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { pause: () => sleep(BOARD_PACE_MS[ats]), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : ats === 'adp' ? readAdpBoard(urlFor(b.token), b.token, c, fj, { pause: () => sleep(BOARD_PACE_MS.adp), late: () => now() > deadlineAt, named: lakeName(censusLake, `adp:${b.token}`) }) : ats === 'workablefile' ? readWorkableFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${WORKABLE_FILE_BOARD}:${id}`)) }) : ats === 'oracle' ? readOracleBoard(b.token, c, fj, { deadlineAt, now, pause: () => sleep(BOARD_PACE_MS.oracle), named: lakeName(censusLake, `oracle:${b.token}`) }) : ats === 'eightfold' ? withoutCopies(b.token, await readEightfoldBoard(urlFor(b.token), c, ft, towns)) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, heldJobs: () => srHeldJobs(censusLake, b.token), maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null, wait: sleep }) : ats === 'workable' ? withoutFileJobs(await readWorkableBoard(b.token, c, fj)) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
+    return OPEN_BOARD_SYSTEMS.includes(ats) ? readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { pause: () => sleep(BOARD_PACE_MS[ats]), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : ats === 'adp' ? readAdpBoard(urlFor(b.token), b.token, c, fj, { pause: () => sleep(BOARD_PACE_MS.adp), late: () => now() > deadlineAt, named: lakeName(censusLake, `adp:${b.token}`) }) : ats === 'workablefile' ? readWorkableFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${WORKABLE_FILE_BOARD}:${id}`)) }) : ats === 'oracle' ? readOracleBoard(b.token, c, fj, { deadlineAt, now, pause: () => sleep(BOARD_PACE_MS.oracle), named: lakeName(censusLake, `oracle:${b.token}`) }) : ats === 'eightfold' ? withoutCopies(b.token, await readEightfoldBoard(urlFor(b.token), c, ft, towns)) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, whole: srWhole, heldJobs: () => srHeldJobs(censusLake, b.token), maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null, wait: sleep }) : ats === 'workable' ? withoutFileJobs(await readWorkableBoard(b.token, c, fj)) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
       : fj(urlFor(b.token));
   };
   // A board answered 429 goes to the END of its queue ONCE, so it is asked again after its lane has cooled; not when the server asked for longer than the run

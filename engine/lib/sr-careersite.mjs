@@ -102,6 +102,16 @@ export function splitGroups(html) {
   });
 }
 
+export const srGroupsUrl = (slug, page) => `https://careers.smartrecruiters.com/${encodeURIComponent(slug)}/api/groups?page=${page}`;
+/** The same list asked with the site's own search box. A single space matches every job, and a searched list comes whole in one answer instead of six towns a page (2027-01-02). */
+export const srSearchUrl = (slug, words = ' ') => `${srGroupsUrl(slug, 0)}&search=${encodeURIComponent(words)}`;
+
+/** The town groups of a list whose location passes `keep`, as the markup they came in. */
+export function keepGroups(html, keep) {
+  const body = String(html ?? ''); const at = [...body.matchAll(/<section\b[^>]*class="[^"]*js-group[^"]*"[^>]*>/gi)].map(m => m.index); const groups = splitGroups(body);
+  return at.map((from, i) => (keep(groups[i].location) ? body.slice(from, at[i + 1] ?? body.length) : '')).join('');
+}
+
 /**
  * The "show the rest of this city" link a group carries, if it carries one.
  *
@@ -249,23 +259,27 @@ export async function listViaSrCareerSite(c, opts, fetchText, job, { checkRobots
 
   // The groups list starts at page 0 (observed 2026-12-22 on softwaremind, brainlab and 3SBusinessCorporationInc1: page 0 is what the board's own home page
   // shows, page 1 is the next cities). Starting at 1 lost the first six cities of every board.
-  const owner = new Map(); const cityByLoc = new Map(); let cityN = 0;
+  const owner = new Map(); const cityByLoc = new Map(); let cityN = 0; const wholeCounters = {};
   const run = opts.srRun ?? null;
   const hostPause = opts.hostPause ?? run?.floor ?? opts.cityPause ?? (async () => {});
   const host = (() => { try { return new URL(origin).host; } catch { return SR_HOST; } })();
   const clock = opts.now ?? (() => Date.now());
-  for (let page = 0; page < maxPages; page++) {
+  // The whole list in one answer where the run allows it (sr-whole-list.mjs): its pages are then here already and the walk below only judges them.
+  const one = run?.whole && !run.whole.off && !run.refused?.has(host) && !(opts.deadlineAt != null && clock() + SR_CITY_GAP_MS > opts.deadlineAt)
+    ? await (await import('./sr-whole-list.mjs')).readSrWhole({ token: slug, fetchText, pause: hostPause, c: wholeCounters, whole: run.whole, deadlineAt: opts.deadlineAt ?? null, now: clock, gapMs: SR_CITY_GAP_MS }) : null;
+  const here = one?.pages ?? null;
+  for (let page = 0; page < (here ? here.length : maxPages); page++) {
     const url = `${origin}/${slug}/api/groups?page=${page}`;
     // the host refused earlier in this run, or the run's budget is spent: stop here, keep what was read, and say why (a partial board)
     if (run?.refused?.has(host)) { firstError ??= `${host} refused earlier in this run: ${run.refused.get(host).said}`; stopped = 'host refused earlier in this run'; break; }
     // A walk the run's budget cuts off is a PARTIAL read and says so: reported as complete, every row on the pages not reached would be
     // expired and closed (review 2026-12-23). Before page 0 it is a skipped employer, the same as one the budget never reached.
-    if (opts.deadlineAt != null && clock() + SR_CITY_GAP_MS > opts.deadlineAt) {
+    if (!here && opts.deadlineAt != null && clock() + SR_CITY_GAP_MS > opts.deadlineAt) {
       if (page === 0) return { ok: true, status: 0, jobs: [], skipped: 'run budget spent before the first groups page; none of its postings were expired' };
       firstError ??= `the run's time budget ended before groups page ${page}`; stopped = 'run time budget'; break;
     }
-    await hostPause();
-    const r = await fetchText(url);
+    if (!here && !(one?.answer && page === 0)) await hostPause();
+    const r = here ? { ok: true, status: 200, text: here[page] } : one?.answer && page === 0 ? { ok: false, ...one.answer } : await fetchText(url);
     // only a 429 speaks for the whole host; a 401 or 403 may be one company's board (not measured), so it ends that board only
     if (!r.ok && r.status === 429 && run) run.refused.set(host, { host, url, status: r.status, said: said(r) });
     if (!r.ok) {
@@ -300,8 +314,9 @@ export async function listViaSrCareerSite(c, opts, fetchText, job, { checkRobots
       groups: parsed.groups, groups_without_location: parsed.groups_without_location });
     if (!parsed.rows.length) { stopped = 'a page with no recognisable row'; break; }
     if (byId.size === before) { stopped = 'page repeated, end of pagination'; break; }
-    if (page === maxPages - 1) stopped = 'per-run page cap';
+    if (!here && page === maxPages - 1) stopped = 'per-run page cap';
   }
+  if (here && !one.ended) firstError ??= 'the employer has more towns than the site names in one answer, and not every state could be read';
 
   /**
    * Second pass: expand the city groups, and expand only the ones she could commute to.
@@ -398,6 +413,7 @@ export async function listViaSrCareerSite(c, opts, fetchText, job, { checkRobots
     cities_completed: cityCounters.sr_cities_completed ?? 0,
     city_pages: expanded,
     city_route: cityCounters,
+    whole_list: wholeCounters,
     groups_skipped_out_of_box: groupsSkipped,
     rows_declared: declaredTotal,
     groups_without_location: missingLocation,
@@ -477,7 +493,7 @@ export const SR_DAILY_CITY_MAX_PAGES = 60;
  * host refusal: it names a path, and it ends only the board it names (rule 8).
  */
 export function srRunState({ gapMs = SR_CITY_GAP_MS, now, sleep } = {}) {
-  return { floor: hostFloor(gapMs, { ...(now ? { now } : {}), ...(sleep ? { sleep } : {}) }), refused: new Map() };
+  return { floor: hostFloor(gapMs, { ...(now ? { now } : {}), ...(sleep ? { sleep } : {}) }), refused: new Map(), whole: { seen: 0, off: false } };
 }
 
 /** The site's own "more" URL for one page of one city, or null when the group carries no route or the route is not this company's. */
