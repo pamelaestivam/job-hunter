@@ -371,6 +371,9 @@ export function markupIsNormFor(companyId, rateMap) {
  * someone will have to re-check in a month and "HTTP 404 on
  * careers.rivian.com/careers-home/jobs/32395" is one they can.
  */
+/** The address a hiring system sends every request to while it is down for maintenance. One definition: the page check here, the network client, and the harvest's wait. */
+export const isMaintenancePage = url => /maintenance-page|\/drs\/outage/i.test(String(url ?? ''));
+export const MAINTENANCE_REASON = 'the hiring system showed its maintenance page, which says nothing about the job';
 export function classifyLiveness(r = {}, { nowISO = null, markupIsNorm = false } = {}) {
   const status = Number.isFinite(r.status) ? r.status : null;
   const url = r.url ?? '';
@@ -387,6 +390,8 @@ export function classifyLiveness(r = {}, { nowISO = null, markupIsNorm = false }
   if (status === 401 || status === 403 || status === 429 || status >= 500) {
     return { state: UNKNOWN, reason: `HTTP ${status}, which is the server refusing or failing rather than the posting answering`, status, evidence: `HTTP ${status}` };
   }
+  // The hiring system is down for everybody and sends every address to one page. It answers 200 with enough words to look like a posting: 60 jobs read as open on 2027-01-02.
+  if (isMaintenancePage(r.final_url)) return { state: UNKNOWN, reason: MAINTENANCE_REASON, status, evidence: r.final_url };
   if (status < 200 || status >= 400) {
     return { state: UNKNOWN, reason: `HTTP ${status}, unrecognised`, status, evidence: `HTTP ${status}` };
   }
@@ -588,6 +593,13 @@ export function isFresh(entry, { nowISO = null, hours = FRESH_HOURS } = {}) {
   const t = Date.parse(entry?.checked_at ?? '');
   if (!Number.isFinite(now) || !Number.isFinite(t)) return false;
   return now - t <= hours * 3600e3;
+}
+
+/** Stored answers that were read off a maintenance page go back to "unknown" with their own time, so the next check asks again. Changes `checks`; returns how many. */
+export function distrustMaintenance(checks) {
+  let n = 0;
+  for (const [k, v] of Object.entries(checks ?? {})) if (v?.state && v.state !== UNKNOWN && isMaintenancePage(v.final_url)) { checks[k] = { ...v, state: UNKNOWN, reason: MAINTENANCE_REASON }; n++; }
+  return n;
 }
 
 /**
