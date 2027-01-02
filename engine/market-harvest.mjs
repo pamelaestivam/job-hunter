@@ -124,6 +124,8 @@ const opt = (a, n) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] 
  * A recheck that finds rows makes the board a read one (the merge writes the status); one that finds none closes nothing and rests RECHECK_DAYS.
  * A board whose LAST read listed rows is a read board whatever its stored status says (2026-12-28): the runs merged before the merge wrote the status left
  * 3,611 boards with rows marked empty or failed (2,753 of them SmartRecruiters, 17,455 open rows), and each would have rested a week instead of being read in its turn.
+ * Nor does a board rest whose own answer counts jobs while its list brought none (2027-01-02): 90 Workday boards state 3,963 jobs beside an empty site file (Prisma Health 666, El Corte
+ * Ingles 399), and were set aside as failed for a week at a time, so their paged list was never asked for.
  */
 export const RECHECK_DAYS = 7;
 /**
@@ -158,7 +160,7 @@ export function boardsToAsk(lake, ats, { now = Date.now(), attempts = ats } = {}
   const hasAttempts = lake.prepare("SELECT 1 x FROM sqlite_master WHERE type = 'table' AND name = 'board_attempts'").get();
   const at = new Map(hasAttempts ? lake.prepare('SELECT board, at FROM board_attempts WHERE board LIKE ?').all(`${attempts}:%`).map(r => [r.board.slice(attempts.length + 1), r.at]) : []);
   return lake.prepare("SELECT token, postings, declared, last_read_state, last_read_at, window_reason, robots, status, rows_read FROM boards WHERE ats = ? AND status IN ('read', 'empty', 'error') ORDER BY token").all(ats)
-    .map(({ status, rows_read, ...b }) => (status === 'read' || Number(rows_read) > 0 ? { ...b, listed: Number(rows_read) || 0 } : { ...b, recheck: true })).filter(b => !b.recheck || Date.parse(at.get(b.token)) < Date.parse(READER_LEARNED[ats]) || !(now - Date.parse(at.get(b.token)) < restDays(`${ats}:${b.token}`) * 864e5));
+    .map(({ status, rows_read, ...b }) => (status === 'read' || Number(rows_read) > 0 || (b.last_read_state === 'window' && Number(b.declared) > 0) ? { ...b, listed: Number(rows_read) || 0 } : { ...b, recheck: true })).filter(b => !b.recheck || Date.parse(at.get(b.token)) < Date.parse(READER_LEARNED[ats]) || !(now - Date.parse(at.get(b.token)) < restDays(`${ats}:${b.token}`) * 864e5));
 }
 
 /**
