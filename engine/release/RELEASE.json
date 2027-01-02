@@ -1,5 +1,5 @@
 {
-  "version": "0.34.51",
+  "version": "0.34.52",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -1219,7 +1219,7 @@
     {
       "path": "engine/lib/market/applitrack-board.mjs",
       "kind": "workspace",
-      "sha256": "0e5ec678ed32febcef362af66f25af0c1bdf3cba801253f30180160603b7fdbe"
+      "sha256": "7f5bf75cb1d3a1c8440c7b2537a18ab49595c1f409432d73a8053d1869903ade"
     },
     {
       "path": "engine/lib/market/avature-board.mjs",
@@ -1324,7 +1324,7 @@
     {
       "path": "engine/lib/market/more-boards.mjs",
       "kind": "workspace",
-      "sha256": "eb99cfe0c2b2304d90e7a73fc4897a7c78d8d510be1d7e80329bf741626c6dcb"
+      "sha256": "f19c7b6e3511f3bc9b403c4a4daa65dd71d2f4d0db5fcc5b8b88a4d640d74f90"
     },
     {
       "path": "engine/lib/market/name-in-text.mjs",
@@ -1399,7 +1399,7 @@
     {
       "path": "engine/lib/market/schwarz-board.mjs",
       "kind": "workspace",
-      "sha256": "16b90bb5d414d04d6a67baff70a49bdc68d7c82a227c23ba7424dd079b39cc44"
+      "sha256": "569e8c9258fdf11ca7c3fe62e81afa28fbb10c4603256826012803b27d096263"
     },
     {
       "path": "engine/lib/market/shared-list.mjs",
@@ -1494,7 +1494,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "0928ed59a29a615017e8c445ac761df00106602875531736d9fc3c0545a3e468"
+      "sha256": "255f513cdde48c87f6d3f13b9a5303d34697e8c640ca3bd00663d99441214598"
     },
     {
       "path": "engine/market-job-maps.mjs",

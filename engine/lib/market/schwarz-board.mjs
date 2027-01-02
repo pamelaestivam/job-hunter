@@ -8,13 +8,16 @@ import { countryName, employerSlug } from './open-boards.mjs';
 import { readHireologyList, readJobscoreList } from './tenant-map-board.mjs';
 
 export const SCHWARZ_PAGE = 100;
-export const schwarzUrl = (host, page) => `https://${host}/api/v1/search?general=${encodeURIComponent(JSON.stringify({ page, resultsPerPage: SCHWARZ_PAGE }))}`;
+/** `base`: a site in several languages answers its pages only under one of them (team.lidl.ch, 2027-01-02: without "/de" every page was the first, 17 of 261 jobs). */
+export const SCHWARZ_LANGUAGES = Object.freeze(['/de', '/fr', '/nl', '/en']);
+export const schwarzUrl = (host, page, base = '') => `https://${host}${base}/api/v1/search?general=${encodeURIComponent(JSON.stringify({ page, resultsPerPage: SCHWARZ_PAGE }))}`;
 
 /** -> { jobs, total, short } or an answer of fetchText that ended the read before the first page. */
 export async function readSchwarzList(host, fetchText, { pause = async () => {}, late = () => false } = {}) {
-  const jobs = new Map(); let total = null;
+  const jobs = new Map(); let total = null; let base = ''; const ask = async (page, at) => { const r = await fetchText(schwarzUrl(host, page, at)); let d = null; try { d = JSON.parse(r.text); } catch { /* below */ } return { r, d }; };
   for (let page = 1; total === null || (page - 1) * SCHWARZ_PAGE < total; page++) {
-    if (page > 1) { if (late()) break; await pause(); } const r = await fetchText(schwarzUrl(host, page)); let d = null; try { d = JSON.parse(r.text); } catch { /* below */ }
+    if (page > 1) { if (late()) break; await pause(); } let { r, d } = await ask(page, base);
+    if (page === 1 && d?.meta?.resultsPerPage < SCHWARZ_PAGE && d.meta.totalCount > d.meta.resultsPerPage) for (const at of SCHWARZ_LANGUAGES) { if (late()) break; await pause(); const x = await ask(1, at); if (x.r.status === 200 && Array.isArray(x.d?.jobs) && x.d.meta?.resultsPerPage === SCHWARZ_PAGE) { base = at; r = x.r; d = x.d; break; } if ([403, 429].includes(x.r.status)) break; }
     if (r.status !== 200 || !Array.isArray(d?.jobs) || !Number.isInteger(d.meta?.totalCount)) { if (page === 1) return { answer: r }; break; }
     total = d.meta.totalCount; const before = jobs.size;
     for (const j of d.jobs) {

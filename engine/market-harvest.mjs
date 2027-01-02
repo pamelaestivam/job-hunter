@@ -103,7 +103,7 @@ import { listsFirst, onVendorHost, ownAddressTime, readPageUpBoard, vendorTurns 
 import { addressKey, readHappydanceBoard } from './lib/market/happydance-board.mjs';
 import { readSymphonyBoard } from './lib/market/symphony-board.mjs';
 import { readCareerPlugBoard } from './lib/market/careerplug-board.mjs';
-import { lakeTown, readApplitrackBoard } from './lib/market/applitrack-board.mjs';
+import { lakeDistricts, lakeTown, readApplitrackBoard } from './lib/market/applitrack-board.mjs';
 import { readTaleoBoard } from './lib/market/taleo-board.mjs';
 import { readNasBoard } from './lib/market/nas-board.mjs';
 import { readParadoxBoard } from './lib/market/paradox-board.mjs';
@@ -855,7 +855,7 @@ export async function shard(argv, deps = {}) {
     }
     if (ONE_NUMBER.has(ats)) { const r = ats === 'careerplug' ? await readCareerPlugBoard(urlFor(b.token), b.token, c, ft, { pause: () => sleep(BOARD_PACE_MS.careerplug), late: () => now() > deadlineAt }) : await readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }); if (!r.data) return r;
       const jobs = unclaimed(claims, b.token, r.data.jobs); c.held_under_another_name = (c.held_under_another_name || 0) + r.data.jobs.length - jobs.length; return { ...r, data: { ...r.data, jobs, declared_total: jobs.length } }; }
-    if (ats === 'applitrack') return readApplitrackBoard(b.token, c, ft, { town: lakeTown(censusLake, `applitrack:${b.token}`), pause: () => sleep(BOARD_PACE_MS.applitrack), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) });
+    if (ats === 'applitrack') return readApplitrackBoard(b.token, c, ft, { town: lakeTown(censusLake, `applitrack:${b.token}`), districts: lakeDistricts(censusLake, now()), pause: () => sleep(BOARD_PACE_MS.applitrack), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) });
     return OPEN_BOARD_SYSTEMS.includes(ats) ? readOpenBoard(ats, urlFor(b.token), b.token, c, ft, { pause: () => sleep(BOARD_PACE_MS[ats]), late: () => now() > deadlineAt, wants: id => Boolean(wantKeys?.has(`${ats}:${b.token}:${id}`)) }) : ats === 'adp' ? readAdpBoard(urlFor(b.token), b.token, c, fj, { pause: () => sleep(BOARD_PACE_MS.adp), late: () => now() > deadlineAt, named: lakeName(censusLake, `adp:${b.token}`) }) : ats === 'workablefile' ? readWorkableFile(urlFor(b.token), c, politeFetch(openStream, 'search', b.token, bs), { wants: id => Boolean(wantKeys?.has(`${WORKABLE_FILE_BOARD}:${id}`)) }) : ats === 'oracle' ? readOracleBoard(b.token, c, fj, { deadlineAt, now, pause: () => sleep(BOARD_PACE_MS.oracle), named: lakeName(censusLake, `oracle:${b.token}`) }) : ats === 'eightfold' ? withoutCopies(b.token, await readEightfoldBoard(urlFor(b.token), c, ft, towns)) : ats === 'smartrecruiters' ? readSmartRecruitersBoard(b.token, c, ft, srCityFloor, { cityPause: srCityFloor, deadlineAt, now, cityGapMs: SR_CITY_GAP_MS, endRule: srEndRule, whole: srWhole, heldJobs: () => srHeldJobs(censusLake, b.token), maxGroupPages: SR_HARVEST_GROUP_PAGES, cityPages: srCityBudget, heldIn: srHeld.get(b.token) ?? null, wait: sleep }) : ats === 'workable' ? withoutFileJobs(await readWorkableBoard(b.token, c, fj)) : ats === 'icims' ? readIcimsBoard(b.token, c, ft) : ats === 'jobvite' ? readJobviteBoard(b.token, c, ft)
       : fj(urlFor(b.token));
   };

@@ -817,7 +817,7 @@ export const MORE_BOARDS = unpack({
     wickliffe wico wiggins50 wilco wilderschools wilkinsburgschools wilkinson willcounty willingboro willistonschools willmar winchesterschools winchesterthurston windham windhamsd windsor windsorcsd windsorlocks windsorusd wingspancg
     winnetka36 winona winpark wintersisd wis wisd wiu7 wixey wjcc wjhsd wmtps wnyschools woboe woccisd wolves woodbridge woodford woodridge woodridgelocal woodstockschools wooster worthington worthschools wpsd wr68 wrayschools wrsd ws101 wsr
     wssdk12 wtps wtschools wtsd wusd13 wvalley wvde wwcsd wws wwschools wyalusingrams wyasd wyckoff wzco xaviercharter yakimadiocese yaleschool yarmouthschools yazoo ycsd ycsk12 ycusd yisd yorkcountyschools yorktown youngstown ysd yssd
-    yumaelementary zcisd zion6 zionsville zmsch zps zpsd`,
+    yumaelementary zcisd zion6 zionsville zmsch zps zpsd delano glenwood carroll wbschools spencer dmschools nomeschools nwarctic`,
   herp: `a10labrec a244 a3casting aaic aainc abcsaiyo acall accellab acompany acrove actbe adacotech adaptique adish adixi adkcareer adstyle ae2025 aemrecruit aerialp aeterlink agaroot agest agetechinc agrimedia agrist aice aiinside ailead aillis
     aipass airobotics airx aisaac akippainc aktskgames aldagram0508 algoageinc algoartis algomatic allis allm alpinc altplus aluinc alumnote amdlab amoebaenergy andfactory anestsystem anotherball anotherworks ansel antlers antway anveil anyba
     apasport aperzainc apollo appbrew apra aprender apto aqlk aquaage aquaring arayainc arkedgespace arrows artheritage asahishimbun ascend ashitateam asial asianway asiaquest asiro asobica asobidas asterminds astrafp asuene atamaplus atcompany
