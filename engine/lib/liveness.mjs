@@ -387,7 +387,8 @@ export function classifyLiveness(r = {}, { nowISO = null, markupIsNorm = false }
   }
   // 401/403/429 and the 5xx family are the employer refusing or failing, never the posting
   // answering. Calling any of them dead is how a bot wall silently empties her corpus.
-  if (status === 401 || status === 403 || status === 429 || status >= 500) {
+  // 202 is the answer of a check that a person is there (2027-01-02), and its page can be long enough to look like a posting.
+  if (status === 202 || status === 401 || status === 403 || status === 429 || status >= 500) {
     return { state: UNKNOWN, reason: `HTTP ${status}, which is the server refusing or failing rather than the posting answering`, status, evidence: `HTTP ${status}` };
   }
   // The hiring system is down for everybody and sends every address to one page. It answers 200 with enough words to look like a posting: 60 jobs read as open on 2027-01-02.

@@ -404,6 +404,10 @@ export function emptySample(token, data) {
 export const FAIL_SAMPLE_HEADERS = ['server', 'cf-ray', 'cf-mitigated', 'x-iinfo', 'retry-after'];
 /** How long the harvest waits before it asks a server that showed its maintenance page again, and how that page is known. */
 export const DOWN_WAIT_MS = 300_000;
+/** Answers of this kind in a row, from one site, that end the asking there. */
+export const BOT_CHECKS = 2;
+const BOT_CHECK = Object.freeze({ status: 403, data: null, text: '', error: 'HTTP 202: the site checks that a person is there; not asked again in this run' });
+const hostOf = u => { try { return new URL(u).host; } catch { return String(u); } };
 export const serverDown = r => isMaintenancePage(r?.final_url) || /maintenance page/.test(String(r?.error ?? ''));
 export function failSample(token, url, r) {
   const ev = r?.fail_evidence ?? r?.refusal ?? {};
@@ -760,6 +764,7 @@ export async function shard(argv, deps = {}) {
   // not asked (walled, cooling or out of time) and never as tried.
   const politeFetch = (raw, surface, token, bs) => async (url, o) => {
     const lane = laneOf(url, token); const DOWN = { status: 503, data: null, error: 'the server was down for maintenance until this run ended' };
+    const site = hostOf(url); if (bs.checked?.get(site) >= BOT_CHECKS) { c.bot_check_not_asked = (c.bot_check_not_asked || 0) + 1; return BOT_CHECK; }
     if (paced) {
       if (c.server_down?.[politenessFamily(lane)]?.to_the_end) { bs.down = true; return DOWN; }   // no time left to wait for it: its other boards are not sent there
       const adm = await sched.pace(lane, surface);
@@ -782,6 +787,9 @@ export async function shard(argv, deps = {}) {
     if (r.robots === 'disallowed') return r;
     if (r.status >= 200 && r.status < 500 && r.status !== 429 && r.status !== 403) bs.answered = true;
     tally(token, url, r);
+    // HTTP 202 with no list is a check that a person is there: a refusal. Two in a row end the asking on that site for this board, whatever the reader does (2027-01-02: Travel + Leisure was asked 746 pages into it).
+    const checks = r.status === 202 ? ((bs.checked ??= new Map()).get(site) ?? 0) + 1 : 0; if (checks || bs.checked?.has(site)) bs.checked.set(site, checks);
+    if (checks >= BOT_CHECKS) { (c.bot_check_sites ??= []).push(site); return { ...r, ...BOT_CHECK }; }
     if (r.status === 200 && !bs.answer) bs.answer = failSample(token, url, r);   // the board's first 200, kept in case it parses to no rows (parsed_empty_samples)
     if (paced) {
       const lk = `${politenessFamily(lane)}|${surface}`; laneSent[lk] = (laneSent[lk] || 0) + 1;

@@ -1,5 +1,5 @@
 {
-  "version": "0.34.50",
+  "version": "0.34.51",
   "files": [
     {
       "path": "engine/apply.mjs",
@@ -479,7 +479,7 @@
     {
       "path": "engine/lib/liveness.mjs",
       "kind": "file",
-      "sha256": "38bd62db73bac2d2d4a9f5540d2c3ac1a568fd532838d9c80d922ce6aaa19041"
+      "sha256": "7a4ebf349b82e7612a5a9c06768a72c118a189ab957e6cfd974cb4192cbdb13b"
     },
     {
       "path": "engine/lib/loaders.mjs",
@@ -1494,7 +1494,7 @@
     {
       "path": "engine/market-harvest.mjs",
       "kind": "workspace",
-      "sha256": "33814cb0fa112604a1aeb86ad6a182158f8d9985a0e9afa7532fc676e12f7946"
+      "sha256": "0928ed59a29a615017e8c445ac761df00106602875531736d9fc3c0545a3e468"
     },
     {
       "path": "engine/market-job-maps.mjs",
